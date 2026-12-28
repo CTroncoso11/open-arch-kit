@@ -1,0 +1,10 @@
+package oak/effects-celebrate 1 [title: "Celebration effects", author: Oak, license: CC0-1.0, hash: 9365978398ba93543b39eda3ed5f63ff6e84d340bf1c07d7fd59e9ce72c0b40b]
+  motion burst-joy 1300ms [burst: 20, burstColor: amber, burstFigure: heart, ripple: 4, shine]
+    at 0% [scale: 0.9, rotate: -4, opacity: 0]
+    at 30% [scale: 1.12, rotate: 4, opacity: 1]
+    at 65% [scale: 1, rotate: 0, opacity: 1]
+    at 100% [scale: 1, rotate: 0, opacity: 1]
+  effect celebrate target
+    play burst-joy on target [times: 1]
+      set target [stroke: green, glow: 12]
+  packet confetti-dot "✦" [color: amber, size: 16, shape: circle, trail]

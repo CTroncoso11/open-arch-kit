@@ -1,0 +1,1 @@
+{"doc":{"type":"class","classes":[{"id":"title"},{"id":"b"}],"relations":[]},"calls":[{"name":"raw_add","args":{"to":"relations","item":{"from":"title","to":"b","kind":"association","fromCard":"1","toCard":"*"}}}]}

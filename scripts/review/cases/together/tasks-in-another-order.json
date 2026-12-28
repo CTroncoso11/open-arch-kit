@@ -1,0 +1,116 @@
+{
+ "about": "one gives the tasks another order while another changes a name",
+ "base": {
+  "type": "gantt",
+  "sections": [
+   {
+    "title": "Uno",
+    "tasks": [
+     {
+      "id": "a",
+      "name": "a",
+      "start": "2026-01-05",
+      "duration": "1d"
+     },
+     {
+      "id": "b",
+      "name": "b",
+      "start": "2026-01-05",
+      "duration": "1d"
+     },
+     {
+      "id": "c",
+      "name": "c",
+      "start": "2026-01-05",
+      "duration": "1d"
+     }
+    ]
+   }
+  ]
+ },
+ "versions": [
+  {
+   "type": "gantt",
+   "sections": [
+    {
+     "title": "Uno",
+     "tasks": [
+      {
+       "id": "b",
+       "name": "b",
+       "start": "2026-01-05",
+       "duration": "1d"
+      },
+      {
+       "id": "c",
+       "name": "c",
+       "start": "2026-01-05",
+       "duration": "1d"
+      },
+      {
+       "id": "a",
+       "name": "a",
+       "start": "2026-01-05",
+       "duration": "1d"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "gantt",
+   "sections": [
+    {
+     "title": "Uno",
+     "tasks": [
+      {
+       "id": "a",
+       "name": "a",
+       "start": "2026-01-05",
+       "duration": "1d"
+      },
+      {
+       "id": "b",
+       "name": "B",
+       "start": "2026-01-05",
+       "duration": "1d"
+      },
+      {
+       "id": "c",
+       "name": "c",
+       "start": "2026-01-05",
+       "duration": "1d"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "want": {
+  "sections": [
+   {
+    "title": "Uno",
+    "tasks": [
+     {
+      "id": "b",
+      "name": "B",
+      "start": "2026-01-05",
+      "duration": "1d"
+     },
+     {
+      "id": "c",
+      "name": "c",
+      "start": "2026-01-05",
+      "duration": "1d"
+     },
+     {
+      "id": "a",
+      "name": "a",
+      "start": "2026-01-05",
+      "duration": "1d"
+     }
+    ]
+   }
+  ]
+ }
+}

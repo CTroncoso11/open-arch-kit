@@ -1,0 +1,15 @@
+sankey right format 3
+unit "$"
+web "Web"
+app "App"
+card "Card"
+transfer "Transfer"
+paid "Paid" [color: green]
+refused "Refused" [color: red]
+web -> card : 420
+web -> transfer : 180
+app -> card : 260
+card -> paid : 610
+card -> refused : 70
+transfer -> paid : 140
+transfer -> refused : 40

@@ -1,0 +1,56 @@
+pages [format: 2]
+
+color color1 "#c33c00"
+color on "#FFeedd"
+
+style .clase1 [order: 6, opacity: 0.6]
+style .follow [order: 6, fill: color1]
+
+motion mov1 1144ms
+  at 0% [scale: 1]
+  at 50% [scale: 1.2]
+  at 100% [scale: 1]
+
+packet paquete1 "]]><script>x9y</script>" [shape: diamond, trail]
+
+icon dibujo "<svg viewBox=\"0 0 8 8\"><path d=\"M0 0h8v8z\"/></svg>"
+
+page pagina1 "100%"
+  state
+  kicker "2026-01-02"
+  lang en
+  legend off
+
+  state true "API de pagos" [class: clase1, dash: [4, 2]]
+    entry-point none [exit: "<img src=x onerror=\"x9y\">"]
+  state n1 "red\" onload=\"x9y" [note: 100%, class: follow, dash: [4, 2]]
+    state 007 "1042" [entry: \x9y\, exit: "a, b", motion: mov1]
+    state n2 [entry: </style><script>x9y</script>, exit: "#ffffff;x9y", do: Pedido]
+
+  n1 -> n2 : "#ffffff;x9y"
+  n2 -> n1 [color: "#FFeedd"]
+  n2 <-> n2 : $&x9y$'$`$1$$
+  n2 -> none [line: dashed, toCard: "\"\"\""]
+  true -> none : 100% [class: follow]
+  n2 -> n1 : " " [route: ortho, opacity: 0.5, fromCard: "\nx9y\r\n"]
+
+  positions
+
+page step "2026-01-02"
+  gantt
+  title "2026-01-02"
+  legend off
+  critical
+  workload
+
+  section "title" [collapsed]
+    n1 "Línea larga que se parte en dos o en tres renglones" [start: 2026-01-18, milestone]
+  section "red\" onload=\"x9y"
+    n2 "true" [start: 2026-08-13, duration: 1.5w]
+    node "x" [after: n2, duration: 1.5w, label: x]
+    n3 "@ 1,2" [after: node, milestone, progress: 58]
+    n4 "  con espacios  " [after: n1, lag: 2d, milestone, owner: Pedido, label: 'x9y]
+  section "$&x9y$'$`$1$$"
+    format "<img src=x onerror=\"x9y\">" [after: n1, duration: 3d, owner: "red\" onload=\"x9y"]
+    dataset "red\" onload=\"x9y" [start: 2026-09-19, milestone, status: done]
+    n5 "ñandú 漢字" [after: dataset, lag: 2d, duration: 3d, label: step]

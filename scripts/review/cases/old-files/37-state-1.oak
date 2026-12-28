@@ -1,0 +1,17 @@
+state down
+lead "x"
+lang en
+legend off
+
+state a.b-1 "it's"
+state step "it's"
+
+step -> a.b-1 : 2026-01-02 [toCard: Pedido]
+step -> a.b-1 : Línea larga que se parte en dos o en tres renglones [color: "#101010"]
+a.b-1 -> a.b-1 : x [route: ortho]
+a.b-1 -> step : it's [route: ortho, weight: thick]
+a.b-1 -> a.b-1 : Pedido
+a.b-1 -> step : 100% [color: "#c33c00", toCard: x]
+
+animate build
+  step step

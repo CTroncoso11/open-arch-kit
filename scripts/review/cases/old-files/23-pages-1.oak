@@ -1,0 +1,22 @@
+pages
+
+page pagina1 "red\" onload=\"x9y"
+  er
+  lang en
+
+  entity n1 "100%"
+    "<img src=x onerror=\"x9y\">"
+  entity all [kind: multivalued]
+    2026-01-02
+    \x9y\
+  entity n2 "1042" [kind: key-attribute, fill: "#2f6db5", columns: []]
+  entity n3 [fill: "#FFeedd"]
+    it's
+    "a: b" [nullable, note: $&x9y$'$`$1$$]
+    "ñandú 漢字" [fk, nullable: false]
+
+  n2 -> n1 : Línea larga que se parte en dos o en tres renglones [route: straight]
+  n1 -> n1
+  n1 }o--o{ n2
+  n3 -> all : " " [identifying]
+  all -> n1 : "con \"comillas\""

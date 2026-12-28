@@ -1,0 +1,160 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Lato", "Segoe UI", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, monospace;
+  --color-navy: #1e1a16;
+  --color-blue: #3a332c;
+  --color-action: #c33c00;
+  --color-action-hover: #a83400;
+  --color-on-action: #ffffff;
+  --color-brand: #ed5119;
+  --color-brand-dark: #c33c00;
+  --color-lime: #ff883d;
+  --color-ok: #3e8a2c;
+  --color-ok-ink: #2c6a1d;
+  --color-ok-soft: #e4f3dc;
+  --color-ink: #1e1a16;
+  --color-muted: #655f59;
+  --color-line: #e3dfda;
+  --color-soft: #faf6f1;
+  --color-steel: #b5a99c;
+  --color-risk: #b5123e;
+  --color-risk-soft: #fcebf0;
+  --color-prop: #8a6d00;
+  --color-prop-soft: #fbf5dc;
+  --color-packet: #a83400;
+  --color-packet-soft: #ffe5d3;
+  --color-table: #1b5789;
+  --color-table-soft: #dbe9f6;
+  --color-endpoint: #6b3a8d;
+  --color-endpoint-soft: #ecdff5;
+  --color-bar: #1e1a16;
+  --color-on-bar: #f6f3ef;
+  --color-ember: #ff883d;
+  --color-on-ember: #1e1a16;
+  --color-canvas: #fcfaf7;
+
+  --radius-leaf: 24px 24px 24px 6px;
+  --shadow-isle: 0 1px 2px rgb(30 26 22 / .1), 0 8px 26px rgb(30 26 22 / .13);
+
+  --ease-grow: cubic-bezier(.22, 1, .36, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-pop: oak-pop 170ms var(--ease-out-expo);
+  --animate-drop: oak-drop 140ms var(--ease-out-expo);
+  --animate-rise: oak-rise 220ms var(--ease-out-expo);
+  --animate-fade: oak-fade 160ms ease-out;
+  --animate-grow: oak-grow 260ms var(--ease-grow) backwards;
+
+  @keyframes oak-fade { from { opacity: 0; } }
+  @keyframes oak-pop { from { opacity: 0; transform: scale(.96) translateY(6px); } }
+  @keyframes oak-drop { from { opacity: 0; transform: translateY(-4px); } }
+  @keyframes oak-rise { from { opacity: 0; transform: translateY(10px); } }
+  @keyframes oak-grow { from { opacity: 0; transform: scale(.86); } }
+}
+
+/*
+ * Dark theme: the app chrome remaps the palette tokens; white is the panel surface and navy/blue become light inks, so
+ * pairs like bg-navy + text-white keep their contrast inverted; what can be pressed or is on wears `action`. The diagram itself stays on light paper (its own iframe).
+ */
+.dark {
+  color-scheme: dark;
+  --color-white: #1d1915;
+  --color-soft: #15120f;
+  --color-line: #3a342e;
+  --color-ink: #f6f3ef;
+  --color-muted: #b9b1a8;
+  --color-navy: #f6f3ef;
+  --color-blue: #e9e2da;
+  --color-action: #f46c38;
+  --color-action-hover: #ff8a5c;
+  --color-on-action: #15120f;
+  --color-brand: #ff6937;
+  --color-brand-dark: #ff9a66;
+  --color-ok: #6cc04f;
+  --color-ok-ink: #92d277;
+  --color-ok-soft: #1b3016;
+  --color-steel: #6b6158;
+  --color-risk: #f0708e;
+  --color-risk-soft: #3a1823;
+  --color-prop: #e3c341;
+  --color-prop-soft: #2e2810;
+  --color-packet: #ffb48c;
+  --color-packet-soft: #4b2413;
+  --color-table: #a5d1f5;
+  --color-table-soft: #1c374e;
+  --color-endpoint: #dcb8f5;
+  --color-endpoint-soft: #3c2650;
+  --color-bar: #0e0c0a;
+  --color-canvas: #120f0d;
+  --shadow-isle: 0 1px 2px rgb(0 0 0 / .4), 0 10px 28px rgb(0 0 0 / .4);
+  --thumb-line: #e39a72;
+  --thumb-ink: #f6f3ef;
+}
+
+/* A list with the same arrow and colours everywhere: some browsers draw their own white one also in the dark. */
+@utility list-field {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--color-muted) 50%), linear-gradient(-45deg, transparent 50%, var(--color-muted) 50%);
+  background-position: right 15px center, right 10px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 26px !important;
+}
+
+html, body, #root { height: 100%; }
+/* Two taps on a control are two taps, not a zoom of the page. */
+@layer base { * { touch-action: manipulation; } }
+/* An iPhone brings the page nearer to write in a smaller text, and leaves it there. */
+@media (pointer: coarse) {
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea):not([data-inplace] *), .cm-editor .cm-scroller { font-size: 16px !important; }
+}
+body { @apply bg-soft font-sans text-[13px] text-ink antialiased; }
+
+/* Dots of the canvas; dot-grid.ts sets their size and place. */
+.oak-dots { background-image: radial-gradient(circle, rgb(101 95 89 / .32) .9px, transparent 1.3px); }
+.dark .bg-\[\#f3efea\] > .oak-dots { background-image: radial-gradient(circle, rgb(185 177 168 / .2) .9px, transparent 1.3px); }
+
+dialog[open] { animation: var(--animate-pop); }
+dialog[open]::backdrop { animation: var(--animate-fade); }
+
+/* Reduced motion keeps the fade (it still tells that something appeared) and drops the movement. */
+@media (prefers-reduced-motion: reduce) {
+  html:not(.motion-full) :is(dialog[open], .animate-pop, .animate-drop, .animate-rise, .animate-grow) { animation-name: oak-fade; }
+}
+html.motion-reduced :is(dialog[open], .animate-pop, .animate-drop, .animate-rise, .animate-grow) { animation-name: oak-fade; }
+
+/* What floats over the canvas steps back while a pointer drags or pans under it. */
+@layer components {
+  [data-isle] { transition: opacity .26s var(--ease-grow); }
+}
+[data-quiet] [data-isle] { opacity: .28; pointer-events: none; transition-delay: .12s; }
+
+@media (prefers-reduced-motion: reduce) {
+  html:not(.motion-full) [data-workbench] :is(*, ::before, ::after) { transition-duration: .01ms; }
+}
+html.motion-reduced [data-workbench] :is(*, ::before, ::after) { transition-duration: .01ms; }
+
+/* Fixed hex colors used by components, mapped to the dark palette. */
+.dark .bg-\[\#f3efea\] { background-color: #120f0d; }
+.dark .bg-\[\#ece6df\] { background-color: #191511; }
+.dark .bg-\[\#fbeadc\], .dark .aria-selected\:bg-\[\#fbeadc\][aria-selected="true"] { background-color: #3a2719; }
+.dark .bg-\[\#fdf3ea\] { background-color: #2e2118; }
+.dark .bg-\[\#fbeadc\] { background-color: #332619; }
+.dark .bg-\[\#fefcfa\] { background-color: #181411; }
+.dark .bg-\[\#eef7ea\] { background-color: #1b3016; }
+.dark .bg-\[\#fbf5dc\] { background-color: #2e2810; }
+.dark .border-\[\#e6d694\] { border-color: #5a4d1c; }
+.dark .border-\[\#ebbfcb\], .dark .hover\:enabled\:border-\[\#ebbfcb\]:enabled:hover { border-color: #6b2c40; }
+.dark .border-\[\#ebc9ae\] { border-color: #5a3c26; }
+.dark .border-\[\#d5eacb\] { border-color: #2f5225; }
+.dark .text-\[\#5e4a00\], .dark .text-\[\#7a6000\] { color: #e3c341; }
+.dark .text-\[\#3f7a2b\] { color: #92d277; }
+.dark .text-\[\#9a5400\] { color: #ffb870; }
+.dark .text-\[\#8c8176\], .dark .text-\[\#a3978a\] { color: #9c9187; }
+.dark .text-\[\#bdb3a8\], .dark .disabled\:text-\[\#bdb3a8\]:disabled { color: #6f655c; }
+.dark .placeholder\:text-\[\#a89d91\]::placeholder, .dark .text-\[\#a89d91\] { color: #7f746a; }
+.dark dialog { background-color: var(--color-white); color: var(--color-ink); }
+.dark dialog::backdrop { background-color: rgb(0 0 0 / .55); }

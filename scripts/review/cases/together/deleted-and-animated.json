@@ -1,0 +1,56 @@
+{
+ "about": "one deletes a box while another animates it",
+ "base": {
+  "type": "flow",
+  "format": 3,
+  "nodes": [
+   {
+    "id": "a"
+   },
+   {
+    "id": "b"
+   }
+  ],
+  "edges": []
+ },
+ "versions": [
+  {
+   "type": "flow",
+   "format": 3,
+   "nodes": [
+    {
+     "id": "b"
+    }
+   ],
+   "edges": []
+  },
+  {
+   "type": "flow",
+   "format": 3,
+   "nodes": [
+    {
+     "id": "a"
+    },
+    {
+     "id": "b"
+    }
+   ],
+   "animate": {
+    "preset": "scene",
+    "steps": [
+     {
+      "actions": [
+       {
+        "do": "show",
+        "on": [
+         "a"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "edges": []
+  }
+ ]
+}

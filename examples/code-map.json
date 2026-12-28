@@ -1,0 +1,147 @@
+{
+  "type": "architecture",
+  "lang": "en",
+  "direction": "right",
+  "title": "open-arch-kit · code map",
+  "lead": "Made by Oak. Check it before you save it.",
+  "iconColor": "theme",
+  "zones": [
+    {
+      "id": "zone-external",
+      "title": "Services",
+      "kind": "plain",
+      "nodes": [
+        {
+          "id": "dep-mysql",
+          "title": "MySQL",
+          "tech": "mysql",
+          "source": "dep:mysql"
+        },
+        {
+          "id": "dep-postgres",
+          "title": "PostgreSQL",
+          "tech": "postgres",
+          "source": "dep:postgres"
+        },
+        {
+          "id": "dep-sqlserver",
+          "title": "SQL Server",
+          "tech": "sqlserver",
+          "source": "dep:sqlserver"
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "id": "open-arch-kit",
+      "title": "open-arch-kit",
+      "tech": "typescript",
+      "source": ".",
+      "lines": [
+        "541 files"
+      ]
+    },
+    {
+      "id": "cloud",
+      "title": "open-arch-kit-cloud",
+      "tech": "nestjs",
+      "source": "cloud",
+      "lines": [
+        "84 files"
+      ]
+    },
+    {
+      "id": "web",
+      "title": "open-arch-kit-web",
+      "tech": "react",
+      "source": "web",
+      "lines": [
+        "769 files"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "cloud",
+      "to": "dep-postgres",
+      "label": "uses",
+      "kind": "sync",
+      "evidence": [
+        "cloud/src/db/client.ts:9"
+      ]
+    },
+    {
+      "from": "cloud",
+      "to": "open-arch-kit",
+      "kind": "flow",
+      "evidence": [
+        "cloud/scripts/deploy-check.ts:12",
+        "cloud/src/auth/account.service.ts:3",
+        "cloud/src/auth/auth.controller.ts:18",
+        "cloud/src/auth/connect.controller.ts:4",
+        "cloud/src/auth/connect.service.ts:3"
+      ]
+    },
+    {
+      "from": "open-arch-kit",
+      "to": "cloud",
+      "kind": "flow",
+      "evidence": [
+        "scripts/draw-peers.ts:5"
+      ]
+    },
+    {
+      "from": "open-arch-kit",
+      "to": "dep-mysql",
+      "label": "uses",
+      "kind": "sync",
+      "evidence": [
+        "src/db-introspect.ts:44"
+      ]
+    },
+    {
+      "from": "open-arch-kit",
+      "to": "dep-postgres",
+      "label": "uses",
+      "kind": "sync",
+      "evidence": [
+        "cloud/docker-compose.yml:44",
+        "src/db-introspect.ts:43"
+      ]
+    },
+    {
+      "from": "open-arch-kit",
+      "to": "dep-sqlserver",
+      "label": "uses",
+      "kind": "sync",
+      "evidence": [
+        "src/db-introspect.ts:45"
+      ]
+    },
+    {
+      "from": "open-arch-kit",
+      "to": "web",
+      "kind": "flow",
+      "evidence": [
+        "scripts/check-export-lab-drawing.ts:1",
+        "scripts/check-export-lab-drawing.ts:2",
+        "scripts/check-export-page.ts:1",
+        "scripts/check-export-page.ts:2",
+        "scripts/check-export-page.ts:3"
+      ]
+    },
+    {
+      "from": "web",
+      "to": "open-arch-kit",
+      "kind": "flow",
+      "evidence": [
+        "web/src/api/assist.ts:1",
+        "web/src/api/assist.ts:3",
+        "web/src/api/client.ts:4",
+        "web/src/api/client.ts:5",
+        "web/src/api/client.ts:14"
+      ]
+    }
+  ]
+}

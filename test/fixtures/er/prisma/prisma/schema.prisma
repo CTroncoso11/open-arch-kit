@@ -1,0 +1,54 @@
+// Blog schema
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id      Int      @id @default(autoincrement())
+  email   String   @unique
+  name    String?
+  role    Role     @default(USER)
+  posts   Post[]   @relation("written")
+  edited  Post[]   @relation("edited")
+  profile Profile?
+
+  @@map("users")
+}
+
+model Profile {
+  id     Int    @id @default(autoincrement())
+  bio    String
+  user   User   @relation(fields: [userId], references: [id])
+  userId Int    @unique
+}
+
+model Post {
+  id       Int        @id @default(autoincrement())
+  title    String
+  author   User       @relation("written", fields: [authorId], references: [id])
+  authorId Int
+  editor   User?      @relation("edited", fields: [editorId], references: [id])
+  editorId Int?
+  tags     Tag[]
+  views    PostView[]
+}
+
+model Tag {
+  id    Int    @id
+  name  String @unique
+  posts Post[]
+}
+
+model PostView {
+  postId Int
+  day    DateTime
+  post   Post     @relation(fields: [postId], references: [id])
+
+  @@id([postId, day])
+}

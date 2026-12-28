@@ -1,0 +1,8 @@
+package oak/effects-arrive 1 [title: "Arrival effects", author: Oak, license: CC0-1.0, hash: 74152c8c1e2418a606aa4405612475ae1d071190a01879cfa82b9b00dfd60e92]
+  motion pop-in 650ms [burst: 6, burstColor: blue, burstFigure: circle, ripple: 2, shine]
+    at 0% [scale: 0.8, opacity: 0, blur: 4]
+    at 60% [scale: 1.06, opacity: 1, blur: 0]
+    at 100% [scale: 1, opacity: 1, blur: 0]
+  effect arrive target
+    play pop-in on target [times: 1]
+      set target [opacity: 1, blur: 0]

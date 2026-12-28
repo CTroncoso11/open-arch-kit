@@ -1,0 +1,202 @@
+{
+ "type": "flow",
+ "nodes": [
+  {
+   "id": "n0",
+   "title": "* one",
+   "sub": "say \"seven\""
+  },
+  {
+   "id": "n1",
+   "title": "- two",
+   "sub": "# eight"
+  },
+  {
+   "id": "n2",
+   "title": ":three",
+   "sub": "a # nine"
+  },
+  {
+   "id": "n3",
+   "title": ": four",
+   "sub": "@ten"
+  },
+  {
+   "id": "n4",
+   "title": "-> five",
+   "sub": " eleven "
+  },
+  {
+   "id": "n5",
+   "title": "--",
+   "sub": "true"
+  },
+  {
+   "id": "n6",
+   "title": "[six]",
+   "sub": "1e3"
+  },
+  {
+   "id": "n7",
+   "title": "say \"seven\"",
+   "sub": "<b>&amp;</b>"
+  },
+  {
+   "id": "n8",
+   "title": "# eight",
+   "sub": "{twelve}"
+  },
+  {
+   "id": "n9",
+   "title": "a # nine",
+   "sub": "a\nb"
+  },
+  {
+   "id": "n10",
+   "title": "@ten",
+   "sub": "data x"
+  },
+  {
+   "id": "n11",
+   "title": " eleven ",
+   "sub": "none, x"
+  },
+  {
+   "id": "n12",
+   "title": "true",
+   "sub": "a\\n"
+  },
+  {
+   "id": "n13",
+   "title": "1e3",
+   "sub": "* one"
+  },
+  {
+   "id": "n14",
+   "title": "<b>&amp;</b>",
+   "sub": "- two"
+  },
+  {
+   "id": "n15",
+   "title": "{twelve}",
+   "sub": ":three"
+  },
+  {
+   "id": "n16",
+   "title": "a\nb",
+   "sub": ": four"
+  },
+  {
+   "id": "n17",
+   "title": "data x",
+   "sub": "-> five"
+  },
+  {
+   "id": "n18",
+   "title": "none, x",
+   "sub": "--"
+  },
+  {
+   "id": "n19",
+   "title": "a\\n",
+   "sub": "[six]"
+  }
+ ],
+ "edges": [
+  {
+   "from": "n0",
+   "to": "n1",
+   "label": ": four"
+  },
+  {
+   "from": "n1",
+   "to": "n2",
+   "label": "-> five"
+  },
+  {
+   "from": "n2",
+   "to": "n3",
+   "label": "--"
+  },
+  {
+   "from": "n3",
+   "to": "n4",
+   "label": "[six]"
+  },
+  {
+   "from": "n4",
+   "to": "n5",
+   "label": "say \"seven\""
+  },
+  {
+   "from": "n5",
+   "to": "n6",
+   "label": "# eight"
+  },
+  {
+   "from": "n6",
+   "to": "n7",
+   "label": "a # nine"
+  },
+  {
+   "from": "n7",
+   "to": "n8",
+   "label": "@ten"
+  },
+  {
+   "from": "n8",
+   "to": "n9",
+   "label": " eleven "
+  },
+  {
+   "from": "n9",
+   "to": "n10",
+   "label": "true"
+  },
+  {
+   "from": "n10",
+   "to": "n11",
+   "label": "1e3"
+  },
+  {
+   "from": "n11",
+   "to": "n12",
+   "label": "<b>&amp;</b>"
+  },
+  {
+   "from": "n12",
+   "to": "n13",
+   "label": "{twelve}"
+  },
+  {
+   "from": "n13",
+   "to": "n14",
+   "label": "a\nb"
+  },
+  {
+   "from": "n14",
+   "to": "n15",
+   "label": "data x"
+  },
+  {
+   "from": "n15",
+   "to": "n16",
+   "label": "none, x"
+  },
+  {
+   "from": "n16",
+   "to": "n17",
+   "label": "a\\n"
+  },
+  {
+   "from": "n17",
+   "to": "n18",
+   "label": "* one"
+  },
+  {
+   "from": "n18",
+   "to": "n19",
+   "label": "- two"
+  }
+ ]
+}

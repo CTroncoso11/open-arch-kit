@@ -1,0 +1,40 @@
+{
+  "type": "state",
+  "title": "Ciclo de vida del pedido",
+  "direction": "right",
+  "states": [
+    { "id": "inicio", "kind": "start" },
+    { "id": "Borrador", "entry": "crear carrito", "note": "Editable por el cliente" },
+    { "id": "Validar", "kind": "choice" },
+    { "id": "Pagando", "label": "Pagando con tarjeta", "do": "reintentar 3 veces", "exit": "liberar reserva" },
+    { "id": "Preparacion", "states": [
+      { "id": "prep_inicio", "kind": "start" },
+      { "id": "Picking" },
+      { "id": "Packing" },
+      { "id": "prep_fin", "kind": "end" }
+    ] },
+    { "id": "Division", "kind": "fork" },
+    { "id": "Factura" },
+    { "id": "Despacho" },
+    { "id": "Union", "kind": "join" },
+    { "id": "Cancelado" },
+    { "id": "fin", "kind": "end" }
+  ],
+  "transitions": [
+    { "from": "inicio", "to": "Borrador" },
+    { "from": "Borrador", "to": "Validar", "label": "confirmar" },
+    { "from": "Validar", "to": "Pagando", "label": "stock ok" },
+    { "from": "Validar", "to": "Cancelado", "label": "sin stock" },
+    { "from": "Pagando", "to": "Preparacion", "label": "pago aprobado" },
+    { "from": "prep_inicio", "to": "Picking" },
+    { "from": "Picking", "to": "Packing" },
+    { "from": "Packing", "to": "prep_fin" },
+    { "from": "Preparacion", "to": "Division" },
+    { "from": "Division", "to": "Factura" },
+    { "from": "Division", "to": "Despacho" },
+    { "from": "Factura", "to": "Union" },
+    { "from": "Despacho", "to": "Union" },
+    { "from": "Union", "to": "fin" },
+    { "from": "Cancelado", "to": "fin" }
+  ]
+}

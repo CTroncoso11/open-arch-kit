@@ -1,0 +1,12 @@
+{
+  "type": "mindmap",
+  "title": "Plataforma",
+  "root": {
+    "label": "Core Catálogo",
+    "children": [
+      { "label": "Ingesta", "children": [ { "label": "Pub/Sub" }, { "label": "Validación (zod)" } ] },
+      { "label": "Almacenamiento", "children": [ { "label": "PostgreSQL" }, { "label": "Redis" } ] },
+      { "label": "Consumidores", "children": [ { "label": "Balanzas de tienda" }, { "label": "POS" }, { "label": "E-commerce" } ] }
+    ]
+  }
+}

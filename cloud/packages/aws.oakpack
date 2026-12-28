@@ -1,0 +1,18 @@
+package oak/aws 1 [title: "AWS templates", author: Oak, license: CC0-1.0, hash: fa2d6127dbcd12583bc0bf80af5d7d0e9be117e63569a14aa2716a54c2910981]
+  template aws-api [tech: aws.apigateway, class: aws-compute]
+  template aws-dynamodb [tech: aws.dynamodb, class: aws-data]
+  template aws-ecs [tech: aws.ecs, class: aws-compute]
+  template aws-lambda [tech: aws.lambda, class: aws-compute]
+  template aws-rds [tech: aws.rds, class: aws-data]
+  template aws-s3 [tech: aws.s3, class: aws-storage]
+  template aws-sqs [tech: aws.sqs, class: aws-queue]
+  color aws-accent "#c7511f"
+  color aws-ink "#5b6b82"
+  color aws-sand "#d9a40024"
+  color aws-sky "#3b82d61f"
+  color aws-wash "#ff99001f"
+  style .aws-compute [fill: aws-wash, stroke: aws-accent, radius: 10, shadow: soft]
+  style .aws-storage [fill: aws-sky, stroke: aws-ink, radius: 8]
+  style .aws-data [fill: aws-sky, stroke: aws-ink, radius: 8]
+  style .aws-queue [fill: aws-sand, stroke: aws-accent, line: dashed]
+  style edge [color: aws-accent, weight: 2]

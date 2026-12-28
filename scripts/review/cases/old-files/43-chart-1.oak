@@ -1,0 +1,7 @@
+chart line
+kicker "ñandú 漢字"
+legend off
+showValues off
+categories "Línea larga que se parte en dos o en tres renglones 0", "Pedido 1", "API de pagos 2"
+
+series x 183, 105, 150

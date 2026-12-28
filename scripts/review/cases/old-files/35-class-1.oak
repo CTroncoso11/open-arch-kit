@@ -1,0 +1,20 @@
+class down
+lead "1042"
+legend off
+
+namespace n3 "'x9y"
+  class n1
+    Pedido
+    1042
+    method "100%"
+class n2 [fill: "#c33c00", attributes: []]
+  method "x"
+
+n1 -- n2 : a: b [fromRole: "@ 1,2"]
+n2 -- "<img src=x onerror=\"x9y\">" n1 [kind: directed-association]
+n1 -- "title" n1 : url(http://e.test/x9y) [route: ortho]
+n1 "ñandú 漢字" -- n2
+
+animate build
+  step n1 : a: b
+  step n1 : 100%

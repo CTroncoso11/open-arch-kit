@@ -1,0 +1,24 @@
+direction: down
+
+start: Inicio {shape: oval}
+intake: Recepción {
+  recv: Recibir pedido
+  valid: ¿Válido? {shape: diamond}
+  recv -> valid
+}
+billing: Facturación {
+  invoice: Emitir factura
+  checks: Controles {
+    fraud: ¿Fraude? {shape: diamond}
+  }
+}
+done: Fin {shape: oval}
+reject: Rechazar
+
+start -> intake.recv
+intake.valid -> billing.checks.fraud: sí
+intake.valid -> reject: no
+billing.checks.fraud -> billing.invoice: no
+billing.checks.fraud -> reject: sí
+billing.invoice -> done
+reject -> done

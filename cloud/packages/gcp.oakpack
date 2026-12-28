@@ -1,0 +1,21 @@
+package oak/gcp 1 [title: "Google Cloud templates", author: Oak, license: CC0-1.0, hash: 583fb96913c8d329ee11ed1298a7a85949289b6ad87e4b4bef9265204ba63a62]
+  template gcp-bigquery [tech: gcp.bigquery, class: gcp-data]
+  template gcp-bucket [tech: gcp.gcs, class: gcp-data]
+  template gcp-cloud-run [tech: gcp.cloudrun, class: gcp-compute]
+  template gcp-cloudsql [tech: gcp.cloudsql, class: gcp-data]
+  template gcp-functions [tech: gcp.functions, class: gcp-compute]
+  template gcp-gateway [tech: gcp.apigateway, class: gcp-net]
+  template gcp-gke [tech: gcp.gke, class: gcp-compute]
+  template gcp-pubsub [tech: gcp.pubsub, class: gcp-queue]
+  color gcp-blue "#4285f4"
+  color gcp-green "#34a853"
+  color gcp-ink "#6b7280"
+  color gcp-mint "#34a8531f"
+  color gcp-red "#ea4335"
+  color gcp-sand "#fbbc0424"
+  color gcp-wash "#4285f41f"
+  style .gcp-compute [fill: gcp-wash, stroke: gcp-blue, radius: 10, shadow: soft]
+  style .gcp-data [fill: gcp-mint, stroke: gcp-green, radius: 8]
+  style .gcp-queue [fill: gcp-sand, stroke: gcp-red, line: dashed]
+  style .gcp-net [fill: gcp-wash, stroke: gcp-ink, radius: 18]
+  style edge [color: gcp-blue, weight: 2]

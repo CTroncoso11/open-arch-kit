@@ -1,0 +1,69 @@
+{
+ "about": "two people start a comment thread at the same time",
+ "base": {
+  "type": "flow",
+  "format": 3,
+  "nodes": [
+   {
+    "id": "a"
+   },
+   {
+    "id": "b"
+   }
+  ],
+  "edges": []
+ },
+ "versions": [
+  {
+   "type": "flow",
+   "format": 3,
+   "nodes": [
+    {
+     "id": "a"
+    },
+    {
+     "id": "b"
+    }
+   ],
+   "comments": [
+    {
+     "id": "c",
+     "x": 0,
+     "y": 0,
+     "on": "a",
+     "by": "A",
+     "at": "2026-12-26T10:00:00.000Z",
+     "text": "a"
+    }
+   ],
+   "edges": []
+  },
+  {
+   "type": "flow",
+   "format": 3,
+   "nodes": [
+    {
+     "id": "a"
+    },
+    {
+     "id": "b"
+    }
+   ],
+   "comments": [
+    {
+     "id": "c",
+     "x": 0,
+     "y": 0,
+     "on": "b",
+     "by": "A",
+     "at": "2026-12-26T10:00:00.000Z",
+     "text": "b"
+    }
+   ],
+   "edges": []
+  }
+ ],
+ "size": {
+  "comments": 2
+ }
+}

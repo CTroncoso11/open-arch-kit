@@ -1,0 +1,22 @@
+pages "P" [format: 3]
+page uno "Uno"
+  architecture right
+  dataset gente
+    columns correo text, nombre text
+    row S3CRET1, STAY1
+  api "API" [table: gente, show: [nombre]]
+  on tap api
+    insert gente S3CRET2, COMETAP1
+page dos "Dos"
+  architecture right
+  dataset gente
+    columns nombre text, correo text
+    row STAY2, S3CRET3
+  base "Base" [table: gente, show: [nombre]]
+  on tap base
+    update gente STAY2 [correo: S3CRET4]
+    insert gente COMETAP2, S3CRET5
+  scenario caso "Caso"
+    data tarjeta: S3CRET6, stock: COMECASE1
+    step
+      hide base

@@ -1,0 +1,300 @@
+import { z } from 'zod';
+import { routeDrawing } from 'oak-format/engine/render/corner-loops.js';
+import { boxAround, overlaps, roundedPathData, type Point } from 'oak-format/engine/render/geometry.js';
+import { shortenLine, type LineEnd } from 'oak-format/engine/render/line-ends.js';
+import { routeFromContext, type LaidEdge, type RouteContext } from 'oak-format/engine/render/route.js';
+import { footprint, turnIn, type Turn, type Turns } from 'oak-format/engine/render/turn.js';
+import { TurnsSchema } from 'oak-format/engine/render/turned.js';
+import { placeDrawnAt } from './drawn-edges';
+import { pathPoints } from './edge-geometry';
+
+const SizeSchema = z.object({ width: z.number(), height: z.number() });
+const BoxSchema = SizeSchema.extend({ x: z.number(), y: z.number() });
+type Box = z.infer<typeof BoxSchema>;
+const PointSchema = z.object({ x: z.number(), y: z.number() });
+const SideSchema = z.enum(['top', 'right', 'bottom', 'left']);
+const RouteContextSchema = z.object({
+  edges: z.array(
+    z.object({
+      id: z.string(),
+      from: z.string(),
+      to: z.string(),
+      label: SizeSchema.optional(),
+      route: z.enum(['ortho', 'curved', 'straight']).optional(),
+      via: z.array(PointSchema).optional(),
+      exit: SideSchema.optional(),
+      enter: SideSchema.optional(),
+      labelAt: z.number().optional(),
+      clear: z.literal(true).optional(),
+      side: z.number().optional(),
+      loop: z.number().optional(),
+    }),
+  ),
+  leaves: z.record(z.string(), BoxSchema),
+  obstacles: z.array(z.object({ box: BoxSchema, members: z.array(z.string()) })),
+  centered: z.array(z.string()),
+  turns: TurnsSchema.optional(),
+}) satisfies z.ZodType<RouteContext>;
+
+/** A text pinned to one end of an edge (class multiplicities, `g.oak-ecard`): it follows that end point. */
+interface EndText {
+  el: SVGElement;
+  transform: string | null;
+  atStart: boolean;
+  end: Point;
+}
+
+interface PathView {
+  el: SVGPathElement;
+  d: string;
+  /** What a wide line stops short of the two boxes, to leave its heads and their borders in sight. */
+  short: { start: LineEnd; end: LineEnd } | undefined;
+}
+
+interface EdgeView {
+  paths: PathView[];
+  /** Its bends have no round corners. */
+  square: boolean;
+  label: { el: SVGGElement; x: number; y: number; transform: string | null } | undefined;
+  ends: EndText[];
+}
+
+const EMPTY = '__empty';
+/** The box of an arrow's label is drawn this much wider than its text on each side. */
+const ARROW_LABEL_PAD = 2;
+
+/** Less than this is the rounding of the drawing. */
+const MIN_SHORT = 0.5;
+
+function pathView(el: SVGPathElement, full: readonly Point[]): PathView {
+  const d = el.getAttribute('d') ?? '';
+  const drawn = pathPoints(d);
+  const gap = (a: Point | undefined, b: Point | undefined): number => (a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0);
+  const [start, end] = [gap(drawn[0], full[0]), gap(drawn.at(-1), full.at(-1))];
+  return { el, d, short: Math.max(start, end) < MIN_SHORT ? undefined : { start: { back: start, under: 0 }, end: { back: end, under: 0 } } };
+}
+
+const isSquare = (d: string): boolean => !d.includes('Q') && pathPoints(d).length > 2;
+const pathOf = (points: Point[], { square }: EdgeView): string => roundedPathData(points, square ? 0 : undefined);
+
+export function readContext(svg: SVGSVGElement, meta: 'oak-route' | 'oak-arrows' = 'oak-route'): RouteContext | undefined {
+  const raw = svg.querySelector(`metadata.${meta}`)?.textContent;
+  if (!raw) return undefined;
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+  const parsed = RouteContextSchema.safeParse(json);
+  if (!parsed.success) return undefined;
+  if (meta === 'oak-arrows') return parsed.data;
+  return { ...parsed.data, edges: parsed.data.edges.map((edge) => ({ ...edge, id: idNow(svg, edge.id) })) };
+}
+
+/** The id of a connection in the data of the router, with the place that it has now; one that is gone has none. */
+function idNow(svg: SVGSVGElement, id: string): string {
+  const place = Number(id.slice(1));
+  return Number.isInteger(place) ? `e${placeDrawnAt(svg, place) ?? `-gone-${place}`}` : id;
+}
+
+type Router = (ctx: RouteContext) => Map<string, LaidEdge>;
+
+/** The router of a drawing, which depends on its kind and on whether its file has a `format`. */
+const routerOf = (svg: SVGSVGElement): Router => (ctx) => routeDrawing(ctx, svg.getAttribute('data-oak'), svg.hasAttribute('data-format'));
+
+/** Edge index (as in `data-index`) to the corner points the router laid for it. */
+export function routedPoints(svg: SVGSVGElement): Map<number, Point[]> {
+  const out = new Map<number, Point[]>();
+  const ctx = readContext(svg);
+  if (!ctx) return out;
+  for (const [id, laid] of routerOf(svg)(ctx)) {
+    const index = Number(id.slice(1));
+    if (Number.isInteger(index)) out.set(index, laid.points);
+  }
+  return out;
+}
+
+const translated = (transform: string | null, dx: number, dy: number): string => {
+  const tr = `translate(${dx} ${dy})`;
+  return transform ? `${transform} ${tr}` : tr;
+};
+
+function resetTransform(el: Element, transform: string | null): void {
+  if (transform) el.setAttribute('transform', transform);
+  else el.removeAttribute('transform');
+}
+
+function endTexts(svg: SVGSVGElement, index: string, points: readonly Point[] | undefined): EndText[] {
+  const first = points?.[0];
+  const last = points?.[points.length - 1];
+  if (!first || !last) return [];
+  return [...svg.querySelectorAll<SVGElement>(`g.oak-ecard[data-index="${index}"] text`)].map((el) => {
+    const p = { x: Number(el.getAttribute('x')), y: Number(el.getAttribute('y')) };
+    const atStart = Math.hypot(p.x - first.x, p.y - first.y) <= Math.hypot(p.x - last.x, p.y - last.y);
+    return { el, transform: el.getAttribute('transform'), atStart, end: atStart ? first : last };
+  });
+}
+
+type Edge = RouteContext['edges'][number];
+
+const passes = (points: readonly Point[], room: Box): boolean => points.slice(1).some((p, i) => overlaps(boxAround([points[i] ?? p, p]), room));
+
+/**
+ * Re-routes, in the browser and with the same router and inputs the server uses, the edges of the nodes being dragged.
+ * Only those edges change, and in a turn also the ones that a turned body covers; the edges that share their end nodes join the routing (so the ends spread on each side as on
+ * the server) but keep their drawn path. The rest wait for the drop. In a drag, updates run at most once per frame.
+ */
+export class LiveRoute {
+  private frame: number | undefined;
+  private latest: (() => void) | undefined;
+  private drawn: Map<string, LaidEdge> | undefined;
+  /** Edges of other elements that a turn has moved out of the way. */
+  private readonly aside = new Set<string>();
+
+  private constructor(
+    private readonly ctx: RouteContext,
+    private readonly views: Map<string, EdgeView>,
+    private readonly routed: Router,
+    /** The free arrows tied to elements, routed apart as the server does. */
+    private readonly arrows?: LiveRoute,
+  ) {}
+
+  /** The connections of the drawing and its tied arrows; undefined when it has neither. */
+  static read(svg: SVGSVGElement): LiveRoute | undefined {
+    const arrows = LiveRoute.readArrows(svg);
+    const ctx = readContext(svg);
+    if (!ctx) return arrows;
+    const views = new Map<string, EdgeView>();
+    const routed = routerOf(svg);
+    const initial = routed(ctx);
+    for (const e of ctx.edges) {
+      const index = CSS.escape(e.id.slice(1));
+      const g = svg.querySelector(`g.oak-edge[data-index="${index}"]`);
+      if (!g) continue;
+      const lab = svg.querySelector<SVGGElement>(`g.oak-elabel[data-index="${index}"]`);
+      const hit = g.querySelector('path.oak-hit')?.getAttribute('d') ?? '';
+      const full = pathPoints(hit);
+      views.set(e.id, {
+        square: isSquare(hit),
+        paths: [...g.querySelectorAll('path')].map((el) => pathView(el, full)),
+        label: lab ? { el: lab, x: Number(lab.dataset.x), y: Number(lab.dataset.y), transform: lab.getAttribute('transform') } : undefined,
+        ends: endTexts(svg, index, initial.get(e.id)?.points),
+      });
+    }
+    return new LiveRoute(ctx, views, routed, arrows);
+  }
+
+  private static readArrows(svg: SVGSVGElement): LiveRoute | undefined {
+    const ctx = readContext(svg, 'oak-arrows');
+    if (!ctx) return undefined;
+    const views = new Map<string, EdgeView>();
+    for (const e of ctx.edges) {
+      const g = svg.querySelector(`g.oak-shape[data-id="${CSS.escape(e.id)}"]`);
+      if (!g) continue;
+      const lab = g.querySelector<SVGGElement>('g.oak-arrow-label');
+      const [x1, y1, x2, y2] = (g.getAttribute('data-ends') ?? '').split(',').map(Number);
+      const full = x1 === undefined || y1 === undefined || x2 === undefined || y2 === undefined ? [] : [{ x: x1, y: y1 }, { x: x2, y: y2 }];
+      views.set(e.id, {
+        square: e.route !== 'curved',
+        paths: [...g.querySelectorAll<SVGPathElement>('path.sh-body')].map((el) => pathView(el, full)),
+        label: lab ? { el: lab, x: Number(lab.dataset.x) + ARROW_LABEL_PAD, y: Number(lab.dataset.y), transform: lab.getAttribute('transform') } : undefined,
+        ends: [],
+      });
+    }
+    return new LiveRoute(ctx, views, routeFromContext);
+  }
+
+  /** Like update, on the next animation frame, with the latest offset when several moves come in one frame. */
+  schedule(moved: Set<string>, dx: number, dy: number): void {
+    this.later(() => this.update(moved, dx, dy));
+  }
+
+  /** Like turn, on the next animation frame. */
+  scheduleTurn(turns: ReadonlyMap<string, Turn | undefined>): void {
+    this.later(() => this.turn(turns));
+  }
+
+  private later(run: () => void): void {
+    this.latest = run;
+    this.frame ??= requestAnimationFrame(() => this.flush());
+  }
+
+  /** Runs now an update scheduled for the next frame. */
+  flush(): void {
+    const run = this.latest;
+    this.cancel();
+    run?.();
+  }
+
+  /** Drops an update scheduled for the next frame. */
+  cancel(): void {
+    if (this.frame !== undefined) cancelAnimationFrame(this.frame);
+    this.frame = undefined;
+    this.latest = undefined;
+  }
+
+  /** `moved` holds node ids and, for a zone drag, the zone ids (their empty placeholders move too). */
+  update(moved: Set<string>, dx: number, dy: number): void {
+    this.arrows?.update(moved, dx, dy);
+    const shifted = (id: string): boolean => moved.has(id) || (id.endsWith(EMPTY) && moved.has(id.slice(0, -EMPTY.length)));
+    const leaves: RouteContext['leaves'] = {};
+    for (const [id, b] of Object.entries(this.ctx.leaves)) leaves[id] = shifted(id) ? { ...b, x: b.x + dx, y: b.y + dy } : b;
+    const obstacles = this.ctx.obstacles.map((o) =>
+      o.members.length > 0 && o.members.every(shifted) ? { ...o, box: { ...o.box, x: o.box.x + dx, y: o.box.y + dy } } : o,
+    );
+    this.relay(shifted, { leaves, obstacles });
+  }
+
+  /** The elements in `turns` get that turn, or none, around their centre. */
+  turn(turns: ReadonlyMap<string, Turn | undefined>): void {
+    this.arrows?.turn(turns);
+    const all: Turns = { ...this.ctx.turns };
+    for (const [id, turn] of turns) {
+      if (turn) all[id] = turn;
+      else delete all[id];
+    }
+    const rooms = [...turns.keys()].flatMap((id) => {
+      const box = Object.hasOwn(this.ctx.leaves, id) ? this.ctx.leaves[id] : undefined;
+      return box ? [footprint(box, turnIn(all, id))] : [];
+    });
+    this.drawn ??= this.routed(this.ctx);
+    for (const [id, laid] of this.drawn) if (rooms.some((room) => passes(laid.points, room))) this.aside.add(id);
+    this.relay((id) => turns.has(id), { turns: all });
+  }
+
+  /** Lays again the edges that touch what changed. */
+  private relay(affected: (id: string) => boolean, now: Partial<RouteContext>): void {
+    const touches = (e: Edge): boolean => affected(e.from) || affected(e.to) || this.aside.has(e.id);
+    const changed = this.ctx.edges.filter(touches);
+    if (changed.length === 0) return;
+    const ends = new Set(changed.flatMap((e) => [e.from, e.to]));
+    const edges = this.ctx.edges.filter((e) => touches(e) || ends.has(e.from) || ends.has(e.to));
+    const laidOut = this.routed({ ...this.ctx, ...now, edges });
+    for (const e of changed) {
+      const laid = laidOut.get(e.id);
+      const view = this.views.get(e.id);
+      if (!view || !laid || laid.points.length < 2) continue;
+      const whole = pathOf(laid.points, view);
+      for (const { el, short } of view.paths) el.setAttribute('d', short ? pathOf(shortenLine(laid.points, short.start, short.end).points, view) : whole);
+      if (view.label && laid.label) view.label.el.setAttribute('transform', translated(view.label.transform, laid.label.x - view.label.x, laid.label.y - view.label.y));
+      const first = laid.points[0];
+      const last = laid.points[laid.points.length - 1];
+      for (const t of view.ends) {
+        const p = t.atStart ? first : last;
+        if (p) t.el.setAttribute('transform', translated(t.transform, p.x - t.end.x, p.y - t.end.y));
+      }
+    }
+  }
+
+  restore(): void {
+    this.cancel();
+    this.arrows?.restore();
+    this.aside.clear();
+    for (const view of this.views.values()) {
+      for (const p of view.paths) p.el.setAttribute('d', p.d);
+      if (view.label) resetTransform(view.label.el, view.label.transform);
+      for (const t of view.ends) resetTransform(t.el, t.transform);
+    }
+  }
+}

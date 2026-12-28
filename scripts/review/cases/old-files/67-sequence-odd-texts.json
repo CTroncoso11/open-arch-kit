@@ -1,0 +1,132 @@
+{
+ "type": "sequence",
+ "format": 2,
+ "participants": [
+  {
+   "id": "p0",
+   "title": "* one"
+  },
+  {
+   "id": "p1",
+   "title": "- two"
+  },
+  {
+   "id": "p2",
+   "title": ":three"
+  },
+  {
+   "id": "p3",
+   "title": ": four"
+  },
+  {
+   "id": "p4",
+   "title": "-> five"
+  },
+  {
+   "id": "p5",
+   "title": "--"
+  }
+ ],
+ "steps": [
+  {
+   "from": "p0",
+   "to": "p1",
+   "label": "* one"
+  },
+  {
+   "from": "p1",
+   "to": "p2",
+   "label": "- two"
+  },
+  {
+   "from": "p2",
+   "to": "p3",
+   "label": ":three"
+  },
+  {
+   "from": "p3",
+   "to": "p4",
+   "label": ": four"
+  },
+  {
+   "from": "p4",
+   "to": "p5",
+   "label": "-> five"
+  },
+  {
+   "from": "p5",
+   "to": "p0",
+   "label": "--"
+  },
+  {
+   "from": "p0",
+   "to": "p1",
+   "label": "[six]"
+  },
+  {
+   "from": "p1",
+   "to": "p2",
+   "label": "say \"seven\""
+  },
+  {
+   "from": "p2",
+   "to": "p3",
+   "label": "# eight"
+  },
+  {
+   "from": "p3",
+   "to": "p4",
+   "label": "a # nine"
+  },
+  {
+   "from": "p4",
+   "to": "p5",
+   "label": "@ten"
+  },
+  {
+   "from": "p5",
+   "to": "p0",
+   "label": " eleven "
+  },
+  {
+   "from": "p0",
+   "to": "p1",
+   "label": "true"
+  },
+  {
+   "from": "p1",
+   "to": "p2",
+   "label": "1e3"
+  },
+  {
+   "from": "p2",
+   "to": "p3",
+   "label": "<b>&amp;</b>"
+  },
+  {
+   "from": "p3",
+   "to": "p4",
+   "label": "{twelve}"
+  },
+  {
+   "from": "p4",
+   "to": "p5",
+   "label": "a\nb"
+  },
+  {
+   "from": "p5",
+   "to": "p0",
+   "label": "data x"
+  },
+  {
+   "from": "p0",
+   "to": "p1",
+   "label": "none, x"
+  },
+  {
+   "from": "p1",
+   "to": "p2",
+   "label": "a\\n"
+  }
+ ]
+}

@@ -1,0 +1,21 @@
+architecture right
+kicker "tab\taquí"
+
+n1 "<img src=x onerror=\"x9y\">" [stereotype: \x9y\, icon: si:postgresql]
+n2 "Pedido"
+node title "url(http://e.test/x9y)"
+body "<b>&amp;</b>" [tech: redis, variant: prop]
+zone n3 "--><b>x9y</b>" [note: </style><script>x9y</script>]
+  n4 "it's" [kind: container, tech: react]
+  n5 "ñandú 漢字" [variant: ext]
+zone heat "$&x9y$'$`$1$$"
+  __proto__ "100%" [icon: db, variant: risk]
+
+n5 -> n5
+n5 -> n1
+body -> __proto__ : "red\" onload=\"x9y" [fromCard: </style><script>x9y</script>]
+n1 -> title [kind: risk]
+n2 -> n5 : 1042 [color: "#2f6db5"]
+
+animate walkthrough
+  step title : "  con espacios  "

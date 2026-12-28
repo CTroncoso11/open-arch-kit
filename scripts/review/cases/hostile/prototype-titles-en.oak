@@ -1,0 +1,7 @@
+architecture format 3
+lang en
+a "toString"
+b "constructor"
+c "valueOf"
+d "hasOwnProperty"
+a -> b

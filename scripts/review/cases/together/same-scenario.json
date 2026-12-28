@@ -1,0 +1,179 @@
+{
+ "about": "two new scenarios with the same id",
+ "base": {
+  "type": "architecture",
+  "format": 3,
+  "datasets": {
+   "v": {
+    "columns": [
+     {
+      "name": "id",
+      "type": "text"
+     },
+     {
+      "name": "n",
+      "type": "text"
+     }
+    ],
+    "rows": [
+     [
+      "a",
+      "1"
+     ],
+     [
+      "b",
+      "2"
+     ]
+    ]
+   }
+  },
+  "nodes": [
+   {
+    "id": "api",
+    "title": "API",
+    "table": "v"
+   },
+   {
+    "id": "db",
+    "title": "DB"
+   }
+  ],
+  "edges": [
+   {
+    "from": "api",
+    "to": "db"
+   }
+  ]
+ },
+ "versions": [
+  {
+   "type": "architecture",
+   "format": 3,
+   "datasets": {
+    "v": {
+     "columns": [
+      {
+       "name": "id",
+       "type": "text"
+      },
+      {
+       "name": "n",
+       "type": "text"
+      }
+     ],
+     "rows": [
+      [
+       "a",
+       "1"
+      ],
+      [
+       "b",
+       "2"
+      ]
+     ]
+    }
+   },
+   "nodes": [
+    {
+     "id": "api",
+     "title": "API",
+     "table": "v"
+    },
+    {
+     "id": "db",
+     "title": "DB"
+    }
+   ],
+   "edges": [
+    {
+     "from": "api",
+     "to": "db"
+    }
+   ],
+   "scenarios": [
+    {
+     "id": "caso",
+     "title": "Uno",
+     "steps": [
+      {
+       "actions": [
+        {
+         "do": "show",
+         "on": [
+          "api"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "architecture",
+   "format": 3,
+   "datasets": {
+    "v": {
+     "columns": [
+      {
+       "name": "id",
+       "type": "text"
+      },
+      {
+       "name": "n",
+       "type": "text"
+      }
+     ],
+     "rows": [
+      [
+       "a",
+       "1"
+      ],
+      [
+       "b",
+       "2"
+      ]
+     ]
+    }
+   },
+   "nodes": [
+    {
+     "id": "api",
+     "title": "API",
+     "table": "v"
+    },
+    {
+     "id": "db",
+     "title": "DB"
+    }
+   ],
+   "edges": [
+    {
+     "from": "api",
+     "to": "db"
+    }
+   ],
+   "scenarios": [
+    {
+     "id": "caso",
+     "title": "Dos",
+     "steps": [
+      {
+       "actions": [
+        {
+         "do": "show",
+         "on": [
+          "api"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "size": {
+  "scenarios": 2
+ }
+}

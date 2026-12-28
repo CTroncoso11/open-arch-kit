@@ -1,0 +1,9 @@
+architecture format 2
+dataset "x"
+body x
+scenario y
+on z
+trace
+heat q [tech: aws]
+data k
+dataset -> x

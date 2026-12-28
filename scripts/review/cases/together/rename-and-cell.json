@@ -1,0 +1,153 @@
+{
+ "about": "a column is renamed while a cell of it is written",
+ "base": {
+  "type": "architecture",
+  "format": 3,
+  "datasets": {
+   "v": {
+    "columns": [
+     {
+      "name": "id",
+      "type": "text"
+     },
+     {
+      "name": "n",
+      "type": "text"
+     }
+    ],
+    "rows": [
+     [
+      "a",
+      "1"
+     ],
+     [
+      "b",
+      "2"
+     ]
+    ]
+   }
+  },
+  "nodes": [
+   {
+    "id": "api",
+    "title": "API",
+    "table": "v"
+   },
+   {
+    "id": "db",
+    "title": "DB"
+   }
+  ],
+  "edges": [
+   {
+    "from": "api",
+    "to": "db"
+   }
+  ]
+ },
+ "versions": [
+  {
+   "type": "architecture",
+   "format": 3,
+   "datasets": {
+    "v": {
+     "columns": [
+      {
+       "name": "id",
+       "type": "text"
+      },
+      {
+       "name": "total",
+       "type": "text"
+      }
+     ],
+     "rows": [
+      [
+       "a",
+       "1"
+      ],
+      [
+       "b",
+       "2"
+      ]
+     ]
+    }
+   },
+   "nodes": [
+    {
+     "id": "api",
+     "title": "API",
+     "table": "v"
+    },
+    {
+     "id": "db",
+     "title": "DB"
+    }
+   ],
+   "edges": [
+    {
+     "from": "api",
+     "to": "db"
+    }
+   ]
+  },
+  {
+   "type": "architecture",
+   "format": 3,
+   "datasets": {
+    "v": {
+     "columns": [
+      {
+       "name": "id",
+       "type": "text"
+      },
+      {
+       "name": "n",
+       "type": "text"
+      }
+     ],
+     "rows": [
+      [
+       "a",
+       "9"
+      ],
+      [
+       "b",
+       "2"
+      ]
+     ]
+    }
+   },
+   "nodes": [
+    {
+     "id": "api",
+     "title": "API",
+     "table": "v"
+    },
+    {
+     "id": "db",
+     "title": "DB"
+    }
+   ],
+   "edges": [
+    {
+     "from": "api",
+     "to": "db"
+    }
+   ]
+  }
+ ],
+ "want": {
+  "datasets/v/columns/#total/type": "text",
+  "datasets/v/rows": [
+   [
+    "a",
+    "9"
+   ],
+   [
+    "b",
+    "2"
+   ]
+  ]
+ }
+}

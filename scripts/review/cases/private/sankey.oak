@@ -1,0 +1,6 @@
+sankey right format 3
+dataset pedidos
+  columns id number, ciudad text, tarjeta text, estado text, total number
+  row 1, STAY1, S3CRET1, STAY3, 120
+  row 2, STAY2, S3CRET2, STAY3, 80
+data pedidos [steps: [ciudad, estado], sum: total]

@@ -1,0 +1,13 @@
+architecture right format 3
+legend off
+dataset pedidos "Pedidos"
+  columns id number, producto text, tarjeta number, clave bool, total number, estado text
+  row 1, STAY1, 4815162301, true, 10, creado
+  row 2, Jeans, 4815162302, false, 20, creado
+api "API"
+base "Base" [table: pedidos, show: [id, producto, estado], rows: 4]
+api -> base
+shape ventas chart "Ventas" [chart: bar, data: pedidos, by: producto, sum: total, width: 360, height: 220] @ 0,260
+on tap api
+  insert pedidos 3, COMETAP1, 4815162303, true, 30, pagado
+  update pedidos 1 [estado: COMETAP2, tarjeta: 4815162304]

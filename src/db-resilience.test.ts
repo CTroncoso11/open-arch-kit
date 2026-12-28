@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest';
+import { introspectDatabase } from './db-introspect.js';
+import { speakIn } from './i18n/request-lang.js';
+
+const URL_PG = 'postgres://ana:s3cret@db.test/shop';
+const URL_MYSQL = 'mysql://ana:s3cret@db.test/shop';
+
+const coded = (code: string, message = code): Error => Object.assign(new Error(message), { code });
+const never = <T>(): Promise<T> => new Promise<T>(() => undefined);
+
+interface FakePg {
+  clients: number;
+  ended: number;
+  listening: number;
+  load: () => Promise<unknown>;
+}
+
+/** The `pg` module, with the outcome of each connection (by number, from 1) and of each query. */
+function fakePg(connect: (n: number) => Promise<void>, query: (n: number) => Promise<unknown> = async () => ({ rows: [] })): FakePg {
+  const seen: FakePg = { clients: 0, ended: 0, listening: 0, load: async () => ({ Client }) };
+  class Client {
+    private readonly n = ++seen.clients;
+    connect(): Promise<void> {
+      return connect(this.n);
+    }
+    query(): Promise<unknown> {
+      return query(this.n);
+    }
+    on(): void {
+      seen.listening++;
+    }
+    async end(): Promise<void> {
+      seen.ended++;
+    }
+  }
+  return seen;
+}
+
+const readEnglish: typeof introspectDatabase = (source, options) => speakIn('en', () => introspectDatabase(source, options));
+
+describe('introspectDatabase when the database fails', () => {
+  it('connects again after a refused connection, closing each try', async () => {
+    const pg = fakePg(async (n) => {
+      if (n < 3) throw coded('ECONNREFUSED');
+    });
+    expect((await readEnglish({ url: URL_PG }, { loadModule: pg.load })).dialect).toBe('postgres');
+    expect(pg).toMatchObject({ clients: 3, ended: 3, listening: 3 });
+  });
+
+  it('reads from the start when the connection is lost halfway', async () => {
+    const pg = fakePg(
+      async () => undefined,
+      async (n) => {
+        if (n === 1) throw coded('ECONNRESET');
+        return { rows: [] };
+      },
+    );
+    await readEnglish({ url: URL_PG }, { loadModule: pg.load });
+    expect(pg).toMatchObject({ clients: 2, ended: 2 });
+  });
+
+  it('does not insist with a wrong password, nor show it', async () => {
+    const pg = fakePg(async () => {
+      throw coded('28P01', 'password "s3cret" rejected');
+    });
+    await expect(readEnglish({ url: URL_PG }, { loadModule: pg.load })).rejects.toThrow('password "***" rejected');
+    expect(pg).toMatchObject({ clients: 1, ended: 1 });
+  });
+
+  it('gives up after three more tries with the reason of the last one', async () => {
+    const pg = fakePg(async (n) => {
+      throw coded('ECONNREFUSED', `try ${n}`);
+    });
+    await expect(readEnglish({ url: URL_PG }, { loadModule: pg.load })).rejects.toThrow('try 4');
+    expect(pg).toMatchObject({ clients: 4, ended: 4 });
+  });
+
+  it('stops at the time limit and closes the connection that never opened', async () => {
+    const pg = fakePg(() => never());
+    await expect(readEnglish({ url: URL_PG }, { loadModule: pg.load, timeoutMs: 40 })).rejects.toThrow('Timed out');
+    expect(pg).toMatchObject({ clients: 1, ended: 1 });
+  });
+
+  it('closes a MySQL connection that opens after the time limit', async () => {
+    let ended = 0;
+    let open: (connection: object) => void = () => undefined;
+    const createConnection = (): Promise<object> => new Promise((done) => (open = done));
+    await expect(readEnglish({ url: URL_MYSQL }, { loadModule: async () => ({ createConnection }), timeoutMs: 40 })).rejects.toThrow('Timed out');
+    open({ query: async () => [], end: async () => void ended++ });
+    await expect.poll(() => ended).toBe(1);
+  });
+
+  it('asks for nothing more once the time is up', async () => {
+    let queries = 0;
+    const query = async (): Promise<[]> => {
+      queries++;
+      await new Promise((done) => setTimeout(done, 60));
+      return [];
+    };
+    await expect(readEnglish({ url: URL_PG }, { query, timeoutMs: 20 })).rejects.toThrow('Timed out');
+    const atLimit = queries;
+    await new Promise((done) => setTimeout(done, 120));
+    expect(queries).toBe(atLimit);
+  });
+
+  it('answers each request in its own language when several run at once', async () => {
+    const fail = (): Promise<string> =>
+      introspectDatabase({ url: URL_PG }, { query: () => never(), timeoutMs: 30 }).then(
+        () => 'ok',
+        (e: unknown) => String(e),
+      );
+    const langs = Array.from({ length: 20 }, (_, i): 'es' | 'en' => (i % 2 === 0 ? 'es' : 'en'));
+    const said = await Promise.all(langs.map((lang) => speakIn(lang, fail)));
+    expect(new Set(said).size).toBe(2);
+    expect(said.map((text) => (text.includes('Tiempo de espera') ? 'es' : 'en'))).toEqual(langs);
+  });
+});
+
+describe('the password of MySQL', () => {
+  /** The security settings the driver receives for `url`. */
+  async function settings(url: string): Promise<Record<string, unknown>> {
+    let seen: Record<string, unknown> = {};
+    const createConnection = async (config: Record<string, unknown>): Promise<object> => {
+      seen = config;
+      return { query: async () => [], end: async () => undefined };
+    };
+    await readEnglish({ url }, { loadModule: async () => ({ createConnection }) });
+    return Object.fromEntries(Object.entries(seen).filter(([key]) => key === 'ssl' || key === 'allowPublicKeyRetrieval'));
+  }
+
+  it.each([
+    ['mysql://a:b@localhost/t', { allowPublicKeyRetrieval: true }],
+    ['mysql://a:b@[::1]/t', { allowPublicKeyRetrieval: true }],
+    ['mysql://a:b@db.test/t', {}],
+    ['mysql://a:b@db.test/t?ssl-mode=DISABLED', {}],
+    ['mysql://a:b@db.test/t?ssl-mode=REQUIRED', { ssl: { rejectUnauthorized: false } }],
+    ['mysql://a:b@db.test/t?ssl-mode=VERIFY_IDENTITY', { ssl: { rejectUnauthorized: true } }],
+    ['mysql://a:b@db.test/t?sslmode=verify-full', { ssl: { rejectUnauthorized: true } }],
+  ])('goes to %s with %j', async (url, expected) => {
+    expect(await settings(url)).toEqual(expected);
+  });
+
+  it('says what to add to the URL when the server asks for encryption', async () => {
+    const createConnection = async (): Promise<never> => {
+      throw coded('PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED');
+    };
+    await expect(readEnglish({ url: URL_MYSQL }, { loadModule: async () => ({ createConnection }) })).rejects.toThrow('ssl-mode=VERIFY_IDENTITY');
+  });
+});

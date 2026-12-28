@@ -1,0 +1,180 @@
+import { Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, Logger, NotFoundException, Post, Req, Res } from '@nestjs/common';
+import { and, eq } from 'drizzle-orm';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { CONFIG, GUEST_DAYS, type CloudConfig, type Mode } from '../config.js';
+import { DB, type Db } from '../db/client.js';
+import { users, type UserRow } from '../db/schema.js';
+import { GuestLoginBody, LocalLoginBody } from '../docs/schemas.js';
+import { AccessService } from '../docs/access.service.js';
+import { EventsService } from '../events/events.service.js';
+import { errorMessage, readCookie, requestOrigin } from '../http.js';
+import { newToken } from '../ids.js';
+import { RateLimitService } from '../rate-limit.js';
+import { RoomsService } from '../sync/rooms.service.js';
+import { AccountService } from './account.service.js';
+import { GoogleAuth, type GoogleProfile } from './google.js';
+import { SessionsService, guestName, toMe, type Me } from './sessions.service.js';
+import { cloudTexts } from '../../../src/i18n/cloud.js';
+
+const STATE_COOKIE = 'oak_oauth_state';
+const VERIFIER_COOKIE = 'oak_oauth_verifier';
+const OAUTH_COOKIE_SECONDS = 10 * 60;
+const LOOPBACK_PEERS = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
+/** Whether the request comes from this machine: only then may a local login take a name someone already uses. */
+const fromThisMachine = (req: FastifyRequest): boolean => LOOPBACK_PEERS.has(req.socket.remoteAddress ?? '');
+const CallbackQuery = z.object({ code: z.string().min(1).optional(), state: z.string().min(1).optional(), error: z.string().optional() });
+
+/** Why the Google login came back without a session: the panel reads `/?login=<reason>` and says it in the reader's language. */
+export type LoginFailure = 'cancelado' | 'error' | 'vencido';
+
+export interface PublicConfig {
+  mode: Mode;
+  google: boolean;
+  guestDays: number;
+  /** Apps of the internet can connect at /mcp. */
+  apps: boolean;
+  /** Hash of the built panel; an open page with another one asks to reload. */
+  build: string | null;
+}
+
+@Controller('api/cloud')
+export class AuthController {
+  private readonly google: GoogleAuth | undefined;
+  private readonly logger = new Logger('cloud');
+
+  constructor(
+    @Inject(CONFIG) private readonly config: CloudConfig,
+    @Inject(DB) private readonly db: Db,
+    @Inject(SessionsService) private readonly sessions: SessionsService,
+    @Inject(AccessService) private readonly access: AccessService,
+    @Inject(RoomsService) private readonly rooms: RoomsService,
+    @Inject(RateLimitService) private readonly limits: RateLimitService,
+    @Inject(EventsService) private readonly events: EventsService,
+    @Inject(AccountService) private readonly accounts: AccountService,
+  ) {
+    this.google = config.google && config.mode === 'cloud' ? new GoogleAuth(config.google, config.fetch) : undefined;
+  }
+
+  @Get('config')
+  publicConfig(): PublicConfig {
+    return { mode: this.config.mode, google: this.google !== undefined, guestDays: GUEST_DAYS, apps: this.config.mcp !== undefined, build: this.config.build };
+  }
+
+  @Get('me')
+  async me(@Req() req: FastifyRequest): Promise<Me> {
+    return toMe((await this.sessions.require(req)).user);
+  }
+
+  @Delete('me')
+  @HttpCode(204)
+  async removeMe(@Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply): Promise<void> {
+    await this.accounts.remove(await this.sessions.requireBrowser(req));
+    await this.sessions.end(req, res);
+  }
+
+  @Post('auth/local')
+  @HttpCode(200)
+  async local(@Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply, @Body() body: unknown): Promise<Me> {
+    if (this.config.mode !== 'local') throw new NotFoundException(cloudTexts().auth.localOnlyLogin);
+    const { name } = LocalLoginBody.parse(body);
+    const [existing] = await this.db
+      .select()
+      .from(users)
+      .where(and(eq(users.kind, 'local'), eq(users.name, name)))
+      .limit(1);
+    if (existing && !fromThisMachine(req)) throw new ConflictException(cloudTexts().auth.nameTaken);
+    const user = existing ?? (await this.sessions.createUser({ kind: 'local', name }));
+    await this.sessions.start(req, res, user);
+    return toMe(user);
+  }
+
+  @Post('auth/guest')
+  @HttpCode(200)
+  async guest(@Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply, @Body() body: unknown): Promise<Me> {
+    if (this.config.mode !== 'cloud') throw new NotFoundException(cloudTexts().auth.guestCloudOnly);
+    this.limits.take(req, 'guestLogin');
+    const { name } = GuestLoginBody.parse(body ?? {});
+    const user = await this.sessions.createUser({ kind: 'guest', name: name ?? guestName() });
+    await this.sessions.start(req, res, user);
+    return toMe(user);
+  }
+
+  @Get('auth/google')
+  googleStart(@Req() req: FastifyRequest, @Res() res: FastifyReply): void {
+    const google = this.requireGoogle();
+    const state = newToken();
+    const verifier = newToken();
+    const options = { ...this.sessions.cookieOptions(req), maxAge: OAUTH_COOKIE_SECONDS };
+    res.setCookie(STATE_COOKIE, state, options);
+    res.setCookie(VERIFIER_COOKIE, verifier, options);
+    res.redirect(google.authUrl(this.redirectUri(req), state, verifier), 302);
+  }
+
+  @Get('auth/google/callback')
+  async googleCallback(@Req() req: FastifyRequest, @Res() res: FastifyReply): Promise<void> {
+    const google = this.requireGoogle();
+    const parsed = CallbackQuery.safeParse(req.query);
+    const expected = readCookie(req.headers.cookie, STATE_COOKIE);
+    const verifier = readCookie(req.headers.cookie, VERIFIER_COOKIE);
+    if (!parsed.success) return this.failed(res, 'error');
+    const { code, state, error } = parsed.data;
+    if (error !== undefined) {
+      this.forgetOAuth(req, res);
+      return this.failed(res, error === 'access_denied' ? 'cancelado' : 'error');
+    }
+    if (!code || !state || !verifier || state !== expected) return this.failed(res, 'vencido');
+    this.forgetOAuth(req, res);
+    const profile = await this.profile(google, code, req, verifier);
+    if (!profile) return this.failed(res, 'error');
+    const user = await this.googleUser(profile);
+    const previous = await this.sessions.find(req);
+    const guest = previous?.user.kind === 'guest' ? previous : undefined;
+    const session = await this.sessions.start(req, res, user, guest?.user.id ?? null);
+    if (guest) await this.access.carryOver(guest, session.token);
+    res.redirect('/', 302);
+  }
+
+  @Post('auth/logout')
+  @HttpCode(204)
+  async logout(@Req() req: FastifyRequest, @Res({ passthrough: true }) res: FastifyReply): Promise<void> {
+    const key = await this.sessions.end(req, res);
+    if (!key) return;
+    this.rooms.kick((peer) => peer.sessionToken === key);
+    this.events.end(key);
+  }
+
+  private requireGoogle(): GoogleAuth {
+    if (!this.google) throw new NotFoundException(cloudTexts().auth.googleOff);
+    return this.google;
+  }
+
+  /** The Google account behind `code`, or undefined when Google refused it or did not answer. */
+  private async profile(google: GoogleAuth, code: string, req: FastifyRequest, verifier: string): Promise<GoogleProfile | undefined> {
+    try {
+      return await google.profile(code, this.redirectUri(req), verifier);
+    } catch (err) {
+      this.logger.warn(`Acceso con Google fallido: ${errorMessage(err)}`);
+      return undefined;
+    }
+  }
+
+  private forgetOAuth(req: FastifyRequest, res: FastifyReply): void {
+    for (const name of [STATE_COOKIE, VERIFIER_COOKIE]) res.clearCookie(name, this.sessions.cookieOptions(req));
+  }
+
+  private failed(res: FastifyReply, reason: LoginFailure): void {
+    res.redirect(`/?login=${reason}`, 302);
+  }
+
+  private redirectUri(req: FastifyRequest): string {
+    return `${requestOrigin(req, this.config.publicUrl)}/api/cloud/auth/google/callback`;
+  }
+
+  private async googleUser(profile: GoogleProfile): Promise<UserRow> {
+    const fields = { name: profile.name ?? profile.email ?? cloudTexts().names.googleUser, email: profile.email ?? null, avatar: profile.picture ?? null };
+    const [updated] = await this.db.update(users).set(fields).where(eq(users.googleId, profile.sub)).returning();
+    return updated ?? this.sessions.createUser({ kind: 'google', googleId: profile.sub, ...fields });
+  }
+}

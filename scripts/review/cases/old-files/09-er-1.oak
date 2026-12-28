@@ -1,0 +1,27 @@
+er right
+
+entity data [w: 78, shadow: soft]
+  "#ffffff;x9y" numeric(10, 2) [uk]
+  $&x9y$'$`$1$$ [nullable, note: url(http://e.test/x9y)]
+  Pedido uuid [fk, note: "]]><script>x9y</script>"]
+entity trace "Pedido"
+  "# nota" numeric(10, 2)
+  it's [note: 2026-01-02]
+  100%
+entity n1 "@ 1,2" [status: open, columns: []]
+entity body
+  it's [note: 1042]
+  \x9y\ numeric(10, 2) [note: Pedido]
+  "&lt;x9y&#60;" [fk, note: Pedido]
+  </style><script>x9y</script>
+
+trace -> trace : x [toCard: many]
+n1 -> body
+trace -> data : Pedido [identifying]
+trace -> data : "#ffffff;x9y" [fromCard: one, identifying]
+n1 -> n1 [toCard: zero-many]
+
+shape positions ellipse "API de pagos" [width: 120, height: 60] @ -181,600
+
+animate walkthrough
+  step data

@@ -1,0 +1,14 @@
+flow right
+title "ñandú 漢字"
+lead "2026-01-02"
+lang es
+
+n1 "100%" @ 23,379
+n2 [fill: "#101010"] @ 351,-133 locked
+n3 "x" [icon: cloud] @ 716,-183
+extract n4 "Línea larga que se parte en dos o en tres renglones" [tech: nestjs, icon: server]
+n5 "Pedido" [tech: nestjs, z: -2]
+node data "100%" [icon: si:postgresql] @ 1044,-73
+
+n2 -> n2 : it's [toCard: "ñandú 漢字"]
+n2 <-> n4 : Línea larga que se parte en dos o en tres renglones

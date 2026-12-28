@@ -1,0 +1,10 @@
+chart line
+kicker "Línea larga que se parte en dos o en tres renglones"
+lead "100%"
+unit "it's"
+showValues off
+categories "Pedido 0", "it's 1", "it's 2"
+
+series 2026-01-02 196, 139, 99 [status: prop]
+series "API de pagos" 130, 114, 112 [status: prop]
+series "ñandú 漢字" 18, 133, 2

@@ -1,0 +1,23 @@
+er right
+legend off
+
+entity node [shadow: deep]
+  x9y
+  "ñandú 漢字" [nullable, note: " "]
+  --><b>x9y</b> [fk, nullable: false]
+entity n1 [kind: attribute, w: 166, fill: "#101010"]
+  Pedido [pk]
+  "x \"\"\" y" [fk, nullable]
+  'x9y uuid [fk, note: "\"\"\""]
+  "ñandú 漢字" varchar(255) [nullable]
+entity n2 "#ffffff;x9y" [kind: weak-entity, fill: "#FFeedd", z: 1]
+  "]]><script>x9y</script>" varchar(255) [pk]
+  x [uk]
+  "API de pagos" "text[]" [pk, note: "]]><script>x9y</script>"]
+
+n1 -> n2 : url(http://e.test/x9y) [fromCard: zero-one]
+n2 -> n1 : "&lt;x9y&#60;"
+node -> n2
+node -> n2 : url(http://e.test/x9y) [identifying, route: straight]
+n2 -> n2 [fromCard: one, toCard: none, route: curved]
+node -> n1 : "-> fin" [fromCard: zero-many]

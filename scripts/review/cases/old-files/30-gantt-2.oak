@@ -1,0 +1,26 @@
+gantt format 2
+kicker "API de pagos"
+lang es
+
+color color1 "#c33c00"
+
+style .json [order: 3, fill: color1, weight: 2.5, opacity: 0.6]
+style .step [order: 4]
+
+motion node 1423ms
+  at 0% [scale: 1]
+  at 50% [scale: 1.2]
+  at 100% [scale: 1]
+
+packet a-1 "<img src=x onerror=\"x9y\">" [color: color1, trail]
+packet paquete1 "a: b" [icon: own:dibujo, shape: square]
+
+icon dibujo "<svg viewBox=\"0 0 8 8\"><path d=\"M0 0h8v8z\"/></svg>"
+
+section "\"x9y" [collapsed]
+  n1 "title" [start: 2026-07-27, duration: 3d, status: risk, owner: "Línea larga que se parte en dos o en tres renglones"]
+  n2 " " [start: 2026-09-28, duration: 1.5w, status: risk, progress: 10]
+section "true"
+  n3 "$&x9y$'$`$1$$" [after: n2, lag: 2d, duration: 1w, owner: true]
+  n4 "1042" [start: 2026-03-12, milestone, progress: 16]
+  node "@ 1,2" [start: 2026-02-20, duration: 1.5w, label: 2026-01-02]

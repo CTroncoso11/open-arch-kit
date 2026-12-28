@@ -1,0 +1,16 @@
+package oak/terra 1 [title: "Terra look", author: Oak, license: CC0-1.0, hash: 299713019dfe771df084402b8e4c7d75b715cbd05a422dff17ae1759920b3e3f]
+  palette amber "#f4ddb0" "#56370c"
+  palette blue "#e3edfb" "#12345e"
+  palette gray "#f4ebdc" "#2e241b"
+  palette green "#e2eccf" "#2f4522"
+  palette red "#fbe3e6" "#5a1c25"
+  palette teal "#d7eef2" "#0e3b45"
+  value season "Harvest"
+  color clay "#b8602f"
+  color olive "#6f8a3a"
+  color stone "#8f7d68"
+  style node [fill: gray, stroke: clay, radius: 14, font: serif, shadow: deep]
+  style .warm [fill: amber, stroke: clay]
+  style .moss [fill: green, stroke: olive]
+  style .muted [stroke: stone, shadow: none, line: dashed]
+  style edge [color: clay, weight: 2.2]

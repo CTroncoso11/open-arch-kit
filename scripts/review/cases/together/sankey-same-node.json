@@ -1,0 +1,97 @@
+{
+ "about": "two new sankey nodes with the same id",
+ "base": {
+  "type": "sankey",
+  "format": 3,
+  "nodes": [
+   {
+    "id": "a"
+   },
+   {
+    "id": "b"
+   },
+   {
+    "id": "x"
+   }
+  ],
+  "links": [
+   {
+    "from": "a",
+    "to": "x",
+    "value": 1
+   },
+   {
+    "from": "b",
+    "to": "x",
+    "value": 1
+   }
+  ]
+ },
+ "versions": [
+  {
+   "type": "sankey",
+   "format": 3,
+   "nodes": [
+    {
+     "id": "a"
+    },
+    {
+     "id": "b"
+    },
+    {
+     "id": "x"
+    },
+    {
+     "id": "c",
+     "title": "Uno"
+    }
+   ],
+   "links": [
+    {
+     "from": "a",
+     "to": "x",
+     "value": 1
+    },
+    {
+     "from": "b",
+     "to": "x",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "type": "sankey",
+   "format": 3,
+   "nodes": [
+    {
+     "id": "a"
+    },
+    {
+     "id": "b"
+    },
+    {
+     "id": "x"
+    },
+    {
+     "id": "c",
+     "title": "Dos"
+    }
+   ],
+   "links": [
+    {
+     "from": "a",
+     "to": "x",
+     "value": 1
+    },
+    {
+     "from": "b",
+     "to": "x",
+     "value": 1
+    }
+   ]
+  }
+ ],
+ "size": {
+  "nodes": 5
+ }
+}

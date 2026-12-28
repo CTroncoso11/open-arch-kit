@@ -1,0 +1,26 @@
+{
+  "type": "architecture",
+  "title": "API de pedidos",
+  "direction": "right",
+  "nodes": [
+    { "id": "cliente", "tech": "mobile", "title": "App de clientes" }
+  ],
+  "zones": [
+    {
+      "id": "nube", "title": "GCP · VPC", "kind": "gcp",
+      "nodes": [
+        { "id": "gateway", "tech": "gcp.apigateway", "title": "API Gateway" },
+        { "id": "pedidos", "tech": "nestjs", "title": "orders-api", "lines": ["Cloud Run · 3 instancias"] }
+      ],
+      "zones": [
+        { "id": "datos", "title": "Datos", "nodes": [ { "id": "db", "tech": "postgres", "title": "PostgreSQL" }, { "id": "cache", "tech": "redis", "title": "Redis" } ] }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "cliente", "to": "gateway", "label": "HTTPS" },
+    { "from": "gateway", "to": "pedidos", "label": "REST" },
+    { "from": "pedidos", "to": "db", "label": "SQL · TLS" },
+    { "from": "pedidos", "to": "cache", "kind": "both" }
+  ]
+}

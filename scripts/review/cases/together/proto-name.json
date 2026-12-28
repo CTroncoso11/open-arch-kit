@@ -1,0 +1,121 @@
+{
+ "about": "a column named __proto__ in an action",
+ "base": {
+  "type": "flow",
+  "format": 3,
+  "nodes": [
+   {
+    "id": "a"
+   },
+   {
+    "id": "b"
+   }
+  ],
+  "datasets": {
+   "v": {
+    "columns": [
+     {
+      "name": "id",
+      "type": "number"
+     },
+     {
+      "name": "__proto__",
+      "type": "text"
+     }
+    ],
+    "rows": [
+     [
+      1,
+      "x"
+     ]
+    ]
+   }
+  },
+  "edges": []
+ },
+ "versions": [
+  {
+   "type": "flow",
+   "format": 3,
+   "nodes": [
+    {
+     "id": "a"
+    },
+    {
+     "id": "b"
+    }
+   ],
+   "datasets": {
+    "v": {
+     "columns": [
+      {
+       "name": "id",
+       "type": "number"
+      },
+      {
+       "name": "__proto__",
+       "type": "text"
+      }
+     ],
+     "rows": [
+      [
+       1,
+       "x"
+      ]
+     ]
+    }
+   },
+   "animate": {
+    "preset": "scene",
+    "steps": [
+     {
+      "actions": [
+       {
+        "do": "update",
+        "data": "v",
+        "key": 1,
+        "cells": {
+         "__proto__": "y"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "edges": []
+  },
+  {
+   "type": "flow",
+   "format": 3,
+   "nodes": [
+    {
+     "id": "a"
+    },
+    {
+     "id": "b"
+    }
+   ],
+   "datasets": {
+    "v": {
+     "columns": [
+      {
+       "name": "id",
+       "type": "number"
+      },
+      {
+       "name": "__proto__",
+       "type": "text"
+      }
+     ],
+     "rows": [
+      [
+       1,
+       "x"
+      ]
+     ]
+    }
+   },
+   "edges": []
+  }
+ ]
+}

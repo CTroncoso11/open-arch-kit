@@ -1,0 +1,13 @@
+package oak/transitions-glide 1 [title: "Glide transitions", author: Oak, license: CC0-1.0, hash: 375e41d89aa68258008cc480416d75fa02799537d67aa029fc4be8c498bd367d]
+  transition glide-down 420ms
+    at 0% [y: -40, opacity: 0, blur: 3]
+    at 100% [y: 0, opacity: 1, blur: 0]
+  transition glide-left 420ms
+    at 0% [x: -48, opacity: 0, blur: 3]
+    at 100% [x: 0, opacity: 1, blur: 0]
+  transition glide-right 420ms
+    at 0% [x: 48, opacity: 0, blur: 3]
+    at 100% [x: 0, opacity: 1, blur: 0]
+  transition glide-up 420ms
+    at 0% [y: 40, opacity: 0, blur: 3]
+    at 100% [y: 0, opacity: 1, blur: 0]

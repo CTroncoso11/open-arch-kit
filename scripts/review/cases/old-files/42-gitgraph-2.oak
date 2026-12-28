@@ -1,0 +1,23 @@
+gitgraph format 2
+
+color follow "#c33c00"
+
+style .clase1 [order: 4, fill: follow, weight: 2.5, opacity: 0.6]
+style .title [order: 9, opacity: 0.6]
+
+motion mov1 1310ms
+  at 0% [scale: 1]
+  at 50% [scale: 1.2]
+  at 100% [scale: 1]
+
+packet json "\\x9y\\" [icon: own:dibujo, trail]
+packet paquete1 "\\x9y\\"
+
+icon dibujo "<svg viewBox=\"0 0 8 8\"><path d=\"M0 0h8v8z\"/></svg>"
+
+commit 1042 [id: n1]
+branch rama1
+branch release/2.0
+commit [id: n2, tag: <b>&amp;</b>]
+commit
+checkout release/2.0

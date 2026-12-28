@@ -1,0 +1,28 @@
+flow format 2
+
+color color1 "#FFeedd"
+
+style .follow [order: 6, fill: color1, opacity: 0.6]
+style .clase1 [order: 9, weight: 2.5, opacity: 0.6]
+
+motion all 1434ms
+  at 0% [scale: 1]
+  at 50% [scale: 1.2]
+  at 100% [scale: 1]
+
+packet paquete1 "--><b>x9y</b>" [shape: none, trail]
+
+icon dibujo "<svg viewBox=\"0 0 8 8\"><path d=\"M0 0h8v8z\"/></svg>"
+
+display n1 "url(http://e.test/x9y)" [tech: postgres, sub: "\nx9y\r\n", icon: si:postgresql, shadow: hard]
+1 "con \"comillas\"" [stroke: "#2f6db5", dash: [4, 2], motion: all]
+trace [sub: "a: b"]
+object-node n2 "\nx9y\r\n" [icon: db, status: open, fill: "#2f6db5", radius: 1]
+
+n1 -> trace : </style><script>x9y</script> [toCard: "\nx9y\r\n"]
+trace -> trace [kind: plain, class: clase1]
+n2 -> 1 : \x9y\ [class: clase1]
+trace -> trace [carry: paquete1]
+1 -> trace : "-> fin" [line: solid, carry: paquete1]
+
+shape a.b-1 ellipse "1042" [width: 120, height: 60] @ -189,600

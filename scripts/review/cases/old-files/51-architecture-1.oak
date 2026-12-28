@@ -1,0 +1,23 @@
+architecture right
+title "<b>&amp;</b>"
+lead "a: b"
+lang en
+legend off
+
+format "\nx9y\r\n" [tech: react, shadow: hard]
+n1 "ñandú 漢字" [tech: react]
+step "\"x9y" [z: -2]
+valueOf "red\" onload=\"x9y" [variant: ext]
+
+step -> n1 [route: ortho, weight: thin, toCard: 1042]
+step -> step : a, b
+valueOf -> valueOf [line: dotted, fromCard: " "]
+step -> step : 2026-01-02
+n1 -> valueOf [line: solid]
+
+shape positions text "#ffffff;x9y" [width: 120, height: 60] @ -269,600
+
+animate build
+  step step
+  step format
+  step step : "}x9y{color:red}"

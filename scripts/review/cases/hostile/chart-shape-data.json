@@ -1,0 +1,1 @@
+{"doc":{"type":"architecture","format":3,"datasets":{"ventas":{"columns":[{"name":"id","type":"number"},{"name":"pais","type":"text"},{"name":"total","type":"number"}],"rows":[[1,"cl",3]]}},"nodes":[{"id":"a","title":"A"}],"edges":[]},"calls":[{"name":"chart_shape","args":{"action":"insert","data":{"from":"ventas","by":"pais","max":true}}}]}

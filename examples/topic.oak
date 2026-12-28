@@ -1,0 +1,8 @@
+topic orders format 3
+partitions 3 [key: customer]
+event Ana "created" [partition: 0, offset: 0]
+event Beto "created" [partition: 1, offset: 0]
+event Ana "paid" [partition: 0, offset: 1]
+event Caro "created" [partition: 2, offset: 0]
+group mail "Mail" [committed: [2, 1, 1]]
+group reports "Reports" [committed: [1, 0, 1]]

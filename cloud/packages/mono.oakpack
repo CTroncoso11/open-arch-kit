@@ -1,0 +1,15 @@
+package oak/mono 1 [title: "Mono look", author: Oak, license: CC0-1.0, hash: e7fb3915bf2450c3f2ac8e3ee625a66b99a7042beabf11e225d21dc707ec4c39]
+  palette amber "#f2f2f2" "#2b2b2b"
+  palette blue "#e6e6e6" "#3d3d3d"
+  palette gray "#ffffff" "#1e1e1e"
+  palette green "#e4f3e9" "#1f4d2c"
+  palette red "#fbe3e6" "#5a1c25"
+  palette teal "#d7eef2" "#0e3b45"
+  value sheet "01"
+  color grey "#767676"
+  color solid "#4a4a4a"
+  style node [fill: gray, stroke: grey, radius: 0, font: mono, shadow: hard, weight: 1.4]
+  style .strong [fill: solid, stroke: grey, textColor: "#ffffff"]
+  style .muted [shadow: none, line: dashed]
+  style .plate [fill: blue, stroke: grey, weight: 2.4]
+  style edge [color: grey, weight: 2]

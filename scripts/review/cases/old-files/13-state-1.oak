@@ -1,0 +1,16 @@
+state
+legend off
+
+state true "x" [do: it's, note: 2026-01-02]
+state n1 "2026-01-02" [do: "API de pagos"]
+state step "2026-01-02" [do: 2026-01-02, fill: "#c33c00"]
+
+step -> true
+step -> true : x [line: solid]
+n1 -> n1 [line: solid]
+true -> n1
+true -> true : 100% [line: solid]
+
+animate walkthrough
+  step true : 2026-01-02
+  step step

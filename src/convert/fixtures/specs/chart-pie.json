@@ -1,0 +1,7 @@
+{
+  "type": "chart",
+  "kind": "pie",
+  "title": "Ventas por canal",
+  "categories": ["Tienda", "Web", "App", "Marketplace"],
+  "series": [ { "name": "Serie 1", "values": [52.5, 25, 15, 7.5] } ]
+}

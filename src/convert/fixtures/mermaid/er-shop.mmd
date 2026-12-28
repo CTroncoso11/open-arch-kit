@@ -1,0 +1,21 @@
+erDiagram
+    CUSTOMER ||--o{ ORDER : places
+    ORDER ||--|{ LINE-ITEM : contains
+    CUSTOMER }|..|{ DELIVERY-ADDRESS : uses
+    PRODUCT |o--o{ LINE-ITEM : "listed in"
+    ORDER }o..o| COUPON : ""
+    CUSTOMER only one to zero or more INVOICE : receives
+    CUSTOMER {
+        string id PK
+        string name "nombre completo"
+        string email UK
+    }
+    ORDER {
+        int id PK
+        string customerId FK "dueño"
+        decimal(10,2) total
+        string couponId PK, FK
+    }
+    PRODUCT["Producto"] {
+        int sku PK
+    }

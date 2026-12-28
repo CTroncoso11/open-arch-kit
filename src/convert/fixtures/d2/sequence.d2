@@ -1,0 +1,13 @@
+shape: sequence_diagram
+alice: Alice {shape: person}
+api: API
+db: Base {shape: cylinder}
+
+alice -> api: GET /pedidos
+api -> db: SELECT
+db -> api: filas {style.stroke-dash: 4}
+api."cachea 60 s"
+retry: Reintento {
+  api -> db: SELECT de nuevo
+}
+api -> alice: 200 OK {style.stroke-dash: 4}

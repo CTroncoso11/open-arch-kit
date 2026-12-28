@@ -1,0 +1,29 @@
+chart donut format 2
+title "Línea larga que se parte en dos o en tres renglones"
+kicker "1042"
+lang es
+categories "\"x9y 0", "\nx9y\r\n 1", "true 2"
+
+color on "#c33c00"
+color title "#c33c00"
+
+style .clase2 [order: 2, fill: on, weight: 2.5, opacity: 0.6]
+style .clase1 [order: 3]
+
+motion follow 1047ms
+  at 0% [scale: 1]
+  at 50% [scale: 1.2]
+  at 100% [scale: 1]
+motion mov1 307ms
+  at 0% [scale: 1]
+  at 50% [scale: 1.2]
+  at 100% [scale: 1]
+
+packet paquete1 "red\" onload=\"x9y"
+
+icon dibujo "<svg viewBox=\"0 0 8 8\"><path d=\"M0 0h8v8z\"/></svg>"
+
+series "[tech: x]" 135, 126, 29
+series --><b>x9y</b> 179, 38, 74
+
+shape n1 note "step" [width: 120, height: 60] @ 99,600

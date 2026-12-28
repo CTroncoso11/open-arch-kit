@@ -1,0 +1,10 @@
+package oak/transitions-drift 1 [title: "Drift transitions", author: Oak, license: CC0-1.0, hash: 42e0c59eadc2ea0a9e13f9f558f4e70a5f446b369e8504cff0133c80fefd9d79]
+  transition drift 700ms
+    at 0% [y: 16, opacity: 0, glow: 6]
+    at 100% [y: 0, opacity: 1, glow: 0]
+  transition unfold 650ms
+    at 0% [scaleX: 0.9, scaleY: 0.92, opacity: 0]
+    at 100% [scaleX: 1, scaleY: 1, opacity: 1]
+  transition veil 800ms
+    at 0% [opacity: 0, blur: 6]
+    at 100% [opacity: 1, blur: 0]

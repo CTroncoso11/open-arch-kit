@@ -1,0 +1,12 @@
+gantt
+lead "Pedido"
+scale week
+workdays
+critical
+workload
+
+marker "]]><script>x9y</script>" [date: 2026-05-18]
+section "</style><script>x9y</script>"
+  n1 "<img src=x onerror=\"x9y\">" [start: 2026-04-24, milestone, owner: "x\n\"\"\"\ny"]
+
+shape n2 text "none" [width: 120, height: 60] @ 156,600

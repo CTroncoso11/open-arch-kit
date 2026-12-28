@@ -1,0 +1,48 @@
+class format 2
+lead "<img src=x onerror=\"x9y\">"
+lang en
+
+color color1 "#c33c00"
+color color2 "#c33c00"
+
+style .clase1 [order: 6, fill: color1, weight: 2.5, opacity: 0.6]
+style .clase2 [order: 9, weight: 2.5]
+
+motion a-1 282ms
+  at 0% [scale: 1]
+  at 50% [scale: 1.2]
+  at 100% [scale: 1]
+motion mov1 1154ms
+  at 0% [scale: 1]
+  at 50% [scale: 1.2]
+  at 100% [scale: 1]
+
+packet title "API de pagos" [shape: none, trail]
+
+icon dibujo "<svg viewBox=\"0 0 8 8\"><path d=\"M0 0h8v8z\"/></svg>"
+
+class n1 "Línea larga que se parte en dos o en tres renglones" [stereotype: "Línea larga que se parte en dos o en tres renglones", class: clase1, fill: "#2f6db5", dash: [4, 2], motion: a-1, methods: []]
+  x
+  Pedido
+class n2
+  <b>&amp;</b>
+  method "100%"
+class n3 "Pedido" [radius: 3]
+  a: b
+  method "tab\taquí"
+class hasOwnProperty "\\x9y\\" [dash: [4, 2], attributes: []]
+  method "#ffffff;x9y"
+
+n2 -- "-> fin" n3 : 100% [kind: directed-association, fromRole: x, route: curved]
+n3 -- n3 : true [class: clase2, weight: thin]
+n1 -- n1 [kind: directed-association, fromRole: "con \"comillas\"", carry: title]
+
+shape format cylinder "}x9y{color:red}" [width: 120, height: 60] @ 101,600
+
+animate scene
+  step : "}x9y{color:red}"
+    hide n2 [delay: 194ms]
+    show hasOwnProperty [with: grow]
+    set n3 [fill: "#FFeedd"]
+  step
+    show n1 [over: 632ms]

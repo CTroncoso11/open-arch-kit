@@ -1,0 +1,139 @@
+import { GRAPHS, isGraphKind } from 'oak-format/engine/model/graph.js';
+import type { Box, Container, PartKind, Point, VisualKind } from 'oak-format/engine/model/model.js';
+import { isPartKind } from '../../spec/parts';
+import { groupSelector, ROW_CLASS, type BoxGroupClass } from 'oak-format/engine/render/boxes.js';
+import { screenToDiagram } from './coords';
+
+export const SVGNS = 'http://www.w3.org/2000/svg';
+
+export type GroupClass = BoxGroupClass;
+
+export const isElement = (t: EventTarget | null): t is Element => t !== null && (t as Node).nodeType === 1;
+
+/** Not everything in a drawing can be measured, and a drawing that is not on the screen cannot at all. */
+export const hasBBox = (el: Element): el is SVGGraphicsElement => typeof (el as Partial<SVGGraphicsElement>).getBBox === 'function';
+
+/** The first thing of a kind around the pointer; a row of a box counts as its box. */
+export function closestIn(t: EventTarget | null, selector: string): Element | null {
+  const found = isElement(t) ? t.closest(selector) : null;
+  return found?.classList.contains(ROW_CLASS) ? closestIn(found.parentElement, selector) : found;
+}
+
+/** Part drawings (sequence, mind map, …) key their groups by JSON path; graph drawings by id. */
+export const idOf = (el: Element): string => el.getAttribute('data-path') ?? el.getAttribute('data-id') ?? '';
+
+const num = (el: Element, key: string): number => Number(el.getAttribute(`data-${key}`));
+
+export const boxOf = (el: Element): Box => ({ x: num(el, 'x'), y: num(el, 'y'), w: num(el, 'w'), h: num(el, 'h') });
+
+export const inBox = (p: Point, b: Box): boolean => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
+
+export const groups = (svg: SVGSVGElement, cls: GroupClass): SVGGElement[] => [...svg.querySelectorAll<SVGGElement>(groupSelector(cls))];
+
+export const groupOf = (svg: SVGSVGElement, cls: GroupClass, id: string): SVGGElement | null => {
+  const key = CSS.escape(id);
+  return svg.querySelector<SVGGElement>(`g.${cls}[data-path="${key}"]`) ?? svg.querySelector<SVGGElement>(`g.${cls}[data-id="${key}"]:not([data-path])`);
+};
+
+export function visualSvg(doc: ParentNode | null | undefined): SVGSVGElement | undefined {
+  const svg = doc?.querySelector<SVGSVGElement>('svg[data-oak]');
+  const kind = svg?.getAttribute('data-oak') ?? undefined;
+  return svg && (isGraphKind(kind) || isPartKind(kind)) ? svg : undefined;
+}
+
+export function partSvgKind(svg: SVGSVGElement): PartKind | undefined {
+  const kind = svg.getAttribute('data-oak') ?? undefined;
+  return isPartKind(kind) ? kind : undefined;
+}
+
+export function svgKind(svg: SVGSVGElement): VisualKind {
+  const kind = svg.getAttribute('data-oak') ?? undefined;
+  return isGraphKind(kind) ? kind : 'architecture';
+}
+
+const CONTAINER_CLASS = { zone: 'oak-zone', lane: 'oak-lane', group: 'oak-zone', none: undefined } as const satisfies Record<string, GroupClass | undefined>;
+
+/** The group a node can be dropped into in this drawing (lanes, zones / composite states), if any. */
+export const groupClassFor = (svg: SVGSVGElement): GroupClass | undefined => CONTAINER_CLASS[GRAPHS[svgKind(svg)].container];
+
+export function boxAt(svg: SVGSVGElement, cls: GroupClass, p: Point): string | undefined {
+  let best: string | undefined;
+  let area = Infinity;
+  for (const g of groups(svg, cls)) {
+    const b = boxOf(g);
+    if (inBox(p, b) && b.w * b.h < area) {
+      best = idOf(g);
+      area = b.w * b.h;
+    }
+  }
+  return best;
+}
+
+function nearest(svg: SVGSVGElement, cls: GroupClass, p: Point): string | undefined {
+  let best: string | undefined;
+  let dist = Infinity;
+  for (const g of groups(svg, cls)) {
+    const b = boxOf(g);
+    const d = Math.hypot(Math.max(b.x - p.x, 0, p.x - b.x - b.w), Math.max(b.y - p.y, 0, p.y - b.y - b.h));
+    if (d < dist) {
+      best = idOf(g);
+      dist = d;
+    }
+  }
+  return best;
+}
+
+/**
+ * Architecture / state / class: innermost zone (composite, namespace) under the point, or root. Flow: lane under the
+ * point, else the nearest lane when `nearestLane`, else root. ER: always root.
+ */
+export function containerAt(svg: SVGSVGElement, p: Point, nearestLane: boolean): Container {
+  switch (GRAPHS[svgKind(svg)].container) {
+    case 'none':
+      return { kind: 'root' };
+    case 'zone':
+    case 'group': {
+      const zone = boxAt(svg, 'oak-zone', p);
+      return zone ? { kind: 'zone', id: zone } : { kind: 'root' };
+    }
+    case 'lane': {
+      const lane = boxAt(svg, 'oak-lane', p) ?? (nearestLane ? nearest(svg, 'oak-lane', p) : undefined);
+      return lane ? { kind: 'lane', id: lane } : { kind: 'root' };
+    }
+  }
+}
+
+export const sameContainer = (a: Container, b: Container): boolean =>
+  a.kind === b.kind && (a.kind === 'root' || (b.kind !== 'root' && a.id === b.id));
+
+/** Converts iframe client coordinates to SVG user units (equal to file coordinates). */
+export function toSvgPoint(svg: SVGSVGElement, cx: number, cy: number): Point | undefined {
+  const m = svg.getScreenCTM();
+  return m ? screenToDiagram(m, cx, cy) : undefined;
+}
+
+/** SVG user units per screen pixel at the current zoom. */
+export function svgUnit(svg: SVGSVGElement): number {
+  const m = svg.getScreenCTM();
+  const k = m ? Math.hypot(m.a, m.b) : 1;
+  return k > 0 ? 1 / k : 1;
+}
+
+export function readBoxes(svg: SVGSVGElement | undefined): { nodes: Record<string, Box>; groups: Record<string, Box> } {
+  const nodes: Record<string, Box> = {};
+  const outer: Record<string, Box> = {};
+  if (!svg) return { nodes, groups: outer };
+  for (const g of groups(svg, 'oak-node')) nodes[idOf(g)] = boxOf(g);
+  for (const g of [...groups(svg, 'oak-zone'), ...groups(svg, 'oak-lane')]) outer[idOf(g)] = boxOf(g);
+  return { nodes, groups: outer };
+}
+
+export function shape(parent: Element, tag: string, attrs: Record<string, string | number>): SVGElement {
+  const el = parent.ownerDocument.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  parent.appendChild(el);
+  return el;
+}
+
+export const outline = (parent: Element, b: Box, pad: number, cls: string, rx = 6): SVGElement =>
+  shape(parent, 'rect', { x: b.x - pad, y: b.y - pad, width: b.w + pad * 2, height: b.h + pad * 2, rx, class: cls });

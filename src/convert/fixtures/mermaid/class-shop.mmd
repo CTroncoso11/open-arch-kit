@@ -1,0 +1,34 @@
+classDiagram
+    direction LR
+    class Animal {
+        <<abstract>>
+        +String name
+        +int age
+        +makeSound() void
+    }
+    class Dog
+    class Repository~T~ {
+        <<interface>>
+        +find(id) T
+        +save(item T) void
+    }
+    Animal <|-- Dog
+    Cat --|> Animal
+    Repository <|.. DogRepository
+    Car "1" *-- "4" Wheel : tiene
+    Team o-- Player
+    Owner --> Dog : pasea
+    DogRepository ..> Dog
+    A -- B
+    <<service>> DogRepository
+    Dog : +fetch() bool
+    Dog : +String breed
+    namespace Billing {
+        class Invoice {
+            +total() decimal
+        }
+        class Payment
+    }
+    Invoice --> Payment
+    note for Dog "un perro"
+    style Dog fill:#f9f

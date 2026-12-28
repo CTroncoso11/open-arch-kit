@@ -1,0 +1,7 @@
+mindmap right
+
+root "\"x9y"
+  Línea larga que se parte en dos o en tres renglones
+    \x9y\
+    a, b [status: risk]
+  ñandú 漢字 [children: []]

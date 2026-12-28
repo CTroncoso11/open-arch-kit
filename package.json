@@ -1,0 +1,70 @@
+{
+  "name": "open-arch-kit",
+  "version": "0.11.0",
+  "private": true,
+  "type": "module",
+  "description": "Architecture diagrams that you and your AI agent draw together: live editor, collaborative server, MCP server and command line.",
+  "bin": {
+    "open-arch-kit": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc && npm run page-player && npm --prefix web run build",
+    "dev": "tsx src/cli.ts",
+    "diagram": "tsx src/cli.ts render",
+    "mcp": "node dist/mcp.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "gallery": "tsx scripts/gallery.ts theme && tsx scripts/gallery.ts brand",
+    "build:web": "npm --prefix web run build",
+    "dev:web": "npm --prefix web run dev",
+    "test": "vitest run",
+    "test:no-docker": "vitest run --exclude \"**/*.container.test.ts\"",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:all": "vitest run && npm --prefix web test",
+    "examples": "tsx scripts/examples.ts",
+    "page-player": "tsx scripts/page-player.ts",
+    "package": "tsx scripts/npm-package.ts",
+    "check:package": "tsx scripts/check-package.ts",
+    "check:draw": "tsx scripts/draw-parity.ts",
+    "check:export": "tsx scripts/check-export.ts",
+    "review": "tsx scripts/review/run.ts",
+    "eval:assist": "tsx scripts/assist-eval/run.ts",
+    "check:peers": "tsx --tsconfig=cloud/tsconfig.json scripts/draw-peers.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@openedges/elk-layout": "0.12.7",
+    "@vscode/tree-sitter-wasm": "^0.3.1",
+    "effect": "4.2.2",
+    "gifenc": "^1.0.3",
+    "jsonc-parser": "^3.3.1",
+    "lib0": "^0.2.121",
+    "oak-format": "0.8.0",
+    "puppeteer-core": "^26.3.0",
+    "simple-icons": "^16.41.0",
+    "web-tree-sitter": "^0.27.3",
+    "ws": "^8.23.4",
+    "y-protocols": "^1.0.7",
+    "yjs": "^13.6.33",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@testcontainers/mariadb": "^12.2.3",
+    "@testcontainers/mssqlserver": "^12.2.3",
+    "@testcontainers/mysql": "^12.2.3",
+    "@testcontainers/postgresql": "^12.2.3",
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "@vitest/coverage-v8": "^5.1.2",
+    "playwright": "^1.66.1",
+    "testcontainers": "^12.2.3",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "optionalDependencies": {
+    "mssql": "^12.8.9",
+    "mysql2": "^3.27.0",
+    "pg": "^8.23.1"
+  }
+}

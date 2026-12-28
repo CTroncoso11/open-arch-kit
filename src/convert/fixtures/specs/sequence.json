@@ -1,0 +1,36 @@
+{
+  "type": "sequence",
+  "title": "Checkout",
+  "autonumber": true,
+  "participants": [
+    { "id": "cliente", "label": "Cliente", "kind": "actor" },
+    { "id": "web", "label": "Web" },
+    { "id": "api", "label": "API de pedidos" },
+    { "id": "pago", "label": "Pasarela de pago" },
+    { "id": "worker", "label": "Worker" }
+  ],
+  "steps": [
+    { "from": "cliente", "to": "web", "label": "Confirmar compra" },
+    { "from": "web", "to": "api", "label": "POST /orders", "activate": true },
+    { "note": "Valida stock y precios", "over": ["api"], "side": "right" },
+    {
+      "block": "alt", "label": "pago con tarjeta",
+      "steps": [
+        { "from": "api", "to": "pago", "label": "Autorizar", "activate": true },
+        { "from": "pago", "to": "api", "label": "Aprobado", "kind": "reply", "deactivate": true }
+      ],
+      "else": [ { "label": "transferencia", "steps": [ { "from": "api", "to": "api", "label": "Marcar pendiente" } ] } ]
+    },
+    {
+      "block": "loop", "label": "cada 5 s",
+      "steps": [ { "from": "web", "to": "api", "label": "GET /orders/{id}", "kind": "async" } ]
+    },
+    {
+      "block": "par", "label": "notificar",
+      "steps": [ { "from": "api", "to": "worker", "label": "Crear worker", "kind": "create" } ],
+      "else": [ { "label": "responder", "steps": [ { "from": "api", "to": "web", "label": "201 Created", "kind": "reply", "deactivate": true } ] } ]
+    },
+    { "note": "Fin del flujo", "over": ["web", "api"] },
+    { "from": "api", "to": "worker", "label": "Terminar", "kind": "destroy" }
+  ]
+}

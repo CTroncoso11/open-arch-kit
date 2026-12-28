@@ -1,0 +1,20 @@
+er
+title ""
+kicker "2026-01-02"
+lead "\nx9y\r\n"
+
+entity n1
+  "Línea larga que se parte en dos o en tres renglones"
+  1042 [uk]
+  x [nullable: false, note: "@ 1,2"]
+entity n2 "Línea larga que se parte en dos o en tres renglones" [status: exist]
+  "x \"\"\" y" [uk]
+  "a: b"
+  "a, b" numeric(10, 2) [uk]
+  "API de pagos" [nullable: false]
+
+n2 -> n1 [toCard: zero-one]
+n2 -> n2 : $&x9y$'$`$1$$ [fromCard: many, identifying]
+n2 |o--|{ n1 : title
+n1 -> n2 : "tab\taquí" [toCard: none, identifying]
+n1 -> n2

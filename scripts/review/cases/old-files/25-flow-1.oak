@@ -1,0 +1,18 @@
+flow
+lang en
+legend off
+
+lane n5 "2026-01-02"
+  node data [sub: 1042]
+  n1 "1042" [tech: react, icon: si:postgresql, fill: "#101010", stroke: "#2f6db5"]
+  dfd-store n2 "it's" [w: 113]
+lane valueOf "Línea larga que se parte en dos o en tres renglones"
+  n3 "it's" [icon: db]
+  call-behavior n4 "Línea larga que se parte en dos o en tres renglones" [tech: nestjs, sub: it's, fill: "#2f6db5", shadow: deep]
+
+n4 -> n4
+data -> n4 : Línea larga que se parte en dos o en tres renglones [route: straight, line: dashed, fromCard: 2026-01-02]
+n3 -> n4 [line: solid, toCard: 100%]
+data -> n2 : Línea larga que se parte en dos o en tres renglones
+data -> n4 : 2026-01-02 [kind: prop, toCard: 2026-01-02]
+n4 -> n2 : ñandú 漢字 [weight: thick]

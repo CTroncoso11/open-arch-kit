@@ -1,0 +1,7 @@
+wireframe
+lang es
+
+screen
+  video [items: ['x9y], value: 15]
+  avatar "-> fin" [items: [step, $&x9y$'$`$1$$, Pedido]]
+  search [value: 16]

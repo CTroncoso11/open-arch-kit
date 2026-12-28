@@ -1,0 +1,39 @@
+er down format 2
+lang en
+
+color a-1 "#2f6db5"
+color color1 "#101010"
+
+style .step [fill: color1, opacity: 0.6]
+style .node [order: 4, fill: color1, opacity: 0.6]
+
+motion mov1 591ms
+  at 0% [scale: 1]
+  at 50% [scale: 1.2]
+  at 100% [scale: 1]
+motion step 563ms
+  at 0% [scale: 1]
+  at 50% [scale: 1.2]
+  at 100% [scale: 1]
+
+packet paquete1 "it's" [shape: hexagon]
+
+icon dibujo "<svg viewBox=\"0 0 8 8\"><path d=\"M0 0h8v8z\"/></svg>"
+
+entity format [fill: "#101010", radius: 8]
+  x
+  "API de pagos" varchar(255)
+  it's
+  "Línea larga que se parte en dos o en tres renglones" [fk]
+entity n1 "ñandú 漢字" [w: 192, z: 1, shadow: none]
+  "API de pagos" varchar(255) [pk, note: it's]
+  "ñandú 漢字" "text[]" [note: it's]
+  1042 [nullable, note: "API de pagos"]
+
+format -> format : 1042 [toCard: many]
+format -> n1 [route: ortho]
+n1 -> n1 [toCard: zero-one, class: node, weight: thick]
+format -> format : ñandú 漢字 [fromCard: one, identifying, color: "#c33c00"]
+n1 -> n1 [fromCard: zero-many, toCard: many]
+
+shape heat ellipse "1042" [width: 120, height: 60] @ -219,600

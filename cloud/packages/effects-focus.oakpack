@@ -1,0 +1,13 @@
+package oak/effects-focus 1 [title: "Focus effects", author: Oak, license: CC0-1.0, hash: d5f773237003bf775dbab4543aa2b5ca5888e9b9a34dbf2883bc76ba3c9bdc9b]
+  motion focus-in 700ms [burst: 5, burstColor: blue, burstFigure: square, ripple: 1]
+    at 0% [scale: 0.96, opacity: 0.4, blur: 8]
+    at 100% [scale: 1, opacity: 1, blur: 0]
+  motion pulse-ring 1s [burst: 4, burstColor: blue, burstFigure: circle, ripple: 3]
+    at 0% [scale: 1]
+    at 50% [scale: 1.04]
+    at 100% [scale: 1]
+  effect focus target
+    play focus-in on target [times: 1]
+      set target [blur: 0, glow: 4]
+  effect pulse target
+    play pulse-ring on target [times: 2]

@@ -1,0 +1,42 @@
+architecture down format 2
+
+color color1 "#2f6db5"
+color color2 "#c33c00"
+
+style .clase1 [order: 2]
+style .clase2 [order: 9, fill: color2, opacity: 0.6]
+
+motion json 694ms
+  at 0% [scale: 1]
+  at 50% [scale: 1.2]
+  at 100% [scale: 1]
+motion mov1 1342ms
+  at 0% [scale: 1]
+  at 50% [scale: 1.2]
+  at 100% [scale: 1]
+
+packet paquete1 "Línea larga que se parte en dos o en tres renglones" [icon: own:dibujo, color: color1, shape: circle]
+
+icon dibujo "<svg viewBox=\"0 0 8 8\"><path d=\"M0 0h8v8z\"/></svg>"
+
+n1 "API de pagos" [kind: box, stereotype: "Línea larga que se parte en dos o en tres renglones", dash: [4, 2], motion: json]
+node node "Pedido" [kind: external-person, stereotype: 1042, lines: [2026-01-02], variant: risk, status: prop, dash: [4, 2]]
+n2 "1042" [stereotype: "API de pagos", w: 110]
+all "API de pagos" [lines: [2026-01-02], z: -1]
+zone n3 "Pedido"
+  n4 "Pedido" [variant: ext]
+  on "Línea larga que se parte en dos o en tres renglones" [kind: mobile, lines: [100%, it's], variant: risk, dash: [4, 2]]
+  zone n5 "API de pagos" [kind: deployment-node]
+    n6 "1042" [icon: cloud, radius: 14]
+zone title "ñandú 漢字" [kind: deployment-node]
+  hasOwnProperty "100%" [lines: [2026-01-02, x], w: 84, motion: mov1]
+  zone true "ñandú 漢字"
+    n7 "API de pagos" [z: -1]
+
+n7 -> all
+
+shape n8 note "Línea larga que se parte en dos o en tres renglones" [width: 120, height: 60] @ 205,600
+
+animate scene loop
+  step : API de pagos
+    send paquete1 n7 -> all [over: 109ms]

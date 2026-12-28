@@ -1,0 +1,175 @@
+{
+ "about": "two new charts with the same id",
+ "base": {
+  "type": "architecture",
+  "format": 3,
+  "datasets": {
+   "v": {
+    "columns": [
+     {
+      "name": "id",
+      "type": "text"
+     },
+     {
+      "name": "n",
+      "type": "text"
+     }
+    ],
+    "rows": [
+     [
+      "a",
+      "1"
+     ],
+     [
+      "b",
+      "2"
+     ]
+    ]
+   }
+  },
+  "nodes": [
+   {
+    "id": "api",
+    "title": "API",
+    "table": "v"
+   },
+   {
+    "id": "db",
+    "title": "DB"
+   }
+  ],
+  "edges": [
+   {
+    "from": "api",
+    "to": "db"
+   }
+  ]
+ },
+ "versions": [
+  {
+   "type": "architecture",
+   "format": 3,
+   "datasets": {
+    "v": {
+     "columns": [
+      {
+       "name": "id",
+       "type": "text"
+      },
+      {
+       "name": "n",
+       "type": "text"
+      }
+     ],
+     "rows": [
+      [
+       "a",
+       "1"
+      ],
+      [
+       "b",
+       "2"
+      ]
+     ]
+    }
+   },
+   "nodes": [
+    {
+     "id": "api",
+     "title": "API",
+     "table": "v"
+    },
+    {
+     "id": "db",
+     "title": "DB"
+    }
+   ],
+   "edges": [
+    {
+     "from": "api",
+     "to": "db"
+    }
+   ],
+   "shapes": [
+    {
+     "chart": "bar",
+     "data": {
+      "from": "v",
+      "by": "n"
+     },
+     "id": "chart",
+     "kind": "chart",
+     "x": 40,
+     "y": 40,
+     "width": 420,
+     "height": 260,
+     "text": "Uno"
+    }
+   ]
+  },
+  {
+   "type": "architecture",
+   "format": 3,
+   "datasets": {
+    "v": {
+     "columns": [
+      {
+       "name": "id",
+       "type": "text"
+      },
+      {
+       "name": "n",
+       "type": "text"
+      }
+     ],
+     "rows": [
+      [
+       "a",
+       "1"
+      ],
+      [
+       "b",
+       "2"
+      ]
+     ]
+    }
+   },
+   "nodes": [
+    {
+     "id": "api",
+     "title": "API",
+     "table": "v"
+    },
+    {
+     "id": "db",
+     "title": "DB"
+    }
+   ],
+   "edges": [
+    {
+     "from": "api",
+     "to": "db"
+    }
+   ],
+   "shapes": [
+    {
+     "chart": "bar",
+     "data": {
+      "from": "v",
+      "by": "n"
+     },
+     "id": "chart",
+     "kind": "chart",
+     "x": 40,
+     "y": 40,
+     "width": 420,
+     "height": 260,
+     "text": "Dos"
+    }
+   ]
+  }
+ ],
+ "size": {
+  "shapes": 2
+ }
+}

@@ -1,0 +1,11 @@
+architecture right format 3
+legend off
+dataset gente "Gente"
+  columns id number, correo text, estado text
+  row 1, "STAY1.fernanda.gonzalez.del.solar@empresa-muy-larga.example.com", creado
+  row 2, "STAY2.sebastian.rodriguez.de.la.fuente@empresa-muy-larga.example.com", creado
+api "API"
+base "Base" [table: gente, rows: 4]
+api -> base
+on tap api
+  insert gente 3, "COMETAP1@x.cl", pagado

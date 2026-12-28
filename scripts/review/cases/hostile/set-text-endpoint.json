@@ -1,0 +1,1 @@
+{"doc":{"type":"architecture","format":3,"nodes":[{"id":"api","title":"A","endpoints":[{"id":"crear","method":"GET","path":"/"}]}],"edges":[],"scenarios":[{"id":"s","title":"S","steps":[{"actions":[{"do":"hide","on":["api"]}]}]}]},"calls":[{"name":"set_text","args":{"id":"crear","text":"N"}},{"name":"set_text","args":{"id":"s","text":"N"}}]}

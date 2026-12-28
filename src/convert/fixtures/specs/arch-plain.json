@@ -1,0 +1,28 @@
+{
+  "type": "architecture",
+  "title": "Plataforma de datos",
+  "nodes": [
+    { "id": "usuario", "title": "Usuario", "icon": "user" },
+    { "id": "internet", "title": "Internet", "icon": "network" }
+  ],
+  "zones": [
+    {
+      "id": "gcp", "title": "Google Cloud",
+      "nodes": [ { "id": "web", "title": "Web", "icon": "server" } ],
+      "zones": [
+        {
+          "id": "datos", "title": "Capa de datos",
+          "nodes": [ { "id": "sql", "title": "Base SQL", "icon": "db" }, { "id": "archivos", "title": "Archivos", "icon": "bucket" } ],
+          "zones": [ { "id": "analitica", "title": "Analítica", "nodes": [ { "id": "bq", "title": "Data warehouse", "icon": "warehouse" } ] } ]
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "usuario", "to": "internet", "kind": "plain" },
+    { "from": "internet", "to": "web" },
+    { "from": "web", "to": "sql" },
+    { "from": "web", "to": "archivos", "kind": "both" },
+    { "from": "sql", "to": "bq" }
+  ]
+}

@@ -1,0 +1,25 @@
+wireframe down format 2
+title "Línea larga que se parte en dos o en tres renglones"
+
+color color1 "#101010"
+color color2 "#c33c00"
+
+style .clase1 [weight: 2.5, opacity: 0.6]
+style .node [order: 5, fill: color1, weight: 2.5]
+
+motion mov1 1075ms
+  at 0% [scale: 1]
+  at 50% [scale: 1.2]
+  at 100% [scale: 1]
+motion on 660ms
+  at 0% [scale: 1]
+  at 50% [scale: 1.2]
+  at 100% [scale: 1]
+
+packet paquete1 "API de pagos" [icon: own:dibujo]
+
+icon dibujo "<svg viewBox=\"0 0 8 8\"><path d=\"M0 0h8v8z\"/></svg>"
+
+screen "2026-01-02" [device: tablet]
+  image [items: [Pedido, 100%], note: it's]
+  checkbox 2026-01-02

@@ -1,0 +1,9 @@
+architecture right format 3
+dataset users
+  columns id number, correo text, nombre text
+  row 1, S3CRET1@x.cl, STAY1
+correo "Servicio"
+api "API" [table: users, show: [id, nombre]]
+api -> correo
+on tap api
+  insert users 2, S3CRET2@x.cl, COMETAP1

@@ -1,0 +1,11 @@
+sequence
+title "100%"
+
+participant n1
+participant n2 "ñandú 漢字"
+
+break "2026-01-02"
+  n1 -> n1 : Pedido
+  n1 --> n2 : Pedido
+end
+n1 -> n2 : Pedido

@@ -1,0 +1,9 @@
+mindmap
+
+root Línea larga que se parte en dos o en tres renglones [note: "@ 1,2"]
+  "&lt;x9y&#60;"
+    "<img src=x onerror=\"x9y\">" [icon: cloud]
+  "con \"comillas\"" [icon: user]
+    'x9y [note: "ñandú 漢字"]
+
+shape n1 text "x" [width: 120, height: 60] @ -172,600

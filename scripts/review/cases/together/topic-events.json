@@ -1,0 +1,86 @@
+{
+ "about": "two people add an event",
+ "base": {
+  "type": "topic",
+  "format": 3,
+  "id": "t",
+  "partitions": 3,
+  "events": [
+   {
+    "label": "uno",
+    "partition": 0
+   }
+  ],
+  "groups": [
+   {
+    "id": "g"
+   }
+  ]
+ },
+ "versions": [
+  {
+   "type": "topic",
+   "format": 3,
+   "id": "t",
+   "partitions": 3,
+   "events": [
+    {
+     "label": "uno",
+     "partition": 0
+    },
+    {
+     "label": "dos"
+    }
+   ],
+   "groups": [
+    {
+     "id": "g"
+    }
+   ]
+  },
+  {
+   "type": "topic",
+   "format": 3,
+   "id": "t",
+   "partitions": 3,
+   "events": [
+    {
+     "label": "uno",
+     "partition": 0
+    },
+    {
+     "label": "tres"
+    }
+   ],
+   "groups": [
+    {
+     "id": "g"
+    }
+   ]
+  },
+  {
+   "type": "topic",
+   "format": 3,
+   "id": "t",
+   "partitions": 3,
+   "events": [
+    {
+     "label": "uno",
+     "partition": 0
+    }
+   ],
+   "groups": [
+    {
+     "id": "g"
+    },
+    {
+     "id": "h"
+    }
+   ]
+  }
+ ],
+ "size": {
+  "events": 3,
+  "groups": 2
+ }
+}

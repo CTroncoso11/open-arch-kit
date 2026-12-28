@@ -1,0 +1,134 @@
+import type { Box, Point, SelectionParts } from 'oak-format/engine/model/model.js';
+import { boxAt, groupOf, outline, partSvgKind, shape, SVGNS, svgUnit, type GroupClass } from './dom';
+import { placeEdges } from './drawn-edges';
+import { edgeLine } from './edge-geometry';
+import { drawShapeSelection, hasResizeGrip, joinGroup, joinsFrom, shapeGroups } from './shape-dom';
+import { traceOutline } from './trace';
+import { bodyOf } from './drawn-turn';
+import { sidePoints } from './turn';
+import { canvasTexts } from '../../../../src/i18n/canvas.ts';
+import type { Selection } from '../../store/selected';
+
+export type LayerName = 'diff' | 'drop' | 'peers' | 'gestures' | 'guides' | 'locks' | 'times' | 'sel' | 'data' | 'handles' | 'wire' | 'pins' | 'cursors';
+
+const LAYERS: LayerName[] = ['diff', 'drop', 'peers', 'gestures', 'guides', 'locks', 'times', 'sel', 'data', 'handles', 'wire', 'pins', 'cursors'];
+
+function root(svg: SVGSVGElement): SVGGElement {
+  let ov = svg.querySelector<SVGGElement>(':scope > g.oak-ov');
+  if (!ov) {
+    ov = svg.ownerDocument.createElementNS(SVGNS, 'g');
+    ov.setAttribute('class', 'oak-ov');
+    for (const name of LAYERS) {
+      const g = svg.ownerDocument.createElementNS(SVGNS, 'g');
+      g.setAttribute('class', `ov-${name}`);
+      ov.appendChild(g);
+    }
+  }
+  if (ov !== svg.lastElementChild) svg.appendChild(ov);
+  return ov;
+}
+
+export function layer(svg: SVGSVGElement, name: LayerName): SVGGElement {
+  const found = root(svg).querySelector<SVGGElement>(`:scope > .ov-${name}`);
+  if (!found) throw new Error(canvasTexts().panel.missingLayer(name));
+  return found;
+}
+
+export function clearLayer(svg: SVGSVGElement, name: LayerName): SVGGElement {
+  const l = layer(svg, name);
+  l.replaceChildren();
+  return l;
+}
+
+export function rescaleOverlay(svg: SVGSVGElement): void {
+  root(svg).style.setProperty('--u', String(svgUnit(svg)));
+}
+
+function traceAll(svg: SVGSVGElement, l: SVGGElement, cls: GroupClass, ids: readonly string[], look: string): void {
+  for (const id of ids) {
+    const g = groupOf(svg, cls, id);
+    if (g) traceOutline(l, svg, g, look);
+  }
+}
+
+function drawBoxes(svg: SVGSVGElement, l: SVGGElement, { nodes, shapes, zones }: SelectionParts): void {
+  traceAll(svg, l, 'oak-zone', zones, 'sel box');
+  traceAll(svg, l, 'oak-node', nodes, 'sel');
+  for (const g of shapeGroups(svg)) if (shapes.includes(g.getAttribute('data-id') ?? '')) traceOutline(l, svg, g, 'sel');
+}
+
+export function drawSelection(svg: SVGSVGElement, sel: Selection): void {
+  placeEdges(svg);
+  const l = clearLayer(svg, 'sel');
+  l.removeAttribute('transform');
+  for (const g of svg.querySelectorAll('.oak-sel')) g.classList.remove('oak-sel');
+  rescaleOverlay(svg);
+  const u = svgUnit(svg);
+  switch (sel.kind) {
+    case 'none':
+      return;
+    case 'edge':
+      for (const g of svg.querySelectorAll(`g.oak-edge[data-index="${sel.index}"], g.oak-elabel[data-index="${sel.index}"]`)) g.classList.add('oak-sel');
+      return;
+    case 'node':
+      return traceAll(svg, l, 'oak-node', sel.ids, 'sel');
+    case 'mixed':
+      return drawBoxes(svg, l, sel);
+    case 'several':
+      for (const index of sel.edges) {
+        const d = edgeLine(svg, index)?.getAttribute('d');
+        if (d) shape(l, 'path', { d, class: 'sel-line' });
+      }
+      return drawBoxes(svg, l, sel);
+    case 'shape':
+      return drawShapeSelection(svg, l, sel.ids, u);
+    case 'zone':
+    case 'lane': {
+      const g = groupOf(svg, sel.kind === 'zone' ? 'oak-zone' : 'oak-lane', sel.id);
+      if (g) traceOutline(l, svg, g, 'sel box');
+    }
+  }
+}
+
+export function drawHandles(svg: SVGSVGElement, id: string | undefined): void {
+  const l = clearLayer(svg, 'handles');
+  if (id === undefined || !joinsFrom(svg, id) || hasResizeGrip(svg, id)) return;
+  const g = joinGroup(svg, id);
+  if (!g) return;
+  for (const { x, y } of Object.values(sidePoints(bodyOf(g)))) shape(l, 'circle', { cx: x, cy: y, class: 'hdl', 'data-id': id });
+}
+
+export function drawDrop(svg: SVGSVGElement, p: Point | undefined, cls: GroupClass | undefined): void {
+  const l = clearLayer(svg, 'drop');
+  const id = p && cls ? boxAt(svg, cls, p) : undefined;
+  const g = id === undefined || !cls ? null : groupOf(svg, cls, id);
+  if (g) traceOutline(l, svg, g, 'drop');
+}
+
+/** Part drawings place new elements by selection, not by drop point: no ghost there. */
+export function drawGhost(svg: SVGSVGElement, b: Box | undefined): void {
+  const l = layer(svg, 'drop');
+  if (b && !partSvgKind(svg)) outline(l, b, 0, 'ghost');
+}
+
+export function drawTarget(svg: SVGSVGElement, id: string | undefined): void {
+  const l = clearLayer(svg, 'drop');
+  const g = id === undefined ? undefined : (joinGroup(svg, id) ?? groupOf(svg, 'oak-node', id));
+  if (g) traceOutline(l, svg, g, 'tgt');
+}
+
+const INSERT_STYLE = 'stroke:var(--oak-brand);stroke-width:calc(var(--u)*3px);stroke-linecap:round';
+
+/** Insertion marker of reorder gestures: where the dragged element would land. */
+export function drawInsert(svg: SVGSVGElement, at: { x1: number; y1: number; x2: number; y2: number } | undefined): void {
+  const l = clearLayer(svg, 'guides');
+  if (at) shape(l, 'line', { ...at, style: INSERT_STYLE });
+}
+
+export function drawWire(svg: SVGSVGElement, from: Point, to: Point): void {
+  shape(clearLayer(svg, 'wire'), 'path', { d: `M${from.x} ${from.y}L${to.x} ${to.y}`, class: 'wire' });
+}
+
+export function clearTransient(svg: SVGSVGElement): void {
+  for (const name of ['guides', 'wire', 'drop'] as const) clearLayer(svg, name);
+}

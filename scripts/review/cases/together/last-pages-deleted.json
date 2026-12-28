@@ -1,0 +1,75 @@
+{
+ "about": "each one deletes one of the last two pages",
+ "base": {
+  "type": "pages",
+  "pages": [
+   {
+    "id": "a",
+    "name": "a",
+    "diagram": {
+     "type": "flow",
+     "nodes": [
+      {
+       "id": "a"
+      }
+     ],
+     "edges": []
+    }
+   },
+   {
+    "id": "b",
+    "name": "b",
+    "diagram": {
+     "type": "flow",
+     "nodes": [
+      {
+       "id": "a"
+      }
+     ],
+     "edges": []
+    }
+   }
+  ]
+ },
+ "versions": [
+  {
+   "type": "pages",
+   "pages": [
+    {
+     "id": "a",
+     "name": "a",
+     "diagram": {
+      "type": "flow",
+      "nodes": [
+       {
+        "id": "a"
+       }
+      ],
+      "edges": []
+     }
+    }
+   ]
+  },
+  {
+   "type": "pages",
+   "pages": [
+    {
+     "id": "b",
+     "name": "b",
+     "diagram": {
+      "type": "flow",
+      "nodes": [
+       {
+        "id": "a"
+       }
+      ],
+      "edges": []
+     }
+    }
+   ]
+  }
+ ],
+ "size": {
+  "pages": 1
+ }
+}

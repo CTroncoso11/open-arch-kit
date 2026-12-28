@@ -1,0 +1,6 @@
+# HTTPS in front of the app (docker compose --profile tls up -d). Caddy gets and renews the certificate for OAK_DOMAIN
+# and passes WebSockets (/sync) through without extra settings.
+{$OAK_DOMAIN:localhost} {
+	encode zstd gzip
+	reverse_proxy app:4900
+}

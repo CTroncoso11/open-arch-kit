@@ -1,0 +1,184 @@
+{
+ "about": "one puts a scenario in another place while another changes what it expects",
+ "base": {
+  "format": 3,
+  "type": "flow",
+  "nodes": [
+   {
+    "id": "a"
+   },
+   {
+    "id": "b"
+   },
+   {
+    "id": "c"
+   }
+  ],
+  "edges": [
+   {
+    "from": "a",
+    "to": "b"
+   },
+   {
+    "from": "b",
+    "to": "c"
+   }
+  ],
+  "scenarios": [
+   {
+    "id": "uno",
+    "steps": [
+     {
+      "ids": [
+       "a"
+      ]
+     }
+    ],
+    "expect": 200
+   },
+   {
+    "id": "dos",
+    "steps": [
+     {
+      "ids": [
+       "a"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "tres",
+    "steps": [
+     {
+      "ids": [
+       "a"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "versions": [
+  {
+   "format": 3,
+   "type": "flow",
+   "nodes": [
+    {
+     "id": "a"
+    },
+    {
+     "id": "b"
+    },
+    {
+     "id": "c"
+    }
+   ],
+   "edges": [
+    {
+     "from": "a",
+     "to": "b"
+    },
+    {
+     "from": "b",
+     "to": "c"
+    }
+   ],
+   "scenarios": [
+    {
+     "id": "dos",
+     "steps": [
+      {
+       "ids": [
+        "a"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "tres",
+     "steps": [
+      {
+       "ids": [
+        "a"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "uno",
+     "steps": [
+      {
+       "ids": [
+        "a"
+       ]
+      }
+     ],
+     "expect": 200
+    }
+   ]
+  },
+  {
+   "format": 3,
+   "type": "flow",
+   "nodes": [
+    {
+     "id": "a"
+    },
+    {
+     "id": "b"
+    },
+    {
+     "id": "c"
+    }
+   ],
+   "edges": [
+    {
+     "from": "a",
+     "to": "b"
+    },
+    {
+     "from": "b",
+     "to": "c"
+    }
+   ],
+   "scenarios": [
+    {
+     "id": "uno",
+     "expect": 404,
+     "steps": [
+      {
+       "ids": [
+        "a"
+       ]
+      },
+      {
+       "ids": [
+        "b"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "dos",
+     "steps": [
+      {
+       "ids": [
+        "a"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "tres",
+     "steps": [
+      {
+       "ids": [
+        "a"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

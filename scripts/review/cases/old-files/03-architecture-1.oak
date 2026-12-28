@@ -1,0 +1,11 @@
+architecture
+lead "con \"comillas\""
+legend off
+
+n1 "\"\"\"" [tech: react, z: 2]
+n2 "100%" [kind: webapp, tech: postgres, lines: ["a, b", 1042], z: -2]
+n3 "x" [status: exist]
+true "# nota" [icon: cloud, status: open, z: -1]
+
+n3 -> true [route: curved]
+true -> n1 [toCard: "# nota"]

@@ -1,0 +1,28 @@
+state format 2
+title "API de pagos"
+
+color color1 "#c33c00"
+
+style .step [order: 5, weight: 2.5, opacity: 0.6]
+
+motion a-1 917ms
+  at 0% [scale: 1]
+  at 50% [scale: 1.2]
+  at 100% [scale: 1]
+
+packet paquete1 "$&x9y$'$`$1$$" [icon: own:dibujo]
+packet paquete2 "</style><script>x9y</script>" [color: color1, shape: hexagon]
+
+icon dibujo "<svg viewBox=\"0 0 8 8\"><path d=\"M0 0h8v8z\"/></svg>"
+
+state dataset "2026-01-02" [entry: "ñandú 漢字", do: "\"\"\"", z: -1, motion: a-1] @ 20,85 locked
+state 007 "red\" onload=\"x9y" [entry: Pedido, exit: true, w: 268, stroke: "#2f6db5", dash: [4, 2], radius: 15]
+choice n1 "</style><script>x9y</script>" [entry: Pedido, note: " ", class: step, fill: "#101010", radius: 11]
+
+n1 -> n1 : </style><script>x9y</script>
+
+animate scene
+  step : API de pagos
+    show n1 [over: 247ms, delay: 7ms]
+  step : "\"\"\""
+    hide dataset

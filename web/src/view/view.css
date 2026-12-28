@@ -1,0 +1,11 @@
+html,
+body {
+  overflow: hidden;
+}
+
+/* A frame too short for chrome shows only the diagram. */
+@media (max-height: 219px) {
+  .view-bar {
+    display: none;
+  }
+}

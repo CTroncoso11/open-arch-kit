@@ -1,0 +1,35 @@
+# Tienda online en AWS
+direction: right
+
+user: Cliente {shape: person}
+
+aws: AWS us-east-1 {
+  edge: Borde {
+    cdn: CloudFront {
+      icon: https://icons.terrastruct.com/aws%2FNetworking%20&%20Content%20Delivery%2FAmazon-CloudFront.svg
+    }
+    waf: Firewall {
+      icon: https://icons.terrastruct.com/aws%2FSecurity%2C%20Identity%2C%20&%20Compliance%2FAWS-WAF.svg
+    }
+    cdn -> waf
+  }
+  app: Aplicación {
+    api: orders-api
+    worker: Lambda notificar
+    db: Aurora PostgreSQL {shape: cylinder}
+    cache: Redis
+    api -> db: SQL · TLS
+    api <-> cache
+    worker -- api
+    _.edge.waf -> api: HTTPS
+  }
+  queue: SQS pedidos {shape: queue}
+  app.api -> queue: pedido.creado
+  queue -> app.worker
+}
+
+logs: Datadog
+user -> aws.edge.cdn: HTTPS
+aws.app -> logs: trazas {
+  style.stroke-dash: 3
+}

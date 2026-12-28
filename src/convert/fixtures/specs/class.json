@@ -1,0 +1,22 @@
+{
+  "type": "class",
+  "title": "Dominio de pedidos",
+  "namespaces": [ { "id": "ventas", "title": "ventas", "classes": ["Order", "LineItem"] } ],
+  "classes": [
+    { "id": "Entity", "stereotype": "abstract", "attributes": ["+UUID id"], "methods": ["+equals(other) bool"] },
+    { "id": "Auditable", "stereotype": "interface", "methods": ["+audit() void"] },
+    { "id": "Order", "label": "Pedido", "attributes": ["-List<LineItem> items", "+Money total"], "methods": ["+addItem(item LineItem) void", "+checkout() Receipt"] },
+    { "id": "LineItem", "attributes": ["+String sku", "+int qty"] },
+    { "id": "Customer", "attributes": ["+String email"] },
+    { "id": "Logger" },
+    { "id": "Coupon" }
+  ],
+  "relations": [
+    { "from": "Order", "to": "Entity", "kind": "inheritance" },
+    { "from": "Order", "to": "Auditable", "kind": "implementation" },
+    { "from": "Order", "to": "LineItem", "kind": "composition", "fromCard": "1", "toCard": "1..*" },
+    { "from": "Customer", "to": "Order", "kind": "aggregation", "label": "pertenece a" },
+    { "from": "Customer", "to": "Coupon", "kind": "association", "fromCard": "1", "toCard": "0..*", "label": "usa" },
+    { "from": "Order", "to": "Logger", "kind": "dependency" }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "name": "open-arch-kit-cloud",
+  "private": true,
+  "type": "module",
+  "description": "Servidor colaborativo de open-arch-kit (NestJS + Yjs + Postgres/PGlite).",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:bun": "bun --bun vitest run",
+    "test:no-docker": "vitest run --config vitest.pglite.config.ts"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/static": "^10.1.12",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@nestjs/common": "^12.7.6",
+    "@nestjs/core": "^12.7.6",
+    "@nestjs/platform-fastify": "^12.7.6",
+    "@nestjs/schedule": "^12.0.5",
+    "@openedges/elk-layout": "0.12.7",
+    "@resvg/resvg-js": "^2.6.2",
+    "css-select": "^7.0.0",
+    "css-what": "^8.1.0",
+    "dom-serializer": "^3.2.0",
+    "domhandler": "^6.0.1",
+    "drizzle-orm": "^0.45.4",
+    "effect": "4.2.2",
+    "fastify": "^5.12.10",
+    "htmlparser2": "^12.0.0",
+    "jsonc-parser": "^3.3.1",
+    "lib0": "^0.2.121",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "simple-icons": "^16.42.0",
+    "ws": "^8.23.4",
+    "y-protocols": "^1.0.7",
+    "yjs": "13.6.33",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.3",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "y-websocket": "^3.1.0"
+  }
+}

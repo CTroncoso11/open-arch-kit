@@ -1,0 +1,734 @@
+{
+  "commit": "9dd13b1129bbc073af66cff3cb8be4be79a71332",
+  "from": "tree",
+  "cases": {
+    "examples/arch.json": {
+      "input": "823112dd390dab52",
+      "read": "494c97a163b73f8f",
+      "svg": "40ff6339c5b31820",
+      "oak": "a08c0a1af023cef3",
+      "motion": "26c9309f1c78b42f",
+      "export": "ab29471691569033"
+    },
+    "examples/aws.json": {
+      "input": "74e83854a5bd411b",
+      "read": "98e521789d422c16",
+      "svg": "a36174e1f7071bfd",
+      "oak": "8ba5e69a03a1cb21",
+      "motion": "cec29c95bbe7c37e",
+      "export": "2ca25f85475f4011"
+    },
+    "examples/chart.json": {
+      "input": "efde535d8ff56a3e",
+      "read": "542de7255a9a911c",
+      "svg": "37f4da9860935141",
+      "oak": "62afb00a298afa49",
+      "motion": "63ce2d13052f1582",
+      "export": "7b3c7d1dbd41dde2"
+    },
+    "examples/class.json": {
+      "input": "9a040e5f2ca89069",
+      "read": "e240c4d875c314d3",
+      "svg": "e81c235f1bd19a4b",
+      "oak": "1f4e70540da4699b",
+      "motion": "7cf1cad542db02f3",
+      "export": "d8c4966b9c9454c6"
+    },
+    "examples/code-map.json": {
+      "input": "659b4a4cb07ef83c",
+      "read": "404dbc0cde81990b",
+      "svg": "5c0043a3b5a048c9",
+      "oak": "a00ae3a4aa2a138b",
+      "motion": "97d45d84d688b8db",
+      "export": "a49ad3f60c4e4118"
+    },
+    "examples/despliegue-sin-corte.oak": {
+      "input": "c6df283ad7fc9b50",
+      "read": "5b485720ccee32c6",
+      "svg": "20bcb096707eb45b",
+      "oak": "fa17fcf94c0e0c42",
+      "motion": "4dc293092f8297fa",
+      "export": "cfaae6684b8294d4"
+    },
+    "examples/er.json": {
+      "input": "493fedbe74336e31",
+      "read": "eb992fea3b8b3195",
+      "svg": "edaf52af119f74a3",
+      "oak": "1a280da9343f103f",
+      "motion": "0b8bdd7aa502cdb3",
+      "export": "baf3894366277aff"
+    },
+    "examples/flow.json": {
+      "input": "9caf0702ad22fb96",
+      "read": "678014f291768f34",
+      "svg": "030ecf4ce1189626",
+      "oak": "10fc8a581ab2e47a",
+      "motion": "ba9e0f3e8c16ee55",
+      "export": "4cb8f05a401ea7d2"
+    },
+    "examples/gantt.json": {
+      "input": "51c9f0bbceac2b52",
+      "read": "0da18bb6ac949406",
+      "svg": "b2c0398e1619e10d",
+      "oak": "dcfb3964b3fb36c7",
+      "motion": "dfdcfcf6c348ecc2",
+      "export": "51db5a5002becc7c"
+    },
+    "examples/gitgraph.json": {
+      "input": "08c88768b82a8fe8",
+      "read": "d2e69fa50b055cbf",
+      "svg": "513fed1e3444590c",
+      "oak": "82bc6139be62af28",
+      "motion": "5c005b2c44a5a9d0",
+      "export": "a5cb1d4e3ec26d52"
+    },
+    "examples/how-it-works.oak": {
+      "input": "372771c2a7acdf20",
+      "read": "629ecab81a4c879e",
+      "svg": "5cb38b871cba8c5a",
+      "oak": "0f87092190ed7281",
+      "motion": "d7de0908bee75965",
+      "export": "d11bb36f2b3ece05"
+    },
+    "examples/imported.mmd": {
+      "input": "f95a26d5633b8e37",
+      "read": "3c0df655f383f243",
+      "svg": "898d5da4c03aa320",
+      "oak": "2d278b9fb001a440",
+      "motion": "7ce6af991c6e2ca7",
+      "export": "c7c141037e6e61df"
+    },
+    "examples/incidente-con-alarma.oak": {
+      "input": "0320eac92973003b",
+      "read": "cefb36b0f3cb4ecf",
+      "svg": "b390292ddabceb38",
+      "oak": "a607b515d060390f",
+      "motion": "18dafd72d74b3638",
+      "export": "29671489e92f44b1"
+    },
+    "examples/mindmap.json": {
+      "input": "11e8027f865b2047",
+      "read": "c8872139fbcb1376",
+      "svg": "30e4831b21a5b93c",
+      "oak": "9d31e887a76bc2c7",
+      "motion": "fb9d518ba0fea5a4",
+      "export": "431729874dccff21"
+    },
+    "examples/order-in-motion.oak": {
+      "input": "84fee01e7e818ec1",
+      "read": "f3068542ea2670e5",
+      "svg": "a9742524cabd6843",
+      "oak": "e12ad03831b7339c",
+      "motion": "f093982189925c29",
+      "export": "b7e03b002eda4bb3"
+    },
+    "examples/pages.json": {
+      "input": "2960114ebaf70359",
+      "read": "00a6f65153239b6f",
+      "svg": "f7ead947cc56284d",
+      "oak": "4db3ebab9ed58d5a",
+      "motion": "059f462c4d2d969d",
+      "export": "2dc35b9a27d24016"
+    },
+    "examples/pedido-con-paquetes.oak": {
+      "input": "1f54288b0a4550c0",
+      "read": "5e8ec22a3699fcaf",
+      "svg": "16ac35a49b8ba234",
+      "oak": "5e68db69ce94ee98",
+      "motion": "dd9f91a7c0a97297",
+      "export": "931cfc90f8acc3fa"
+    },
+    "examples/repository-map.json": {
+      "input": "0a39866aa293f73d",
+      "read": "3af55a2fd1a26855",
+      "svg": "06f0b1874efdba3f",
+      "oak": "438e377b807faad9",
+      "motion": "130c0e2d38409615",
+      "export": "1163de78baa183c1"
+    },
+    "examples/rgg.json": {
+      "input": "f363ac8c8702f6f2",
+      "read": "471a3d1e5696e0b1",
+      "svg": "95aaf8ddd8ff9b91",
+      "oak": "25098d0fb634c540",
+      "motion": "afa180cd871d9cd4",
+      "export": "99d4b4b6266b89c5"
+    },
+    "examples/sequence.json": {
+      "input": "5fadd136b7322f86",
+      "read": "e3648d714fc712a2",
+      "svg": "dc76f263ddebad12",
+      "oak": "f09e71a4092ba2d3",
+      "motion": "e444baac99e257d2",
+      "export": "23014be59c833b4e"
+    },
+    "examples/shapes.json": {
+      "input": "c988516ffb3294fe",
+      "read": "11dec8e922238a52",
+      "svg": "4840da0305846ba0",
+      "oak": "906a3ae21cd9cbcc",
+      "motion": "c02bfa2705060e1a",
+      "export": "b0270fcec4ab722d"
+    },
+    "examples/state.json": {
+      "input": "9d60329f9732a2fc",
+      "read": "f7d75003e97d7569",
+      "svg": "b29c3bf401edd0e1",
+      "oak": "430abc9a0b1af8e3",
+      "motion": "6082507ee269568d",
+      "export": "55e748fc560d1eb9"
+    },
+    "examples/styles.oak": {
+      "input": "dfb0e7818869d410",
+      "read": "cb2ccc201f2f840d",
+      "svg": "d43b027e82d712a6",
+      "oak": "dfb0e7818869d410",
+      "motion": "3bce85e0d7cbb12c",
+      "export": "2ff7230681eebfce"
+    },
+    "examples/wireframe.json": {
+      "input": "7ff9b6aff58ceec0",
+      "read": "9faf7a48adb51d56",
+      "svg": "34fadcaafbe7600c",
+      "oak": "ac01dc8611005f20",
+      "motion": "6f7d7adda475e7e9",
+      "export": "3fb0136afcab81a0"
+    },
+    "cases/01-flow-1.oak": {
+      "input": "24ae4776e44ddbb9",
+      "read": "a8d009fd6f20d7b0",
+      "svg": "353bcdfa737d704c",
+      "oak": "24ae4776e44ddbb9",
+      "motion": "b9357e6b46d6042d",
+      "export": "6272aed9059597a2"
+    },
+    "cases/02-flow-2.json": {
+      "input": "eaa8358f1f6061b4",
+      "read": "4f80a8940394ced7",
+      "svg": "a76161d7919b0034",
+      "oak": "bd9c6725b84b3b17",
+      "motion": "e64d1ace5e0dd4c6",
+      "export": "6ddcd412d17be71b"
+    },
+    "cases/03-architecture-1.oak": {
+      "input": "35d34d2a79f6476b",
+      "read": "6f68411903b5b04b",
+      "svg": "28507951faa8706b",
+      "oak": "35d34d2a79f6476b",
+      "motion": "40d7e0a3b7ff79f1",
+      "export": "4b1cd572b717802e"
+    },
+    "cases/04-architecture-2.json": {
+      "input": "807af3d0e55da3cf",
+      "read": "6f5b10ac973e98fc",
+      "svg": "7911b7e05a260835",
+      "oak": "ef419e343e7fd18f",
+      "motion": "58815b61eeb51a4b",
+      "export": "ecf64e0bb8ec87d8"
+    },
+    "cases/05-gantt-1.oak": {
+      "input": "923fce32e5395b15",
+      "read": "201438f328bc0d49",
+      "svg": "c1fa970626354eb9",
+      "oak": "923fce32e5395b15",
+      "motion": "65a9b8582d85dcba",
+      "export": "e1c764e0303e624c"
+    },
+    "cases/06-gantt-2.json": {
+      "input": "b755d2abfa0fd74b",
+      "read": "bcadf107c86497ca",
+      "svg": "24d7554dbb371a30",
+      "oak": "333e9474849f152a",
+      "motion": "1dbbf3c07da01056",
+      "export": "2d34f714912a6aba"
+    },
+    "cases/07-sequence-1.oak": {
+      "input": "95300b1e5cd53e21",
+      "read": "50a6754263c696f4",
+      "svg": "943ecfb46f47a1d6",
+      "oak": "95300b1e5cd53e21",
+      "motion": "285e7643b5e8e550",
+      "export": "60dd3c3fb881ebc2"
+    },
+    "cases/08-sequence-2.json": {
+      "input": "86dc3f8c275e7b5d",
+      "read": "3bd46fb63e627e9e",
+      "svg": "ed02b8503a13528a",
+      "oak": "5f167130c706a8a8",
+      "motion": "98ce2d4bb6ce4541",
+      "export": "2bf3620efcc1de3a"
+    },
+    "cases/09-er-1.oak": {
+      "input": "3c9070b92a486ad6",
+      "read": "ca8d2ffde69f4f65",
+      "svg": "d03278b3941a7ac1",
+      "oak": "3c9070b92a486ad6",
+      "motion": "5563926e51622ac4",
+      "export": "59e2b3a8a504a8ea"
+    },
+    "cases/10-er-2.json": {
+      "input": "36704f52479a3ef3",
+      "read": "7fc1280ec0d0eb01",
+      "svg": "f170b7a6b976a974",
+      "oak": "334d8ce82ec7c366",
+      "motion": "3c4ff64d509a84f0",
+      "export": "34d66f79846cb756"
+    },
+    "cases/11-class-1.oak": {
+      "input": "173b839c55c7e0f6",
+      "read": "4fdbcb8e67033023",
+      "svg": "a32df3def8207b81",
+      "oak": "173b839c55c7e0f6",
+      "motion": "ac873b662c2a5985",
+      "export": "a03843b71a0b4c07"
+    },
+    "cases/12-class-2.json": {
+      "input": "fa10b84447b6ed09",
+      "read": "9158b4ea899ba4a3",
+      "svg": "4b5066d5ddde4e6a",
+      "oak": "e6907f8238325efb",
+      "motion": "2eba18916abf8130",
+      "export": "5f497da0786fe7ba"
+    },
+    "cases/13-state-1.oak": {
+      "input": "fdb297efb68fcb3e",
+      "read": "d5da895d2b535dee",
+      "svg": "83deda3a0fc07006",
+      "oak": "fdb297efb68fcb3e",
+      "motion": "56cb078b55d08be3",
+      "export": "a2031f006bde74a1"
+    },
+    "cases/14-state-2.json": {
+      "input": "443dafc723d10666",
+      "read": "5da6364af6751d1a",
+      "svg": "1052cd6b442cf4dc",
+      "oak": "a841e5dc637a0bfc",
+      "motion": "25b84ce7b8da50b1",
+      "export": "65f460f218bea144"
+    },
+    "cases/15-mindmap-1.oak": {
+      "input": "fe3875e0ebcec44b",
+      "read": "dd9f95a6a4d58a39",
+      "svg": "4d68590a5c6ffdd6",
+      "oak": "fe3875e0ebcec44b",
+      "motion": "16300b953a7b10f0",
+      "export": "523e1c6cd75e3c97"
+    },
+    "cases/16-mindmap-2.json": {
+      "input": "fc9c6209c4f1ba30",
+      "read": "66ca691337081c6e",
+      "svg": "7dc67319c514ef7f",
+      "oak": "7491b6e2bb75da2f",
+      "motion": "b4afa65a6f3fc663",
+      "export": "35c6d300a9892dab"
+    },
+    "cases/17-gitgraph-1.oak": {
+      "input": "7968ffb59e5e0e05",
+      "read": "c3f39cca9e271dde",
+      "svg": "a39752675c6b74ce",
+      "oak": "7968ffb59e5e0e05",
+      "motion": "67e662979f279e8b",
+      "export": "2f84a519cd13acde"
+    },
+    "cases/18-gitgraph-2.json": {
+      "input": "cad391ef75e44787",
+      "read": "92326b2a82c52434",
+      "svg": "a1f9e2d79d649bda",
+      "oak": "9b14bba18ea0dfb1",
+      "motion": "c0791308527edb70",
+      "export": "3651536d8bd3ebc9"
+    },
+    "cases/19-chart-1.oak": {
+      "input": "7f4766b8527c4145",
+      "read": "e01b472f77634e79",
+      "svg": "a3c011721cded486",
+      "oak": "7f4766b8527c4145",
+      "motion": "9ab8b827c08cb0e5",
+      "export": "781d124459962934"
+    },
+    "cases/20-chart-2.json": {
+      "input": "98b589d9eee0e6c6",
+      "read": "7605cfbb732664f8",
+      "svg": "e689b9c8cf4fa05d",
+      "oak": "663917e29f80dede",
+      "motion": "d9c402c12b03dd87",
+      "export": "ecdd7b0e73342447"
+    },
+    "cases/21-wireframe-1.oak": {
+      "input": "faa3b1cf2f6d71c5",
+      "read": "66460970e9c52fbd",
+      "svg": "82f99697cb7fe3ec",
+      "oak": "faa3b1cf2f6d71c5",
+      "motion": "0abd90943858d4fc",
+      "export": "9aa6de4757ef2cb6"
+    },
+    "cases/22-wireframe-2.json": {
+      "input": "08ea45f7130d8f93",
+      "read": "2eebe23220d789a2",
+      "svg": "9f83eb1b8a807774",
+      "oak": "147409086b2351ee",
+      "motion": "185acfa405e6a7fa",
+      "export": "43317f3962b1af1a"
+    },
+    "cases/23-pages-1.oak": {
+      "input": "7a38d297d4d9573f",
+      "read": "6a98b41ac8c2d7a2",
+      "svg": "012a32b9508cac9e",
+      "oak": "7a38d297d4d9573f",
+      "motion": "ab8396333f7262ae",
+      "export": "b870c7ea7e9bbde0"
+    },
+    "cases/24-pages-2.json": {
+      "input": "bccf65517ae2ea7a",
+      "read": "09073a5d21ceb13f",
+      "svg": "75c81e13e0c8537a",
+      "oak": "4aeaa31692875954",
+      "motion": "709843650990f505",
+      "export": "d2b3217be1b5e1c5"
+    },
+    "cases/25-flow-1.oak": {
+      "input": "8cdec4509f408f04",
+      "read": "06533efa8eea677d",
+      "svg": "8141e781a555327f",
+      "oak": "8cdec4509f408f04",
+      "motion": "d1afe6743a160d69",
+      "export": "aba3e88ddba751c2"
+    },
+    "cases/26-flow-2.oak": {
+      "input": "4a42086b746b1afb",
+      "read": "b05b240e35d0d830",
+      "svg": "355feb50832ef166",
+      "oak": "4a42086b746b1afb",
+      "motion": "b14ef561c3b55507",
+      "export": "d357dc3f65dcc6b3"
+    },
+    "cases/27-architecture-1.oak": {
+      "input": "62c07236588b06a1",
+      "read": "6ebb0740f28bd19e",
+      "svg": "212b1bf8846eea99",
+      "oak": "62c07236588b06a1",
+      "motion": "557d0ec47e09c032",
+      "export": "ee307614de86ea2f"
+    },
+    "cases/28-architecture-2.oak": {
+      "input": "8ecd278f3fd42663",
+      "read": "df306cc7bdfd4c26",
+      "svg": "df698c6193d1b2e2",
+      "oak": "8ecd278f3fd42663",
+      "motion": "200b18528463e0c3",
+      "export": "de2d1dc9e0de38d5"
+    },
+    "cases/29-gantt-1.oak": {
+      "input": "88ff2de035092b4c",
+      "read": "3e2ef4dbc00556b0",
+      "svg": "7c82c4669b605da7",
+      "oak": "88ff2de035092b4c",
+      "motion": "3e50c1c1b63b0057",
+      "export": "300a69f977d21f95"
+    },
+    "cases/30-gantt-2.oak": {
+      "input": "ace4cdc9aaec2791",
+      "read": "2615508d452513fe",
+      "svg": "6fdfc5f0d74da2d7",
+      "oak": "ace4cdc9aaec2791",
+      "motion": "f77f92d93d2ffaee",
+      "export": "b284727d40ac2654"
+    },
+    "cases/31-sequence-1.oak": {
+      "input": "ae83b16fbaa88b2a",
+      "read": "9fcad96f48a1d2bd",
+      "svg": "a5efd4107f3ffa13",
+      "oak": "ae83b16fbaa88b2a",
+      "motion": "61d0610648770e81",
+      "export": "67278f354af16b85"
+    },
+    "cases/32-sequence-2.oak": {
+      "input": "e354e8675f745449",
+      "read": "0b716d6c06dc2440",
+      "svg": "252ace33b622a005",
+      "oak": "e354e8675f745449",
+      "motion": "591b80f1ebf0e32f",
+      "export": "30f5ffe69c9bcf8f"
+    },
+    "cases/33-er-1.oak": {
+      "input": "96ddd927ea47e570",
+      "read": "b3da5de13defb775",
+      "svg": "73100fc6a3a4a432",
+      "oak": "96ddd927ea47e570",
+      "motion": "d0ffd33fbe1f65eb",
+      "export": "db81f6f5d638a12f"
+    },
+    "cases/34-er-2.oak": {
+      "input": "0fd3524e436f8194",
+      "read": "ce6a2091e2ec341d",
+      "svg": "d5d908e0ecb744db",
+      "oak": "0fd3524e436f8194",
+      "motion": "47a05988b895b695",
+      "export": "a85e281da06246a6"
+    },
+    "cases/35-class-1.oak": {
+      "input": "cd2f767121255e6f",
+      "read": "33007ab96afdc007",
+      "svg": "36ae0f1e410c399a",
+      "oak": "cd2f767121255e6f",
+      "motion": "fa35f24306fc9710",
+      "export": "ba820227884170c2"
+    },
+    "cases/36-class-2.oak": {
+      "input": "83af7c3b2d690006",
+      "read": "e938549d38b919ce",
+      "svg": "611b6a3db3708dda",
+      "oak": "83af7c3b2d690006",
+      "motion": "0d24a31330a44e96",
+      "export": "b842c454a9180905"
+    },
+    "cases/37-state-1.oak": {
+      "input": "e744fff239fe2c66",
+      "read": "fb4c415ced5e67c8",
+      "svg": "f46e7b52091639d6",
+      "oak": "e744fff239fe2c66",
+      "motion": "42add6d274e1d821",
+      "export": "d7e7842060982534"
+    },
+    "cases/38-state-2.oak": {
+      "input": "89a4d69fec769c35",
+      "read": "59c87cbb10ce27f4",
+      "svg": "a8490618dbe8ab01",
+      "oak": "89a4d69fec769c35",
+      "motion": "294bcd0df78a102b",
+      "export": "4fab8e7fa6a32760"
+    },
+    "cases/39-mindmap-1.oak": {
+      "input": "7d54a2fba57b7912",
+      "read": "6848797259f27af1",
+      "svg": "e67e58c28236f07f",
+      "oak": "7d54a2fba57b7912",
+      "motion": "0ba8d47d885a45ed",
+      "export": "02597720c5813f5f"
+    },
+    "cases/40-mindmap-2.oak": {
+      "input": "05134a410ba13af3",
+      "read": "6cefa131bc2c71c5",
+      "svg": "1c9ba3726b57c0b8",
+      "oak": "05134a410ba13af3",
+      "motion": "55f64e8cb5258aae",
+      "export": "e4773c55e0955c1f"
+    },
+    "cases/41-gitgraph-1.oak": {
+      "input": "c1a43d4b0b56d68a",
+      "read": "3fbd84f895aa7686",
+      "svg": "d349cd9dc2002754",
+      "oak": "c1a43d4b0b56d68a",
+      "motion": "c523ac4f1fb69a98",
+      "export": "ee58b9bdc71b76c6"
+    },
+    "cases/42-gitgraph-2.oak": {
+      "input": "584f3e78ef858956",
+      "read": "e92471cf8f16616e",
+      "svg": "3afd8c96c6a07e1a",
+      "oak": "584f3e78ef858956",
+      "motion": "2cbdc9eef4431db6",
+      "export": "d88b63644bb5a2b5"
+    },
+    "cases/43-chart-1.oak": {
+      "input": "caad55b44c57eacf",
+      "read": "ac1fcd641c28554c",
+      "svg": "773dd41845441e05",
+      "oak": "caad55b44c57eacf",
+      "motion": "165a2d5c7575bb32",
+      "export": "039109a339079f82"
+    },
+    "cases/44-chart-2.oak": {
+      "input": "3f51cb6070753c8b",
+      "read": "1724cf113d7976e3",
+      "svg": "e8e2335a9f5c2803",
+      "oak": "3f51cb6070753c8b",
+      "motion": "75aa8452e59266f9",
+      "export": "7cd221f36c1554de"
+    },
+    "cases/45-wireframe-1.oak": {
+      "input": "8cc19cdf2e2664ee",
+      "read": "3d6d428f2b170223",
+      "svg": "a60fe8eb6efdaef0",
+      "oak": "8cc19cdf2e2664ee",
+      "motion": "b7490ef371e4732c",
+      "export": "2e047e13852d66ab"
+    },
+    "cases/46-wireframe-2.oak": {
+      "input": "73e84fb5256c3404",
+      "read": "301681a91386d618",
+      "svg": "cc17a511965427ef",
+      "oak": "73e84fb5256c3404",
+      "motion": "de694b6af07a4a72",
+      "export": "33118a76fd0c64d6"
+    },
+    "cases/47-pages-1.oak": {
+      "input": "7b77c40037110a9b",
+      "read": "10cfb9150831c033",
+      "svg": "7f84baa60bbb1817",
+      "oak": "7b77c40037110a9b",
+      "motion": "daecc131d54af535",
+      "export": "9d88884a966a6ad3"
+    },
+    "cases/48-pages-2.oak": {
+      "input": "423cfc8068acafab",
+      "read": "016b823f529fb8cb",
+      "svg": "24b32d509f6334d2",
+      "oak": "423cfc8068acafab",
+      "motion": "47ef11fe2bdbdc3d",
+      "export": "46264ff2ab3d62f6"
+    },
+    "cases/49-flow-1.oak": {
+      "input": "8827a51bb08643e4",
+      "read": "67f28b351e532161",
+      "svg": "220d5c001eeded1d",
+      "oak": "8827a51bb08643e4",
+      "motion": "2144bf38f17c670d",
+      "export": "6becc8b14f64a713"
+    },
+    "cases/50-flow-2.json": {
+      "input": "e5199387bcfdb689",
+      "read": "558a3650e1d75861",
+      "svg": "baa433626d0b7ef1",
+      "oak": "92d777d31df95879",
+      "motion": "c5b3c0e74f8abb3c",
+      "export": "3d5ed7325e863d73"
+    },
+    "cases/51-architecture-1.oak": {
+      "input": "20709acc75683a0d",
+      "read": "72962fb58b94f731",
+      "svg": "39c94bdea11dd9f9",
+      "oak": "20709acc75683a0d",
+      "motion": "d5a754ebf1791f78",
+      "export": "9f6c86196cedf97f"
+    },
+    "cases/52-architecture-2.json": {
+      "input": "5b0ef5a179e0b01b",
+      "read": "fc595674f372afe8",
+      "svg": "d2853d6c86b4272b",
+      "oak": "02aa1fc65aa77e88",
+      "motion": "4276413041336720",
+      "export": "60a0fa52a5b698ce"
+    },
+    "cases/53-gantt-1.oak": {
+      "input": "468247facccd87dc",
+      "read": "2b854e06b2ca0165",
+      "svg": "00d9c211b66f02c2",
+      "oak": "468247facccd87dc",
+      "motion": "670240541a2a96b0",
+      "export": "79ef0776d70af95d"
+    },
+    "cases/54-gantt-2.json": {
+      "input": "7888d503434e23bf",
+      "read": "044bba3c335de7f4",
+      "svg": "cfa3140fe847021a",
+      "oak": "dd87bf2769d301e3",
+      "motion": "7e8d13ccfad26cef",
+      "export": "a0fbd7f841ea8ae6"
+    },
+    "cases/55-sequence-1.oak": {
+      "input": "e693773b9c383aa9",
+      "read": "24a251f0207e7994",
+      "svg": "6d465d575e74f3b8",
+      "oak": "e693773b9c383aa9",
+      "motion": "378c41e59e15410e",
+      "export": "44a2d8c3d4f7acb9"
+    },
+    "cases/56-sequence-2.json": {
+      "input": "75be129cca8efd5c",
+      "read": "7006a16ad4893e3b",
+      "svg": "828a33b4bac63e5f",
+      "oak": "3abb5df1be134dac",
+      "motion": "bad8fa68ae93fe92",
+      "export": "31f3fa22011f899c"
+    },
+    "cases/57-er-1.oak": {
+      "input": "97e939a987e525e4",
+      "read": "2a6bdefaa6f4b332",
+      "svg": "a64122980988af8c",
+      "oak": "97e939a987e525e4",
+      "motion": "b5b351d5aae53dcc",
+      "export": "5ecbe25db4bdecaa"
+    },
+    "cases/58-er-2.json": {
+      "input": "cbd69e03b7135f82",
+      "read": "2ac4d3e43f5c43a5",
+      "svg": "5cddd88ddade0314",
+      "oak": "295cebbcf01968f8",
+      "motion": "a628a7efddc7dae6",
+      "export": "e0c103d0c19955b1"
+    },
+    "cases/59-class-1.oak": {
+      "input": "cb92a6ab9b3e4832",
+      "read": "71018e4eeb77f4aa",
+      "svg": "52d01e8e93a777d6",
+      "oak": "cb92a6ab9b3e4832",
+      "motion": "46efb274a9f129b3",
+      "export": "fee8b3b57c9400e9"
+    },
+    "cases/60-class-2.json": {
+      "input": "88d7a9c8ea723560",
+      "read": "2e9091726c542ef8",
+      "svg": "c6e13b009b53c328",
+      "oak": "4d135494e9f6e205",
+      "motion": "a5bba14ec1e93aeb",
+      "export": "b719b28ea8e6438d"
+    },
+    "cases/66-flow-odd-texts.json": {
+      "input": "56b9da54418b8884",
+      "read": "0b760ab34ef8a207",
+      "svg": "0a670cb235da5b89",
+      "oak": "c3fa1ec16aee26b2",
+      "motion": "92f98b9fd03720a4",
+      "export": "3bd37157908f33b7"
+    },
+    "cases/67-sequence-odd-texts.json": {
+      "input": "6a615e27206a0673",
+      "read": "4526e02151e8c103",
+      "svg": "ccb667805c7bcb95",
+      "oak": "314e4b89bfaef55e",
+      "motion": "b5dbaf70bbec023d",
+      "export": "be978214051f991b"
+    },
+    "cases/words-boxes-2.oak": {
+      "input": "5e96e357c1267346",
+      "read": "878c4a3d350962f8",
+      "svg": "878c4a3d350962f8",
+      "oak": "8529aae0351d894d",
+      "motion": "878c4a3d350962f8",
+      "export": "878c4a3d350962f8"
+    },
+    "cases/words-dataset-quotes-1.oak": {
+      "input": "78b86ad01c57ab61",
+      "read": "c4133208d56c5724",
+      "svg": "9feaf0654a8d7ed9",
+      "oak": "87f3bd42138b590f",
+      "motion": "41673ab93eb43a11",
+      "export": "a8fc64d15d3b63e9"
+    },
+    "cases/words-on-1.oak": {
+      "input": "bc08008d294d12f1",
+      "read": "3b8014c213bff4e7",
+      "svg": "fb061e61d9ddb5f8",
+      "oak": "2662e296e2b1f736",
+      "motion": "f83e551a7df013ff",
+      "export": "f8e00c6e43bed59a"
+    },
+    "cases/words-on-tap-1.oak": {
+      "input": "963fa9ed6298d235",
+      "read": "7d767dd4b64e7edb",
+      "svg": "169170da2a961527",
+      "oak": "e2177f6ee6dc0aec",
+      "motion": "4b0065c88cbe9ea7",
+      "export": "ffbe2a1addfcf3a7"
+    },
+    "cases/words-scenario-quotes-1.oak": {
+      "input": "fdc653ff38146fa7",
+      "read": "dcc60113d7569d4d",
+      "svg": "a834771e567a6fbf",
+      "oak": "180904ac038ebef6",
+      "motion": "f1b6ff94e0b40b14",
+      "export": "8281e5522806994e"
+    }
+  }
+}

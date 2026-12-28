@@ -1,0 +1,15 @@
+package oak/porcelain 1 [title: "Porcelain look", author: Oak, license: CC0-1.0, hash: 7ca0b361e38139f106b1de5d309747ab69359b2c3d16d3d413ce37965439ee49]
+  palette amber "#f9ecd0" "#4a3500"
+  palette blue "#e8f1fc" "#152f52"
+  palette gray "#f7f8fa" "#232326"
+  palette green "#e4f3e9" "#1f4d2c"
+  palette red "#fbe3e6" "#5a1c25"
+  palette teal "#d7eef2" "#0e3b45"
+  value edition "Porcelain"
+  color accent "#2f7ac9"
+  color line "#8791a0"
+  style node [fill: gray, stroke: line, radius: 10, shadow: soft]
+  style .surface [fill: blue, stroke: accent]
+  style .accent [stroke: accent, weight: 3]
+  style .quiet [shadow: none, line: dashed]
+  style edge [color: line, weight: 1.6]

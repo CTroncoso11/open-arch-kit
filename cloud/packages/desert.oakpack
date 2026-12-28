@@ -1,0 +1,16 @@
+package oak/desert 1 [title: "Desert look", author: Oak, license: CC0-1.0, hash: c62dd83a45471c4217e12168036a340463545afe7c0dbee1870b1c9aebf67015]
+  palette amber "#f8e2ae" "#553808"
+  palette blue "#e9e3d8" "#3d372d"
+  palette gray "#f6ecda" "#2d261c"
+  palette green "#e3efd2" "#2c451a"
+  palette red "#fbe3e6" "#5a1c25"
+  palette teal "#d7eef2" "#0e3b45"
+  value zone "Sonora"
+  color cactus "#4c8f5d"
+  color sun "#cc7a1c"
+  color dune "#97816a"
+  style node [fill: gray, stroke: cactus, radius: 16, shadow: soft]
+  style .sun [fill: amber, stroke: sun, weight: 2.4]
+  style .cactus [fill: green, stroke: cactus, weight: 2.4]
+  style .stone [fill: blue, stroke: dune, shadow: none]
+  style edge [color: sun, weight: 2]

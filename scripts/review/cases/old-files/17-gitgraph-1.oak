@@ -1,0 +1,10 @@
+gitgraph
+
+commit <b>&amp;</b> [id: n1]
+commit [kind: highlight]
+branch rama1
+commit
+branch rama2
+checkout main
+branch rama3
+commit [kind: highlight]

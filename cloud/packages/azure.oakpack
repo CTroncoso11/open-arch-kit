@@ -1,0 +1,21 @@
+package oak/azure 1 [title: "Azure templates", author: Oak, license: CC0-1.0, hash: edc89ef31a88efe6a932ebc5f02b4c9fd967ab09903b38057253a65fc09cba6d]
+  template azure-aks [tech: azure.aks, class: az-compute]
+  template azure-apim [tech: azure.apim, class: az-gateway]
+  template azure-blob [tech: azure.blob, class: az-data]
+  template azure-cosmos [tech: azure.cosmosdb, class: az-data]
+  template azure-functions [tech: azure.functions, class: az-compute]
+  template azure-servicebus [tech: azure.servicebus, class: az-queue]
+  template azure-sql [tech: azure.sql, class: az-data]
+  template azure-vm [tech: azure.vm, class: az-compute]
+  template azure-web [tech: azure.appservice, class: az-compute]
+  color az-blue "#0078d4"
+  color az-ink "#5b6b90"
+  color az-lilac "#7c5cd61f"
+  color az-mint "#1f9d5a1f"
+  color az-sand "#d9940024"
+  color az-wash "#0078d41f"
+  style .az-compute [fill: az-wash, stroke: az-blue, radius: 10, shadow: soft]
+  style .az-data [fill: az-lilac, stroke: az-ink, radius: 8]
+  style .az-queue [fill: az-sand, stroke: az-blue, line: dashed]
+  style .az-gateway [fill: az-mint, stroke: az-blue, radius: 18]
+  style edge [color: az-blue, weight: 2]

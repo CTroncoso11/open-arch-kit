@@ -1,0 +1,17 @@
+package oak/candy 1 [title: "Candy look", author: Oak, license: CC0-1.0, hash: a0336f6f059ed01cb5a31a3c53a7ffbb170e0198183a2764aaedef0c98d9af50]
+  palette amber "#ffedb0" "#5c3f00"
+  palette blue "#d9ebff" "#143a70"
+  palette gray "#fbf8ff" "#2a2440"
+  palette green "#d5f6da" "#0f4a26"
+  palette red "#ffdbe6" "#66153a"
+  palette teal "#d7eef2" "#0e3b45"
+  value batch "Spring"
+  color violet "#8a6cf5"
+  color pink "#e0567a"
+  color mint "#219e76"
+  style node [fill: gray, stroke: violet, radius: 22, shadow: deep]
+  style .pop [fill: amber, stroke: pink, radius: 26, weight: 2.4]
+  style .cool [fill: blue, stroke: violet, radius: 18]
+  style .mint [fill: green, stroke: mint]
+  style .soft [fill: red, stroke: pink, shadow: soft]
+  style edge [color: pink, weight: 2.6]

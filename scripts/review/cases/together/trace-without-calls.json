@@ -1,0 +1,109 @@
+{
+ "about": "each one deletes a line of the same trace, and nothing is left of it",
+ "base": {
+  "format": 3,
+  "type": "flow",
+  "nodes": [
+   {
+    "id": "a"
+   },
+   {
+    "id": "b"
+   },
+   {
+    "id": "c"
+   }
+  ],
+  "edges": [
+   {
+    "from": "a",
+    "to": "b"
+   },
+   {
+    "from": "b",
+    "to": "c"
+   }
+  ],
+  "traces": [
+   {
+    "title": "Pedido",
+    "calls": [
+     {
+      "from": "a",
+      "to": "b"
+     },
+     {
+      "from": "b",
+      "to": "c"
+     }
+    ]
+   }
+  ]
+ },
+ "versions": [
+  {
+   "format": 3,
+   "type": "flow",
+   "nodes": [
+    {
+     "id": "a"
+    },
+    {
+     "id": "b"
+    },
+    {
+     "id": "c"
+    }
+   ],
+   "edges": [
+    {
+     "from": "b",
+     "to": "c"
+    }
+   ],
+   "traces": [
+    {
+     "title": "Pedido",
+     "calls": [
+      {
+       "from": "b",
+       "to": "c"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "format": 3,
+   "type": "flow",
+   "nodes": [
+    {
+     "id": "a"
+    },
+    {
+     "id": "b"
+    },
+    {
+     "id": "c"
+    }
+   ],
+   "edges": [
+    {
+     "from": "a",
+     "to": "b"
+    }
+   ],
+   "traces": [
+    {
+     "title": "Pedido",
+     "calls": [
+      {
+       "from": "a",
+       "to": "b"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

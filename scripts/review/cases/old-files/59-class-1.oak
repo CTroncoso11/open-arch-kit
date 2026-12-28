@@ -1,0 +1,21 @@
+class
+lead "-> fin"
+legend off
+
+class constructor [kind: note, stereotype: it's, stroke: "#101010"]
+  [tech: x]
+  it's
+  method "'x9y"
+  method "\"x9y"
+class positions [stereotype: "tab\taquí"]
+  """
+  }x9y{color:red}
+  method "\\x9y\\"
+  method ""
+
+constructor -- "# nota" constructor : 1042
+constructor -- positions : "#ffffff;x9y"
+positions o-- "it's" constructor [fromRole: "\nx9y\r\n"]
+positions -- constructor
+positions -- constructor [fromRole: "<img src=x onerror=\"x9y\">", route: curved]
+positions -- positions [fromRole: x]

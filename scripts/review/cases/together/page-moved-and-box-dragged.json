@@ -1,0 +1,107 @@
+{
+ "about": "one adds a box to a page and moves the page while the other drags a box of it",
+ "base": {
+  "type": "pages",
+  "pages": [
+   {
+    "id": "a",
+    "name": "A",
+    "diagram": {
+     "type": "er",
+     "entities": [
+      {
+       "id": "x"
+      }
+     ]
+    }
+   },
+   {
+    "id": "b",
+    "name": "B",
+    "diagram": {
+     "type": "er",
+     "entities": [
+      {
+       "id": "z"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "versions": [
+  {
+   "type": "pages",
+   "pages": [
+    {
+     "id": "b",
+     "name": "B",
+     "diagram": {
+      "type": "er",
+      "entities": [
+       {
+        "id": "z"
+       }
+      ]
+     }
+    },
+    {
+     "id": "a",
+     "name": "A",
+     "diagram": {
+      "type": "er",
+      "entities": [
+       {
+        "id": "x"
+       },
+       {
+        "id": "x-2"
+       }
+      ],
+      "positions": {
+       "x-2": {
+        "x": 40,
+        "y": 40
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "type": "pages",
+   "pages": [
+    {
+     "id": "a",
+     "name": "A",
+     "diagram": {
+      "type": "er",
+      "entities": [
+       {
+        "id": "x"
+       }
+      ],
+      "positions": {
+       "x": {
+        "x": 0,
+        "y": 0
+       }
+      }
+     }
+    },
+    {
+     "id": "b",
+     "name": "B",
+     "diagram": {
+      "type": "er",
+      "entities": [
+       {
+        "id": "z"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

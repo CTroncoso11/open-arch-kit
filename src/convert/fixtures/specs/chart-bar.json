@@ -1,0 +1,10 @@
+{
+  "type": "chart",
+  "kind": "bar",
+  "title": "Pedidos por mes",
+  "unit": "pedidos",
+  "yMin": 0,
+  "yMax": 5000,
+  "categories": ["Ene", "Feb", "Mar", "Abr", "May", "Jun"],
+  "series": [ { "name": "Serie 1", "values": [1200, 1800, 2400, 2100, 3600, 4200] } ]
+}

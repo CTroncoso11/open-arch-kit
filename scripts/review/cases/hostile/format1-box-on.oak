@@ -1,0 +1,4 @@
+architecture
+on "tap water"
+b "B"
+on -> b

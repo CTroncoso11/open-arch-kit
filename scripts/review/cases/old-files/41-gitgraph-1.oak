@@ -1,0 +1,11 @@
+gitgraph
+
+commit 100% [id: n1]
+checkout main
+checkout main
+commit "<img src=x onerror=\"x9y\">" [tag: "API de pagos", kind: reverse]
+checkout main
+commit [id: n2, tag: 1042, kind: reverse]
+commit [id: none, kind: reverse]
+commit Línea larga que se parte en dos o en tres renglones [tag: \x9y\]
+branch title

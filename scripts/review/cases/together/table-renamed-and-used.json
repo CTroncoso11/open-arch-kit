@@ -1,0 +1,165 @@
+{
+ "about": "one gives a table another name while another draws a chart of it",
+ "base": {
+  "type": "flow",
+  "format": 3,
+  "nodes": [
+   {
+    "id": "a"
+   }
+  ],
+  "edges": [],
+  "datasets": {
+   "ventas": {
+    "columns": [
+     {
+      "name": "producto",
+      "type": "text"
+     },
+     {
+      "name": "total",
+      "type": "number"
+     }
+    ],
+    "rows": [
+     [
+      "pan",
+      3
+     ]
+    ]
+   }
+  }
+ },
+ "versions": [
+  {
+   "type": "flow",
+   "format": 3,
+   "nodes": [
+    {
+     "id": "a"
+    }
+   ],
+   "edges": [],
+   "datasets": {
+    "otra": {
+     "columns": [
+      {
+       "name": "producto",
+       "type": "text"
+      },
+      {
+       "name": "total",
+       "type": "number"
+      }
+     ],
+     "rows": [
+      [
+       "pan",
+       3
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "type": "flow",
+   "format": 3,
+   "nodes": [
+    {
+     "id": "a"
+    }
+   ],
+   "edges": [],
+   "datasets": {
+    "ventas": {
+     "columns": [
+      {
+       "name": "producto",
+       "type": "text"
+      },
+      {
+       "name": "total",
+       "type": "number"
+      }
+     ],
+     "rows": [
+      [
+       "pan",
+       3
+      ]
+     ]
+    }
+   },
+   "shapes": [
+    {
+     "id": "c",
+     "kind": "chart",
+     "chart": "bar",
+     "data": {
+      "from": "ventas",
+      "by": "producto",
+      "sum": "total"
+     },
+     "x": 0,
+     "y": 0,
+     "width": 200,
+     "height": 120
+    }
+   ]
+  }
+ ],
+ "want": {
+  "datasets/ventas": {
+   "columns": [
+    {
+     "name": "producto",
+     "type": "text"
+    },
+    {
+     "name": "total",
+     "type": "number"
+    }
+   ],
+   "rows": [
+    [
+     "pan",
+     3
+    ]
+   ]
+  },
+  "datasets/otra": {
+   "columns": [
+    {
+     "name": "producto",
+     "type": "text"
+    },
+    {
+     "name": "total",
+     "type": "number"
+    }
+   ],
+   "rows": [
+    [
+     "pan",
+     3
+    ]
+   ]
+  },
+  "shapes": [
+   {
+    "id": "c",
+    "kind": "chart",
+    "chart": "bar",
+    "data": {
+     "from": "ventas",
+     "by": "producto",
+     "sum": "total"
+    },
+    "x": 0,
+    "y": 0,
+    "width": 200,
+    "height": 120
+   }
+  ]
+ }
+}

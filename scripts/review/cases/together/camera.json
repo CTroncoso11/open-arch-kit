@@ -1,0 +1,217 @@
+{
+ "about": "one camera goes to a box while another follows a packet",
+ "base": {
+  "type": "architecture",
+  "format": 3,
+  "datasets": {
+   "v": {
+    "columns": [
+     {
+      "name": "id",
+      "type": "text"
+     },
+     {
+      "name": "n",
+      "type": "text"
+     }
+    ],
+    "rows": [
+     [
+      "a",
+      "1"
+     ],
+     [
+      "b",
+      "2"
+     ]
+    ]
+   }
+  },
+  "nodes": [
+   {
+    "id": "api",
+    "title": "API",
+    "table": "v"
+   },
+   {
+    "id": "db",
+    "title": "DB"
+   }
+  ],
+  "edges": [
+   {
+    "from": "api",
+    "to": "db"
+   }
+  ],
+  "packets": {
+   "p": {
+    "label": "P"
+   }
+  },
+  "animate": {
+   "preset": "scene",
+   "steps": [
+    {
+     "actions": [
+      {
+       "do": "send",
+       "packet": "p",
+       "path": [
+        "api",
+        "db"
+       ]
+      },
+      {
+       "do": "camera"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "versions": [
+  {
+   "type": "architecture",
+   "format": 3,
+   "datasets": {
+    "v": {
+     "columns": [
+      {
+       "name": "id",
+       "type": "text"
+      },
+      {
+       "name": "n",
+       "type": "text"
+      }
+     ],
+     "rows": [
+      [
+       "a",
+       "1"
+      ],
+      [
+       "b",
+       "2"
+      ]
+     ]
+    }
+   },
+   "nodes": [
+    {
+     "id": "api",
+     "title": "API",
+     "table": "v"
+    },
+    {
+     "id": "db",
+     "title": "DB"
+    }
+   ],
+   "edges": [
+    {
+     "from": "api",
+     "to": "db"
+    }
+   ],
+   "packets": {
+    "p": {
+     "label": "P"
+    }
+   },
+   "animate": {
+    "preset": "scene",
+    "steps": [
+     {
+      "actions": [
+       {
+        "do": "send",
+        "packet": "p",
+        "path": [
+         "api",
+         "db"
+        ]
+       },
+       {
+        "do": "camera",
+        "to": "api"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "type": "architecture",
+   "format": 3,
+   "datasets": {
+    "v": {
+     "columns": [
+      {
+       "name": "id",
+       "type": "text"
+      },
+      {
+       "name": "n",
+       "type": "text"
+      }
+     ],
+     "rows": [
+      [
+       "a",
+       "1"
+      ],
+      [
+       "b",
+       "2"
+      ]
+     ]
+    }
+   },
+   "nodes": [
+    {
+     "id": "api",
+     "title": "API",
+     "table": "v"
+    },
+    {
+     "id": "db",
+     "title": "DB"
+    }
+   ],
+   "edges": [
+    {
+     "from": "api",
+     "to": "db"
+    }
+   ],
+   "packets": {
+    "p": {
+     "label": "P"
+    }
+   },
+   "animate": {
+    "preset": "scene",
+    "steps": [
+     {
+      "actions": [
+       {
+        "do": "send",
+        "packet": "p",
+        "path": [
+         "api",
+         "db"
+        ]
+       },
+       {
+        "do": "camera",
+        "follow": "p"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

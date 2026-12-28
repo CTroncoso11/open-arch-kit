@@ -1,0 +1,17 @@
+node_modules/
+dist/
+out/
+coverage/
+*.log
+.env
+.env.*
+.DS_Store
+Thumbs.db
+*.tsbuildinfo
+# datos del servidor colaborativo (open-arch-kit serve); la carpeta antigua sigue en uso si ya existe
+.open-arch-kit-data/
+.diagram-kit-data/
+# estado del conector en este repo (<repo>/.open-arch-kit/link.json: ids de documentos por servidor)
+.open-arch-kit/
+.diagram-kit/
+.vitest/

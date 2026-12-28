@@ -1,0 +1,15 @@
+architecture right format 3
+packet p "Pedido" [open: always]
+  pin: "S3CRET1" [private]
+  password: "S3CRET2"
+  nombre: "visible"
+api "API"
+base "Base"
+api -> base
+animate scene
+  step
+    send p api -> base
+      data p "T2" [pin: "S3CRET3", password: "S3CRET4"]
+      data p "T3" [pin: none]
+      data p "T4" [pin: "S3CRET5"]
+        send p api -> base

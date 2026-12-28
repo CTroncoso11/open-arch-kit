@@ -1,0 +1,15 @@
+export const codeColorEs = {
+  title: 'Rueda de colores',
+  hue: 'Tono',
+  shade: 'Intensidad y luz',
+  shadeNow: (strong: number, light: number) => `intensidad ${strong}%, luz ${light}%`,
+  color: 'Color',
+  where: 'Dónde cambia',
+  everywhere: (name: string, uses: number) => (uses > 1 ? `Todo «${name}» (${uses} sitios)` : `Todo «${name}»`),
+  here: 'Solo aquí',
+  beforeAndNow: 'Antes y ahora',
+  known: 'Colores listos',
+  back: 'Volver',
+  save: 'Guardar con nombre',
+  done: 'Listo',
+};

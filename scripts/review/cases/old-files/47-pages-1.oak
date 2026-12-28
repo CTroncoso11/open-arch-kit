@@ -1,0 +1,40 @@
+pages "&lt;x9y&#60;"
+
+page pagina1 "100%"
+  mindmap
+  kicker "<b>&amp;</b>"
+  lang es
+  layout right
+
+  root title [note: "API de pagos", children: []]
+
+page valueOf "tab aquí"
+  flow
+  lang es
+
+  lane n4 "true"
+    flow-final n1 "tab\taquí" [icon: db]
+    on [sub: step, icon: server, fill: "#FFeedd"]
+    n2 "Pedido" [tech: redis, w: 86, fill: "#2f6db5", z: 2] @ 29,20
+  lane __proto__ " "
+    n3 "x\n\"\"\"\ny" [icon: cloud, fill: "#c33c00"]
+
+  n1 -> n3 : "&lt;x9y&#60;" [color: "#c33c00"]
+  n1 -> n3 : <b>&amp;</b> [line: dashed]
+  n2 -> n2 : url(http://e.test/x9y) [kind: prop]
+  n2 -> n1 [kind: sync, fromCard: "\"\"\""]
+  n1 -> n3 : 100%
+  n1 -> n2
+
+page pagina2 "# nota"
+  gitgraph
+  title "red\" onload=\"x9y"
+
+  commit "@ 1,2" [id: shape]
+  branch rama1
+  commit
+  checkout rama1
+  commit [tag: "con \"comillas\""]
+  commit
+
+  shape trace text "100%" [width: 120, height: 60] @ 269,600

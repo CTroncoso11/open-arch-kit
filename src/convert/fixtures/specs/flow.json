@@ -1,0 +1,33 @@
+{
+  "type": "flow",
+  "title": "Ingesta de pedidos",
+  "direction": "right",
+  "lanes": [
+    { "id": "api", "title": "API pública", "nodes": ["inicio", "recibir", "valido", "rechazo"] },
+    { "id": "core", "title": "Core · procesamiento", "nodes": ["split", "guardar", "notificar", "nota", "fin"] }
+  ],
+  "nodes": [
+    { "id": "inicio", "kind": "start" },
+    { "id": "recibir", "label": "Recibir pedido", "sub": "HTTP POST /orders" },
+    { "id": "valido", "kind": "decision", "label": "¿Pedido \"válido\"?" },
+    { "id": "rechazo", "label": "Responder 400" },
+    { "id": "split", "kind": "fork", "label": "" },
+    { "id": "guardar", "label": "Guardar en PostgreSQL" },
+    { "id": "notificar", "label": "Publicar evento", "sub": "Pub/Sub" },
+    { "id": "nota", "kind": "note", "label": "Idempotente por order_id" },
+    { "id": "fin", "kind": "end" },
+    { "id": "auditar", "label": "Auditar" }
+  ],
+  "edges": [
+    { "from": "inicio", "to": "recibir" },
+    { "from": "recibir", "to": "valido" },
+    { "from": "valido", "to": "split", "label": "sí" },
+    { "from": "valido", "to": "rechazo", "label": "no" },
+    { "from": "split", "to": "guardar" },
+    { "from": "split", "to": "notificar", "kind": "ret" },
+    { "from": "guardar", "to": "auditar", "kind": "both" },
+    { "from": "nota", "to": "guardar", "kind": "plain" },
+    { "from": "notificar", "to": "fin" },
+    { "from": "guardar", "to": "fin" }
+  ]
+}

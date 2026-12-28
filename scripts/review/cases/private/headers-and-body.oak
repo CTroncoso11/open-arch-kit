@@ -1,0 +1,13 @@
+architecture right format 3
+packet p "POST /facturas" [open: arrive, headers, body: f]
+  folio: "COMESTEP1"
+  token: "S3CRET1"
+body f xml [type: "application/soap+xml"] """
+<factura clave="S3CRET2"><folio>BODY1</folio></factura>
+"""
+a "A"
+b "B"
+a -> b [body: f]
+animate scene
+  step
+    send p a -> b

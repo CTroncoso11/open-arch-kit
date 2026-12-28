@@ -1,0 +1,8 @@
+{
+  "type": "chart",
+  "kind": "line",
+  "title": "Latencia p95",
+  "unit": "ms",
+  "categories": ["Lun", "Mar", "Mié", "Jue", "Vie"],
+  "series": [ { "name": "Serie 1", "values": [120, 135, 98, 110, 140] }, { "name": "Serie 2", "values": [80, 85, 70, 75, 90] } ]
+}

@@ -1,0 +1,11 @@
+gantt right
+lang en
+legend off
+summaries
+critical
+
+section "a: b"
+  n1 "2026-01-02" [start: 2026-06-13, milestone, owner: </style><script>x9y</script>]
+  a.b-1 "100%" [start: 2026-01-23, duration: 1w, status: risk]
+  __proto__ "'x9y" [after: n1, lag: 2d, duration: 1.5w, progress: 22, label: x]
+  format "\"x9y" [start: 2026-08-21, duration: 1.5w, owner: "API de pagos"]

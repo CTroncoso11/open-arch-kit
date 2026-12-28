@@ -1,0 +1,32 @@
+vars: {
+  d2-config: {
+    theme-id: 4
+  }
+}
+direction: left
+classes: {
+  svc: {
+    shape: hexagon
+    style.fill: "#ACE1AF"
+  }
+  store: {
+    shape: cylinder
+  }
+}
+title: |md
+  # Plataforma de **datos**
+| {near: top-center}
+ingest: Ingesta {class: svc}
+lake: Data lake {class: store}
+ingest -> lake: escribe {
+  target-arrowhead: {shape: diamond}
+}
+ingest.tooltip: Recibe eventos
+ingest.link: https://example.com
+layers: {
+  detalle: {
+    a -> b
+  }
+}
+*.style.stroke: red
+(ingest -> lake)[0].style.stroke: blue

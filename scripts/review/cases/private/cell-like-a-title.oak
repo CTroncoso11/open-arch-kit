@@ -1,0 +1,10 @@
+architecture right format 3
+dataset users
+  columns id number, password text, nombre text
+  row 1, S3CRET1, STAY1
+  row 2, API, STAY2
+api "API" [table: users, show: [id, nombre], rows: 3]
+base "Base"
+api -> base
+on tap api
+  delete users 1

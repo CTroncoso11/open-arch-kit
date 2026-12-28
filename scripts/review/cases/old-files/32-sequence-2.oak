@@ -1,0 +1,31 @@
+sequence down format 2
+kicker "ñandú 漢字"
+lang en
+legend off
+autonumber
+
+color node "#101010"
+
+style .title [order: 3]
+style .clase1 [order: 7, fill: node, opacity: 0.6]
+
+motion a-1 674ms
+  at 0% [scale: 1]
+  at 50% [scale: 1.2]
+  at 100% [scale: 1]
+motion node 294ms
+  at 0% [scale: 1]
+  at 50% [scale: 1.2]
+  at 100% [scale: 1]
+
+packet paquete1 "it's" [icon: own:dibujo, trail]
+
+icon dibujo "<svg viewBox=\"0 0 8 8\"><path d=\"M0 0h8v8z\"/></svg>"
+
+external n1 "&lt;x9y&#60;"
+participant trace [status: prop]
+participant a.b-1 "red\" onload=\"x9y"
+queue positions "API de pagos"
+
+a.b-1 -> n1
+n1 -> n1 : "\"\"\""

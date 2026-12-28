@@ -1,0 +1,13 @@
+flow right
+lead "1042"
+lang en
+
+n1 "API de pagos" [sub: "ñandú 漢字", icon: si:postgresql, stroke: "#2f6db5"]
+accept-event true @ 32,-42
+A
+sort n2 [tech: postgres, sub: 2026-01-02]
+display 007 "ñandú 漢字" @ 362,362 locked
+
+n2 -> true : x [route: straight]
+
+shape n3 ellipse "x" [width: 120, height: 60] @ 215,600

@@ -1,0 +1,37 @@
+---
+title: Del aviso de compra al camión
+config:
+  theme: neutral
+---
+%% Un pedido de la tienda en línea recorre la bodega hasta la plataforma de carga
+flowchart TD
+    aviso((Inicio)) --> cola([Cola de pedidos])
+    cola --> cupo{¿Cabe en la ola de hoy?}
+    cupo -->|sí| centro
+    cupo -. no .-> espera["Turno siguiente<br/>se reprograma a las 6:00"]
+    espera ~~~ regla>Un pedido espera un día como máximo]
+
+    subgraph centro [Centro de distribución]
+        subgraph picking [Recolección]
+            lista[/Lista por pasillo/] --> ronda[[Ronda del carro]]
+            ronda --> peso{{Control de peso}}
+            stock[(Inventario)] -.-> lista
+        end
+        subgraph empaque ["Mesa de empaque"]
+            caja[Caja y relleno] & guia[\Guía de envío\] --> sello(Sello de calidad)
+        end
+        peso ==> caja & guia
+    end
+
+    subgraph anden [Andén 4]
+        fila[Fila de bultos] --> carga[Carga del camión]
+    end
+
+    sello == bulto cerrado ==> fila
+    carga --> salida((Fin))
+
+    click stock "https://bodega.example/inventario" "Ver el inventario"
+    classDef manual fill:#fde8c8,stroke:#b45309,color:#451a03
+    class ronda,caja manual
+    style stock fill:#d9f0ee,stroke:#0f766e
+    linkStyle 3 stroke:#be123c,stroke-width:3px

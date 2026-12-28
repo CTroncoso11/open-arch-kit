@@ -1,0 +1,17 @@
+package oak/kubernetes 1 [title: "Kubernetes templates", author: Oak, license: CC0-1.0, hash: 0146345e33f4ae136e1b970fa16afa9041c206b6270b768f1cf3681adcc57694]
+  template k8s-chart [tech: helm, class: k8s-config]
+  template k8s-container [tech: docker, class: k8s-workload]
+  template k8s-gateway [tech: envoy, class: k8s-net]
+  template k8s-mesh [tech: istio, class: k8s-net]
+  template k8s-pod [tech: kubernetes, class: k8s-workload]
+  template k8s-release [tech: argocd, class: k8s-workload]
+  color k8s-blue "#326ce5"
+  color k8s-cyan "#00a6c7"
+  color k8s-ink "#5b6b88"
+  color k8s-mint "#00a6c71f"
+  color k8s-sand "#d9a40024"
+  color k8s-wash "#326ce51f"
+  style .k8s-workload [fill: k8s-wash, stroke: k8s-blue, radius: 10, shadow: soft]
+  style .k8s-net [fill: k8s-mint, stroke: k8s-cyan, radius: 18]
+  style .k8s-config [fill: k8s-sand, stroke: k8s-ink, line: dashed]
+  style edge [color: k8s-blue, weight: 2]

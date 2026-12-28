@@ -1,0 +1,15 @@
+gantt
+    title Plan de implementación
+    dateFormat DD/MM/YYYY
+    axisFormat %d-%m
+    excludes weekends
+    section Diseño
+    Relevamiento        :done, relev, 02/11/2026, 2w
+    Modelo de datos     :done, modelo, after relev, 1w
+    Contrato            :active, contrato, after relev, 10d
+    Diseño aprobado     :milestone, diseno, after modelo contrato, 0d
+    section Construcción
+    Ingesta             :crit, ingest, after diseno, 3w
+    Consulta            :server, after diseno, 15/01/2027
+    Pruebas             :5d
+    Cierre              :milestone, cierre, after server, 0d

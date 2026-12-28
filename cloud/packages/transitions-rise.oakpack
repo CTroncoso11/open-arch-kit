@@ -1,0 +1,11 @@
+package oak/transitions-rise 1 [title: "Rise transitions", author: Oak, license: CC0-1.0, hash: cb3d14a81621cb5f53ead32f3987b50d0b8b66baac6976634d5af2ed294ebb53]
+  transition lift 500ms
+    at 0% [scale: 0.98, y: 12, opacity: 0]
+    at 100% [scale: 1, y: 0, opacity: 1]
+  transition rise 450ms
+    at 0% [y: 24, opacity: 0, blur: 4]
+    at 100% [y: 0, opacity: 1, blur: 0]
+  transition settle 600ms
+    at 0% [scale: 0.94, opacity: 0]
+    at 60% [scale: 1.02, opacity: 1]
+    at 100% [scale: 1, opacity: 1]

@@ -1,0 +1,15 @@
+sequence
+
+queue n1 "API de pagos"
+participant body "x"
+
+n1 ->> body : 100%
+n1 -> body : 1042
+divider x
+n1 -> body : Línea larga que se parte en dos o en tres renglones
+body -> body : 100%
+break "ñandú 漢字"
+  note right of body : Pedido
+  divider it's
+  body --> n1 : 100%
+end

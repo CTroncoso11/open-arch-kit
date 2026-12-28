@@ -1,0 +1,20 @@
+"""
+Plataforma en GCP con nombres conocidos
+"""
+gcp: Google Cloud {
+  run: Cloud Run; sql: Cloud SQL {shape: cylinder}
+  topic: Pub/Sub {shape: queue}
+  "bq": BigQuery
+  run -> sql: lee/escribe
+  run -> topic: publica
+  topic -> bq: exporta
+}
+store: Tienda {
+  scale: Balanza {shape: page}
+  pos: Caja
+}
+"ERP SAP" -> gcp.run: maestros
+store.pos -> gcp.run: ventas
+gcp.run -> store.scale: precios
+mobile: App móvil
+mobile -> gcp.run

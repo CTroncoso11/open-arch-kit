@@ -1,0 +1,6 @@
+chart bar format 3
+dataset ventas
+  columns id number, correo text, password text, total number
+  row 1, STAY1, S3CRET1, 5
+  row 2, STAY2, S3CRET2, 7
+data ventas [by: correo, sum: total]

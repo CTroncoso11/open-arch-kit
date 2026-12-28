@@ -1,0 +1,11 @@
+architecture right format 3
+api "API"
+base "Base"
+api -> base
+dataset dia
+  columns id number, servicio text, hora number, latency number, "clave interna" text
+  row 1, api, 9, 240, S3CRET1
+  row 2, base, 9, 180, S3CRET2
+  row 3, api, 13, 780, S3CRET3
+  row 4, base, 13, 720, S3CRET4
+heat latency [data: dia, on: servicio, time: hora, max: 900]

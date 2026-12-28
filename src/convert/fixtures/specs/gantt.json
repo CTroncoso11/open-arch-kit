@@ -1,0 +1,25 @@
+{
+  "type": "gantt",
+  "title": "Plan de implementación",
+  "workdays": true,
+  "sections": [
+    {
+      "title": "Diseño",
+      "tasks": [
+        { "id": "relev", "name": "Relevamiento", "start": "2026-11-02", "duration": "2w", "status": "done" },
+        { "id": "modelo", "name": "Modelo de datos", "after": "relev", "duration": "1w", "status": "done" },
+        { "id": "contrato", "name": "Contrato de integración", "after": "relev", "duration": "5d", "status": "active" },
+        { "id": "diseno", "name": "Diseño aprobado", "after": ["modelo", "contrato"], "milestone": true }
+      ]
+    },
+    {
+      "title": "Construcción",
+      "tasks": [
+        { "id": "ingesta", "name": "Ingesta por lotes", "after": "diseno", "duration": "3w", "status": "active" },
+        { "id": "carga", "name": "Pruebas de carga", "after": "ingesta", "duration": "1.5w", "status": "risk" },
+        { "id": "cierre", "name": "Cierre", "start": "2027-01-29", "end": "2027-02-05" },
+        { "id": "golive", "name": "Go live", "after": "cierre", "milestone": true }
+      ]
+    }
+  ]
+}

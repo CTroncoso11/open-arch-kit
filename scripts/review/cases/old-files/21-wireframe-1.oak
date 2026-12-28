@@ -1,0 +1,21 @@
+wireframe
+title "@ 1,2"
+kicker "1042"
+
+screen
+  sidebar Pedido [value: 47, note: "}x9y{color:red}"]
+  table API de pagos
+  link 1042 [value: 87]
+  textarea
+screen "a: b" [device: phone]
+  datepicker "<img src=x onerror=\"x9y\">" [variant: ghost, checked]
+  checkbox "<img src=x onerror=\"x9y\">" [items: [true]]
+  stepper [checked]
+  navbar "x\n\"\"\"\ny" [value: 66, note: "\nx9y\r\n"]
+screen "none"
+  avatar [variant: ghost, value: 47, note: "-> fin"]
+  search
+  avatar
+  badge [note: 100%]
+
+shape end note "API de pagos" [width: 120, height: 60] @ 167,600

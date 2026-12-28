@@ -1,0 +1,13 @@
+**/node_modules
+**/.open-arch-kit-data
+**/.diagram-kit-data
+dist
+out
+examples
+.git
+.codegraph
+coverage
+cloud/backups
+*.log
+**/.env
+**/.env.*

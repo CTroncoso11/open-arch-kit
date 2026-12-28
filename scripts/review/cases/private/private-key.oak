@@ -1,0 +1,9 @@
+architecture right format 3
+dataset users
+  columns correo text, nombre text
+  row S3CRET1@x.cl, STAY1
+  row S3CRET2@x.cl, STAY2
+api "API" [table: users, show: [nombre], rows: 3]
+on tap api
+  update users "S3CRET2@x.cl" [nombre: COMETAP1]
+  delete users "S3CRET1@x.cl"

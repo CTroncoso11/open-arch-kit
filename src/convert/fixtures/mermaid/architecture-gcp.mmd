@@ -1,0 +1,18 @@
+architecture-beta
+    group gcp(cloud)[GCP]
+    group vpc(cloud)[VPC privada] in gcp
+    service users(internet)[Usuarios]
+    service lb(server)[Load Balancer] in gcp
+    service api(logos:google-cloud-run)[orders api] in vpc
+    service db(database)[PostgreSQL] in vpc
+    service cache(database)[Redis] in vpc
+    service files(disk)[Archivos] in gcp
+    service legacy(mainframe)[Legado]
+    junction j1 in vpc
+    users:R --> L:lb
+    lb:R --> L:api
+    api:B -- T:j1
+    j1:R -- L:db
+    j1:B -- T:cache
+    api{group}:R <--> L:files
+    legacy:T --> B:api

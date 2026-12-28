@@ -1,0 +1,12 @@
+package oak/transitions-dramatic 1 [title: "Dramatic transitions", author: Oak, license: CC0-1.0, hash: ad25080704405416f76116bfcfac24c0ea9e5673debd084ab72ca1545dd12a1a]
+  transition drop 500ms
+    at 0% [y: -60, opacity: 0, glow: 8]
+    at 100% [y: 0, opacity: 1, glow: 0]
+  transition tilt 600ms
+    at 0% [scale: 0.92, rotate: -10, opacity: 0]
+    at 60% [scale: 1.02, rotate: 2, opacity: 1]
+    at 100% [scale: 1, rotate: 0, opacity: 1]
+  transition zoom 520ms
+    at 0% [scale: 0.6, opacity: 0, blur: 8]
+    at 70% [scale: 1.04, opacity: 1, blur: 0]
+    at 100% [scale: 1, opacity: 1]

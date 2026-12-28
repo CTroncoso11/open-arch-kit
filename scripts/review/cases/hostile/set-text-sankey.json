@@ -1,0 +1,1 @@
+{"doc":{"type":"sankey","format":3,"nodes":[{"id":"web","title":"Web"},{"id":"app","title":"App"}],"links":[{"from":"web","to":"app","value":3}]},"calls":[{"name":"set_text","args":{"id":"web","text":"Nuevo"}}]}

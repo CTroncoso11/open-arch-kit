@@ -1,0 +1,13 @@
+%% An imported example: a Mermaid flowchart that Oak draws in its own style.
+flowchart LR
+  subgraph store[Store]
+    A([Start]) --> B[Scan the product]
+    B --> C{Price up to date?}
+    C -->|yes| F[Show the price]
+    F --> G([End])
+  end
+  subgraph core[Price service]
+    C -->|no| D[Ask the price API]
+    D --> E[Read the price in PostgreSQL]
+  end
+  E --> F

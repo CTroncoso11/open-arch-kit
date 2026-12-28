@@ -1,0 +1,12 @@
+package oak/effects-shine 1 [title: "Shine effects", author: Oak, license: CC0-1.0, hash: 66eb6a80af81c25566830492d78934a4ad4a26358a1167ea96429199abc2905a]
+  motion halo 1800ms [ripple: 5, shine]
+    at 0% [glow: 0]
+    at 50% [glow: 18]
+    at 100% [glow: 0]
+  motion sweep 1100ms [burst: 8, burstColor: teal, burstFigure: drop, ripple: 2, shine]
+    at 0% [opacity: 0.5, blur: 6]
+    at 50% [opacity: 1, blur: 0]
+    at 100% [opacity: 1, blur: 0]
+  effect shine target
+    play sweep on target [times: 1]
+    play halo on target [times: 1]

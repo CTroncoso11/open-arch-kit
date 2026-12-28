@@ -1,0 +1,169 @@
+{
+ "about": "two people give a tap to two boxes",
+ "base": {
+  "type": "architecture",
+  "format": 3,
+  "datasets": {
+   "v": {
+    "columns": [
+     {
+      "name": "id",
+      "type": "text"
+     },
+     {
+      "name": "n",
+      "type": "text"
+     }
+    ],
+    "rows": [
+     [
+      "a",
+      "1"
+     ],
+     [
+      "b",
+      "2"
+     ]
+    ]
+   }
+  },
+  "nodes": [
+   {
+    "id": "api",
+    "title": "API",
+    "table": "v"
+   },
+   {
+    "id": "db",
+    "title": "DB"
+   }
+  ],
+  "edges": [
+   {
+    "from": "api",
+    "to": "db"
+   }
+  ]
+ },
+ "versions": [
+  {
+   "type": "architecture",
+   "format": 3,
+   "datasets": {
+    "v": {
+     "columns": [
+      {
+       "name": "id",
+       "type": "text"
+      },
+      {
+       "name": "n",
+       "type": "text"
+      }
+     ],
+     "rows": [
+      [
+       "a",
+       "1"
+      ],
+      [
+       "b",
+       "2"
+      ]
+     ]
+    }
+   },
+   "nodes": [
+    {
+     "id": "api",
+     "title": "API",
+     "table": "v"
+    },
+    {
+     "id": "db",
+     "title": "DB"
+    }
+   ],
+   "edges": [
+    {
+     "from": "api",
+     "to": "db"
+    }
+   ],
+   "taps": [
+    {
+     "on": "api",
+     "actions": [
+      {
+       "do": "show",
+       "on": [
+        "db"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "architecture",
+   "format": 3,
+   "datasets": {
+    "v": {
+     "columns": [
+      {
+       "name": "id",
+       "type": "text"
+      },
+      {
+       "name": "n",
+       "type": "text"
+      }
+     ],
+     "rows": [
+      [
+       "a",
+       "1"
+      ],
+      [
+       "b",
+       "2"
+      ]
+     ]
+    }
+   },
+   "nodes": [
+    {
+     "id": "api",
+     "title": "API",
+     "table": "v"
+    },
+    {
+     "id": "db",
+     "title": "DB"
+    }
+   ],
+   "edges": [
+    {
+     "from": "api",
+     "to": "db"
+    }
+   ],
+   "taps": [
+    {
+     "on": "db",
+     "actions": [
+      {
+       "do": "show",
+       "on": [
+        "db"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "size": {
+  "taps": 2
+ }
+}

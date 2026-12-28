@@ -1,0 +1,9 @@
+sequence
+lead "Pedido"
+
+participant A "1042"
+actor data "100%"
+participant constructor "ñandú 漢字"
+participant positions "1042" [status: prop]
+
+constructor ->> positions : x

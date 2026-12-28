@@ -1,0 +1,15 @@
+gantt
+legend off
+scale week
+workdays
+
+section "x\n\"\"\"\ny"
+  n1 "]]><script>x9y</script>" [start: 2026-07-18, duration: 3d, progress: 94, owner: title]
+  n2 "it's" [after: n1, milestone]
+  n3 "$&x9y$'$`$1$$" [after: n1, lag: 2d, milestone]
+  n4 "#ffffff;x9y" [after: n2, duration: 1w, progress: 47]
+section "&lt;x9y&#60;"
+  n5 "ñandú 漢字" [start: 2026-06-22, duration: 1w, owner: "\"x9y"]
+section "red\" onload=\"x9y"
+  n6 "@ 1,2" [after: n3, duration: 1w]
+  step " " [after: n4, lag: 2d, milestone, status: done, progress: 45, owner: 2026-01-02]

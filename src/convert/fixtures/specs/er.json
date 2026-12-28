@@ -1,0 +1,17 @@
+{
+  "type": "er",
+  "title": "Pedidos",
+  "entities": [
+    { "id": "CUSTOMER", "label": "Cliente", "columns": [ { "name": "id", "type": "uuid", "key": "pk" }, { "name": "email", "type": "varchar", "key": "uk", "note": "único por país" }, { "name": "name", "type": "text" } ] },
+    { "id": "ORDER", "columns": [ { "name": "id", "type": "uuid", "key": "pk" }, { "name": "customer_id", "type": "uuid", "key": "fk" }, { "name": "total", "type": "numeric" } ] },
+    { "id": "LINE_ITEM", "columns": [ { "name": "order_id", "type": "uuid", "key": "pk" }, { "name": "sku", "type": "varchar", "key": "pk" }, { "name": "qty", "type": "int" } ] },
+    { "id": "PRODUCT", "columns": [ { "name": "sku", "type": "varchar", "key": "pk" } ] },
+    { "id": "COUPON" }
+  ],
+  "relations": [
+    { "from": "CUSTOMER", "to": "ORDER", "label": "places", "fromCard": "one", "toCard": "zero-many" },
+    { "from": "ORDER", "to": "LINE_ITEM", "label": "contains", "fromCard": "one", "toCard": "many", "identifying": true },
+    { "from": "PRODUCT", "to": "LINE_ITEM", "label": "appears in", "fromCard": "zero-one", "toCard": "zero-many" },
+    { "from": "CUSTOMER", "to": "CUSTOMER", "label": "refers", "fromCard": "zero-one", "toCard": "zero-one" }
+  ]
+}

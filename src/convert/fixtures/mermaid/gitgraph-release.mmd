@@ -1,0 +1,16 @@
+%%{init: { 'gitGraph': { 'mainBranchName': 'trunk' } } }%%
+gitGraph TB:
+    commit id: "init"
+    commit id: "base" tag: "v0.1"
+    branch develop
+    checkout develop
+    commit id: "feat-a" msg: "feature A"
+    branch "feature/login" order: 3
+    switch feature/login
+    commit type: HIGHLIGHT
+    checkout develop
+    merge feature/login id: "m1" tag: "v0.2"
+    checkout trunk
+    commit type: REVERSE id: "hotfix"
+    cherry-pick id: "feat-a"
+    merge develop

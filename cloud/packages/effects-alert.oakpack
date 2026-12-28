@@ -1,0 +1,9 @@
+package oak/effects-alert 1 [title: "Alert effects", author: Oak, license: CC0-1.0, hash: 44fad7caf5eb09c95f278d897a2fc157db02ef3c38c2a4f9d8b01400498d9286]
+  motion alarm 900ms [burst: 12, burstColor: red, burstFigure: star, ripple: 3, shine]
+    at 0% [scale: 1, glow: 0]
+    at 35% [scale: 1.08, glow: 16]
+    at 100% [scale: 1, glow: 4]
+  effect alert target
+    play alarm on target [times: 2]
+      set target [stroke: red, glow: 6]
+  packet alert-ping "!" [color: red, size: 18, shape: pill]

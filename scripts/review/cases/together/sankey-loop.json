@@ -1,0 +1,105 @@
+{
+ "about": "two new links close a loop",
+ "base": {
+  "type": "sankey",
+  "format": 3,
+  "nodes": [
+   {
+    "id": "a"
+   },
+   {
+    "id": "b"
+   },
+   {
+    "id": "x"
+   }
+  ],
+  "links": [
+   {
+    "from": "a",
+    "to": "x",
+    "value": 1
+   },
+   {
+    "from": "b",
+    "to": "x",
+    "value": 1
+   }
+  ]
+ },
+ "versions": [
+  {
+   "type": "sankey",
+   "format": 3,
+   "nodes": [
+    {
+     "id": "a"
+    },
+    {
+     "id": "b"
+    },
+    {
+     "id": "x"
+    },
+    {
+     "id": "c"
+    }
+   ],
+   "links": [
+    {
+     "from": "a",
+     "to": "x",
+     "value": 1
+    },
+    {
+     "from": "b",
+     "to": "x",
+     "value": 1
+    },
+    {
+     "from": "x",
+     "to": "c",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "type": "sankey",
+   "format": 3,
+   "nodes": [
+    {
+     "id": "a"
+    },
+    {
+     "id": "b"
+    },
+    {
+     "id": "x"
+    },
+    {
+     "id": "c"
+    }
+   ],
+   "links": [
+    {
+     "from": "a",
+     "to": "x",
+     "value": 1
+    },
+    {
+     "from": "b",
+     "to": "x",
+     "value": 1
+    },
+    {
+     "from": "c",
+     "to": "a",
+     "value": 1
+    }
+   ]
+  }
+ ],
+ "size": {
+  "links": 3
+ }
+}

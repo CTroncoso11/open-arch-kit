@@ -1,0 +1,21 @@
+{
+  "type": "gitgraph",
+  "title": "Flujo de ramas",
+  "mainBranch": "trunk",
+  "actions": [
+    { "do": "commit", "id": "init", "message": "Estructura inicial" },
+    { "do": "commit", "id": "c2", "tag": "v0.1" },
+    { "do": "branch", "name": "develop" },
+    { "do": "checkout", "name": "develop" },
+    { "do": "commit", "id": "c3", "kind": "highlight" },
+    { "do": "branch", "name": "feature/login" },
+    { "do": "checkout", "name": "feature/login" },
+    { "do": "commit", "id": "c4", "message": "Login con OAuth" },
+    { "do": "commit", "id": "c5", "kind": "reverse" },
+    { "do": "checkout", "name": "develop" },
+    { "do": "merge", "name": "feature/login", "id": "m1" },
+    { "do": "checkout", "name": "trunk" },
+    { "do": "cherry-pick", "id": "c4" },
+    { "do": "merge", "name": "develop", "tag": "v1.0" }
+  ]
+}

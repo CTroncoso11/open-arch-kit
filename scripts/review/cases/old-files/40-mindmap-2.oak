@@ -1,0 +1,24 @@
+mindmap format 2
+kicker "Pedido"
+
+color color1 "#101010"
+
+style .clase1 [order: 7, weight: 2.5, opacity: 0.6]
+style .on [order: 8, fill: color1, opacity: 0.6]
+
+motion mov1 767ms
+  at 0% [scale: 1]
+  at 50% [scale: 1.2]
+  at 100% [scale: 1]
+
+packet paquete1 "x" [icon: own:dibujo, shape: none]
+packet paquete2 "2026-01-02" [icon: own:dibujo, color: color1]
+
+icon dibujo "<svg viewBox=\"0 0 8 8\"><path d=\"M0 0h8v8z\"/></svg>"
+
+root 1042 [icon: si:postgresql, status: open]
+  it's [status: prop, children: []]
+  Línea larga que se parte en dos o en tres renglones [status: open, children: []]
+  API de pagos [icon: si:postgresql]
+    it's [note: "Línea larga que se parte en dos o en tres renglones"]
+    100%

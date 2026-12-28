@@ -1,0 +1,33 @@
+stateDiagram-v2
+    direction LR
+    [*] --> Borrador
+    state "Pendiente de pago" as Pendiente
+    Borrador --> Pendiente : confirmar
+    Pendiente --> Pagado : pago ok
+    Pendiente --> Cancelado : timeout
+    state Pagado {
+        [*] --> Preparando
+        Preparando --> Enviado
+        Enviado --> [*]
+        Preparando : entry / reservar stock
+        Preparando : exit / liberar reservas
+    }
+    state check <<choice>>
+    Pagado --> check
+    check --> Entregado : recibido
+    check --> Devuelto : rechazado
+    state split <<fork>>
+    state merge <<join>>
+    Entregado --> split
+    split --> Facturar
+    split --> Encuesta
+    Facturar --> merge
+    Encuesta --> merge
+    merge --> [*]
+    Cancelado --> [*]
+    note right of Cancelado : se libera el stock
+    note left of Devuelto
+        requiere revisión
+        manual
+    end note
+    classDef bad fill:#f00
