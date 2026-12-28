@@ -6,8 +6,8 @@
 </p>
 
 <p align="center">
-  <b>Report-grade diagrams from JSON, text or Mermaid, drawn by you, your terminal or your agent.</b><br>
-  Thirteen diagram types in one clean style. Layout and routing are done for you, on your own machine.<br>
+  <b>Diagrams from JSON, text or Mermaid, drawn by you, your terminal or your agent.</b><br>
+  Thirteen diagram types, with the look you choose: ready styles and effects, your own, or a package of the community.<br>
   The command and the packages are called <code>open-arch-kit</code>.
 </p>
 
@@ -15,7 +15,9 @@
   <a href="https://editor.openarchkit.dev"><b>Open the editor</b></a> &nbsp;·&nbsp;
   <a href="https://openarchkit.dev/docs/">Guide</a> &nbsp;·&nbsp;
   <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
-  <a href="#thirteen-diagram-types-one-style">Gallery</a> &nbsp;·&nbsp;
+  <a href="#styles-effects-and-packages">Styles</a> &nbsp;·&nbsp;
+  <a href="#the-community">Community</a> &nbsp;·&nbsp;
+  <a href="#thirteen-diagram-types">Gallery</a> &nbsp;·&nbsp;
   <a href="#connect-your-agent">MCP setup</a> &nbsp;·&nbsp;
   <a href="https://openarchkit.dev">Website</a>
 </p>
@@ -75,19 +77,104 @@ renders it and gets the PNG back to check it before you see it. Point it at a fo
 arrow keeps the `file:line` that proves it. Commit the map, and `drift` tells you when the code
 has moved on. [Map your code ↓](#map-your-code-catch-drift)
 
-### 5. Made to go in a report
+### 5. The look is yours
 
-Every picture has the same style: Lato, warm wood tones, soft shadows, status tags
-(IMPLEMENTED, PROPOSED, RISK) and amber for what does not exist yet. A drawing can also move and carry its own data, like
+Oak has a default look, so a diagram is tidy from the first line. From there you change what you want: colours, borders,
+fonts, shadows, animations and effects. Take a ready package from the [community](#the-community), or make the one of your
+company and share it. [See the styles ↓](#styles-effects-and-packages)
+
+### 6. It moves and carries data
+
+A drawing can play a scene step by step, and its tables, charts and counters change with it, like
 this one ([`live-order.oak`](https://github.com/CTroncoso11/oak-format/blob/main/gallery/live-order.oak)):
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/CTroncoso11/oak-format/main/gallery/live-order.svg" width="900" alt="An order enters the API and is saved, and the table, two charts and a counter change">
 </p>
 
-## Thirteen diagram types, one style
+## Styles, effects and packages
 
-Each picture comes from a file in [`oak-format/engine/examples/`](https://github.com/CTroncoso11/oak-format/tree/main/engine/examples). Click a picture to see its source.
+These six pictures are the same diagram. Only the package changes, and the names of its styles on two of the boxes.
+Click one to see its text:
+
+<table>
+  <tr>
+    <td width="33%"><a href="examples/look-default.oak"><img src="docs/examples/look-default.png" alt="The same four boxes with the Oak look"></a><br><b>Oak</b> · what you get if you say nothing</td>
+    <td width="33%"><a href="examples/look-blueprint.oak"><img src="docs/examples/look-blueprint.png" alt="The same four boxes with the Blueprint look"></a><br><b>Blueprint</b> · <code>oak/blueprint</code></td>
+    <td width="33%"><a href="examples/look-candy.oak"><img src="docs/examples/look-candy.png" alt="The same four boxes with the Candy look"></a><br><b>Candy</b> · <code>oak/candy</code></td>
+  </tr>
+  <tr>
+    <td width="33%"><a href="examples/look-midnight.oak"><img src="docs/examples/look-midnight.png" alt="The same four boxes with the Midnight look"></a><br><b>Midnight</b> · <code>oak/midnight</code></td>
+    <td width="33%"><a href="examples/look-forest.oak"><img src="docs/examples/look-forest.png" alt="The same four boxes with the Forest look"></a><br><b>Forest</b> · <code>oak/forest</code></td>
+    <td width="33%"><a href="examples/look-terra.oak"><img src="docs/examples/look-terra.png" alt="The same four boxes with the Terra look"></a><br><b>Terra</b> · <code>oak/terra</code></td>
+  </tr>
+</table>
+
+### Change the look in seconds
+
+In the editor, open the **Library**. It has the styles, colours, animations, transitions, effects, constants, templates and
+packages of the file. Change a style once and every box and arrow that uses it changes. Select a piece to change its
+colour, border, corners, shadow, font or arrow heads by hand.
+
+<p align="center">
+  <img src="docs/examples/library.png" width="900" alt="The editor with the Library open on Packages: the Midnight look is in the file and dresses the whole diagram">
+</p>
+
+In the text it is the same: put the block of a package below the first line and use its names. The file keeps its own copy,
+so it draws the same without a network, and nobody can change your diagram from outside.
+
+```
+architecture down format 4
+
+package acme/brand 1 [title: "Acme", license: "MIT"]
+  color brand "#c65a1e"
+  style node [stroke: brand, radius: 14, shadow: soft]
+  style .critical [fill: "#fff1e8", weight: 3]
+  template service [tech: nestjs, class: critical]
+
+orders "Orders" [as: service]
+payments "Payments" [as: service, tech: go]
+
+orders -> payments
+```
+
+### Effects and transitions
+
+A piece can shake, glow, throw sparks or come in from a side. Use the ready ones, or draw your own point by point in the
+editor. This scene uses five packages of effects and transitions ([`effects.oak`](examples/effects.oak)):
+
+<p align="center">
+  <img src="docs/examples/effects.svg" width="900" alt="Each box comes in with its own transition, the stock raises an alarm with red stars and the bank celebrates">
+</p>
+
+### The community
+
+The [community](https://editor.openarchkit.dev/#/p) is the window where people share their packages of styles, effects,
+transitions, templates and icons. It starts with 24 packages made by Oak, free to use (CC0). You need no account to look,
+try or download; likes, favourites and publishing need a Google account.
+
+<p align="center">
+  <a href="https://editor.openarchkit.dev/#/p"><img src="docs/examples/community.png" width="900" alt="The community: cards with a drawn preview of each package, a search box and filters by kind"></a>
+</p>
+
+| You can | How |
+|---|---|
+| **Find** a package | search, filter by kind, and sort by most liked, newest or most used |
+| **Try** it on your open diagram | nothing is saved, and one click takes you back |
+| **Use** it in a diagram | one click; later the editor tells you of a new version and shows what changes before you update |
+| **Keep** it | give a like, or save it in your favourites, which are also in the Library |
+| **Share** it | copy the link of the package, or download it as a `.oakpack` file |
+| **Publish** yours | choose what goes in, the licence, and who sees it: only you, your team, people with the link or everybody |
+| **Make your version** of another one | when its licence allows it; the credit to the first author stays |
+
+A company can keep its brand in one package for its team, and every diagram has the same look. The editor on your own
+computer also opens and saves `.oakpack` files. More in the guide: [Looks to copy](https://openarchkit.dev/docs/looks/),
+[Packages](https://openarchkit.dev/docs/packages/), [Effects](https://openarchkit.dev/docs/effects/) and
+[Transitions](https://openarchkit.dev/docs/transitions/).
+
+## Thirteen diagram types
+
+These pictures have the default look; any package can change it. Each one comes from a file in [`oak-format/engine/examples/`](https://github.com/CTroncoso11/oak-format/tree/main/engine/examples). Click a picture to see its source.
 
 <table>
   <tr>
@@ -221,6 +308,7 @@ the agents read are in this repository, in Spanish: [docs/GUIDE.md](docs/GUIDE.m
 | Part | What it is |
 |---|---|
 | [editor.openarchkit.dev](https://editor.openarchkit.dev) | the editor online: draw, share a link and work together, with nothing to install |
+| [Community](https://editor.openarchkit.dev/#/p) | packages of styles, effects, transitions, templates and icons, to use and to share |
 | [open-arch-kit](https://www.npmjs.com/package/open-arch-kit) | this repository, on npm: the editor, the command line and the MCP server on your computer |
 | [oak-format](https://github.com/CTroncoso11/oak-format) | the engine that reads `.oak` and draws it, to use in your own page or program. Open source, Apache 2.0 |
 | [Oak Diagrams](https://github.com/CTroncoso11/oak-obsidian) | the plugin that draws `.oak` in the notes of Obsidian |
@@ -619,6 +707,9 @@ Tailwind 4, Zustand and Zod, and Vite builds it from [`web/`](web).
   reply, resolve, reopen, delete, or jump to a pin.
 - **Code**: highlighting for JSON and `.oak`, line numbers, errors on their line, autocomplete
   (<kbd>Ctrl</kbd>+<kbd>Space</kbd>).
+- **Library**: the styles, colours, animations, transitions, effects, constants, templates and packages of the file. Make one,
+  see it in a sample and give it to many pieces.
+- **Animation**: make a scene by steps and play it on the canvas.
 - **Inspector**: the title, technology, icon, zone, lane and connection fields of the selection.
 - **Read-only sources** (Mermaid, D2, Structurizr) show a banner with **Convert to .oak** to make
   them editable.

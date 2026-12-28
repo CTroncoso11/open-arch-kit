@@ -1,0 +1,12 @@
+architecture down
+legend off
+lang en
+
+app "Store app" [tech: react]
+orders "Orders" [tech: nestjs]
+stock "Stock" [tech: go]
+db "Orders DB" [tech: postgres]
+
+app -> orders
+app -> stock
+orders -> db

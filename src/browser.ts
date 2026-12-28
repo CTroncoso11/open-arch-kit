@@ -119,8 +119,12 @@ export interface UrlPngOptions extends PngOptions {
   settleMs?: number;
   /** What the page finds in its cookies, such as the language of the panel. */
   cookies?: Readonly<Record<string, string>>;
+  /** What the page is told of the system, such as its colour scheme. */
+  media?: Readonly<Record<string, string>>;
   /** A shortcut to press once the page is ready: the keys held, then the last one. */
   press?: readonly KeyInput[];
+  /** What to click, one after another, once the page is ready. */
+  click?: readonly string[];
   /** Selectors to hide before the capture, such as local paths. */
   hide?: string[];
 }
@@ -136,10 +140,12 @@ export function urlToPng(url: string, outPath: string, opts: UrlPngOptions = {})
 async function capture(page: Page, url: string, outPath: string, opts: UrlPngOptions): Promise<Buffer> {
   await page.setViewport({ width: opts.width ?? 1600, height: opts.height ?? 1000, deviceScaleFactor: opts.scale ?? 2 });
   for (const [name, value] of Object.entries(opts.cookies ?? {})) await page.browserContext().setCookie({ name, value, domain: new URL(url).hostname, path: '/' });
+  if (opts.media) await page.emulateMediaFeatures(Object.entries(opts.media).map(([name, value]) => ({ name, value })));
   await page.goto(url, { waitUntil: opts.waitFor ? 'load' : 'networkidle0', timeout: 30000 });
   if (opts.waitFor) await page.waitForSelector(opts.waitFor, { timeout: 30000 });
   for (const key of opts.press ?? []) await page.keyboard.down(key);
   for (const key of opts.press ?? []) await page.keyboard.up(key);
+  for (const selector of opts.click ?? []) await (await page.waitForSelector(selector, { timeout: 10000 }))?.click();
   if (opts.settleMs) await new Promise((done) => setTimeout(done, opts.settleMs));
   if (opts.hide?.length) {
     await page.addStyleTag({ content: `${opts.hide.join(', ')} { visibility: hidden !important; }` });

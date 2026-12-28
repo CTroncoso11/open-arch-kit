@@ -1,0 +1,28 @@
+architecture down format 4
+legend off
+lang en
+
+package oak/blueprint 1 [title: "Blueprint look", author: Oak, license: CC0-1.0, hash: e228d020c087054da87ffaa8a3167fcb8902f76a6abc9401049833ebea43d69a]
+  palette amber "#f9ecd0" "#4a3500"
+  palette blue "#d9e7ff" "#17335f"
+  palette gray "#eef4ff" "#10203a"
+  palette green "#e4f3e9" "#1f4d2c"
+  palette red "#fbe3e6" "#5a1c25"
+  palette teal "#d2f1f0" "#0b3a3d"
+  value rev "B.4"
+  color line "#3b74e0"
+  color cyan "#0e8f97"
+  style node [fill: gray, stroke: line, radius: 2, font: mono, shadow: none]
+  style .draft [fill: blue, stroke: line, line: dashed]
+  style .signal [fill: teal, stroke: cyan, weight: 2.4]
+  style .note [fill: amber, stroke: line]
+  style edge [color: line, line: dashed, weight: 2]
+
+app "Store app" [tech: react]
+orders "Orders" [tech: nestjs, class: signal]
+stock "Stock" [tech: go, class: draft]
+db "Orders DB" [tech: postgres]
+
+app -> orders
+app -> stock
+orders -> db

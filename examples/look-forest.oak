@@ -1,0 +1,29 @@
+architecture down format 4
+legend off
+lang en
+
+package oak/forest 1 [title: "Forest look", author: Oak, license: CC0-1.0, hash: 0cac6458dd0e7fc2bd1cbecc97f590c513589fd49250c6fa820b6d127337a21b]
+  palette amber "#f4e8c8" "#453508"
+  palette blue "#e3edfb" "#12345e"
+  palette gray "#eef6ee" "#1b2a20"
+  palette green "#d3ecd6" "#1c4a29"
+  palette red "#fbe3e6" "#5a1c25"
+  palette teal "#d7eef2" "#0e3b45"
+  value region "North"
+  color leaf "#2f8a55"
+  color moss "#66963f"
+  color bark "#9a7b52"
+  style node [fill: gray, stroke: leaf, radius: 18, shadow: soft]
+  style .canopy [fill: green, stroke: leaf, weight: 2.4]
+  style .trail [stroke: moss, line: dashed]
+  style .ground [fill: amber, stroke: bark]
+  style edge [color: moss, weight: 2]
+
+app "Store app" [tech: react]
+orders "Orders" [tech: nestjs, class: canopy]
+stock "Stock" [tech: go, class: ground]
+db "Orders DB" [tech: postgres]
+
+app -> orders
+app -> stock
+orders -> db

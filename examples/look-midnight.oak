@@ -1,0 +1,34 @@
+architecture down format 4
+legend off
+lang en
+
+package oak/midnight 1 [title: "Midnight look", author: Oak, license: CC0-1.0, hash: 50696ebf37c9ceb426fa330057c90e1359a95a6680f0424c6f09443fc637010b]
+  palette amber "#f9ecd0" "#4a3500"
+  palette blue "#e3edfb" "#12345e"
+  palette gray "#f3f2f0" "#24211d"
+  palette green "#e4f3e9" "#1f4d2c"
+  palette red "#fbe3e6" "#5a1c25"
+  palette teal "#d7eef2" "#0e3b45"
+  value window "Night"
+  color deep "#171726"
+  color dusk "#e8e6f5"
+  color neon "#119e9c"
+  color violet "#8b6cf0"
+  color navy "#1c2756"
+  color wine "#4a1726"
+  color pine "#0f3527"
+  style node [fill: deep, stroke: neon, radius: 12, textColor: dusk, font: mono, shadow: deep]
+  style .glass [fill: navy, stroke: violet, radius: 16]
+  style .alert [fill: wine, stroke: "#e0566a"]
+  style .calm [fill: pine, stroke: "#2f9e6a"]
+  style .signal [stroke: violet, weight: 2.4]
+  style edge [color: neon, weight: 2.2]
+
+app "Store app" [tech: react]
+orders "Orders" [tech: nestjs, class: signal]
+stock "Stock" [tech: go, class: alert]
+db "Orders DB" [tech: postgres]
+
+app -> orders
+app -> stock
+orders -> db

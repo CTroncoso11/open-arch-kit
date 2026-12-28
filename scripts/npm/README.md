@@ -2,8 +2,10 @@
 
 Architecture diagrams that you and your AI agent draw together: flow, architecture, sequence, ER, class, state,
 Gantt, mind map, Git graph, charts, wireframes, Sankey and event queues. Your agent can also draw them from your code or your database.
+Choose the look: ready styles and effects, your own, or a package of the community.
 
 - Online editor: https://editor.openarchkit.dev
+- Community, with packages of styles, effects and icons: https://editor.openarchkit.dev/#/p
 - Guide: https://openarchkit.dev/docs/
 - Code: https://github.com/CTroncoso11/open-arch-kit
 

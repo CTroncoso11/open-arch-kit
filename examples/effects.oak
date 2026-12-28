@@ -1,0 +1,95 @@
+architecture right format 4
+legend off
+lang en
+
+package oak/effects-alert 1 [title: "Alert effects", author: Oak, license: CC0-1.0, hash: 44fad7caf5eb09c95f278d897a2fc157db02ef3c38c2a4f9d8b01400498d9286]
+  motion alarm 900ms [burst: 12, burstColor: red, burstFigure: star, ripple: 3, shine]
+    at 0% [scale: 1, glow: 0]
+    at 35% [scale: 1.08, glow: 16]
+    at 100% [scale: 1, glow: 4]
+  effect alert target
+    play alarm on target [times: 2]
+      set target [stroke: red, glow: 6]
+  packet alert-ping "!" [color: red, size: 18, shape: pill]
+
+package oak/effects-celebrate 1 [title: "Celebration effects", author: Oak, license: CC0-1.0, hash: 9365978398ba93543b39eda3ed5f63ff6e84d340bf1c07d7fd59e9ce72c0b40b]
+  motion burst-joy 1300ms [burst: 20, burstColor: amber, burstFigure: heart, ripple: 4, shine]
+    at 0% [scale: 0.9, rotate: -4, opacity: 0]
+    at 30% [scale: 1.12, rotate: 4, opacity: 1]
+    at 65% [scale: 1, rotate: 0, opacity: 1]
+    at 100% [scale: 1, rotate: 0, opacity: 1]
+  effect celebrate target
+    play burst-joy on target [times: 1]
+      set target [stroke: green, glow: 12]
+  packet confetti-dot "✦" [color: amber, size: 16, shape: circle, trail]
+
+package oak/effects-focus 1 [title: "Focus effects", author: Oak, license: CC0-1.0, hash: d5f773237003bf775dbab4543aa2b5ca5888e9b9a34dbf2883bc76ba3c9bdc9b]
+  motion focus-in 700ms [burst: 5, burstColor: blue, burstFigure: square, ripple: 1]
+    at 0% [scale: 0.96, opacity: 0.4, blur: 8]
+    at 100% [scale: 1, opacity: 1, blur: 0]
+  motion pulse-ring 1s [burst: 4, burstColor: blue, burstFigure: circle, ripple: 3]
+    at 0% [scale: 1]
+    at 50% [scale: 1.04]
+    at 100% [scale: 1]
+  effect focus target
+    play focus-in on target [times: 1]
+      set target [blur: 0, glow: 4]
+  effect pulse target
+    play pulse-ring on target [times: 2]
+
+package oak/transitions-dramatic 1 [title: "Dramatic transitions", author: Oak, license: CC0-1.0, hash: ad25080704405416f76116bfcfac24c0ea9e5673debd084ab72ca1545dd12a1a]
+  transition drop 500ms
+    at 0% [y: -60, opacity: 0, glow: 8]
+    at 100% [y: 0, opacity: 1, glow: 0]
+  transition tilt 600ms
+    at 0% [scale: 0.92, rotate: -10, opacity: 0]
+    at 60% [scale: 1.02, rotate: 2, opacity: 1]
+    at 100% [scale: 1, rotate: 0, opacity: 1]
+  transition zoom 520ms
+    at 0% [scale: 0.6, opacity: 0, blur: 8]
+    at 70% [scale: 1.04, opacity: 1, blur: 0]
+    at 100% [scale: 1, opacity: 1]
+
+package oak/transitions-glide 1 [title: "Glide transitions", author: Oak, license: CC0-1.0, hash: 375e41d89aa68258008cc480416d75fa02799537d67aa029fc4be8c498bd367d]
+  transition glide-down 420ms
+    at 0% [y: -40, opacity: 0, blur: 3]
+    at 100% [y: 0, opacity: 1, blur: 0]
+  transition glide-left 420ms
+    at 0% [x: -48, opacity: 0, blur: 3]
+    at 100% [x: 0, opacity: 1, blur: 0]
+  transition glide-right 420ms
+    at 0% [x: 48, opacity: 0, blur: 3]
+    at 100% [x: 0, opacity: 1, blur: 0]
+  transition glide-up 420ms
+    at 0% [y: 40, opacity: 0, blur: 3]
+    at 100% [y: 0, opacity: 1, blur: 0]
+
+app "Store app" [tech: react]
+orders "Orders" [tech: nestjs]
+bank "Bank" [icon: payment]
+stock "Stock" [tech: go]
+mail "Receipt" [icon: mail]
+
+app -> orders
+orders -> bank
+orders -> stock
+bank -> mail
+
+packet order "Order" [color: teal, shape: pill, trail]
+
+animate scene loop
+  step : "Each part comes in with its own transition" hold 1400ms
+    show app [with: drop]
+      show orders [with: glide-right]
+        show bank [with: zoom]
+        show stock [with: glide-up]
+          show mail [with: tilt]
+  step : "Out of stock: an alarm" hold 2600ms
+    send order app -> orders
+      send order orders -> stock
+        run alert on stock
+  step : "The bank accepts: a party" hold 2800ms
+    send order orders -> bank
+      run celebrate on bank
+        send order bank -> mail
+          run focus on mail
