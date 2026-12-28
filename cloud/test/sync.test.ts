@@ -1,4 +1,5 @@
 import { mkdtemp, rm } from 'node:fs/promises';
+import { connect as connectTcp } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
@@ -173,6 +174,14 @@ describe('live sync', () => {
     expect(await statusOf('', `/sync/${id}`)).toBe('401 No autorizado');
     expect(await statusOf(stranger.cookie, `/sync/${id}`)).toBe('403 Sin permiso');
     expect(await statusOf(owner.cookie, '/otra/cosa')).toBe('404 No encontrado');
+    expect(await statusOf(owner.cookie, `/sync/${id}`)).toBe('101');
+    const { port } = new URL(app.url);
+    const answer = await new Promise<string>((ok) => {
+      const socket = connectTcp(Number(port), '127.0.0.1', () => socket.write('GET //[ HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n'));
+      socket.once('data', (chunk: Buffer) => ok(chunk.toString('latin1')));
+      socket.once('close', () => ok('closed'));
+    });
+    expect(answer).toContain('404');
     expect(await statusOf(owner.cookie, `/sync/${id}`)).toBe('101');
   });
 });

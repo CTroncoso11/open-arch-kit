@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -481,6 +482,22 @@ describe('POST /api/discover-db (local only)', () => {
       await shared.close();
     }
   });
+});
+
+it('answers 400 to an address that is not one, and goes on', async () => {
+  const { hostname, port } = new URL(live.url);
+  const answer = await new Promise<string>((ok) => {
+    const socket = connect(Number(port), hostname, () => socket.write('GET *[ HTTP/1.1\r\nHost: x\r\n\r\n'));
+    socket.once('data', (chunk: Buffer) => ok(chunk.toString('latin1')));
+    socket.once('close', () => ok('closed'));
+  });
+  expect(answer).toContain(' 400 ');
+  const odd = await new Promise<string>((ok) => {
+    const socket = connect(Number(port), hostname, () => socket.write(`GET //[ HTTP/1.1\r\nHost: ${hostname}:${port}\r\n\r\n`));
+    socket.once('data', (chunk: Buffer) => ok(chunk.toString('latin1')));
+  });
+  expect(odd).toContain('HTTP/1.1 ');
+  expect((await api('/api/files')).status).toBe(200);
 });
 
 describe('GET /api/events', () => {

@@ -344,3 +344,23 @@ describe('a page that one moves', () => {
     expect((merged.pages as JsonObject[]).map(({ id }) => id).sort()).toEqual(['dos', 'tres', 'uno']);
   });
 });
+
+describe('a document far over the limits', () => {
+  const soon = (work: () => void): void => {
+    const start = performance.now();
+    work();
+    expect(performance.now() - start).toBeLessThan(3000);
+  };
+
+  it('is not mended, and does not hold the program', () => {
+    const loops = { type: 'sankey', nodes: [], links: Array.from({ length: 50_000 }, () => ({ from: 'a', to: 'a', value: 1 })) };
+    soon(() => expect(healDoc(loops)).toBe(loops));
+    const events = { type: 'topic', partitions: 1, events: Array.from({ length: 20_000 }, () => ({ key: 'a', label: 'b', partition: 5, offset: 0 })) };
+    soon(() => void healDoc(events));
+  });
+
+  it('gives another id to each of many equal ones in little time', () => {
+    const nodes = Array.from({ length: 50_000 }, (_, i) => ({ id: 'a', label: String(i) }));
+    soon(() => expect(new Set((healDoc({ type: 'sankey', nodes, links: [] }).nodes as JsonObject[]).map(({ id }) => id)).size).toBe(nodes.length));
+  });
+});

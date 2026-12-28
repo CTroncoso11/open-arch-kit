@@ -7,7 +7,7 @@ import { DOC_ROOT, type JsonObject } from '../../src/sync/index.js';
 import { pointMessage, readSamples } from '../../src/cursors.js';
 import type { LinkRole } from '../src/db/schema.js';
 import type { NewVersion } from '../src/sync/doc-store.js';
-import { MESSAGE_AWARENESS, MESSAGE_SYNC } from '../src/sync/relay.js';
+import { MAX_BUFFERED_BYTES, MESSAGE_AWARENESS, MESSAGE_SYNC } from '../src/sync/relay.js';
 import { CLOSE, MESSAGE_AUTH, Room, type PeerInfo, type PeerSocket, type RoomOptions, type RoomStore } from '../src/sync/room.js';
 import { yjsSync } from '../src/sync/ydoc.js';
 import { FLOW } from './helpers.js';
@@ -568,5 +568,27 @@ describe('pointers', () => {
     room.receive(beto, Uint8Array.from([1, ((padded.length + 4) & 127) | 128, (padded.length + 4) >> 7, 1, ...padded, 1, 1, 0x30]));
     expect(ana.closed).toBeDefined();
     expect(beto.closed).toBeDefined();
+  });
+});
+
+describe('a client that asks for the whole document again and again', () => {
+  const ask = Uint8Array.from([0, 0, 1, 0]);
+
+  it('gets it a few times and is then closed', () => {
+    const { room } = makeRoom();
+    const ana = new FakeSocket();
+    room.add(ana, peer('ana'));
+    const before = ana.sent.length;
+    for (let i = 0; i < 100 && ana.closed === undefined; i++) room.receive(ana, ask);
+    expect(ana.closed).toBe(CLOSE.policy);
+    expect(ana.sent.length - before).toBe(5);
+  });
+
+  it('is closed at once when it does not read what it already got', () => {
+    const { room } = makeRoom();
+    const slow = Object.assign(new FakeSocket(), { buffered: MAX_BUFFERED_BYTES + 1 });
+    room.add(slow, peer('ana'));
+    room.receive(slow, ask);
+    expect(slow.closed).toBe(CLOSE.policy);
   });
 });

@@ -546,3 +546,12 @@ describe('styles that two people edit at once', () => {
     expect(merged.styles).toEqual({ '.x': { order: 1, fill: '#000000', opacity: 0.5 } });
   });
 });
+
+it('reads many empty lists and objects in little time', () => {
+  const doc = new Y.Doc();
+  const empty = Array.from({ length: 40_000 }, (_, i) => (i % 2 === 0 ? [] : {}));
+  jsonSync(Y).setDoc(doc, { type: 'flow', nodes: empty });
+  const start = performance.now();
+  expect(jsonSync(Y).readDoc(doc).nodes).toEqual(empty);
+  expect(performance.now() - start).toBeLessThan(3000);
+});

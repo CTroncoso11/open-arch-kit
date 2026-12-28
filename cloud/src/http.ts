@@ -99,7 +99,7 @@ export const isApi = (req: FastifyRequest): boolean => (req.routeOptions.url ?? 
 
 export const pathOf = (req: Pick<FastifyRequest, 'url'>): string => req.url.split('?', 1)[0] ?? '/';
 
-/** The query of a request. */
+/** The query of a request, read without `new URL`, which throws on targets such as `//[`. */
 export const queryOf = (url = '/'): URLSearchParams => new URLSearchParams(url.includes('?') ? url.slice(url.indexOf('?')) : '');
 
 /** Nest's answer for a route that does not exist: "Cannot GET /x". */

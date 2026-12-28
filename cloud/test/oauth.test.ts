@@ -561,6 +561,13 @@ describe('what an app cannot do', () => {
     expect(await refused(await post('/oauth/token', { grant_type: 'password' }))).toEqual([400, 'unsupported_grant_type']);
     expect(await refused(await fetch(`${server.url}/oauth/token`, { method: 'POST', body: new URLSearchParams([['grant_type', 'refresh_token'], ['client_id', 'a'], ['client_id', 'b'], ['refresh_token', 'x']]) }))).toEqual([400, 'invalid_request']);
   });
+
+  it('hold the server with a form of very many fields', async () => {
+    const start = performance.now();
+    await fetch(`${server.url}/oauth/token`, { method: 'POST', body: new URLSearchParams(Array.from({ length: 80_000 }, (_, i): [string, string] => [i.toString(36), ''])) });
+    expect(performance.now() - start).toBeLessThan(4000);
+  });
+
   it('send too much, a list of requests, or open a stream', async () => {
     const { saved } = await connectApp(ana);
     const headers = { authorization: `Bearer ${saved?.access_token}`, 'content-type': 'application/json' };

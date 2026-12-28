@@ -19,7 +19,7 @@ function figureOf(doc: ResolvedDoc, id: string): TurnedFigure | undefined {
   const shape = findShape(doc, id);
   if (shape) {
     const kind = shapeKind(shape);
-    const entry = BOXY_SHAPES.has(kind) ? undefined : catalogEntryOfShape(shape);
+    const entry = BOXY_SHAPES.has(kind) && kind !== 'icon' ? undefined : catalogEntryOfShape(shape);
     if (!entry) return undefined;
     const params = geometryParams(entry, shape);
     return { geom: entry.geometry, params, fit: shapeMetrics(entry, readShape(kind, shape), params).fit };
