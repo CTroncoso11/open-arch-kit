@@ -16,6 +16,11 @@ import { INSTALLED } from './npm/installed.js';
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const OUT = join(ROOT, 'out', 'npm');
 
+/** The name in the MCP Registry, which looks for it in the npm package. The site proves that the domain is ours. */
+const MCP_NAME = 'dev.openarchkit/open-arch-kit';
+const SITE = 'https://openarchkit.dev';
+const REPOSITORY = 'https://github.com/CTroncoso11/open-arch-kit';
+
 /** It goes inside our package, without its native builds: as a normal dependency, npm would install the one of each computer. */
 const RUST_ELK = '@openedges/elk-layout';
 const RUST_ELK_FILES = ['js/load-wasm.js', 'js/wasm-stack-guard.js', 'dist/wasm-node', 'LICENSE.md', 'NOTICE'];
@@ -68,12 +73,13 @@ const { name, version, type, bin, dependencies } = PackageSchema.parse(readJson(
 const published = {
   name,
   version,
+  mcpName: MCP_NAME,
   description: 'Architecture diagrams that you and your AI agent draw together: MCP server, live editor and command line.',
-  keywords: ['mcp', 'mcp-server', 'diagram', 'architecture', 'erd', 'flowchart', 'ai-agent'],
-  homepage: 'https://openarchkit.dev',
-  repository: { type: 'git', url: 'git+https://github.com/CTroncoso11/open-arch-kit.git' },
-  bugs: 'https://github.com/CTroncoso11/open-arch-kit/issues',
-  author: 'Cristian Troncoso (https://openarchkit.dev)',
+  keywords: ['mcp', 'mcp-server', 'diagram', 'diagrams-as-code', 'diagram-editor', 'architecture', 'erd', 'flowchart', 'sequence-diagram', 'uml', 'ai-agent', 'claude'],
+  homepage: SITE,
+  repository: { type: 'git', url: `git+${REPOSITORY}.git` },
+  bugs: `${REPOSITORY}/issues`,
+  author: `Cristian Troncoso (${SITE})`,
   license: 'SEE LICENSE IN LICENSE.md',
   type,
   bin,
@@ -82,4 +88,15 @@ const published = {
   bundleDependencies: [RUST_ELK],
 };
 writeJson(join(OUT, 'package.json'), published);
+writeJson(join(ROOT, 'out', 'server.json'), {
+  $schema: 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json',
+  name: MCP_NAME,
+  title: 'Oak',
+  description: 'Draw and edit architecture, flow, sequence, ER and more diagrams with your agent, in a live editor.',
+  websiteUrl: SITE,
+  repository: { url: REPOSITORY, source: 'github' },
+  icons: [{ src: `${SITE}/favicon.svg`, mimeType: 'image/svg+xml', sizes: ['any'] }],
+  version,
+  packages: [{ registryType: 'npm', identifier: name, version, runtimeHint: 'npx', transport: { type: 'stdio' }, packageArguments: [{ type: 'positional', value: 'mcp' }] }],
+});
 console.log(`${name}@${version} ready in ${OUT}`);
