@@ -24,13 +24,4 @@ describe('community texts', () => {
     expect(communityEn.card.official).toBe('Made by Oak');
     expect(communityEs.common.signInNeeded).not.toBe(communityEn.common.signInNeeded);
   });
-
-  it('keeps the same legal sections and paragraphs in both languages', () => {
-    expect(communityEn.legal.terms.sections.map((section) => section.paragraphs?.length ?? 0)).toEqual(communityEs.legal.terms.sections.map((section) => section.paragraphs?.length ?? 0));
-    expect(communityEn.legal.privacy.sections.map((section) => section.bullets?.length ?? section.paragraphs?.length ?? 0)).toEqual(
-      communityEs.legal.privacy.sections.map((section) => section.bullets?.length ?? section.paragraphs?.length ?? 0),
-    );
-    expect(communityEs.legal.since).toContain('2026');
-    expect(communityEn.legal.since).toContain('2026');
-  });
 });

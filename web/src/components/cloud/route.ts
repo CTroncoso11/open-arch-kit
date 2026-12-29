@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { uiLang } from 'oak-format/engine/i18n/lang.js';
 
 export type LegalPage = 'terms' | 'privacy';
 
@@ -57,7 +58,8 @@ export const docHash = (id: string): string => `#/d/${encodeURIComponent(id)}`;
 export const connectHash = (code: string): string => `#/c/${encodeURIComponent(code)}`;
 export const pkgHash = (owner: string, name: string, version?: number): string =>
   `#/p/${encodeURIComponent(owner)}/${encodeURIComponent(name)}${version === undefined ? '' : `/${version}`}`;
-export const legalHash = (page: LegalPage): string => `#/legal/${page}`;
+/** The terms and the privacy page are in the site, for the whole of Oak. The addresses `#/legal/…` of before go there. */
+export const legalUrl = (page: LegalPage): string => `https://openarchkit.dev/${uiLang() === 'es' ? 'es/' : ''}${page}/`;
 export const HOME_HASH = '#/';
 export const PACKAGES_HASH = '#/p';
 export const NEW_HASH = '#/new';
@@ -75,6 +77,8 @@ export function navigate(hash: string, replace = false): void {
 
 /** Goes to a page of another site. */
 export const leaveTo = (url: string): void => location.assign(url);
+/** The same, and the button Back does not come here again. */
+export const leaveForGood = (url: string): void => location.replace(url);
 
 const subscribe = (onChange: () => void): (() => void) => {
   window.addEventListener('hashchange', onChange);

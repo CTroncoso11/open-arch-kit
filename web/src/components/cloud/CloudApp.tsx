@@ -11,7 +11,6 @@ import { PackagesExplore } from '../community/Explore';
 import { PackagePage } from '../community/PackagePage';
 import { applyPendingPackageUse } from '../community/package-actions';
 import { TryBanner } from '../community/TryBanner';
-import { LegalPage } from '../legal/LegalPage';
 import { AccessLostBanner, FullBanner, RefusedBanner } from './AccessLostBanner';
 import { loadDoc, openShareLink } from './ahead';
 import { AppRequestPage } from './AppRequestPage';
@@ -22,7 +21,7 @@ import { Failure, type LocalCopy } from './Failure';
 import { LoginScreen } from './LoginScreen';
 import { NewFromLink } from './NewFromLink';
 import { forgetNewText, newTextWaits, rememberNewText } from './new-text';
-import { connectHash, docHash, isPublicRoute, NEW_HASH, navigate, parseRoute, useHash, type CloudRoute } from './route';
+import { connectHash, docHash, isPublicRoute, leaveForGood, legalUrl, NEW_HASH, navigate, parseRoute, useHash, type CloudRoute } from './route';
 import { endedSession, finishClaim, finishConnect, finishInvite, rememberConnect, rememberInvite, useCloud } from './state';
 import { appRequestHash } from '../../../../src/connect/contract.ts';
 import { collabTexts } from '../../../../src/i18n/collab.ts';
@@ -35,6 +34,11 @@ async function takeLocalCopy(docId: string): Promise<LocalCopy | undefined> {
   const doc = await readLocalCopy(docId);
   dropLocalCopy(docId);
   return doc && { name: collabTexts().app.copyName(docId), text: `${JSON.stringify(doc, null, 2)}\n` };
+}
+
+function GoToSite({ url }: { url: string }) {
+  useEffect(() => leaveForGood(url), [url]);
+  return BUSY;
 }
 
 const routeKey = (route: CloudRoute): string => {
@@ -186,7 +190,7 @@ export function CloudApp({ workbench }: { workbench: ReactNode }) {
       <>
         {route.kind === 'packages' && <PackagesExplore />}
         {route.kind === 'package' && <PackagePage key={key} owner={route.owner} name={route.name} version={route.version} />}
-        {route.kind === 'legal' && <LegalPage page={route.page} />}
+        {route.kind === 'legal' && <GoToSite url={legalUrl(route.page)} />}
       </>
     );
   }

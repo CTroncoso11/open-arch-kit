@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { connectHash, docHash, legalHash, parseRoute, pkgHash, PACKAGES_HASH } from '../cloud/route';
+import { connectHash, docHash, legalUrl, parseRoute, pkgHash, PACKAGES_HASH } from '../cloud/route';
 
 describe('community routes', () => {
   it('keeps the document, share, invite and connect routes', () => {
@@ -27,7 +27,7 @@ describe('community routes', () => {
     expect(pkgHash('oak', 'brand')).toBe('#/p/oak/brand');
     expect(pkgHash('oak', 'brand', 2)).toBe('#/p/oak/brand/2');
     expect(pkgHash('a b', 'c/d')).toBe('#/p/a%20b/c%2Fd');
-    expect(legalHash('terms')).toBe('#/legal/terms');
-    expect(legalHash('privacy')).toBe('#/legal/privacy');
+    expect(legalUrl('terms')).toBe('https://openarchkit.dev/es/terms/');
+    expect(legalUrl('privacy')).toBe('https://openarchkit.dev/es/privacy/');
   });
 });

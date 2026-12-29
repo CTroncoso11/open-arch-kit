@@ -3,7 +3,7 @@ import { CloudError } from '../../api/cloud';
 import { errorText } from '../../api/errors';
 import { PACKAGE_KINDS, PACKAGE_LISTS, PACKAGE_ORDERS, packages, type PackageKind, type PackageList, type PackageOrder, type PackageSummary, type ReviewRow } from '../../api/packages';
 import { useCloud } from '../cloud/state';
-import { legalHash } from '../cloud/route';
+import { legalUrl } from '../cloud/route';
 import { Button, TOUCH_TARGET } from '../ui/Button';
 import { PILL, PILL_OFF, PILL_ON, PILL_TRACK } from '../ui/Segmented';
 import { Glyph } from '../ui/Glyph';
@@ -308,10 +308,10 @@ export function PackagesExplore() {
       )}
 
       <nav aria-label={t.nav.legal} className="flex flex-wrap gap-x-4 border-t border-line pt-3 text-xs">
-        <a href={legalHash('terms')} className={TEXT_LINK}>
+        <a href={legalUrl('terms')} target="_blank" rel="noopener" className={TEXT_LINK}>
           {t.nav.terms}
         </a>
-        <a href={legalHash('privacy')} className={TEXT_LINK}>
+        <a href={legalUrl('privacy')} target="_blank" rel="noopener" className={TEXT_LINK}>
           {t.nav.privacy}
         </a>
       </nav>

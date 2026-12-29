@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PackageCopy } from 'oak-format/engine/model/four/types.js';
 import { panelDataUrl, resetPanelDataCache } from '../../api/client';
@@ -21,6 +21,9 @@ const session = vi.hoisted(() => ({
 vi.mock('../../sync/session', () => session);
 const preview = vi.hoisted(() => vi.fn(async (_copy: PackageCopy, _name: string, _animated: boolean): Promise<string> => '<svg data-oak="flow"></svg>'));
 vi.mock('./preview-render', () => ({ renderPackagePreview: preview }));
+
+const leaveForGood = vi.hoisted(() => vi.fn<(url: string) => void>());
+vi.mock('../cloud/route', async (original) => ({ ...(await original<typeof import('../cloud/route')>()), leaveForGood }));
 
 setupDom();
 
@@ -95,9 +98,9 @@ describe('public community routes in CloudApp', () => {
   });
 
   it.each([
-    ['#/legal/terms', 'Términos de uso'],
-    ['#/legal/privacy', 'Privacidad'],
-  ])('opens %s without signing in', async (hash, title) => {
+    ['#/legal/terms', 'https://openarchkit.dev/es/terms/'],
+    ['#/legal/privacy', 'https://openarchkit.dev/es/privacy/'],
+  ])('takes %s to the site without signing in', async (hash, url) => {
     history.replaceState(null, '', `/${hash}`);
     stubFetch(({ url }) => {
       if (url === '/api/cloud/me') return json({ message: 'Sin sesión' }, 401);
@@ -105,8 +108,7 @@ describe('public community routes in CloudApp', () => {
       return notFound();
     });
     render(<CloudApp workbench={WORKBENCH} />);
-    expect(await screen.findByRole('heading', { name: title })).toBeTruthy();
-    expect(screen.getByText('Vigente desde el 28 de diciembre de 2026.')).toBeTruthy();
+    await waitFor(() => expect(leaveForGood).toHaveBeenCalledWith(url));
     expect(screen.queryByRole('button', { name: 'Continuar como invitado' })).toBeNull();
   });
 });
