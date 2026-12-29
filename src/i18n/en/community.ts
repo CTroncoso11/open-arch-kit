@@ -263,8 +263,8 @@ export const communityEn: typeof communityEs = {
     unblocked: (owner: string) => `${owner} can publish again. Their packages stay hidden until you make each one visible.`,
   },
   legal: {
-    draft: 'Draft for legal review. This text may change.',
-    complaints: (address: string) => `For complaints, write to ${address}.`,
+    since: 'In force since 28 December 2026.',
+    contact: 'For questions, complaints or requests about your data, write to',
     terms: {
       title: 'Terms of use',
       intro: 'These terms say how Oak and the package community work. By using them, you accept them.',
@@ -274,6 +274,7 @@ export const communityEn: typeof communityEs = {
           paragraphs: [
             'Oak is a diagram editor. The community lets people look at, try, download and publish packages of styles, effects, transitions, templates and icons.',
             'There are no payments or sales. The service may change or stop; we do not promise it is always available.',
+            'In these texts, “Oak” and “we” mean whoever runs the online editor.',
           ],
         },
         {
@@ -284,6 +285,13 @@ export const communityEn: typeof communityEs = {
           ],
         },
         {
+          heading: 'Your diagrams',
+          paragraphs: [
+            'Your diagrams are yours. We keep and show them only to give you the service, and to the people you share them with.',
+            'Keep your own copy of what matters: you can export your diagrams at any time.',
+          ],
+        },
+        {
           heading: 'What you publish',
           bullets: [
             'You keep your rights over the package, and you give us permission to show it, download it and use it under the licence you choose.',
@@ -291,6 +299,7 @@ export const communityEn: typeof communityEs = {
             'A published version never changes. To fix something you publish a new version.',
             'The owner name is chosen once and cannot be changed later.',
             'There are limits to avoid abuse: 20 new packages a day (3 for accounts less than a week old), 100 versions per package and 256 KB per package.',
+            'You can delete your package at any time. The copies that are already in the diagrams of other people stay there, under the licence you chose.',
             'You cannot use names reserved for Oak or for known brands.',
           ],
         },
@@ -319,8 +328,15 @@ export const communityEn: typeof communityEs = {
         {
           heading: 'Liability',
           paragraphs: [
-            'Packages from other people are offered as they are, with no warranty. As far as the law allows, Oak is not liable for damage from their use.',
-            'This text is a draft and must be reviewed by someone with legal knowledge before the community opens.',
+            'The service and the packages from other people are offered as they are, with no warranty. As far as the law allows, Oak is not liable for damage from their use.',
+          ],
+        },
+        {
+          heading: 'Changes and law',
+          paragraphs: [
+            'If these terms change, the date above changes. If you keep using Oak after that, you accept the new text.',
+            'The laws of the State of Delaware, United States, apply. If you live in another country, you keep the rights that your law gives you and that cannot be taken away.',
+            'These texts are in English and in Spanish. If the two versions differ, the English one applies.',
           ],
         },
       ],
@@ -329,6 +345,13 @@ export const communityEn: typeof communityEs = {
       title: 'Privacy',
       intro: 'What we keep when you use Oak, why and for how long. This text describes the code of the server and the panel.',
       sections: [
+        {
+          heading: 'Who answers for your data',
+          paragraphs: [
+            'Oak runs the online editor and answers for the data it keeps. If you use Oak on another server, the person who runs it answers.',
+            'We use your data to give you the service you ask for, to keep it safe and to review reports. Nothing else.',
+          ],
+        },
         {
           heading: 'What we keep',
           bullets: [
@@ -340,6 +363,7 @@ export const communityEn: typeof communityEs = {
             'Packages: name, title, description, author, licence, versions, content, number of likes and uses.',
             'Likes, favourites, reports and answers: which account made them, the reason and the text. Who gave a like is not shown in public.',
             'Package uses: the package, the day and the account that used it, to count one use a day. It is deleted by itself the next day. Without a session we do not keep who used it, and never the IP address.',
+            'Your IP address: the server uses it in memory to stop abuse and does not keep it in the database.',
           ],
         },
         {
@@ -348,9 +372,18 @@ export const communityEn: typeof communityEs = {
             'Guest diagrams are deleted after 7 days.',
             'Sessions expire: 365 days in local mode, 7 days for guests and 30 days with Google.',
             'Every hour we delete expired diagrams, expired sessions, expired invitations and guests with nothing left.',
-            'Of automatic versions we keep the last 48 and one per day; named versions stay while the diagram exists.',
+            'Of automatic versions we keep the last 48 and one per day; of named versions, the last 20.',
+            'There is a backup of the database every night, kept for 14 days. What you delete stays in those copies until they expire.',
             'Diagram links do not expire by default. If you choose days, they expire 1 to 365 days later; connector links do not expire.',
             'Your browser keeps a copy of open diagrams (IndexedDB), settings, recent files and, if you ask, the assistant settings.',
+          ],
+        },
+        {
+          heading: 'Where it is and who else sees it',
+          paragraphs: [
+            'The data is on a server of OVHcloud. Cloudflare receives the visits and passes them to the server, so it sees your IP address and what is sent. They may be outside your country.',
+            'The page loads its letters from Google Fonts, so Google receives your IP address. We do not send it your diagrams.',
+            'If you write to us, your message goes through Cloudflare and the mail service we use to read it.',
           ],
         },
         {
@@ -390,8 +423,8 @@ export const communityEn: typeof communityEs = {
         {
           heading: 'Your rights',
           paragraphs: [
-            'You can ask for access to, correction of or deletion of your data. We do not sell data and we do not use advertising or third-party trackers.',
-            'This text is a draft and must be reviewed by someone with legal knowledge before the community opens.',
+            'You can ask to see, correct, delete or get a copy of your data, and object to its use. We answer in 30 days at most. If you are not satisfied, you can complain to the authority of your country.',
+            'We do not sell data and we do not use advertising or third-party trackers.',
           ],
         },
       ],

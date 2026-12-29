@@ -106,7 +106,7 @@ describe('public community routes in CloudApp', () => {
     });
     render(<CloudApp workbench={WORKBENCH} />);
     expect(await screen.findByRole('heading', { name: title })).toBeTruthy();
-    expect(screen.getByText('Borrador para revisión legal. Este texto puede cambiar.')).toBeTruthy();
+    expect(screen.getByText('Vigente desde el 28 de diciembre de 2026.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Continuar como invitado' })).toBeNull();
   });
 });

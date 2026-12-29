@@ -2,16 +2,15 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { setupDom } from '../../test/setup-dom';
-import { COMPLAINTS_ADDRESS } from './contact';
+import { CONTACT_ADDRESS } from './contact';
 import { LegalPage } from './LegalPage';
 
 setupDom();
 
 describe('LegalPage', () => {
-  it('shows the terms and privacy pages as a draft, true to what the code does', () => {
+  it('shows the terms and privacy pages true to what the code does', () => {
     const { rerender } = render(<LegalPage page="terms" />);
     expect(screen.getByRole('heading', { name: 'Términos de uso' })).toBeTruthy();
-    expect(screen.getByRole('note').textContent).toBe('Borrador para revisión legal. Este texto puede cambiar.');
     expect(document.body.textContent).toContain('Google');
     expect(document.body.textContent).toContain('20 paquetes nuevos por día');
     expect(screen.getByRole('link', { name: 'Privacidad' }).getAttribute('href')).toBe('#/legal/privacy');
@@ -26,11 +25,10 @@ describe('LegalPage', () => {
     expect(text).toContain('dirección IP');
   });
 
-  it('hides the complaints line while the constant is empty, and shows it when there is an address', () => {
-    expect(COMPLAINTS_ADDRESS).toBe('');
-    const { rerender } = render(<LegalPage page="terms" />);
-    expect(screen.queryByText(/Para reclamos/)).toBeNull();
-    rerender(<LegalPage page="terms" contact="buzón de reclamos" />);
-    expect(screen.getByText('Para reclamos, escribe a buzón de reclamos.')).toBeTruthy();
+  it.each(['terms', 'privacy'] as const)('says since when the %s page is in force and where to write', (page) => {
+    render(<LegalPage page={page} />);
+    expect(screen.getByText('Vigente desde el 28 de diciembre de 2026.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: CONTACT_ADDRESS }).getAttribute('href')).toBe(`mailto:${CONTACT_ADDRESS}`);
+    expect(document.body.textContent).not.toContain('orrador');
   });
 });

@@ -30,7 +30,7 @@ describe('community texts', () => {
     expect(communityEn.legal.privacy.sections.map((section) => section.bullets?.length ?? section.paragraphs?.length ?? 0)).toEqual(
       communityEs.legal.privacy.sections.map((section) => section.bullets?.length ?? section.paragraphs?.length ?? 0),
     );
-    expect(communityEs.legal.draft).toContain('Borrador');
-    expect(communityEn.legal.draft).toContain('Draft');
+    expect(communityEs.legal.since).toContain('2026');
+    expect(communityEn.legal.since).toContain('2026');
   });
 });

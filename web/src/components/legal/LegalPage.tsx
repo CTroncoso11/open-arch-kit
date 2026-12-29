@@ -2,16 +2,14 @@ import { useEffect } from 'react';
 import { communityTexts } from '../../../../src/i18n/community.ts';
 import { legalHash, PACKAGES_HASH, HOME_HASH } from '../cloud/route';
 import { TEXT_LINK, TEXT_LINK_HERE } from '../community/look';
-import { COMPLAINTS_ADDRESS } from './contact';
+import { CONTACT_ADDRESS } from './contact';
 
 interface LegalPageProps {
   page: 'terms' | 'privacy';
-  /** The address for complaints; the real one comes from COMPLAINTS_ADDRESS. */
-  contact?: string;
 }
 
-/** The terms and the privacy page: true to what the server and the panel keep, marked as a draft for legal review. */
-export function LegalPage({ page, contact = COMPLAINTS_ADDRESS }: LegalPageProps) {
+/** The terms and the privacy page: true to what the server and the panel keep. */
+export function LegalPage({ page }: LegalPageProps) {
   const t = communityTexts();
   const doc = page === 'terms' ? t.legal.terms : t.legal.privacy;
 
@@ -36,12 +34,10 @@ export function LegalPage({ page, contact = COMPLAINTS_ADDRESS }: LegalPageProps
             </a>
           ))}
         </nav>
-        <div role="note" className="rounded-md border border-[#e6d694] bg-prop-soft px-3 py-2 text-xs text-[#5e4a00]">
-          {t.legal.draft}
-        </div>
         <article className="flex flex-col gap-6 rounded-md border border-line bg-white px-5 py-6 text-sm leading-relaxed text-ink wrap-anywhere sm:px-8 sm:py-8">
           <header className="flex flex-col gap-2">
             <h1 className="text-xl font-bold text-navy">{doc.title}</h1>
+            <p className="text-xs">{t.legal.since}</p>
             <p>{doc.intro}</p>
           </header>
           {doc.sections.map((section) => (
@@ -59,11 +55,12 @@ export function LegalPage({ page, contact = COMPLAINTS_ADDRESS }: LegalPageProps
               )}
             </section>
           ))}
-          {contact.trim() !== '' && (
-            <p role="note" className="border-t border-line pt-4 font-bold">
-              {t.legal.complaints(contact.trim())}
-            </p>
-          )}
+          <p role="note" className="border-t border-line pt-4 font-bold">
+            {t.legal.contact}{' '}
+            <a href={`mailto:${CONTACT_ADDRESS}`} className={TEXT_LINK}>
+              {CONTACT_ADDRESS}
+            </a>
+          </p>
         </article>
       </div>
     </main>

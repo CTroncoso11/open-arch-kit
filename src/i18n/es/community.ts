@@ -262,8 +262,8 @@ export const communityEs = {
     unblocked: (owner: string) => `${owner} puede publicar otra vez. Sus paquetes siguen ocultos hasta que dejes visible cada uno.`,
   },
   legal: {
-    draft: 'Borrador para revisión legal. Este texto puede cambiar.',
-    complaints: (address: string) => `Para reclamos, escribe a ${address}.`,
+    since: 'Vigente desde el 28 de diciembre de 2026.',
+    contact: 'Para preguntas, reclamos o pedidos sobre tus datos, escribe a',
     terms: {
       title: 'Términos de uso',
       intro: 'Estos términos dicen cómo funciona Oak y la comunidad de paquetes. Al usarlo, los aceptas.',
@@ -273,6 +273,7 @@ export const communityEs = {
           paragraphs: [
             'Oak es un editor de diagramas. La comunidad permite mirar, probar, descargar y publicar paquetes de estilos, efectos, transiciones, plantillas e iconos.',
             'No hay pagos ni ventas. El servicio puede cambiar o interrumpirse; no garantizamos que esté siempre disponible.',
+            'En estos textos, «Oak» y «nosotros» se refieren a quien opera el editor en línea.',
           ],
         },
         {
@@ -283,6 +284,13 @@ export const communityEs = {
           ],
         },
         {
+          heading: 'Tus diagramas',
+          paragraphs: [
+            'Tus diagramas son tuyos. Los guardamos y los mostramos solo para darte el servicio y a quienes tú los compartas.',
+            'Guarda tu propia copia de lo importante: puedes exportar tus diagramas cuando quieras.',
+          ],
+        },
+        {
           heading: 'Lo que publicas',
           bullets: [
             'Conservas tus derechos sobre el paquete, y nos das permiso para mostrarlo, descargarlo y usarlo según la licencia que elijas.',
@@ -290,6 +298,7 @@ export const communityEs = {
             'Una versión publicada no cambia. Para corregir algo se publica una versión nueva.',
             'El nombre de dueño se elige una vez y no se puede cambiar después.',
             'Hay límites para evitar abusos: 20 paquetes nuevos por día (3 en cuentas con menos de una semana), 100 versiones por paquete y 256 KB por paquete.',
+            'Puedes borrar tu paquete cuando quieras. Las copias que ya están en diagramas de otras personas se quedan ahí, con la licencia que elegiste.',
             'No puedes usar nombres reservados de Oak ni de marcas conocidas.',
           ],
         },
@@ -318,8 +327,15 @@ export const communityEs = {
         {
           heading: 'Responsabilidad',
           paragraphs: [
-            'Los paquetes de otras personas se ofrecen tal cual, sin garantía. En la medida que permita la ley, Oak no responde por daños por su uso.',
-            'Este texto es un borrador y debe revisarlo alguien con conocimientos legales antes de abrir la comunidad.',
+            'El servicio y los paquetes de otras personas se ofrecen tal cual, sin garantía. En la medida que permita la ley, Oak no responde por daños por su uso.',
+          ],
+        },
+        {
+          heading: 'Cambios y ley',
+          paragraphs: [
+            'Si estos términos cambian, cambia la fecha de arriba. Si sigues usando Oak después, aceptas el texto nuevo.',
+            'Se aplican las leyes del estado de Delaware, Estados Unidos. Si vives en otro país, conservas los derechos que tu ley te da y que no se pueden quitar.',
+            'Estos textos están en español y en inglés. Si las dos versiones difieren, vale la versión en inglés.',
           ],
         },
       ],
@@ -328,6 +344,13 @@ export const communityEs = {
       title: 'Privacidad',
       intro: 'Qué guardamos cuando usas Oak, para qué y cuánto tiempo. Este texto describe el código del servidor y del panel.',
       sections: [
+        {
+          heading: 'Quién responde por tus datos',
+          paragraphs: [
+            'Oak opera el editor en línea y responde por los datos que guarda. Si usas Oak en tu propio servidor, responde quien lo opera.',
+            'Usamos tus datos para darte el servicio que pides, para mantenerlo seguro y para revisar reportes. Nada más.',
+          ],
+        },
         {
           heading: 'Qué guardamos',
           bullets: [
@@ -339,6 +362,7 @@ export const communityEs = {
             'Paquetes: nombre, título, descripción, autor, licencia, versiones, contenido, cantidad de me gusta y de usos.',
             'Me gusta, favoritos, reportes y respuestas: qué cuenta los hizo, el motivo y el texto. Quién dio me gusta no se muestra en público.',
             'Usos de paquetes: el paquete, el día y la cuenta que lo usó, para contar un uso por día. Se borra solo al día siguiente. Sin sesión no se guarda quién lo usó, y nunca la dirección IP.',
+            'Tu dirección IP: el servidor la usa en memoria para frenar abusos y no la guarda en la base de datos.',
           ],
         },
         {
@@ -347,9 +371,18 @@ export const communityEs = {
             'Los diagramas de invitado se borran a los 7 días.',
             'Las sesiones vencen: 365 días en modo local, 7 días para invitados y 30 días con Google.',
             'Cada hora se borran los diagramas vencidos, las sesiones vencidas, las invitaciones vencidas y los invitados que ya no tienen nada.',
-            'De las versiones automáticas se guardan las últimas 48 y una por día; las versiones con nombre quedan mientras exista el diagrama.',
+            'De las versiones automáticas se guardan las últimas 48 y una por día; de las versiones con nombre, las últimas 20.',
+            'Hay una copia de respaldo de la base de datos cada noche, que se guarda 14 días. Lo que borras sigue en esas copias hasta que vencen.',
             'Los enlaces de un diagrama no vencen por defecto. Si eliges días, vencen de 1 a 365 días después; los de conectores no vencen.',
             'En tu navegador se guarda una copia de los diagramas abiertos (IndexedDB), ajustes, archivos recientes y, si lo pides, la configuración del asistente.',
+          ],
+        },
+        {
+          heading: 'Dónde están y quién más los ve',
+          paragraphs: [
+            'Los datos están en un servidor de OVHcloud. Cloudflare recibe las visitas y las pasa al servidor, así que ve tu dirección IP y lo que se envía. Pueden estar fuera de tu país.',
+            'La página carga sus letras de Google Fonts, así que Google recibe tu dirección IP. No le enviamos tus diagramas.',
+            'Si nos escribes, tu mensaje pasa por Cloudflare y por el servicio de correo que usamos para leerlo.',
           ],
         },
         {
@@ -389,8 +422,8 @@ export const communityEs = {
         {
           heading: 'Tus derechos',
           paragraphs: [
-            'Puedes pedir acceso, corrección o borrado de tus datos. No vendemos datos ni usamos publicidad ni rastreadores de terceros.',
-            'Este texto es un borrador y debe revisarlo alguien con conocimientos legales antes de abrir la comunidad.',
+            'Puedes pedir ver, corregir, borrar o recibir una copia de tus datos, y oponerte a que los usemos. Respondemos en 30 días como máximo. Si no quedas conforme, puedes reclamar ante la autoridad de tu país.',
+            'No vendemos datos ni usamos publicidad ni rastreadores de terceros.',
           ],
         },
       ],
