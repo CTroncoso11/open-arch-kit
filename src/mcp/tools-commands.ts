@@ -24,6 +24,7 @@ export const COMMAND_TOOLS: readonly string[] = [
   'rotate',
   'style',
   'style_rule',
+  'look_apply',
   'motion_define',
   'packet_define',
   'value_define',

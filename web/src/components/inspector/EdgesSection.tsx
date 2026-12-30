@@ -1,10 +1,11 @@
-import { edgeRole, isLookKey } from 'oak-format/engine/model/look/table.js';
+import { edgeRole, isLookKey, lookKeys } from 'oak-format/engine/model/look/table.js';
 import { inspectorTexts } from '../../../../src/i18n/inspector.ts';
 import { fieldSetFor } from '../../../../src/model/fields.ts';
 import { LineStyle, type EdgeTargets } from '../canvas/EdgeLook';
 import { ClassField } from '../styles/ClassField';
 import { useInherited } from '../styles/look';
 import { Field } from '../ui/Field';
+import { DressSection } from './DressSections';
 import { FieldControl } from './FieldControl';
 import { FIELDS } from './fields';
 import { Section } from './InspectorParts';
@@ -39,6 +40,7 @@ export function EdgesSection({ targets }: { targets: EdgeTargets }) {
         </div>
       </Section>
       <ClassField ids={[...refs]} objs={[...objs]} role={role} />
+      <DressSection ids={refs} objs={objs} inherited={inherited} keys={lookKeys(role)} line />
       <MotionSection ids={refs} objs={objs} inherited={inherited} roles={['edge']} carries />
     </>
   );

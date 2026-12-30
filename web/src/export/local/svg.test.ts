@@ -29,18 +29,18 @@ const BACKGROUNDS: readonly ExportBackground[] = ['solid', 'transparent'];
 
 /** SHA-256 of Node's sheet export for FLOW, one per format, theme and background. */
 const SNAPSHOTS: Readonly<Record<string, string>> = {
-  'svg/light/solid': 'c9c4eb6cd7c2a890aea6fcf6187741e7391fc5af53a45472e731b9e6b0766cde',
-  'svg/light/transparent': '5f97b9165bfbe8b1a447dee76fb6803f948b967a84d9b00810835b7e11176623',
-  'svg/dark/solid': '04343c048e5eeacf8e1d641caac6d92aa36f1beacb1f7dc47d251f97a34c4171',
-  'svg/dark/transparent': 'cbb518af8f4c8ee709ea929068abdfad1317d12b8b44af841f6baf2d4fe85a47',
-  'svg/print/solid': '9deb00b4da9b1681cc2aa215485b258330accaff487034a44bdd6d5ad5a37eb9',
-  'svg/print/transparent': 'd573cdc5ec2bc3bd5b446a73f439c0d270f79ba3ba00068839123f173b31adde',
-  'svg-animated/light/solid': '5d8a17b800bb0d224739d8fae1362acea63823fe43ecd016630a3af951858a97',
-  'svg-animated/light/transparent': '25d5d13548cc29ce9f5659790e8d7cd12a6327e31693ea4e6508f9886b567b2e',
-  'svg-animated/dark/solid': '3a16e34f26a3289b47c0393f77e682bada9a675446471de234809b3833a0cdc0',
-  'svg-animated/dark/transparent': 'fab7aa19956ffc469588d93d738e0c4ca74fe50b4a13c00e70fb43e3681fa44a',
-  'svg-animated/print/solid': '42dc3224418b3fb4e522f8650d3a6faa677c5031ec1afb644da97ccbd8f470a8',
-  'svg-animated/print/transparent': '7951637c4200e7decaaa166f30a3ac383b769fed43adb06af41113d0c9f87795',
+  'svg/light/solid': '5174e213f4a252844ab6bb15c4930af8ef3b1a3b162afb71e36c7cd117bd6c2d',
+  'svg/light/transparent': 'ec5a11e11e032ec168fc35d8f0fe6593a21384719844e434e9dc4811b29acd62',
+  'svg/dark/solid': 'f0a03bf0ceb55e07eda9e1cc0436437e5c4f1dd2470aef1ac14100152bd80242',
+  'svg/dark/transparent': '608045360cab54024b3d8d2af6e171d3cc1d9e515a473cf1365f25968f4f5e08',
+  'svg/print/solid': 'd6c24f334e484e750880b50d105741e4035543066ab21380b5e587c573601e74',
+  'svg/print/transparent': '6a7556519751de05e29a9db7920aa760228dec4fb507b92b544010cfe92151b5',
+  'svg-animated/light/solid': '4cea7194b6451ec941217d03242278580cab07fd83dd8a2e703e3ec904832116',
+  'svg-animated/light/transparent': '0e1e7be9fa20e30002ca1db44a0f468e040d479987e83fdbd906013d18118dd9',
+  'svg-animated/dark/solid': 'ca28c8f06003778dc2d6529e568d7cd7fef26cd14147b3e56fe60a0f625167b1',
+  'svg-animated/dark/transparent': '53f28c008d7343e12d8bc21e6852855e45fd51617fd3cd198a4f4a21f200974a',
+  'svg-animated/print/solid': '6da68b29ba174909b195c6a1bb15c30e28e5a81ed20efdbb70e643ca6acae248',
+  'svg-animated/print/transparent': '6bb4752ab0a4405231bbb4d003dd9a4b66fb0d0a0af8651390bf1b45a41b4377',
 };
 
 beforeEach(() => {

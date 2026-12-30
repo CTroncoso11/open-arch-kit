@@ -45,7 +45,6 @@ export type FieldTarget = 'root' | 'node' | 'zone' | 'lane' | 'edge';
 export { ARCH_VARIANTS };
 export const DIAGRAM_DIRECTIONS = DIRECTIONS;
 export const ICON_COLORS = ['theme', 'brand'] as const;
-export type IconColor = (typeof ICON_COLORS)[number];
 
 export const NODE_FIELDS: Record<VisualKind, FieldSet> = { architecture: 'archNode', flow: 'flowNode', er: 'erEntity', class: 'classItem', state: 'stateNode' };
 export const EDGE_FIELDS: Record<VisualKind, FieldSet> = { architecture: 'edge', flow: 'edge', er: 'erRelation', class: 'classRelation', state: 'transition' };
@@ -69,6 +68,8 @@ export const STYLE_FIELD_KEYS: readonly string[] = [
   'textColor', 'font', 'fontSize', 'align', 'valign', 'preset', 'relation', 'direction', 'fixed',
   'shadow', 'motion', 'speed', 'travel', 'opacity', 'class',
   'shadowColor', 'shadowX', 'shadowY', 'shadowBlur', 'shadowOpacity', 'dash', 'fillTo', 'fillAngle', 'headSize', 'carry', 'every',
+  'figure', 'subColor', 'iconColor', 'iconFill', 'titleFill', 'titleCase', 'titlePlace', 'glow', 'glowColor', 'rotate', 'scale', 'shiftX', 'shiftY',
+  'corner', 'labelFill', 'labelStroke', 'labelColor', 'labelFont', 'labelSize', 'labelAt',
 ];
 
 export const isStyleField = (key: string): boolean => STYLE_FIELD_KEYS.includes(key);

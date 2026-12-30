@@ -1,10 +1,12 @@
 import type { Box, Point, ShapeKind } from 'oak-format/engine/model/model.js';
 import { isFixedAspect } from 'oak-format/engine/model/catalog.js';
-import { isResizeHandle, MIN_NODE_SIDE, resizeBox, type ResizeHandle } from '../../../../src/model/edit/resize.ts';
+import { isResizeHandle, resizeBox, type ResizeHandle } from '../../../../src/model/edit/resize.ts';
+import { nodeResizer } from '../../../../src/size/least.ts';
 import { MIN_SIDE, shapeDefaultSize, withGroups } from 'oak-format/engine/model/shapes.js';
-import { runUi } from '../../commands/run';
+import { runUi, textAfter } from '../../commands/run';
 import { startComment, useComments } from '../../store/comments';
-import { currentDoc } from '../../store/doc';
+import { currentDefinitions, currentDoc } from '../../store/doc';
+import type { Selection } from '../../store/selected';
 import { useSelection } from '../../store/selection';
 import { useTools } from '../../store/tools';
 import { boxOf, closestIn, groupOf, isElement, outline, toSvgPoint } from './dom';
@@ -12,17 +14,22 @@ import { seenNodeBoxes } from './boxes';
 import { unionBox } from 'oak-format/engine/model/edit/placement.js';
 import { connectNodes } from './actions';
 import { drawnNode } from './draw-node';
+import { traitsOf } from './kinds';
 import { aimAt, drawAim, elementUnder, showJoinable, type Aim } from './join-aim';
+import { LiveDrawing } from './live-drawing';
 import { LiveRoute } from './live-route';
 import { clearLayer, drawTarget, drawWire, layer } from './overlay';
 import { Lift } from './parts/drag';
 import type { PartDrag } from './parts/types';
-import { pinsOn } from './pins';
+import { cornerOf, pinsOn } from './pins';
 import { createShape, moveShapesBy, pickShape, reachArrow, selectedShapes } from './shape-actions';
-import { endsOf, isTiedArrow, resizeGripAt, shapeAt, shapeEl, shapeGroups } from './shape-dom';
+import { endsOf, isTiedArrow, resizeGripAt, shapeAt, shapeEl, shapeGroups, type ArrowEnd } from './shape-dom';
 import { editShapeText } from './shape-text';
 import { snap, snapMove } from './snap';
-import { seenBox, turnedLayer, turnedOf } from './turn';
+import { placeIn, seenBox, turnedLayer, turnedOf } from './turn';
+
+/** Draws the selection again, around what has changed. */
+type Repaint = (svg: SVGSVGElement, sel: Selection) => void;
 
 export type BeginDrag = (svg: SVGSVGElement) => PartDrag | undefined;
 
@@ -123,9 +130,9 @@ function moveDrag(svg: SVGSVGElement, ids: string[], p0: Point): PartDrag {
   };
 }
 
-const isArrowEnd = (v: string | null | undefined): v is 'start' | 'end' => v === 'start' || v === 'end';
+const isArrowEnd = (v: string | null | undefined): v is ArrowEnd => v === 'start' || v === 'end';
 
-function arrowEndDrag(svg: SVGSVGElement, id: string, handle: 'start' | 'end'): PartDrag | undefined {
+function arrowEndDrag(svg: SVGSVGElement, id: string, handle: ArrowEnd): PartDrag | undefined {
   const el = shapeEl(svg, id);
   const ends = el ? endsOf(el) : undefined;
   if (!el || !ends) return undefined;
@@ -174,38 +181,62 @@ function resizeTargetOf(svg: SVGSVGElement, grip: Element): ResizeTarget | undef
   return node ? { kind: 'node', key: id, el: node } : undefined;
 }
 
-function runResize(target: ResizeTarget, start: Box, args: { handle: ResizeHandle; x: number; y: number; keepRatio: boolean }): boolean {
-  return runUi('resize', { ids: [target.key], ...args, start }).changed;
-}
-
-function resizeDrag(svg: SVGSVGElement, target: ResizeTarget, handle: ResizeHandle): PartDrag {
-  const start = boxOf(target.el);
+function resizeDrag(svg: SVGSVGElement, target: ResizeTarget, handle: ResizeHandle, repaint: Repaint): PartDrag {
+  const isScaled = target.kind === 'node' && traitsOf(svg).sizing === 'scale';
+  const laid = boxOf(target.el);
   const { turn } = turnedOf(target.el);
+  // The hand is on the box as it is seen; the file keeps its size without the look.
+  const placing = placeIn(target.el);
+  // What grows with its look goes in the file as it is seen.
+  const start = isScaled ? placing.toSeen(laid) : laid;
+  const { toStored, toSeen } = isScaled ? { toStored: (p: Point) => p, toSeen: (b: Box) => b } : placing;
   const doc = currentDoc();
-  const fixedAspect = (target.kind === 'node' || target.kind === 'shape') && doc !== undefined && isFixedAspect(doc, target.key);
-  const min = target.kind === 'node' ? { w: MIN_NODE_SIDE, h: MIN_NODE_SIDE } : { w: MIN_SIDE, h: MIN_SIDE };
+  const fixedAspect = isScaled || (target.kind === 'node' || target.kind === 'shape') && doc !== undefined && isFixedAspect(doc, target.key);
+  const min = { w: MIN_SIDE, h: MIN_SIDE };
+  const sized = target.kind === 'node' && !isScaled && doc !== undefined ? nodeResizer(doc, target.key, currentDefinitions()) : resizeBox;
   const sel = layer(svg, 'sel');
+  const pins = pinsOn(svg, [target.key]);
   let point: Point | undefined;
   let keepRatio = true;
+  let ghost: Box = start;
+  const args = ({ x, y }: Point) => ({ ids: [target.key], handle, x, y, keepRatio, start });
+  const showDrawn = (): void => {
+    sel.style.visibility = '';
+    clearLayer(svg, 'drop');
+    repaint(svg, useSelection.getState().selection);
+    const at = cornerOf(turnedOf(target.el));
+    for (const pin of pins) pin.setAttribute('transform', `translate(${at.x} ${at.y})`);
+  };
+  /** Only when the drawing cannot follow the hand: the outline of what will stay. */
+  const showGhost = (): void => {
+    sel.style.visibility = 'hidden';
+    outline(turnedLayer(clearLayer(svg, 'drop'), { ...ghost, turn }), ghost, 0, 'ghost');
+  };
+  const live = new LiveDrawing(svg, showDrawn, showGhost);
   return {
     move(p, free, shift = false) {
-      const q = snapPoint(p, free || turn !== undefined);
+      const q = snapPoint(toStored(p), free || turn !== undefined);
       point = q;
       keepRatio = !shift;
-      sel.style.visibility = 'hidden';
-      const next = resizeBox(start, handle, q, { keepRatio, fixedAspect, min, turn });
-      outline(turnedLayer(clearLayer(svg, 'drop'), { ...next, turn }), next, 0, 'ghost');
+      ghost = toSeen(sized(start, handle, q, { keepRatio, fixedAspect, min, turn }));
+      live.show(() => textAfter('resize', args(q)));
     },
     finish() {
+      live.stop();
       sel.style.visibility = '';
       if (point === undefined) return false;
-      const changed = runResize(target, start, { handle, x: point.x, y: point.y, keepRatio });
+      // The selection is already this one, and the view must not move from under the hand to show all of the box.
+      const { changed } = runUi('resize', args(point), { keepSelection: true });
       clearLayer(svg, 'drop');
+      if (!changed) {
+        live.restore();
+        showDrawn();
+      }
       return changed;
     },
     restore() {
-      sel.style.visibility = '';
-      clearLayer(svg, 'drop');
+      live.restore();
+      showDrawn();
     },
   };
 }
@@ -213,14 +244,14 @@ function resizeDrag(svg: SVGSVGElement, target: ResizeTarget, handle: ResizeHand
 const isShapeTool = (tool: string): tool is ShapeKind => tool !== 'select' && tool !== 'comment';
 
 /** Pointerdown over the free-drawing layer: draw with a shape tool, drag a resize handle, or move the shapes under the pointer. */
-export function overlayPlan(svg: SVGSVGElement, e: PressLike, p: Point): BeginDrag | undefined {
+export function overlayPlan(svg: SVGSVGElement, e: PressLike, p: Point, repaint: Repaint): BeginDrag | undefined {
   const grip = resizeGripAt(svg, p, e.target);
   const handle = grip?.getAttribute('data-handle');
   if (grip && isArrowEnd(handle)) return (s) => arrowEndDrag(s, idOfShape(grip), handle);
   if (grip && isResizeHandle(handle))
     return (s) => {
       const target = resizeTargetOf(s, grip);
-      return target && resizeDrag(s, target, handle);
+      return target && resizeDrag(s, target, handle, repaint);
     };
   const tool = useTools.getState().tool;
   if (isShapeTool(tool)) return (s) => drawDrag(s, tool, p, e.altKey === true);

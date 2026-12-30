@@ -43,6 +43,7 @@ export const shellEn: typeof shellEs = {
     code: 'Code',
     properties: 'Properties',
     comments: 'Comments',
+    review: 'Visual review',
     library: 'Library',
     styles: 'Styles',
     motions: 'Animations',
@@ -417,6 +418,7 @@ export const shellEn: typeof shellEs = {
       'The dot under the selected bar sets the progress, in steps of 5%.',
       'Double-click an empty spot in a section: a new 5-day task on that day.',
       'Double-click a section title: collapses or expands it.',
+      'Double-click a task or its name: change the name. F2 does it with a section too.',
     ],
     styles: 'Styles and named colors',
     stylesTips: [

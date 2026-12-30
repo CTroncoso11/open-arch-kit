@@ -1,10 +1,10 @@
 import type { Box } from 'oak-format/engine/model/model.js';
 import { useCanvas } from '../../store/canvas';
-import { groupOf, idOf } from './dom';
+import { groupOf, groups, idOf } from './dom';
 import { bodyOf } from './drawn-turn';
 import { activeCanvas } from './registry';
 import { shapeEl } from './shape-dom';
-import { seen, seenBox, type Turned } from './turn';
+import { dressOf, seen, seenBox, type Turned } from './turn';
 
 /** Node and zone/lane boxes of the current drawing, as the ops expect them for pinning. */
 export function allBoxes(): Record<string, Box> {
@@ -25,8 +25,8 @@ export function elementBox(id: string): Box | undefined {
   return body && seen(body);
 }
 
-/** The boxes of the nodes with a turned one replaced by the room it takes on the page. */
+/** The boxes of the nodes where they are seen, each with the room that it takes on the page. */
 export function seenNodeBoxes(svg: SVGSVGElement): Record<string, Box> {
-  const turned = [...svg.querySelectorAll('g.oak-node[data-rotate]')].map((g) => [idOf(g), seenBox(g)] as const);
-  return { ...useCanvas.getState().nodeBoxes, ...Object.fromEntries(turned) };
+  const moved = groups(svg, 'oak-node').filter((g) => g.hasAttribute('data-rotate') || dressOf(g));
+  return { ...useCanvas.getState().nodeBoxes, ...Object.fromEntries(moved.map((g) => [idOf(g), seenBox(g)])) };
 }

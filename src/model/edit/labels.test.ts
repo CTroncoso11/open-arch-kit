@@ -73,6 +73,20 @@ describe('inline labels', () => {
   });
 });
 
+describe('the texts of a Gantt', () => {
+  const plan: JsonObject = { type: 'gantt', markers: [{ date: '2026-02-16', label: 'Salida' }], sections: [{ title: 'Uno', tasks: [{ id: 'a', name: 'Motor', duration: '1w' }] }] };
+
+  it('the one of a task is its name, and the one of a date line is its label', () => {
+    expect(labelSpec(plan, { kind: 'part', path: 'sections.0.tasks.0' })).toMatchObject({ key: 'name', text: 'Motor' });
+    expect(labelSpec(plan, { kind: 'part', path: 'markers.0' })).toMatchObject({ key: 'label', text: 'Salida' });
+  });
+
+  it('an empty text stays, as the drawing needs them', () => {
+    expect(setLabel(plan, { kind: 'part', path: 'sections.0.tasks.0' }, '').doc.sections).toEqual([{ title: 'Uno', tasks: [{ id: 'a', name: '', duration: '1w' }] }]);
+    expect(setLabel(plan, { kind: 'part', path: 'markers.0' }, '').doc.markers).toEqual([{ date: '2026-02-16', label: '' }]);
+  });
+});
+
 describe('labelStyle', () => {
   it('gives the text style of a node or a mind map idea, and the theme look (none) for titles and edge labels', () => {
     const doc: JsonObject = { ...flow, nodes: [{ id: 'b', label: 'B', align: 'right', font: 'serif', fill: '#ffffff' }] };

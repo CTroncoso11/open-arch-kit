@@ -58,6 +58,7 @@ export const islesEn: typeof islesEs = {
     props: 'Properties',
     styles: 'Library',
     comments: 'Comments',
+    review: 'Visual review',
     assist: 'AI assistant',
     share: 'Share',
     connect: 'Connect AI',

@@ -43,10 +43,13 @@ export const controlClass = (surface: Surface = 'isle', on = false, extra = ''):
 export const emberClass = (extra = ''): string =>
   `${CONTROL} rounded-[14px_14px_14px_5px] bg-ember px-3.5 text-on-ember hover:enabled:rounded-[14px_14px_5px_14px] hover:enabled:bg-[#ff9a5a] ${extra}`;
 
+const BADGES = { bad: 'bg-risk text-white', warn: 'bg-[#8a6d00] text-[#fff]', calm: 'bg-muted text-white', wait: 'bg-ember text-on-ember' };
+export type BadgeTone = keyof typeof BADGES;
+
 /** How many things wait behind a button, on its corner. */
-export const Badge = ({ count = 0 }: { count?: number }): ReactNode =>
+export const Badge = ({ count = 0, tone = 'wait' }: { count?: number; tone?: BadgeTone }): ReactNode =>
   count > 0 && (
-    <span aria-hidden className="absolute top-0.5 right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-ember px-1 text-[10px] leading-none text-on-ember">
+    <span aria-hidden data-tone={tone} className={`absolute top-0.5 right-0.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] leading-none ${BADGES[tone]}`}>
       {count}
     </span>
   );
@@ -80,7 +83,7 @@ export function ActionButton({ action, surface = 'isle', named = false, ember = 
     >
       <Glyph name={glyph} />
       {named && <span>{name}</span>}
-      <Badge count={badge} />
+      <Badge count={badge} tone={action.tone} />
       {children}
     </button>
   );

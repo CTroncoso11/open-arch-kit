@@ -3,7 +3,7 @@ import { inspectorTexts } from '../../../../src/i18n/inspector.ts';
 import { RADIUS_MAX } from 'oak-format/engine/model/limits.js';
 import { classValue } from '../../../../src/model/look/edit.ts';
 import { classNames } from 'oak-format/engine/model/look/resolve.js';
-import { lookKeys, takesLook, type LookRole } from 'oak-format/engine/model/look/table.js';
+import { lookKeys, takesLook, type DressRole } from 'oak-format/engine/model/look/table.js';
 import type { Json, JsonObject } from 'oak-format/engine/model/model.js';
 import type { Definitions } from 'oak-format/engine/specs/look.js';
 import { runUiAll } from '../../commands/run';
@@ -38,7 +38,7 @@ function setClasses(ids: readonly string[], objs: readonly JsonObject[], next: (
 }
 
 /** What the element says itself about its look. */
-const ownLook = (element: JsonObject, role: LookRole): [string, Json][] =>
+const ownLook = (element: JsonObject, role: DressRole): [string, Json][] =>
   lookKeys(role).flatMap((key): [string, Json][] => {
     const value = element[key];
     if (value === undefined || !takesLook(role, key, value)) return [];
@@ -49,7 +49,7 @@ const ownLook = (element: JsonObject, role: LookRole): [string, Json][] =>
 interface SaveLookProps {
   id: string;
   element: JsonObject;
-  role: LookRole;
+  role: DressRole;
   onSaved: (name: string) => void;
 }
 
@@ -100,7 +100,7 @@ interface ClassFieldProps {
   /** The same elements, in the same order. Empty hides the section. */
   objs: readonly JsonObject[];
   /** The part of the table of looks that the element follows; without it the look cannot be saved, as when several are selected. */
-  role?: LookRole;
+  role?: DressRole;
   /** Writes the styles of something that is not an element of the drawing. */
   set?: (names: readonly string[]) => void;
   /** What it can name, where it is not what the diagram on the canvas sees. */

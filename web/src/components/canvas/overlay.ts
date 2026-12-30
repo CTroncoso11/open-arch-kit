@@ -1,5 +1,6 @@
 import type { Box, Point, SelectionParts } from 'oak-format/engine/model/model.js';
-import { boxAt, groupOf, outline, partSvgKind, shape, SVGNS, svgUnit, type GroupClass } from './dom';
+import { boxAt, groupOf, outline, shape, SVGNS, svgUnit, type GroupClass } from './dom';
+import { traitsOf } from './kinds';
 import { placeEdges } from './drawn-edges';
 import { edgeLine } from './edge-geometry';
 import { drawShapeSelection, hasResizeGrip, joinGroup, joinsFrom, shapeGroups } from './shape-dom';
@@ -9,9 +10,9 @@ import { sidePoints } from './turn';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
 import type { Selection } from '../../store/selected';
 
-export type LayerName = 'diff' | 'drop' | 'peers' | 'gestures' | 'guides' | 'locks' | 'times' | 'sel' | 'data' | 'handles' | 'wire' | 'pins' | 'cursors';
+export type LayerName = 'diff' | 'drop' | 'peers' | 'gestures' | 'guides' | 'locks' | 'times' | 'sel' | 'data' | 'review' | 'handles' | 'wire' | 'pins' | 'cursors';
 
-const LAYERS: LayerName[] = ['diff', 'drop', 'peers', 'gestures', 'guides', 'locks', 'times', 'sel', 'data', 'handles', 'wire', 'pins', 'cursors'];
+const LAYERS: LayerName[] = ['diff', 'drop', 'peers', 'gestures', 'guides', 'locks', 'times', 'sel', 'data', 'review', 'handles', 'wire', 'pins', 'cursors'];
 
 function root(svg: SVGSVGElement): SVGGElement {
   let ov = svg.querySelector<SVGGElement>(':scope > g.oak-ov');
@@ -105,10 +106,10 @@ export function drawDrop(svg: SVGSVGElement, p: Point | undefined, cls: GroupCla
   if (g) traceOutline(l, svg, g, 'drop');
 }
 
-/** Part drawings place new elements by selection, not by drop point: no ghost there. */
+/** Where a new element would stay; none when it goes where its content says. */
 export function drawGhost(svg: SVGSVGElement, b: Box | undefined): void {
   const l = layer(svg, 'drop');
-  if (b && !partSvgKind(svg)) outline(l, b, 0, 'ghost');
+  if (b && traitsOf(svg).isPlaced) outline(l, b, 0, 'ghost');
 }
 
 export function drawTarget(svg: SVGSVGElement, id: string | undefined): void {

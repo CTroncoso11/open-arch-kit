@@ -57,6 +57,21 @@ describe('rotate', () => {
     expect(getAt(changed(run(doc, { ids: ['x'], angle: 45 })), path)).toBe(45);
   });
 
+  it.each<[string, JsonObject, string]>([
+    ['sequence', { type: 'sequence', participants: [{ id: 'x' }, { id: 'y' }], steps: [{ from: 'x', to: 'y' }] }, 'participants.0'],
+    ['mindmap', { type: 'mindmap', root: { label: 'X' } }, 'root'],
+  ])('turns the pieces of %s', (_type, doc, path) => {
+    const result = run(doc, { ids: [path], angle: 45 });
+    changed(result);
+    expect(getAt(result.doc ?? {}, `${path}.rotate`)).toBe(45);
+    expect(getAt(runCommand(result.doc ?? {}, { name: 'rotate', args: { ids: [path], by: -45 } }, CTX).doc ?? {}, `${path}.rotate`)).toBeUndefined();
+  });
+
+  it('does not turn a message: it goes from one participant to another', () => {
+    const doc: JsonObject = { type: 'sequence', participants: [{ id: 'x' }, { id: 'y' }], steps: [{ from: 'x', to: 'y' }] };
+    expect(run(doc, { ids: ['steps.0'], angle: 45 }).refused).toMatch(/^rotate: .*solo se giran/);
+  });
+
   it('keeps the rest of a drawing laid out by itself where it is', () => {
     const doc: JsonObject = { type: 'flow', nodes: [{ id: 'a' }, { id: 'b' }], edges: [{ from: 'a', to: 'b' }] };
     const boxes = { a: { x: 10, y: 20, w: 120, h: 40 }, b: { x: 186, y: 10, w: 120, h: 40 } };
@@ -88,8 +103,8 @@ describe('rotate', () => {
     expect(run(FLOW, { ids: ['nadie'], angle: 5 }).refused).toMatch(/nadie/);
   });
 
-  it('is where set_fields and style send whoever tries to write it', () => {
+  it('is where set_fields sends whoever tries to write it, and style writes it too', () => {
     expect(run(FLOW, { ids: ['a'], fields: { rotate: 5 } }, 'set_fields').instead).toEqual(['rotate']);
-    expect(run(FLOW, { ids: ['a'], rotate: 5 }, 'style').refused).toBeDefined();
+    expect(run(FLOW, { ids: ['a'], rotate: 5 }, 'style').doc?.nodes).toContainEqual(expect.objectContaining({ id: 'a', rotate: 5 }));
   });
 });

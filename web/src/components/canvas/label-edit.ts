@@ -11,11 +11,14 @@ import { useUi } from '../../store/ui';
 import { edgeRef, runUi } from '../../commands/run';
 import { inheritedOf } from '../styles/look';
 import { withPackages } from '../styles/seen';
-import { boxAt, boxOf, closestIn, groupOf, idOf, partSvgKind, toSvgPoint } from './dom';
+import { boxAt, boxOf, closestIn, groupOf, idOf, toSvgPoint, type PointerAt } from './dom';
 import { placeOf } from './drawn-edges';
 import { edgePoints, midpoint } from './edge-geometry';
-import { groupLabelTexts, labelTexts, layOver, samePlace, TextMask, textsBox, textsIn, textsWithin, type Inplace, type TextArea } from './inplace';
+import { groupLabelTexts, labelTexts, layOver, pieceTexts, samePlace, TextMask, textsBox, textsIn, textsWithin, type Inplace, type TextArea } from './inplace';
 import { namedAlign } from './align-next';
+import { isPiece } from '../../../../src/model/pieces.ts';
+import { traitsOf } from './kinds';
+import { gestureOf } from './parts';
 import { activeCanvas } from './registry';
 import { isCanvasEditable } from './shape-dom';
 import { turnedOf } from './turn';
@@ -114,12 +117,41 @@ function edgeArea(mid: Point, label: Element | null, text: string): TextArea {
   };
 }
 
+/** Around the letters of a part, so that the editor does not touch them. */
+const PART_PAD = 4;
+
+/** The lines that show `text` in the piece at `path`. */
+function partTexts(svg: SVGSVGElement, path: string, text: string): SVGTextElement[] {
+  const own = gestureOf(svg)?.textsOf?.(svg, path, text) ?? [];
+  return own.length > 0 ? own : labelTexts(pieceTexts(svg, path), text);
+}
+
+/** A piece with letters away from its middle is not a box around them: a message, or a frame with others inside. */
+const hasLooseText = (svg: SVGSVGElement, path: string): boolean => traitsOf(svg).hasLooseText || !isPiece(currentDoc() ?? {}, path);
+
+function partArea(svg: SVGSVGElement, path: string, text: string): TextArea | undefined {
+  const g = groupOf(svg, 'oak-node', path);
+  if (!g) return undefined;
+  const texts = partTexts(svg, path, text);
+  if (!hasLooseText(svg, path)) return { box: turnedOf(g), texts, hide: textsIn(g) };
+  const b = textsBox(texts);
+  const own = boxOf(g);
+  const mid = b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : { x: own.x + own.w / 2, y: own.y + own.h / 2 };
+  const w = Math.max((b?.w ?? 0) + 2 * PART_PAD, EDGE_W);
+  const h = Math.max((b?.h ?? 0) + 2, EDGE_LINE);
+  // A text that is tied to a side grows from there.
+  const anchor = b && (texts[0]?.getAttribute('text-anchor') ?? 'start');
+  const x = b && anchor === 'start' ? b.x - PART_PAD : b && anchor === 'end' ? b.x + b.w + PART_PAD - w : mid.x - w / 2;
+  return { box: { x, y: mid.y - h / 2, w, h }, texts, hide: texts, grow: EDGE_LINE * EDGE_MAX_LINES };
+}
+
 /** Where the label of `t` is edited: the element's box, the lines of `text` in it and every text it hides. */
 function targetArea(svg: SVGSVGElement, t: LabelTarget, text: string): TextArea | undefined {
   switch (t.kind) {
-    case 'node':
-    case 'part': {
-      const g = groupOf(svg, 'oak-node', t.kind === 'node' ? t.id : t.path);
+    case 'part':
+      return partArea(svg, t.path, text);
+    case 'node': {
+      const g = groupOf(svg, 'oak-node', t.id);
       return g ? { box: turnedOf(g), texts: groupLabelTexts(g, text), hide: textsIn(g) } : undefined;
     }
     case 'zone':
@@ -233,14 +265,17 @@ function edgeTarget(el: Element): LabelTarget | undefined {
   return index === undefined ? undefined : { kind: 'edge', index };
 }
 
-function targetAt(svg: SVGSVGElement, e: { target: EventTarget | null; clientX: number; clientY: number }): LabelTarget | undefined {
+function targetAt(svg: SVGSVGElement, e: PointerAt): LabelTarget | undefined {
   if (closestIn(e.target, '.oak-ov')) {
     const label = labelUnder(svg, e.clientX, e.clientY);
     return label && edgeTarget(label);
   }
-  const part = partSvgKind(svg);
   const node = closestIn(e.target, 'g.oak-node');
-  if (part) return part === 'mindmap' && node ? { kind: 'part', path: idOf(node) } : undefined;
+  if (traitsOf(svg).key === 'data-path') {
+    const at = toSvgPoint(svg, e.clientX, e.clientY);
+    const path = node ? idOf(node) : at && gestureOf(svg)?.textAt?.(svg, at);
+    return path === undefined ? undefined : { kind: 'part', path };
+  }
   const edge = closestIn(e.target, 'g.oak-edge, g.oak-elabel');
   if (edge) return edgeTarget(edge);
   if (node) return { kind: 'node', id: idOf(node) };
@@ -253,7 +288,7 @@ function targetAt(svg: SVGSVGElement, e: { target: EventTarget | null; clientX: 
 }
 
 /** Double-click (or double tap) on a node, edge, zone title or lane: rename in place. */
-export function labelDoubleClick(svg: SVGSVGElement, e: { target: EventTarget | null; clientX: number; clientY: number }): boolean {
+export function labelDoubleClick(svg: SVGSVGElement, e: PointerAt): boolean {
   const t = targetAt(svg, e);
   return t !== undefined && openLabelEditor(svg, t);
 }
@@ -264,8 +299,7 @@ function selectedTarget(svg: SVGSVGElement): LabelTarget | undefined {
     case 'node': {
       const [id] = sel.ids;
       if (sel.ids.length !== 1 || id === undefined) return undefined;
-      const part = partSvgKind(svg);
-      return part ? (part === 'mindmap' ? { kind: 'part', path: id } : undefined) : { kind: 'node', id };
+      return traitsOf(svg).key === 'data-path' ? { kind: 'part', path: id } : { kind: 'node', id };
     }
     case 'zone':
     case 'lane':

@@ -5,19 +5,23 @@ import type { Side } from '../../../../src/model/edit/route.ts';
 import type { Point } from 'oak-format/engine/model/model.js';
 import { findEdge } from 'oak-format/engine/model/ops.js';
 import { tieBetween } from 'oak-format/engine/model/ties.js';
+import { routeDrawing } from 'oak-format/engine/render/corner-loops.js';
 import { routeFromContext, type RouteContext } from 'oak-format/engine/render/route.js';
 import type { Turns } from 'oak-format/engine/render/turn.js';
 import { useCanvas } from '../../store/canvas';
 import { currentDoc, currentResolved } from '../../store/doc';
-import { partSvgKind, shape, svgUnit } from './dom';
+import { shape, svgUnit } from './dom';
+import { traitsOf } from './kinds';
 import { bodyOf, turnFor } from './drawn-turn';
 import { nearestSide } from './edge-handles';
 import { readContext } from './live-route';
 import { linePath, newLineLook } from './new-line';
 import { clearLayer, drawTarget, drawWire } from './overlay';
 import { isArrow, joinGroup, shapeEl, shapeGroups } from './shape-dom';
-import { gapTo, inTurned, middle, rectOf, seen, sidePoints, turnedLayer, turnedOf, type Turned } from './turn';
+import { gapTo, inTurned, rectOf, seen, sidePoints, turnedLayer, turnedOf, type Turned } from './turn';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
+import { SIDES } from '../../../../src/model/edit/route.ts';
+import { middle } from '../../../../src/model/edit/resize.ts';
 
 /** Where a connection being drawn would end. */
 export interface Aim {
@@ -36,7 +40,6 @@ const DOT_PX = 16;
 const MAX_SHOWN = 60;
 /** Past this many connections only those of the two ends are laid again to find the new one's place. */
 const MAX_EDGES = 150;
-const SIDES: readonly Side[] = ['top', 'right', 'bottom', 'left'];
 
 interface Joinable {
   id: string;
@@ -66,7 +69,7 @@ export function elementUnder(svg: SVGSVGElement, p: Point): string | undefined {
 
 /** What a connection from `from` can go to: not itself nor one of its rows. */
 const goalsFrom = (svg: SVGSVGElement, from: string, freeFrom: boolean): Joinable[] =>
-  joinables(svg).filter((j) => j.id !== from && j.owner !== from && (freeFrom || j.free || !partSvgKind(svg)));
+  joinables(svg).filter((j) => j.id !== from && j.owner !== from && (freeFrom || j.free || traitsOf(svg).hasLines));
 
 function isTaken(from: string, to: string, free: boolean): boolean {
   const doc = currentDoc();
@@ -117,13 +120,15 @@ export function joinRoute(svg: SVGSVGElement, from: string, to: string, side: Si
   // The id it will have: the router breaks ties between lines that share a side by it.
   const own = free ? 'flecha' : `e${read.edges.length}`;
   const { route } = newLineLook(free);
-  const laid = routeFromContext({
+  const next: RouteContext = {
     ...read,
     leaves,
     turns,
     centered: [...new Set([...read.centered, ...odd])],
     edges: [...near, { id: own, from, to, ...(free || (route && route !== 'ortho') ? { route } : {}), ...(side ? { enter: side } : {}) }],
-  });
+  };
+  // The free arrows are few. The last look at all the lines of a drawing is felt, so the drop does it.
+  const laid = free ? routeDrawing(next, null, svg.hasAttribute('data-format')) : routeFromContext(next);
   const points = laid.get(own)?.points;
   last = { svg, key, points };
   return points;

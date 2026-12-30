@@ -3,7 +3,7 @@ import { ARCH_KIND_LABEL, CLASS_KIND_LABEL, EDGE_MARKER_LABEL, FLOW_KIND_LABEL, 
 import { acceptedFieldKeys, ARCH_VARIANTS, DIAGRAM_DIRECTIONS, ICON_COLORS, STYLE_FIELD_KEYS } from '../../../../src/model/fields.ts';
 import { FRAME_KEYS, frameProblem, isFrameKey, setKeys, setProblem } from 'oak-format/engine/model/look/animated.js';
 import { isLookKey, lookKeys, valueProblem } from 'oak-format/engine/model/look/table.js';
-import { CHANGING_FIELDS, FIELDS, LABELS, type FieldDef, type FieldSet } from './fields';
+import { CHANGING_FIELDS, FIELDS, FORM_FIELDS, LABELS, LABEL_FIELDS, PAGE_FIELDS, type FieldDef, type FieldSet } from './fields';
 import { PART_VIEWS } from './parts';
 
 /** Every option label a select or choice shows, blank included, in order. */
@@ -94,9 +94,14 @@ describe('field definitions', () => {
     }
   });
 
+  it('the page has a control for every property it takes, with the ends of the format', () => {
+    expect(PAGE_FIELDS.map((def) => def.k).sort()).toEqual([...lookKeys('page')].sort());
+    for (const def of [...PAGE_FIELDS, ...FORM_FIELDS, ...LABEL_FIELDS]) if (def.t === 'slider') expect([valueProblem(def.k, def.min), valueProblem(def.k, def.max)], def.k).toEqual([undefined, undefined]);
+  });
+
   it('each piece has all the look it takes and nothing that it does not', () => {
     const text = ['textColor', 'font', 'fontSize', 'align', 'valign'];
-    const sections = [...text, 'shadow', 'shadowColor', 'shadowX', 'shadowY', 'shadowBlur', 'shadowOpacity', 'motion', 'speed', 'travel', 'carry', 'every'];
+    const sections = [...text, 'shadow', 'shadowColor', 'shadowX', 'shadowY', 'shadowBlur', 'shadowOpacity', 'motion', 'speed', 'travel', 'carry', 'every', 'rotate', ...[...FORM_FIELDS, ...LABEL_FIELDS].map((def) => def.k)];
     const roles = { archNode: 'node', flowNode: 'node', erEntity: 'node', classItem: 'node', stateNode: 'node', edge: 'edge', transition: 'edge', erRelation: 'relation', classRelation: 'relation' } as const;
     for (const [set, role] of Object.entries(roles) as [keyof typeof roles, (typeof roles)[keyof typeof roles]][]) {
       const fields = FIELDS[set].map((def) => def.k);

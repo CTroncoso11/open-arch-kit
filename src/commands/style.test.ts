@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getAt, type JsonObject } from '../model/index.js';
-import { lookKeys, type LookRole } from 'oak-format/engine/model/look/table.js';
+import { newKeysOf } from 'oak-format/engine/model/look/pieces.js';
+import { lookKeys, type DressRole, type LookRole } from 'oak-format/engine/model/look/table.js';
 import { runOn, sound } from '../test-utils/commands.js';
 import { commandByName } from './registry.js';
 
@@ -50,7 +51,28 @@ const GOOD: JsonObject = {
   travel: 'both',
   every: 900,
   carry: 'pedido',
+  figure: 'hexagon',
+  glow: 8,
+  glowColor: 'teal',
+  subColor: 'gray',
+  iconColor: 'red',
+  iconFill: '#00000022',
+  titleFill: '#ffffff80',
+  titleCase: 'plain',
+  titlePlace: 'above',
+  rotate: 12,
+  scale: 1.5,
+  shiftX: 10,
+  shiftY: -10,
+  corner: 16,
+  labelFill: '#ffffff',
+  labelStroke: 'gray',
+  labelColor: 'blue',
+  labelFont: 'mono',
+  labelSize: 11,
 };
+/** The format that the file needs for a property. */
+const formatFor = (role: DressRole, key: string): number => (newKeysOf(role).includes(key) ? 5 : 2);
 
 describe('style: the look of Oak 2', () => {
   it.each<[LookRole, JsonObject, string, string]>([
@@ -64,13 +86,43 @@ describe('style: the look of Oak 2', () => {
       const value = role === 'shape' && key === 'fill' ? true : key === 'speed' ? 'slow' : (GOOD[key] ?? null);
       const next = style(doc, id, { [key]: value });
       expect(getAt(next, path), key).toEqual({ ...(getAt(doc, path) as JsonObject), [key]: value });
-      expect(style(next, id, { [key]: null }), key).toEqual(doc);
+      expect(next.format, key).toBe(formatFor(role, key));
+      expect(style(next, id, { [key]: null }), key).toEqual({ ...doc, format: formatFor(role, key) });
     }
+  });
+
+  it.each<[string, DressRole, JsonObject, string, string]>([
+    ['lane', 'zone', { type: 'flow', lanes: [{ id: 'l' }], nodes: [{ id: 'a', lane: 'l' }] }, 'l', 'lanes.0'],
+    ['zone', 'zone', { type: 'architecture', zones: [{ id: 'z', nodes: ['a'] }], nodes: [{ id: 'a' }] }, 'z', 'zones.0'],
+    ['namespace', 'zone', { type: 'class', namespaces: [{ id: 'n', classes: ['A'] }], classes: [{ id: 'A' }] }, 'n', 'namespaces.0'],
+    ['participant', 'piece', { type: 'sequence', participants: [{ id: 'a' }, { id: 'b' }], steps: [{ from: 'a', to: 'b' }] }, 'a', 'participants.0'],
+    ['message', 'link', { type: 'sequence', participants: [{ id: 'a' }, { id: 'b' }], steps: [{ from: 'a', to: 'b' }] }, 'steps.0', 'steps.0'],
+    ['task', 'piece', { type: 'gantt', sections: [{ title: 'S', tasks: [{ id: 't', title: 'T', start: '2026-01-05', end: '2026-01-09' }] }] }, 't', 'sections.0.tasks.0'],
+    ['section', 'zone', { type: 'gantt', sections: [{ title: 'S', tasks: [{ id: 't', title: 'T', start: '2026-01-05', end: '2026-01-09' }] }] }, 'sections.0', 'sections.0'],
+    ['idea', 'piece', { type: 'mindmap', root: { label: 'R', children: [{ label: 'H' }] } }, 'root.children.0', 'root.children.0'],
+    ['flow', 'link', { type: 'sankey', nodes: [{ id: 'a' }, { id: 'b' }], links: [{ from: 'a', to: 'b', value: 3 }] }, 'links.0', 'links.0'],
+  ])('writes every property that a %s can have', (_, role, bare, id, path) => {
+    // `motion` names an animation of the file.
+    const doc: JsonObject = { ...bare, motions: MOVED.motions ?? {} };
+    for (const key of lookKeys(role)) {
+      const next = runOn(doc, 'style', { ids: [id], [key]: GOOD[key] ?? null });
+      expect(next.refused, key).toBeUndefined();
+      expect(getAt(next.doc ?? {}, `${path}.${key}`), key).toEqual(GOOD[key]);
+      expect(next.doc?.format, key).toBe(5);
+    }
+  });
+
+  it('moves the label of a message, in every format, and only of a message', () => {
+    const doc: JsonObject = { type: 'sequence', participants: [{ id: 'a' }, { id: 'b' }], steps: [{ from: 'a', to: 'b', label: 'va' }] };
+    const moved = style(doc, 'steps.0', { labelAt: 0.25 });
+    expect(moved).toEqual({ ...doc, steps: [{ from: 'a', to: 'b', label: 'va', labelAt: 0.25 }] });
+    expect(style(moved, 'steps.0', { labelAt: null })).toEqual(doc);
+    expect(runOn(FLOW, 'style', { ids: ['a'], labelAt: 0.25 }).refused).toMatch(/labelAt no aplica/);
   });
 
   it('takes them all as arguments', () => {
     const known = Object.keys(commandByName('style')?.toolShape ?? {});
-    for (const role of ['node', 'edge', 'relation', 'shape', 'arrow'] as const) expect(known).toEqual(expect.arrayContaining([...lookKeys(role)]));
+    for (const role of ['node', 'edge', 'relation', 'shape', 'arrow', 'zone', 'piece', 'link'] as const) expect(known).toEqual(expect.arrayContaining([...lookKeys(role)]));
   });
 
   it('writes the format in a file that had none', () => {

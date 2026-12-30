@@ -87,7 +87,7 @@ Cuando dos o más elementos llevan el mismo aspecto, defínelo una vez y dale su
 }
 ```
 
-- `format`: `2`, `3` o `4`, en la raíz. `2` trae esta sección y **Animación**; `3` trae todo lo de `2` y, además, datos, cuerpos, escenarios, `on tap`, trazas, heat, tablas vivas, medidores, gráficos con datos, acciones nuevas, `sankey` y `topic` (ver **Datos, cuerpos y vistas (format 3)**). `4` agrega constantes, plantillas, transiciones, efectos y paquetes (ver **Reutilizar y compartir (format 4)**). Sin él, usar algo de esto es un error que dice qué escribir. Los comandos lo agregan solos.
+- `format`: `2`, `3`, `4` o `5`, en la raíz. `5` trae todo lo de `4` y viste cada pieza, las zonas y la página. `2` trae esta sección y **Animación**; `3` trae todo lo de `2` y, además, datos, cuerpos, escenarios, `on tap`, trazas, heat, tablas vivas, medidores, gráficos con datos, acciones nuevas, `sankey` y `topic` (ver **Datos, cuerpos y vistas (format 3)**). `4` agrega constantes, plantillas, transiciones, efectos y paquetes (ver **Reutilizar y compartir (format 4)**). Sin él, usar algo de esto es un error que dice qué escribir. Los comandos lo agregan solos.
 - `colors`: nombre → `#rrggbb` (o con transparencia, `#rrggbbaa`, para fondos y bordes). Sirve en `fill`, `fillTo`, `stroke`, `color`, `textColor` y `shadowColor`, también dentro de una animación, un paquete o una acción.
 - `styles`: `node`, `edge` y `shape` son el aspecto de todas las cajas, conexiones y formas libres; `.nombre` es un estilo para usar con `class` (sin el punto). `order` es un entero obligatorio: entre dos clases gana la de mayor `order`.
 - Gana, de menos a más: el tema, el `kind` y el `status`; `node`, `edge` o `shape`; las clases, por su `order`; lo escrito en el elemento.
@@ -100,6 +100,34 @@ Cuando dos o más elementos llevan el mismo aspecto, defínelo una vez y dale su
 Los nodos (flow, architecture, state, er, class) y las formas libres aceptan `z`: un entero (de -1000000 a 1000000) que fija quién se pinta encima cuando se solapan. Por defecto es 0 y mayor = más al frente; nodos y formas libres comparten la misma pila. Las aristas y las zonas no cambian. En `.oak`: `a "A" [z: 2]`; con 0 no se escribe. Un valor no entero o fuera de rango es un error de validación. En MCP, la herramienta `order` cambia las capas sin que calcules `z`: `{ ids, to }` con `to` = `front` (al frente), `back` (al fondo), `forward` o `backward` (un nivel; exigen exactamente un id). Con varios ids en `front`/`back` conservan su orden relativo; solo escribe los `z` que cambian (el `0` se quita) y no escribe nada si ya están ahí. `style` también acepta `z`, pero `order` es mejor para ordenar.
 
 `{ "id": "api", "title": "Core API", "z": 2 }`
+
+### Todo se puede cambiar (`format 5`)
+
+Con `"format": 5`, los 13 tipos de diagrama se visten por completo. Los comandos ponen el número solos.
+
+- **La página**: `styles.page`, uno solo. `fill`, `fillTo` y `fillAngle` (fondo), `aura` y `auraTo` (dos luces suaves), `pattern` (`none`, `grid`, `dots`, `lines`, `cross`, `diagonal`) con `patternColor` y `patternSize` (6 a 200), `pad` (aire alrededor, 0 a 200), `textColor`, `subColor`, `font`, `accent` (color principal), `surface` y `stroke` (fondo y líneas suaves de las piezas) y `series` (hasta 8 colores).
+- **Las zonas**: `styles.zone` llega a zonas, carriles, namespaces, estados compuestos, bloques de sequence, secciones de gantt y pantallas de wireframe.
+- **Las piezas**: `styles.node` y `styles.edge` visten también las piezas y las líneas de sequence, gantt, mindmap, gitgraph, chart, wireframe, sankey y topic.
+- **La forma y la luz** de cajas, piezas y zonas: `figure` (`rect`, `pill`, `ellipse`, `cut`, `hexagon`, `slant`, `tag`, `ticket`, `diamond`), `glow` (0 a 40) y `glowColor`, y `subColor`. Solo cajas y piezas: `iconColor`, `iconFill`, `scale` (0.25 a 4), `rotate`, `shiftX` y `shiftY` (-400 a 400); sus conexiones las siguen. También `motion`: `none` o el nombre de una animación del archivo. Solo zonas: `titleFill`, `titleCase` (`upper`, `plain`) y `titlePlace` (`inside`, `border`, `above`).
+- **Las líneas**: `corner` (0 a 64), `glow`, `glowColor`, `labelFill`, `labelStroke`, `labelColor`, `labelFont` y `labelSize`.
+
+Todas van en un estilo, en una clase o en el propio elemento; las de la página, solo en `styles.page`.
+
+```json
+{
+  "type": "sequence",
+  "format": 5,
+  "styles": {
+    "page": { "order": 1, "fill": "#05080f", "aura": "#0e749055", "pattern": "grid", "patternColor": "#67e8f90f", "pad": 40, "textColor": "#e6edf7", "font": "mono" },
+    "node": { "order": 2, "fill": "#0a1a22", "stroke": "#22d3ee", "radius": 12, "glow": 6 },
+    "edge": { "order": 3, "color": "#22d3ee", "labelColor": "#a5f3fc" }
+  },
+  "participants": [{ "id": "web", "label": "Web" }, { "id": "api", "label": "API", "figure": "hexagon" }],
+  "steps": [{ "from": "web", "to": "api", "label": "Pide" }]
+}
+```
+
+El comando `look_apply` pone un aspecto completo de una vez: `signal`, `blueprint`, `terminal`, `paper`, `pastel` o `ink`; `none` lo quita.
 
 ### Estilo del texto (`textColor`, `font`, `fontSize`, `align`, `valign`)
 
@@ -776,13 +804,22 @@ Varios diagramas en un archivo, uno por página. El panel los muestra como pesta
 - **Comparar**: `open-arch-kit drift <carpeta> --diagram mapa.json` (o la tool `drift_report`) lista partes nuevas, partes que ya no existen, tecnología cambiada y conexiones nuevas o perdidas, con su evidencia. Sale con 1 si hay diferencias: úsalo en CI.
 - **Actualizar**: `--write` (o `write: true`) agrega lo nuevo, quita lo que ya no está y conserva posiciones, títulos y nodos manuales.
 
+## Revisar el dibujo (`lint`)
+
+- **Qué hace**: `open-arch-kit lint <archivo.oak|.json|carpeta>...` mira el dibujo terminado y escribe una línea por problema (archivo, línea, columna, regla y gravedad) y un resumen. `--profile draft|standard|presentation|strict`, `--themes light,dark`, `--widths 930,358`, `--rules R02,G04` o `--skip R02`, `--format json`, `--lang en`.
+- **Salida**: 0 pasa, 1 hay problemas que bloquean, 2 la orden o la configuración están mal, 3 algo no se pudo medir.
+- **Lo que ya estaba**: `--write-baseline base.json` guarda lo de hoy; con `--baseline base.json` solo bloquea lo nuevo o lo que empeora, y lo demás se sigue mostrando. Si cambia el perfil o la versión de las reglas, hay que crearla de nuevo.
+- **Excepciones**: `oak-lint.json` junto al diagrama o en la carpeta actual: `profile`, `themes`, `widths`, `skip`, `limits` y `exceptions: [{ "rule", "subject", "reason", "until" }]`. El motivo es obligatorio.
+- **Arreglar**: `--fix` escribe el archivo solo si no cambió mientras tanto; `--fix --dry-run` muestra el cambio y no escribe. Las líneas puestas a mano no se mueven sin `--manual-routes`.
+- **Agentes**: las tools `diagram_lint` (solo lee) y `diagram_autofix` (`mode: "preview"` y después `"apply"` con `expectedRevision` y `patchId`). Están sin cuenta o con `OAK_TOOLS=all`.
+
 ## Edición con tools del MCP (comandos del editor)
 
 El editor y el agente usan el mismo código: cada comando es uno del editor, así que hace lo mismo que el botón o el atajo (borrar entrega el contenido de una zona, mover respeta lo bloqueado, un solo paso deshacible). Se corren como operaciones de `canvas_edit` (con `file`, archivo del panel, o `path`, archivo directo) o de `cloud_edit_doc` (documento de la cuenta), y sus argumentos se piden con `command_help`. Las de diagrama llevan también `page` (página de un documento de páginas; por defecto la abierta en el panel). Con `OAK_TOOLS=all` cada comando es además una herramienta propia.
 
 - Elementos: `add_node`, `set_text` (texto visible de un elemento; `followId` hace que el id siga al texto), `set_fields` (campos de contenido del inspector validados por su tipo; `null` quita un campo), `diagram_settings` (título, antetítulo, bajada, dirección, color de íconos y leyenda), `duplicate` (copia también las conexiones entre los duplicados), `rename` (cambia el id y actualiza conexiones, zonas, comentarios y los pasos y acciones de `animate`), `delete`, `style` (aspecto de los elementos, también su `class`; `null` quita un campo), `table_edit` (filas, columnas y celdas de una forma `table` o `list`).
-- Estilos: `style_rule` trabaja sobre los estilos y colores del archivo, con `action`: `set_style` (`name`: `node`, `edge`, `shape` o `.nombre`; `look`: las propiedades, `null` quita una), `set_color` (`name`, `value`), `rename_style` y `rename_color` (`name`, `to`; cambian también los usos), `move_style` (`name`, `to`: lugar desde 0), `remove_style` y `remove_color` (si está en uso se niega y dice dónde; con `force` quita también los usos). `level` elige `file` (común a las páginas) o `page`; sin él usa el nivel donde el nombre existe, y la página para uno nuevo. Cuando dos o más elementos llevan el mismo aspecto, crea el estilo con `style_rule` y dales la `class` con `style`, en vez de repetir campos. `explain_element` dice de qué clase viene cada valor.
-- Disposición: `move` (respeta `locked`), `nudge` (desplaza por `dx`, `dy`), `resize` (cambia el tamaño de nodos y formas libres), `rotate` (gira nodos y formas libres sobre su centro: `angle` = giro final, `by` = grados que se suman), `lock` (bloquea o desbloquea posiciones), `align` (`left|center|right|top|middle|bottom`), `distribute` (`h|v`, 3 nodos o más), `auto_arrange` (quita las posiciones fijadas; las bloqueadas se quedan), `reparent` (mueve nodos a otro carril, zona, namespace o estado compuesto, o `root`), `group` (agrupa o desagrupa formas libres), `order` (capas: `front|back|forward|backward`).
+- Estilos: `style_rule` trabaja sobre los estilos y colores del archivo, con `action`: `set_style` (`name`: `node`, `edge`, `shape` o `.nombre`; `look`: las propiedades, `null` quita una), `set_color` (`name`, `value`), `rename_style` y `rename_color` (`name`, `to`; cambian también los usos), `move_style` (`name`, `to`: lugar desde 0), `remove_style` y `remove_color` (si está en uso se niega y dice dónde; con `force` quita también los usos). `level` elige `file` (común a las páginas) o `page`; sin él usa el nivel donde el nombre existe, y la página para uno nuevo. Cuando dos o más elementos llevan el mismo aspecto, crea el estilo con `style_rule` y dales la `class` con `style`, en vez de repetir campos. `explain_element` dice de qué clase viene cada valor. `look_apply` pone un aspecto completo en el archivo o en una página (`look`: `signal`, `blueprint`, `terminal`, `paper`, `pastel`, `ink` o `none`; `level`: `file` o `page`).
+- Disposición: `move` (respeta `locked`), `nudge` (desplaza por `dx`, `dy`), `resize` (cambia el tamaño de nodos y formas libres; una pieza de los demás diagramas crece entera, con su `scale`), `rotate` (gira nodos, piezas y formas libres sobre su centro: `angle` = giro final, `by` = grados que se suman), `lock` (bloquea o desbloquea posiciones), `align` (`left|center|right|top|middle|bottom`), `distribute` (`h|v`, 3 nodos o más), `auto_arrange` (quita las posiciones fijadas; las bloqueadas se quedan), `reparent` (mueve nodos a otro carril, zona, namespace o estado compuesto, o `root`), `group` (agrupa o desagrupa formas libres), `order` (capas: `front|back|forward|backward`).
 - Conexiones: `connect` (agrega una conexión con tipo, etiqueta, preset, marcadores, línea, multiplicidades y roles; en ER acepta `fromColumns` / `toColumns` y, sin ellas, vincula la relación o agrega la columna FK que falte; una segunda relación entre las mismas tablas necesita una columna `fk` libre o columnas explícitas), `reverse_edge`, `reconnect_edge` (`end`: `from|to`, `node`, `side` opcional), `edge_route` (`via`, `exit`, `enter`, `labelAt`, `reset` para el trazado manual), `relation_key` (clave de una relación ER: `action` `auto` vincula o agrega la columna FK que falte, `set` usa `fromColumns` / `toColumns`, `clear` quita el vínculo). Una conexión se nombra `"origen->destino"` o por su ruta (`edges.2`).
 - Partes: `part_add`, `part_delete`, `part_duplicate`, `part_rename`, `part_key` para secuencia, mapa mental, gantt, gitgraph, gráfico y wireframe; `chart_edit` edita datos, series, categorías y tipo de un gráfico; `gantt_edit` edita enlaces, tareas, avance, fechas, secciones plegadas, línea base, hitos y feriados de una carta Gantt.
 - Animación: `animation_edit` edita el bloque `animate` de cualquier tipo de diagrama, con los pasos contados desde 0: `set` (`preset`, `durationMs`, `loop`; `null` quita el campo), `auto` (escribe el orden automático como pasos), `add_step`, `update_step`, `move_step`, `remove_step` y `clear` (los pasos, o todo con `scope: "all"`). `add_step` y `update_step` toman también `actions`, la lista entera de acciones del paso. Una acción se nombra por su `step` y su lugar, una lista de números desde 0 (`[0, 1]` es la segunda acción debajo de la primera): `actionPath` en la tool, donde `path` es el archivo, y `path` en los `args` de un op `command`. `add_action` (`do`: la acción; sin lugar, al final del paso), `update_action` (`changes`; `null` quita una opción), `move_action` (`to`, `toStep`), `indent_action` (`by`: 1 la mete debajo de la anterior, -1 la saca) y `remove_action` (con `lift`, lo que tiene debajo sube un nivel). Al borrar un elemento salen también sus pasos y sus acciones, y al renombrarlo lo siguen.

@@ -298,6 +298,7 @@ The first line says which format a file needs. A file without `format` reads and
 | `format 2` | named styles and colours, own animations, packets, scenes | [Styles](https://openarchkit.dev/docs/styles/), [Scenes](https://openarchkit.dev/docs/scenes/) |
 | `format 3` | live data, meters, message bodies, scenarios, `sankey` and `topic` | [Data](https://openarchkit.dev/docs/data/), [Touch and scenarios](https://openarchkit.dev/docs/interaction/) |
 | `format 4` | values, templates, effects and packages | [Format 4](https://openarchkit.dev/docs/format4/), [Packages](https://openarchkit.dev/docs/packages/) |
+| `format 5` | the look of every piece in all 13 types, the zones and the page background | [`docs/DSL.md`](docs/DSL.md) |
 
 **The whole guide is in [openarchkit.dev/docs](https://openarchkit.dev/docs/)**, in English and Spanish. The references that
 the agents read are in this repository, in Spanish: [docs/GUIDE.md](docs/GUIDE.md) has every field of every type, and
@@ -370,6 +371,7 @@ files; a Node server needs a restart.
 | **Work on files without the panel**: create, open, save (validated, atomic, with images next to it) | `diagram_create`, `diagram_open`, `diagram_save` |
 | **Map a repository** and check the map against the code | `discover_architecture`, `drift_report` |
 | **Turn a live database** into an ER diagram (metadata only; password stays in an env var) | `discover_database` |
+| **Check the finished drawing** and fix what it can (files) | `diagram_lint`, `diagram_autofix` |
 | **Show you** each edit as it happens ¹ | `live_preview` |
 | **See your canvas** ¹: the open file and what you selected | `canvas_state`, `canvas_screenshot` |
 | **Edit** with small, checked steps: any command of the editor, several in one call | `canvas_edit` |
@@ -658,6 +660,31 @@ only has the older `.diagram-kit/link.json` keeps using it). See
 [cloud/README.md](cloud/README.md) for the server, `--mode cloud` and personal tokens.
 
 While you change the code, `npm run dev -- <command>` runs the same CLI from source.
+
+## Check a drawing
+
+`lint` looks at the finished drawing and says what a person would see wrong: boxes that overlap,
+lines through a node, labels on top of each other, small text, low contrast.
+
+```bash
+node dist/cli.js lint checkout.oak
+node dist/cli.js lint docs/ --profile presentation --themes light,dark --widths 930,358
+node dist/cli.js lint docs/ --write-baseline visual-baseline.json      # accept what there is today
+node dist/cli.js lint docs/ --baseline visual-baseline.json            # only new or worse blocks
+node dist/cli.js lint checkout.oak --fix --dry-run                     # show the fix, write nothing
+```
+
+Exit codes: `0` pass, `1` blocking findings, `2` wrong command or configuration, `3` something could
+not be measured. An `oak-lint.json` beside the diagram, or in the current folder, can set `profile`,
+`themes`, `widths`, `skip`, `limits` and `exceptions`; each exception needs a `reason`:
+
+```json
+{ "profile": "strict", "exceptions": [{ "rule": "G04", "subject": ["api", "db"], "reason": "on purpose", "until": "2027-06-30" }] }
+```
+
+`--fix` does not move lines placed by hand, unless you add `--manual-routes`. Agents have the same
+check in the MCP tools `diagram_lint` and `diagram_autofix` (without an account, or with
+`OAK_TOOLS=all`).
 
 ## Exports
 

@@ -91,7 +91,9 @@ export const FRAME_CSS =
   '.oak-ov .rm-mid circle{fill:var(--oak-blue);stroke:var(--oak-paper);stroke-width:2px}' +
   '.oak-ov .rcn:hover+.rm circle{r:7.5px;fill:var(--oak-lime)}.oak-ov .rvia:hover+.rm rect,.oak-ov .rseg:hover+.rm rect{fill:var(--oak-lime)}' +
   '.oak-ov .rmid:hover+.rm circle{r:5px;fill:var(--oak-brand-dark)}' +
-  'svg[data-oak] .oak-elabel.oak-sel{cursor:grab}' +
+  'svg[data-oak] .oak-elabel.oak-sel,svg[data-oak] .sq-msg text:not(.sq-num-t),svg[data-oak] .sq-msg .edge-bg{cursor:grab}' +
+  // The whole box of a label takes the press, not only its letters.
+  'svg[data-oak] :is(.oak-elabel,.sq-msg) text{pointer-events:bounding-box}svg[data-oak] :is(.oak-elabel,.sq-msg) .edge-bg{pointer-events:all}' +
   '.oak-ov .lock circle{fill:var(--oak-navy);stroke:var(--oak-paper);stroke-width:1.5px}.oak-ov .lock-b{fill:var(--oak-paper)}.oak-ov .lock-s{fill:none;stroke:var(--oak-paper);stroke-width:1.4px}' +
   '.oak-ov .box-tag{--k:var(--oak-navy)}.oak-ov .of-value{--k:#2c6a1d}.oak-ov .of-packet{--k:#a83400}.oak-ov .of-table{--k:#1b5789}.oak-ov .of-endpoint{--k:#6b3a8d}' +
   '.oak-ov .box-tag rect{fill:var(--oak-paper);stroke:var(--k);stroke-width:1.2px}.oak-ov .box-tag g{fill:none;stroke:var(--k);stroke-width:2px;stroke-linejoin:round;stroke-linecap:round}' +
@@ -102,6 +104,9 @@ export const FRAME_CSS =
   `.oak-ov .df-txt{font:700 calc(var(--u)*12px) ${FONT};fill:var(--oak-risk);text-anchor:middle;dominant-baseline:middle}` +
   '.oak-ov .df-under:not(.df-focus){opacity:.55}' +
   '.oak-ov .df-txt-out{paint-order:stroke;stroke:var(--oak-paper);stroke-width:calc(var(--u)*3px);stroke-linejoin:round}' +
+  '.oak-ov .rv{--k:var(--oak-steel);fill:none;stroke:var(--k);stroke-width:calc(var(--u)*1.75px);stroke-linecap:round;stroke-linejoin:round;opacity:.7;pointer-events:none}' +
+  '.oak-ov .rv-critical,.oak-ov .rv-high{--k:var(--oak-risk)}.oak-ov .rv-medium{--k:var(--oak-prop)}.oak-ov rect.rv,.oak-ov circle.rv{fill:color-mix(in srgb,var(--k) 12%,transparent)}.oak-ov path.rv{stroke-width:calc(var(--u)*5px);opacity:.4}' +
+  '.oak-ov .rv-on{stroke-width:calc(var(--u)*3px);opacity:1}.oak-ov path.rv-on{stroke-width:calc(var(--u)*6px);opacity:.75}' +
   'html,body{touch-action:none}' +
   '@keyframes oak-flash{0%,75%{opacity:1}100%{opacity:0}}' +
   '@keyframes oak-blink{50%{opacity:0}}' +

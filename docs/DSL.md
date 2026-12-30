@@ -233,7 +233,7 @@ baseline ingest [start: 2026-11-16, end: 2026-12-04]
 ### sequence
 
 - Participantes: `participant id "Nombre"` (sin `kind`), o con el tipo como palabra: `actor`, `service`, `database`, `queue`, `external`. Atributos: `tech`, `icon`, `status`.
-- Mensaje: `a -> b : texto` (sin `kind`), `a ->> b` (`async`), `a --> b` (`reply`); `create`, `destroy` y `sync` explícito con `[kind: …]`. Atributos: `activate`, `deactivate`, `status`.
+- Mensaje: `a -> b : texto` (sin `kind`), `a ->> b` (`async`), `a --> b` (`reply`); `create`, `destroy` y `sync` explícito con `[kind: …]`. Atributos: `activate`, `deactivate`, `status` y `labelAt`, el lugar del texto en la línea, de `0` a `1`.
 - Nota: `note over a, b : texto`, `note left of a : texto`, `note right of a : texto`, `note a : texto` (sin `side`).
 - Separador: `divider Texto`.
 - Bloques: `loop|alt|opt|par|critical|break "etiqueta"`, pasos indentados, ramas `else "etiqueta"` y cierre `end`. También se acepta sin indentar (estilo Mermaid); ahí `end` es obligatorio.
@@ -420,9 +420,9 @@ db -> viejo [class: retirado]
 ### La llave: `format 2` y `format 3`
 
 - Va en la **primera línea**, en cualquier tipo de diagrama. Sin ella, `color` y `style` son nombres de caja, como siempre, y ningún archivo viejo cambia.
-- Hay dos formatos: `2` trae esta sección y **Animaciones, paquetes y acciones**; `3` trae todo lo de `2` y, además, **Datos, cuerpos y vistas (format 3)**. Usar algo de estas secciones sin el formato que le toca es un error que dice qué escribir. Los comandos del editor y del agente lo agregan solos.
+- Hay cuatro formatos: `2` trae esta sección y **Animaciones, paquetes y acciones**; `3` trae todo lo de `2` y, además, **Datos, cuerpos y vistas (format 3)**; `4` agrega **Reutilizar y compartir (format 4)**, y `5`, **Todo se puede cambiar**. Usar algo de estas secciones sin el formato que le toca es un error que dice qué escribir. Los comandos del editor y del agente lo agregan solos.
 - Con `format 2` o `3`, una línea sin indentar que empieza con `color`, `style`, `motion`, `packet` o `icon` y no sigue con una flecha es siempre una definición: si está mal escrita es un error en su línea, nunca una caja. Con `format 3` pasa lo mismo con `dataset`, `body`, `scenario`, `on tap`, `trace` y `heat`. En flow y architecture, una caja con uno de esos nombres se escribe con prefijo: `node packet "Paquete"`, `node dataset "Tabla"`.
-- Un número mayor que el que entiende el programa se rechaza: «Este archivo usa el formato 4 y este programa entiende hasta el 3».
+- Un número mayor que el que entiende el programa se rechaza: «Este archivo usa el formato 6 y este programa entiende hasta el 5».
 
 ### Definir
 
@@ -432,6 +432,7 @@ db -> viejo [class: retirado]
 | `style node [propiedades]` | el aspecto de todas las cajas (en er y class, entidades y clases) |
 | `style edge [propiedades]` | el de todas las conexiones |
 | `style shape [propiedades]` | el de todas las formas libres |
+| `style zone [propiedades]`, `style page [propiedades]` | el de todas las zonas y el de la página, con `format 5` |
 | `style .critico [propiedades]` | un estilo con nombre, para usarlo con `class` |
 | `motion latido 600ms`, con sus líneas `at` debajo | una animación (ver **Animaciones, paquetes y acciones**) |
 | `packet pedido "Pedido" [atributos]` | un paquete que viaja por las conexiones (igual) |
@@ -450,7 +451,7 @@ db -> viejo [class: retirado]
 De menos a más:
 
 1. El aspecto del tema, del `kind`, de la variante y del `status`.
-2. `style node`, `style edge` o `style shape`.
+2. `style node`, `style edge`, `style zone` o `style shape`.
 3. Las clases, **en el orden en que están definidas en el archivo**, no en el orden de `class`.
 4. Lo escrito en el propio elemento.
 
@@ -458,28 +459,35 @@ En el ejemplo, `db` es blanca aunque su clase la pinte de rosa.
 
 ### Qué toma cada elemento
 
-| Propiedad | Caja | Conexión | Relación de er y class | Forma libre | Flecha libre |
-|---|---|---|---|---|---|
-| `fill` | sí | — | — | sí, `true` o `false` | — |
-| `fillTo`, `fillAngle`, `stroke` | sí | — | — | — | — |
-| `radius` | sí | — | — | sí | — |
-| `color` | — | sí | sí | sí | sí |
-| `textColor`, `font`, `fontSize`, `align`, `valign` | sí | — | — | sí | sí |
-| `shadow`, `shadowColor`, `shadowX`, `shadowY`, `shadowBlur`, `shadowOpacity` | sí | — | — | sí | — |
-| `line`, `dash` | sí | sí | — | sí | sí |
-| `weight`, `opacity` | sí | sí | sí | sí | sí |
-| `motion` | sí, `none` o una animación del archivo | sí | sí | sí, como una caja | sí |
-| `route`, `speed`, `travel` | — | sí | sí | — | sí |
-| `start`, `end` | — | sí | — | — | sí |
-| `headSize` | — | sí | sí | — | sí |
-| `carry`, `every` | — | sí | sí | — | — |
+| Propiedad | Caja | Conexión | Relación de er y class | Forma libre | Flecha libre | Zona | Pieza | Mensaje o flujo |
+|---|---|---|---|---|---|---|---|---|
+| `fill` | sí | — | — | sí, `true` o `false` | — | sí | sí | — |
+| `fillTo`, `fillAngle`, `stroke` | sí | — | — | — | — | sí | sí | — |
+| `radius` | sí | — | — | sí | — | sí | sí | — |
+| `color` | — | sí | sí | sí | sí | — | — | sí |
+| `textColor`, `font`, `fontSize` | sí | — | — | sí | sí | sí | sí | — |
+| `align`, `valign` | sí | — | — | sí | sí | — | sí | — |
+| `shadow`, `shadowColor`, `shadowX`, `shadowY`, `shadowBlur`, `shadowOpacity` | sí | — | — | sí | — | sí | sí | — |
+| `line`, `dash` | sí | sí | — | sí | sí | sí | sí | sí |
+| `weight`, `opacity` | sí | sí | sí | sí | sí | sí | sí | sí |
+| `motion` | sí, `none` o una animación del archivo | sí | sí | sí, como una caja | sí | — | sí, como una caja | — |
+| `route`, `speed`, `travel` | — | sí | sí | — | sí | — | — | — |
+| `start`, `end` | — | sí | — | — | sí | — | — | — |
+| `headSize` | — | sí | sí | — | sí | — | — | — |
+| `carry`, `every` | — | sí | sí | — | — | — | — | — |
+| `glow`, `glowColor` | sí | sí | sí | sí | sí | sí | sí | sí |
+| `figure`, `subColor` | sí | — | — | — | — | sí | sí | — |
+| `iconColor`, `iconFill`, `rotate`, `scale`, `shiftX`, `shiftY` | sí | — | — | — | — | — | sí | — |
+| `titleFill`, `titleCase`, `titlePlace` | — | — | — | — | — | sí | — | — |
+| `corner`, `labelFill`, `labelStroke`, `labelColor`, `labelFont`, `labelSize` | — | sí | sí | — | — | — | — | sí |
 
 - Un estilo con nombre puede mezclar: cada elemento toma solo lo suyo. `style .critico [fill: "#fde8e8", stroke: red, color: red]` pinta el fondo y el borde de una caja, y la línea de una conexión.
 - `align` y `valign` no cambian el texto de una flecha libre.
 - En er y class la línea y las puntas dicen el tipo de relación: `line`, `dash`, `start` y `end` son un error en `style edge`, y si vienen de una clase se ignoran.
-- En `style node`, `style edge` y `style shape`, una propiedad que ese elemento no toma es un error.
-- No entran en un estilo: `rotate`, la posición, el tamaño, `z`, `icon`, `tech`, `kind`, `status` ni los textos. Son de cada elemento.
-- En gantt, sequence, mindmap, gitgraph, chart y wireframe los estilos sirven solo para las formas libres.
+- Una **zona** es lo que rodea a otros: zona, carril, namespace, estado compuesto, bloque de sequence, sección de gantt o pantalla de wireframe. Una **pieza** es cualquier parte de sequence, gantt, mindmap, gitgraph, chart, wireframe, sankey o topic, y un **mensaje o flujo**, sus líneas. Las tres columnas y las filas desde `glow` piden `format 5`.
+- En `style node`, `style edge`, `style zone` y `style shape`, una propiedad que ese elemento no toma es un error.
+- No entran en un estilo: la posición, el tamaño, `z`, `icon`, `tech`, `kind`, `status` ni los textos. Son de cada elemento.
+- En gantt, sequence, mindmap, gitgraph, chart, wireframe, sankey y topic, `style node` y `style edge` visten las piezas y las líneas desde `format 5`; antes, los estilos servían solo para las formas libres.
 
 ### Qué valor lleva cada propiedad
 
@@ -526,11 +534,63 @@ api -> db : guarda [class: canal]
 db -> futuro
 ```
 
+### Todo se puede cambiar (`format 5`)
+
+Con `format 5`, los 13 tipos de diagrama se visten por completo: la página, las zonas, las cajas, las líneas y cada pieza. Los comandos ponen el formato solos.
+
+**La página:** `style page [ … ]`. Hay una sola, y vale para todo el dibujo.
+
+| Propiedad | Qué hace |
+|---|---|
+| `fill`, `fillTo`, `fillAngle` | el fondo, liso o en degradado |
+| `aura`, `auraTo` | dos luces suaves: una arriba a la izquierda y otra abajo a la derecha |
+| `pattern`, `patternColor`, `patternSize` | un dibujo sobre el fondo: `none`, `grid`, `dots`, `lines`, `cross` o `diagonal`, cada `6` a `200` píxeles |
+| `pad` | aire alrededor del dibujo, de `0` a `200` píxeles |
+| `textColor`, `subColor`, `font` | los textos que no dicen otra cosa |
+| `accent` | el color principal: líneas, puntas, encabezados |
+| `surface`, `stroke` | el fondo y las líneas suaves de las piezas |
+| `series` | hasta 8 colores para las ramas, las barras y los flujos: `series: ["#22d3ee", "#f472b6"]` |
+
+**La forma y la luz** de una caja, una pieza o una zona:
+
+| Propiedad | Valores |
+|---|---|
+| `figure` | la silueta: `rect`, `pill`, `ellipse`, `cut`, `hexagon`, `slant`, `tag`, `ticket` o `diamond`. No cambia qué es la caja |
+| `glow`, `glowColor` | un brillo de `0` a `40` píxeles; sin color, el del borde o la línea |
+| `scale`, `rotate` | el tamaño con que se dibuja, de `0.25` a `4`, y el giro en grados |
+| `shiftX`, `shiftY` | cuánto se corre, de `-400` a `400` píxeles. Las conexiones siguen a una caja corrida, girada o agrandada así |
+| `subColor`, `iconColor`, `iconFill`, `titleFill` | los textos secundarios, el icono, su recuadro y el fondo del título de una zona |
+| `titleCase`, `titlePlace` | el título de una zona: `upper` (en mayúsculas) o `plain` (como lo escribes), y `inside` (adentro), `border` (sobre el borde) o `above` (encima) |
+
+**Las líneas:** `corner` curva sus esquinas, de `0` a `64` píxeles; `labelFill`, `labelStroke`, `labelColor`, `labelFont` y `labelSize` visten su etiqueta.
+
+```
+flow right format 5
+title "Llamada a una herramienta"
+
+style page [fill: "#05080f", aura: "#0e749055", auraTo: "#7e22ce45", pattern: grid, patternColor: "#67e8f90f", pad: 44, font: mono, textColor: "#e6edf7"]
+style zone [fill: "#0b122066", stroke: "#1f3a4d", line: dashed, radius: 18, textColor: "#67e8f9"]
+style node [fill: "#0a1a22", stroke: "#22d3ee", radius: 12, subColor: "#7fb0b8", iconColor: "#67e8f9", glow: 6]
+style edge [color: "#22d3ee", corner: 18, end: open, labelFill: "#0a1220", labelStroke: "#1f3a4d", labelColor: "#a5f3fc"]
+style .riesgo [fill: "#210d1c", stroke: "#f472b6", figure: hexagon, glowColor: "#ec4899"]
+
+lane pedido "Pedido"
+  user "Usuario" [icon: user]
+  plan "Planificador" [icon: gear, sub: "elige la herramienta"]
+lane permisos "Permisos"
+  gate "Aprobación" [icon: lock, class: riesgo]
+
+user -> plan : pide
+plan -> gate : revisa [line: dashed, color: "#f472b6"]
+```
+
+El comando `look_apply` pone un aspecto completo de una vez: `signal` (el del ejemplo), `blueprint`, `terminal`, `paper`, `pastel` o `ink`; `none` lo quita. En el editor están en **Aspectos listos**, sin nada seleccionado.
+
 ### Transparencia
 
 Un color libre se escribe `"#rrggbb"` o, corto, `"#rgb"`. Con un par más al final lleva transparencia: `"#rrggbbaa"` (corto `"#rgba"`), donde `00` no se ve y `ff` es sólido; `80` es la mitad.
 
-Solo la llevan **los fondos y los bordes de las cajas** (`fill`, `fillTo`, `stroke`). `color`, `textColor` y `shadowColor` son sólidos: ahí un color con transparencia, o el nombre de uno, es un error. Para que todo un elemento se vea menos, usa `opacity`; para una sombra, `shadowOpacity`.
+Solo la llevan **los fondos y los bordes** (`fill`, `fillTo`, `stroke` y, en `format 5`, `iconFill`, `titleFill`, `labelFill`, `labelStroke`, `patternColor`, `aura`, `auraTo` y `surface`). Los demás colores son sólidos: ahí un color con transparencia, o el nombre de uno, es un error. Para que todo un elemento se vea menos, usa `opacity`; para una sombra, `shadowOpacity`.
 
 ```
 architecture right format 2
@@ -547,7 +607,7 @@ Un `class`, un color, una animación, un paquete o un icono sin definición no a
 
 ### Con el agente y el editor
 
-El comando `style_rule` crea, cambia, renombra, ordena y borra estilos y colores; `motion_define` hace lo mismo con las animaciones y `packet_define` con los paquetes y los iconos propios. `style` pone la `class` y cualquier propiedad de la tabla a los elementos. `explain_element` dice de qué clase viene cada valor.
+El comando `style_rule` crea, cambia, renombra, ordena y borra estilos y colores; `look_apply` pone un aspecto completo; `motion_define` hace lo mismo con las animaciones y `packet_define` con los paquetes y los iconos propios. `style` pone la `class` y cualquier propiedad de la tabla a los elementos. `explain_element` dice de qué clase viene cada valor.
 
 ### En JSON
 

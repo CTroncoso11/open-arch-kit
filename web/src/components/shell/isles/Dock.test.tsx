@@ -56,7 +56,7 @@ describe('the dock of each screen', () => {
     expect(names()).toEqual(['Deshacer', 'Rehacer', 'Reproducir', 'Paneles']);
     await userEvent.click(button('Paneles'));
     expect(button('Paneles').getAttribute('aria-expanded')).toBe('true');
-    expect(items('Paneles')).toEqual(['Código', 'Propiedades', 'Biblioteca', 'Comentarios', 'Editar los pasos']);
+    expect(items('Paneles')).toEqual(['Código', 'Propiedades', 'Biblioteca', 'Comentarios', 'Revisión visual', 'Editar los pasos']);
   });
 
   it('has «Agregar» and the panels on a phone', async () => {
@@ -64,7 +64,7 @@ describe('the dock of each screen', () => {
     renderWithActions(<Dock />);
     expect(names()).toEqual(['Seleccionar', 'Agregar', 'Flecha', 'Deshacer', 'Rehacer', 'Paneles']);
     await userEvent.click(button('Paneles'));
-    expect(items('Paneles')).toEqual(['Código', 'Propiedades', 'Biblioteca', 'Comentarios', 'Editar los pasos', 'Asistente IA']);
+    expect(items('Paneles')).toEqual(['Código', 'Propiedades', 'Biblioteca', 'Comentarios', 'Revisión visual', 'Editar los pasos', 'Asistente IA']);
   });
 
   it('«Agregar» shows the tool that was chosen in it, and Escape closes it back to its button', async () => {

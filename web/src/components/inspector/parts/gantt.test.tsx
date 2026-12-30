@@ -183,7 +183,7 @@ describe('Inspector · gantt · hitos de fecha', () => {
     render(<Inspector />);
     expect(screen.queryByRole('button', { name: 'Duplicar' })).toBeNull();
     fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2026-12-22' } });
-    await userEvent.click(screen.getByRole('radio', { name: 'Rojo' }));
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: 'Color' })).getByRole('radio', { name: 'Rojo' }));
     expect(getAt(docNow(), 'markers.1')).toEqual({ date: '2026-12-22', label: 'Cierre' });
     await userEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
     expect(getAt(docNow(), 'markers')).toEqual([{ date: '2026-12-18', label: 'Entrega' }]);
@@ -205,11 +205,11 @@ describe('Inspector · gantt · color y etiqueta', () => {
   it('pone y quita el color y la etiqueta de una tarea', async () => {
     openPartDoc(PLAN, 'gantt', ['sections.0.tasks.0']);
     render(<Inspector />);
-    await userEvent.click(screen.getByRole('radio', { name: 'Azul' }));
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: 'Color' })).getByRole('radio', { name: 'Azul' }));
     await userEvent.type(screen.getByLabelText('Etiqueta'), 'Equipo A');
     expect(objectAt(docNow(), 'sections.0.tasks.0')).toMatchObject({ color: 'blue', label: 'Equipo A' });
     await userEvent.clear(screen.getByLabelText('Etiqueta'));
-    await userEvent.click(screen.getByRole('radio', { name: 'Sin color' }));
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: 'Color' })).getByRole('radio', { name: 'Sin color' }));
     const task = objectAt(docNow(), 'sections.0.tasks.0');
     expect(task).not.toHaveProperty('label');
     expect(task).not.toHaveProperty('color');
@@ -218,7 +218,7 @@ describe('Inspector · gantt · color y etiqueta', () => {
   it('los hitos también tienen color', async () => {
     openPartDoc(PLAN, 'gantt', ['sections.0.tasks.2']);
     render(<Inspector />);
-    await userEvent.click(screen.getByRole('radio', { name: 'Ámbar' }));
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: 'Color' })).getByRole('radio', { name: 'Ámbar' }));
     expect(getAt(docNow(), 'sections.0.tasks.2.color')).toBe('amber');
   });
 });

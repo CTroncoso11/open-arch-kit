@@ -145,8 +145,8 @@ export const commandsEn: typeof commandsEs = {
     pasted: (ids: string) => `pastes ${ids}`,
     notRenamable: (id: string) => `"${id}" cannot be renamed (only nodes, zones and lanes).`,
     renamed: (from: string, to: string) => `renames ${from} → ${to}`,
-    styleHelp: (fields: Record<'node' | 'edge' | 'classRelation' | 'erRelation' | 'shape' | 'arrow' | 'part', string>) =>
-      `flow/architecture/state/er/class nodes: ${fields.node} · flow/architecture/state connections: ${fields.edge} · class relations: ${fields.classRelation} · er relations: ${fields.erRelation} · free shapes: ${fields.shape} · free arrows (conn-*): ${fields.arrow} · nodes of other types: ${fields.part}.`,
+    styleHelp: (fields: Record<'node' | 'edge' | 'classRelation' | 'erRelation' | 'shape' | 'arrow' | 'zone' | 'piece' | 'link', string>) =>
+      `flow/architecture/state/er/class nodes: ${fields.node} · flow/architecture/state connections: ${fields.edge} · class relations: ${fields.classRelation} · er relations: ${fields.erRelation} · free shapes: ${fields.shape} · free arrows (conn-*): ${fields.arrow} · zones, lanes and sections: ${fields.zone} · pieces of other types: ${fields.piece} · messages and flows of other types: ${fields.link}.`,
     styleMissing: (help: string) => `style fields are missing. ${help}`,
     styleUnused: (fields: string, ids: string, type: string, help: string) => `${fields} does not apply to ${ids} (${type}). ${help}`,
     styled: (ids: string) => `style of ${ids}`,
@@ -322,7 +322,7 @@ export const commandsEn: typeof commandsEs = {
     notLook: 'look must be an object with style properties.',
     notFrames: 'frames must be a list of points.',
     noBaseStyle: (selector: string) => `there is no ${selector} style in this file.`,
-    baseNotRenamed: 'only styles with a name can be renamed, to another name: node, edge and shape are fixed.',
+    baseNotRenamed: 'only styles with a name can be renamed, to another name: page, zone, node, edge and shape are fixed.',
     taken: (name: string) => `${name} already exists: choose another name.`,
     inUse: (name: string, places: string) => `${name} is in use: ${places}. Use force: true to take those uses out too.`,
     morePlaces: (more: number) => (more > 0 ? ` and ${more} more` : ''),
@@ -336,6 +336,8 @@ export const commandsEn: typeof commandsEs = {
     setIcon: (name: string) => `defines own icon ${name}`,
     setBase: (selector: string, base: string) => `bases style ${selector} on ${base}`,
     noBase: (selector: string) => `leaves style ${selector} without a base`,
+    applied: (look: string) => `applies the ${look} look`,
+    cleared: 'takes the general look out',
   },
   actions: {
     none: (path: string, step: number) => `there is no action ${path} in step ${step}.`,
@@ -461,7 +463,7 @@ export const commandsEn: typeof commandsEs = {
   rotate: {
     oneMode: 'use angle (final turn) or by (degrees to add), only one.',
     held: (ids: string) => ` (locked, not turned: ${ids})`,
-    notTurnable: (labels: string) => `${labels}: only nodes and free shapes that are not arrows can be turned.`,
+    notTurnable: (labels: string) => `${labels}: only nodes, pieces and free shapes that are not arrows can be turned.`,
     rotated: (ids: string) => `turns ${ids}`,
   },
   run: {

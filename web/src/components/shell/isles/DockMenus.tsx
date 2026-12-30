@@ -21,7 +21,7 @@ export function DockMenu({ id, ids, origin }: DockMenuProps) {
   const { open, close, toggle, root } = usePopup(id);
   const byPointer = useRef(false);
   const chosen = entries.find((entry) => entry.on && isDrawTool(entry.id));
-  const pending = entries.find((entry) => entry.badge)?.badge;
+  const pending = entries.find((entry) => entry.badge);
   const label = islesTexts().popups[id];
   // The dock changes what it holds (something plays, something is selected): the menu does not come back with the button.
   useEffect(() => close, [close]);
@@ -51,7 +51,7 @@ export function DockMenu({ id, ids, origin }: DockMenuProps) {
         className={controlClass('dock', false, chosen ? CHOSEN : open ? 'bg-on-bar/15' : '')}
       >
         <Glyph name={chosen?.glyph ?? id} />
-        <Badge count={pending} />
+        <Badge count={pending?.badge} tone={pending?.tone} />
       </button>
       {open && <ActionMenu label={label} origin={origin} entries={entries.map(leavingKeys)} onClose={close} />}
     </div>

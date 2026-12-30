@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rotatePoint } from 'oak-format/engine/geometry-rotation.js';
 import type { Box, JsonObject, Point } from 'oak-format/engine/model/model.js';
 import { edgeObjects, findNode } from 'oak-format/engine/model/ops.js';
@@ -100,7 +100,7 @@ describe('a turned element on the canvas', () => {
     expect(resizeGripAt(st.svg, { x: 200, y: 120 }, null)).toBeNull();
   });
 
-  it('resizes along its own axes: the opposite corner does not move on the page', () => {
+  it('resizes along its own axes: the opposite corner does not move on the page', async () => {
     st.svg.querySelector('g.oak-node[data-id="a"]')?.setAttribute('data-h', '60');
     useCanvas.getState().setBoxes({ ...useCanvas.getState().nodeBoxes, a: { x: 100, y: 100, w: 100, h: 60 } }, {});
     select(nodes('a'));
@@ -111,6 +111,7 @@ describe('a turned element on the canvas', () => {
     const g = begin(plan);
     // The drawn bottom-right corner is at (120, 180): 40 down is 40 more of width, 20 to the left is 20 more of height.
     moveGesture(st.svg, g, at({ x: 100, y: 220 }));
+    await vi.waitFor(() => expect(st.svg.querySelector('.ov-drop .ghost')).not.toBeNull());
     const ghost = st.svg.querySelector('.ov-drop .ghost');
     expect([ghost?.getAttribute('width'), ghost?.getAttribute('height')]).toEqual(['140', '80']);
     expect(ghost?.parentElement?.getAttribute('data-rotate')).toBe('90');

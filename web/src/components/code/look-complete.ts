@@ -26,11 +26,15 @@ import {
   EDGE_MARKERS,
   EDGE_ROUTES,
   EDGE_WEIGHTS,
+  FIGURES,
   FONTS,
+  PATTERNS,
   SHADOWS,
   SHOW_WITHS,
   TEXT_ALIGNS,
   TEXT_VALIGNS,
+  TITLE_CASES,
+  TITLE_PLACES,
   TRAVELS,
 } from 'oak-format/engine/model/kinds.js';
 import { definitionsFor, inOrder, NO_DEFINITIONS } from 'oak-format/engine/model/look/definitions.js';
@@ -84,6 +88,11 @@ const LOOK_WORDS: Readonly<Record<string, readonly string[]>> = {
   end: EDGE_MARKERS,
   speed: ARROW_SPEEDS,
   travel: TRAVELS,
+  figure: FIGURES,
+  titleCase: TITLE_CASES,
+  titlePlace: TITLE_PLACES,
+  pattern: PATTERNS,
+  labelFont: FONTS,
 };
 
 function valueField(key: string | undefined, taken: readonly string[] = []): Field | undefined {

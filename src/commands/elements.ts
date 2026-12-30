@@ -63,14 +63,18 @@ import {
 import { classValue } from '../model/look/edit.js';
 import { classIssue } from 'oak-format/engine/model/look/names.js';
 import { resolveLook } from 'oak-format/engine/model/look/resolve.js';
-import { isBoxMotion, lookKeys, takesLook, valueProblem, type LookRole } from 'oak-format/engine/model/look/table.js';
+import { pieceRole } from '../model/pieces.js';
+import { CORNER_MAX, PIECE_GLOW_MAX, PIECE_SCALE_MAX, PIECE_SCALE_MIN, PIECE_SHIFT_MAX, PIECE_TURN_MAX } from 'oak-format/engine/model/limits.js';
+import { FIGURES, TITLE_CASES, TITLE_PLACES } from 'oak-format/engine/model/kinds.js';
+import { patchLane } from 'oak-format/engine/model/ops.js';
+import { TITLE_KEYS, isBoxMotion, lookKeys, takesLook, valueProblem, type DressRole } from 'oak-format/engine/model/look/table.js';
 import { partsOf } from '../model/parts/index.js';
 import type { Definitions } from 'oak-format/engine/specs/look.js';
 import { definitionsSeen, nameProblem, pieceIconProblem } from './definitions.js';
 import { cardinalityProblem, linkAny, NODE_KINDS } from './edges.js';
 import { FIELD_COMMANDS, JsonValueSchema, writeFields } from './fields.js';
 import { deleteRaw } from './raw.js';
-import { EDGE_KEYS, isRefusal, NODE_KEYS, resolveRef, resolveRefs, targetRef, type Refusal, type Target } from './refs.js';
+import { isRefusal, resolveRef, resolveRefs, targetRef, type Refusal, type Target } from './refs.js';
 import {
   ArrowSpeedSchema,
   CarrySchema,
@@ -108,6 +112,7 @@ import { lookTexts } from 'oak-format/engine/i18n/look.js';
 import { dslTexts } from 'oak-format/engine/i18n/dsl.js';
 import { sceneTexts } from 'oak-format/engine/i18n/scene.js';
 import { isTech } from 'oak-format/engine/tech.js';
+import type { Size } from 'oak-format/engine/model/edit/placement.js';
 
 const KIND_HELP = [
   `flow: ${FLOW_KINDS.join(', ')}`,
@@ -140,7 +145,7 @@ function unpin(doc: JsonObject, id: string): JsonObject {
   });
 }
 
-function freeSpotFor(doc: JsonObject, boxes: Record<string, Box>, size: { w: number; h: number }, shared?: Definitions): Point {
+function freeSpotFor(doc: JsonObject, boxes: Record<string, Box>, size: Size, shared?: Definitions): Point {
   const known: Box[] = [];
   for (const id of placedIds(doc)) {
     const b = boxes[id];
@@ -544,25 +549,50 @@ const StyleShape = {
   travel: Nullable(TravelSchema, 'Sentido de dashes, dot o carry: forward, back o both (va y vuelve).'),
   carry: Nullable(CarrySchema, 'Paquete del archivo (packet_define) que pasa siempre por la conexión o relación. No va con motion dot.'),
   every: Nullable(EverySchema, 'Cada cuántos ms sale un paquete de carry: 200 a 60000 (1200 por defecto).'),
+  figure: Nullable(z.enum(FIGURES), 'Silueta, sin cambiar qué es.'),
+  subColor: Nullable(NamedPaintSchema, 'Color de los textos secundarios.'),
+  iconColor: Nullable(NamedPaintSchema, 'Color del icono.'),
+  iconFill: Nullable(NamedPaintSchema, 'Fondo del recuadro del icono.'),
+  titleFill: Nullable(NamedPaintSchema, 'Fondo del título de una zona.'),
+  titleCase: Nullable(z.enum(TITLE_CASES), 'Letras del título de una zona: mayúsculas o como está escrito.'),
+  titlePlace: Nullable(z.enum(TITLE_PLACES), 'Lugar del título de una zona.'),
+  labelAt: Nullable(z.number().min(0).max(1), 'Lugar del texto de un mensaje de sequence en su línea: 0 inicio, 1 fin.'),
+  glow: Nullable(z.number().min(0).max(PIECE_GLOW_MAX), `Luz alrededor: 0 a ${PIECE_GLOW_MAX} px.`),
+  glowColor: Nullable(NamedPaintSchema, 'Color de la luz.'),
+  rotate: Nullable(z.number().min(-PIECE_TURN_MAX).max(PIECE_TURN_MAX), 'Giro en grados.'),
+  scale: Nullable(z.number().min(PIECE_SCALE_MIN).max(PIECE_SCALE_MAX), `Tamaño con que se dibuja: ${PIECE_SCALE_MIN} a ${PIECE_SCALE_MAX} veces.`),
+  shiftX: Nullable(z.number().min(-PIECE_SHIFT_MAX).max(PIECE_SHIFT_MAX), 'Px a la derecha; las conexiones lo siguen.'),
+  shiftY: Nullable(z.number().min(-PIECE_SHIFT_MAX).max(PIECE_SHIFT_MAX), 'Px hacia abajo, igual.'),
+  corner: Nullable(z.number().min(0).max(CORNER_MAX), `Radio de las esquinas de la línea: 0 a ${CORNER_MAX}.`),
+  labelFill: Nullable(NamedPaintSchema, 'Fondo de la etiqueta.'),
+  labelStroke: Nullable(NamedPaintSchema, 'Borde de la etiqueta.'),
+  labelColor: Nullable(NamedPaintSchema, 'Texto de la etiqueta.'),
+  labelFont: Nullable(FontSchema, 'Fuente de la etiqueta.'),
+  labelSize: Nullable(FontSizeSchema, 'Tamaño de la etiqueta (8 a 48).'),
 };
 
 type StyleKey = keyof typeof StyleShape;
 type FieldValue = string | number | boolean | string[] | number[] | null;
 type StyleFields = { [K in StyleKey]?: FieldValue | undefined };
 
-/** The kinds of elements that take different fields; `part` is a piece of a drawing without boxes. */
-type StyledKind = 'node' | 'edge' | 'classRelation' | 'erRelation' | 'shape' | 'arrow' | 'part';
+/** The kinds of elements that take different fields. In a drawing without boxes, `piece` has a look, `link` is one of its lines, and `part` is anything else. */
+type StyledKind = 'node' | 'composite' | 'edge' | 'classRelation' | 'erRelation' | 'shape' | 'arrow' | 'zone' | 'piece' | 'link' | 'message' | 'part';
 
 const RELATION_FIELDS: readonly StyleKey[] = ['fromCard', 'toCard', 'fromRole', 'toRole', 'preset'];
 const SHAPE_FIELDS: readonly StyleKey[] = ['class', 'fill', 'z', 'radius', 'start', 'end', 'direction', 'fixed'];
 /** The look that each kind takes (`lookKeys`), and what else can be changed here. */
-const STYLED: Record<StyledKind, { role?: LookRole; more: readonly StyleKey[] }> = {
+const STYLED: Record<StyledKind, { role?: DressRole; more: readonly StyleKey[] }> = {
   node: { role: 'node', more: ['class', 'z', 'status'] },
+  composite: { role: 'node', more: ['class', 'z', 'status', ...TITLE_KEYS] },
   edge: { role: 'edge', more: ['class', ...RELATION_FIELDS] },
   classRelation: { role: 'relation', more: ['class', ...RELATION_FIELDS, 'relation'] },
   erRelation: { role: 'relation', more: ['class', 'fromCard', 'toCard', 'status'] },
   shape: { role: 'shape', more: SHAPE_FIELDS },
   arrow: { role: 'arrow', more: SHAPE_FIELDS },
+  zone: { role: 'zone', more: ['class'] },
+  piece: { role: 'piece', more: ['class', 'status'] },
+  link: { role: 'link', more: ['class', 'status'] },
+  message: { role: 'link', more: ['class', 'status', 'labelAt'] },
   part: { more: ['status'] },
 };
 const isStyleKey = (key: string): key is StyleKey => Object.hasOwn(StyleShape, key);
@@ -571,19 +601,30 @@ const fieldsOf = (kind: StyledKind): StyleKey[] => {
   const { role, more } = STYLED[kind];
   return [...new Set([...more, ...(role === undefined ? [] : lookKeys(role).filter(isStyleKey))])];
 };
+/** Those whose corners end where the ones of a style do. */
+const BOXED: readonly StyledKind[] = ['node', 'composite', 'zone', 'piece'];
 /** They get another field, or more than one. */
 const TURNED: readonly StyleKey[] = ['preset', 'relation'];
 
 const helpText = (): string => {
   const list = (kind: StyledKind): string => fieldsOf(kind).join(', ');
-  return commandsTexts().elements.styleHelp({ node: list('node'), edge: list('edge'), classRelation: list('classRelation'), erRelation: list('erRelation'), shape: list('shape'), arrow: list('arrow'), part: list('part') });
+  return commandsTexts().elements.styleHelp({ node: list('node'), edge: list('edge'), classRelation: list('classRelation'), erRelation: list('erRelation'), shape: list('shape'), arrow: list('arrow'), zone: list('zone'), piece: list('piece'), link: list('link') });
 };
+
+/** What a part of a drawing without boxes is: some of them have a look, and the rest only a status. */
+function partKind(doc: JsonObject, path: string): StyledKind {
+  const role = pieceRole(doc, path);
+  if (role === 'link' && doc.type === 'sequence') return 'message';
+  return role === 'zone' || role === 'piece' || role === 'link' ? role : 'part';
+}
 
 function kindOf(doc: JsonObject, t: Target): StyledKind | undefined {
   const type = graphKind(doc);
   if (t.kind === 'shape') return findShape(doc, t.id)?.kind === 'arrow' ? 'arrow' : 'shape';
-  if (t.kind === 'node' || (t.kind === 'zone' && type === 'state') || (t.kind === 'part' && NODE_KEYS.has(t.container))) return type === undefined ? 'part' : 'node';
-  if (type === undefined || !(t.kind === 'edge' || (t.kind === 'part' && EDGE_KEYS.has(t.container)))) return undefined;
+  if (type === undefined) return t.kind === 'part' ? partKind(doc, t.path) : undefined;
+  if (t.kind === 'zone' || t.kind === 'lane') return type === 'state' ? 'composite' : 'zone';
+  if (t.kind === 'node') return 'node';
+  if (t.kind !== 'edge') return undefined;
   return type === 'class' ? 'classRelation' : type === 'er' ? 'erRelation' : 'edge';
 }
 
@@ -626,6 +667,8 @@ function patchTarget(doc: JsonObject, t: Target, patch: Patch): JsonObject {
       return patchNode(doc, t.id, patch);
     case 'zone':
       return patchZone(doc, t.id, patch);
+    case 'lane':
+      return patchLane(doc, t.id, patch);
     case 'edge':
       return patchEdge(doc, t.index, patch);
     case 'shape':
@@ -644,7 +687,7 @@ export const styleCommand = defineCommand({
   name: 'style',
   title: 'Estilo',
   description:
-    'Cambia el aspecto de elementos. Un color es de la paleta (teal, green, amber, red, gray, blue), #rrggbb o un nombre de los colores del archivo (style_rule set_color). Nodos, conexiones, relaciones y formas libres: class (nombre o lista de estilos del archivo; style_rule los crea) y opacity 0-1. Nodos (flow, architecture, state, er, class): fill, fillTo y fillAngle (degradado), stroke, line, dash y weight del borde, radius 0-64, z (entero de apilado, 0 por defecto, mayor = más al frente; compartido con las formas libres), status. Texto de nodos y formas libres: textColor, font sans|serif|mono|hand, fontSize 8-48, align left|center|right, valign top|middle|bottom. Sombra de nodos y formas libres: shadow none|soft|deep|hard, y shadowColor, shadowX, shadowY, shadowBlur y shadowOpacity para cambiarla. Conexiones (flow, architecture, state): route ortho|curved|straight, line solid|dashed|dotted, dash [raya, hueco, …], weight thin|normal|thick o 0.5-24, color, start y end (marcadores), headSize 0.5-4, fromCard, toCard, fromRole, toRole y preset (list_shapes). Relaciones de clase: route ortho|curved|straight, color, weight, headSize, preset, relation (tipo UML), fromCard, toCard, fromRole y toRole. Relaciones er: route ortho|curved|straight, color, weight, headSize, fromCard y toCard. Formas libres: color, fill (color, true o false), radius, line, dash, weight, start, end, direction, fixed; en flechas libres (incluidas las del catálogo conn-*), route ortho|curved|straight y headSize. Movimiento que un elemento tiene siempre: motion, con none o el nombre de una animación del archivo (motion_define); en conexiones, relaciones y flechas libres, también dashes|dot|glow, con speed slow|normal|fast y travel forward|back|both. En conexiones y relaciones, carry (un paquete de packet_define que pasa siempre) y every (cada cuántos ms). Lo que pasa en un momento va en animation_edit. null quita el campo. Para cambiar quién queda encima de quién usa mejor order: calcula los z por ti.',
+    'Cambia el aspecto de elementos. Un color es de la paleta (teal, green, amber, red, gray, blue), #rrggbb o un nombre de los colores del archivo (style_rule set_color). Nodos, conexiones, relaciones y formas libres: class (nombre o lista de estilos del archivo; style_rule los crea) y opacity 0-1. Nodos (flow, architecture, state, er, class): fill, fillTo y fillAngle (degradado), stroke, line, dash y weight del borde, radius 0-64, z (entero de apilado, 0 por defecto, mayor = más al frente; compartido con las formas libres), status. Texto de nodos y formas libres: textColor, font sans|serif|mono|hand, fontSize 8-48, align left|center|right, valign top|middle|bottom. Sombra de nodos y formas libres: shadow none|soft|deep|hard, y shadowColor, shadowX, shadowY, shadowBlur y shadowOpacity para cambiarla. Conexiones (flow, architecture, state): route ortho|curved|straight, line solid|dashed|dotted, dash [raya, hueco, …], weight thin|normal|thick o 0.5-24, color, start y end (marcadores), headSize 0.5-4, fromCard, toCard, fromRole, toRole y preset (list_shapes). Relaciones de clase: route ortho|curved|straight, color, weight, headSize, preset, relation (tipo UML), fromCard, toCard, fromRole y toRole. Relaciones er: route ortho|curved|straight, color, weight, headSize, fromCard y toCard. Formas libres: color, fill (color, true o false), radius, line, dash, weight, start, end, direction, fixed; en flechas libres (incluidas las del catálogo conn-*), route ortho|curved|straight y headSize. Movimiento que un elemento tiene siempre: motion, con none o el nombre de una animación del archivo (motion_define); en conexiones, relaciones y flechas libres, también dashes|dot|glow, con speed slow|normal|fast y travel forward|back|both. En conexiones y relaciones, carry (un paquete de packet_define que pasa siempre) y every (cada cuántos ms). Lo que pasa en un momento va en animation_edit. Zonas, carriles, namespaces y secciones: fill, fillTo, stroke, line, dash, weight, radius, opacity, sombra, textColor, subColor, font, fontSize y title*. Las piezas de sequence, gantt, mindmap, gitgraph, chart, wireframe, sankey y topic toman lo mismo que un nodo, menos z; sus mensajes y flujos, color, line, dash, weight y opacity. En todos los tipos: figure cambia la silueta; glow y glowColor le dan luz; scale, rotate, shiftX y shiftY la agrandan, giran y corren. En una línea, corner redondea sus esquinas y label* viste su etiqueta. El fondo de la página va en style_rule; un aspecto completo, en look_apply. null quita el campo. Para cambiar quién queda encima de quién usa mejor order: calcula los z por ti.',
   args: z.object({ ids: RefListSchema, ...StyleShape }),
   scope: 'diagram',
   run(doc, { ids, class: classes, ...rest }, ctx) {
@@ -674,12 +717,12 @@ export const styleCommand = defineCommand({
       next = patchTarget(next, t, toPatch(fields));
       touched.push(targetRef(doc, t));
     }
-    const isForLines = typeof style.motion === 'string' && !isBoxMotion(style.motion) && !used.has('motion') && (kinds.has('node') || kinds.has('shape'));
+    const isForLines = typeof style.motion === 'string' && !isBoxMotion(style.motion) && !used.has('motion') && (kinds.has('node') || kinds.has('composite') || kinds.has('shape') || kinds.has('piece'));
     if (isForLines) return refuse(`style: ${lookTexts().boxMotion}`);
     const unused = given.filter((k) => !used.has(k));
     const type = typeof doc.type === 'string' ? doc.type : commandsTexts().common.thisDocument;
     if (unused.length > 0) return refuse(`style: ${t.styleUnused(unused.join(', '), ids.join(', '), type, helpText())}`);
-    const wrong = (kinds.has('node') && typeof style.radius === 'number' ? valueProblem('radius', style.radius) : undefined) ?? (kinds.has('erRelation') ? cardinalityProblem(style) : undefined) ?? (MOVING.some((k) => style[k] !== undefined) ? newProblem(doc, next, ctx.shared) : undefined);
+    const wrong = (BOXED.some((kind) => kinds.has(kind)) && typeof style.radius === 'number' ? valueProblem('radius', style.radius) : undefined) ?? (kinds.has('erRelation') ? cardinalityProblem(style) : undefined) ?? (MOVING.some((k) => style[k] !== undefined) ? newProblem(doc, next, ctx.shared) : undefined);
     if (wrong !== undefined) return refuse(`style: ${wrong}`);
     return edited(doc, next, touched, t.styled(ids.join(', ')));
   },

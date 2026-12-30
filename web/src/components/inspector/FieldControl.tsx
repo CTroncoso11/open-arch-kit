@@ -28,8 +28,10 @@ import { ErKeyField } from './ErKeyField';
 import { LABELS, type FieldDef, type Implied } from './fields';
 import { refOption } from './refs';
 import { RefToggles } from './RefToggles';
+import { SeriesColors } from './SeriesColors';
 import { StylePreview } from './StylePreview';
 import { inspectorTexts } from '../../../../src/i18n/inspector.ts';
+import { str } from 'oak-format/engine/model/parts/common.js';
 
 const texts = inspectorTexts();
 
@@ -55,8 +57,6 @@ interface FieldControlProps {
   set: SetValue;
   rename: (next: string) => void;
 }
-
-const str = (v: Json | undefined): string => (typeof v === 'string' ? v : '');
 
 interface SharedTextProps {
   id: string;
@@ -346,6 +346,9 @@ export function FieldControl({ def, obj, vocab, refs, refName, doc, edgeIndex, i
           onChange={(list) => put(def.scalar && list.length === 1 ? list[0] : list, false)}
         />
       );
+      break;
+    case 'colors':
+      control = <SeriesColors id={id} label={def.label} max={def.max} value={refList(v)} onChange={(list, typing) => put(list.length === 0 ? undefined : list, typing)} />;
       break;
     case 'color':
       control = <ColorSwatches label={def.label} value={asShapeColor(v)} fallback={def.fallback} none={def.none} onChange={(c) => put(c, false)} />;

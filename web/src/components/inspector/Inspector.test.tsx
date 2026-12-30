@@ -73,7 +73,7 @@ describe('Inspector · conexión', () => {
 
   it('elige el color de la paleta o uno libre en hexadecimal; ignora un hex inválido', async () => {
     openEdge(0);
-    await userEvent.click(screen.getByRole('radio', { name: 'Rojo' }));
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: 'Color' })).getByRole('radio', { name: 'Rojo' }));
     expect(edgeAt(0).color).toBe('red');
     const hex = screen.getByLabelText('Color en hexadecimal');
     await userEvent.clear(hex);

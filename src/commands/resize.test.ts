@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { getAt, shapeDefaultSize, type Box, type JsonObject } from '../model/index.js';
-import { MIN_NODE_SIDE } from '../model/edit/resize.js';
 import { runCommand } from './run.js';
 import type { CommandCtx, CommandResult } from './types.js';
 
@@ -116,8 +115,8 @@ describe('resize command', () => {
     expect(r.selection).toEqual({ kind: 'node', ids: ['a', 'b'] });
   });
 
-  it('clamps nodes to the minimum, forces fixed aspect and drops the legacy width', () => {
-    expect(getAt(changed(run(FLOW, { ids: ['a'], w: 1, h: 1 }, FLOW_BOXES)), 'nodes.0')).toMatchObject({ w: MIN_NODE_SIDE, h: MIN_NODE_SIDE });
+  it('stops at what the text needs, forces fixed aspect and drops the legacy width', () => {
+    expect(getAt(changed(run(FLOW, { ids: ['a'], w: 1, h: 1 }, { ...FLOW_BOXES, a: { x: 0, y: 0, w: 300, h: 200 } })), 'nodes.0')).toMatchObject({ w: 120, h: 60 });
     const circle = changed(run(FLOW, { ids: ['c'], w: 32 }, FLOW_BOXES));
     expect(getAt(circle, 'nodes.2')).toEqual({ id: 'c', label: 'C', kind: 'start', w: 32, h: 32 });
     const arch = changed(run(ARCH, { ids: ['sys'], w: 300 }, { sys: { x: 10, y: 20, w: 200, h: 110 } }));
@@ -224,5 +223,29 @@ describe('resize command', () => {
       { ids: ['a'], x: 10, y: 20 },
     ];
     for (const args of cases) expect(run(FLOW, args, FLOW_BOXES).refused, JSON.stringify(args)).toMatch(/^resize: /);
+  });
+});
+
+describe('a piece that the layout places', () => {
+  const SEQ: JsonObject = { type: 'sequence', participants: [{ id: 'a' }, { id: 'b' }], steps: [{ from: 'a', to: 'b' }] };
+  const boxes: Record<string, Box> = { 'participants.0': { x: 100, y: 20, w: 100, h: 40 } };
+  const grown = (args: JsonObject, doc = SEQ): JsonObject => getAt(run(doc, { ids: ['participants.0'], ...args }, boxes).doc ?? {}, 'participants.0') as JsonObject;
+
+  it('grows with its look, and the corner across from the hand stays', () => {
+    const corner = grown({ handle: 'se', x: 250, y: 80 });
+    expect(corner).toEqual({ id: 'a', scale: 1.5, shiftX: 25, shiftY: 10 });
+    const again = grown({ handle: 'se', x: 200, y: 60 }, { ...SEQ, participants: [corner, { id: 'b' }] });
+    expect(again).toEqual({ id: 'a' });
+  });
+
+  it('takes a width, keeps between its limits and goes back to its size', () => {
+    expect(grown({ w: 200 })).toMatchObject({ scale: 2 });
+    expect(grown({ w: 2000 })).toMatchObject({ scale: 4 });
+    expect(grown({ reset: true }, { ...SEQ, participants: [{ id: 'a', scale: 2 }, { id: 'b' }] })).toEqual({ id: 'a' });
+  });
+
+  it('refuses a message, and a piece that nobody has drawn', () => {
+    expect(run(SEQ, { ids: ['steps.0'], w: 50 }, boxes).refused).toMatch(/no se redimensiona/);
+    expect(run(SEQ, { ids: ['participants.1'], w: 50 }, boxes).refused).toMatch(/participants.1/);
   });
 });

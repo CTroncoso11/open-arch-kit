@@ -16,6 +16,7 @@ const PATHS = {
   props: <><path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></>,
   styles: <path d="M10 3c3 3.4 4.8 5.8 4.8 8.3a4.8 4.8 0 01-9.6 0C5.2 8.8 7 6.4 10 3z"/>,
   comments: <path d="M3.5 4.5h13v8.5h-7l-4 3v-3h-2zM6.5 7.5h7M6.5 10h4"/>,
+  review: <><path d="M2.5 10c2-3.6 4.5-5.4 7.5-5.4s5.5 1.8 7.5 5.4c-2 3.6-4.5 5.4-7.5 5.4S4.5 13.6 2.5 10z"/><circle cx="10" cy="10" r="2.3"/></>,
   steps: <><path d="M8 5h9M8 10h9M8 15h9"/><path d="M3 3.5l2.5 1.5L3 6.5zM3 8.5L5.5 10 3 11.5zM3 13.5L5.5 15 3 16.5z"/></>,
   play: <path d="M6 4l10 6-10 6z" fill="currentColor"/>,
   pause: <path d="M6.5 4.5v11M13.5 4.5v11" strokeWidth="3"/>,

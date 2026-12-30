@@ -11,8 +11,8 @@ import { useSelection } from '../../store/selection';
 import { useTools } from '../../store/tools';
 import { connectNodes, movableRefs } from './actions';
 import { allBoxes, elementBody } from './boxes';
-import type { PartKind } from 'oak-format/engine/model/model.js';
-import { boxOf, closestIn, isElement, containerAt, groupClassFor, groupOf, groups, idOf, partSvgKind, sameContainer, svgKind, svgUnit, toSvgPoint } from './dom';
+import { boxOf, closestIn, isElement, containerAt, groupClassFor, groupOf, groups, idOf, sameContainer, svgKind, svgUnit, toSvgPoint, type PointerAt } from './dom';
+import { traitsOf } from './kinds';
 import { LiveRoute } from './live-route';
 import { marqueeDrag } from './marquee';
 import { drawNextGhost, openNextMenu } from './next-menu';
@@ -20,7 +20,7 @@ import { drawNodeResizeGrips } from './node-resize';
 import { clearLayer, clearTransient, drawDrop, drawSelection, layer } from './overlay';
 import { drawTurnHandle, turnPlan } from './rotate-handle';
 import { gapTo, seenBox } from './turn';
-import { PART_GESTURES } from './parts';
+import { gestureOf } from './parts';
 import { pinsOn } from './pins';
 import { isOutlineOnly } from './player/outline-only';
 import { isCanvasEditable, shapeAt, shapeGroups } from './shape-dom';
@@ -30,6 +30,7 @@ import type { PartDrag } from './parts/types';
 import { drawEdgeHandles, reconnectPlan } from './edge-handles';
 import { drawPlusHandles, plusAt } from './plus-handles';
 import { drawRouteHandles, facingPoint, routeDoubleClick, routePlan } from './route-handles';
+import type { Lifted } from './parts/drag';
 
 const ZONE_GRIP = 30;
 
@@ -38,13 +39,8 @@ export type Plan =
   | { mode: 'node'; id: string; ids: string[]; p0: Point }
   | { mode: 'zone'; id: string; p0: Point }
   | { mode: 'mixed'; p0: Point }
-  | { mode: 'part'; kind: PartKind; id: string; grip: string; p0: Point }
+  | { mode: 'part'; id: string; grip: string; p0: Point }
   | { mode: 'custom'; begin: BeginDrag };
-
-interface Moving {
-  el: SVGGElement;
-  transform: string | null;
-}
 
 interface Drag {
   mode: 'node' | 'zone' | 'mixed';
@@ -54,7 +50,7 @@ interface Drag {
   /** What moves as seen on the page, and as the document keeps it: they differ when something in it is turned. */
   box: Box;
   stored: Box | undefined;
-  items: Moving[];
+  items: Lifted[];
   others: Box[];
   moved: Set<string>;
   route: LiveRoute | undefined;
@@ -78,10 +74,7 @@ interface PartRun {
 
 export type Gesture = Drag | Connect | PartRun;
 
-interface PointerLike {
-  target: EventTarget | null;
-  clientX: number;
-  clientY: number;
+interface PointerLike extends PointerAt {
   shiftKey: boolean;
   altKey: boolean;
   pointerType?: string;
@@ -90,16 +83,16 @@ interface PointerLike {
 const isSelectedZone = (sel: Selection, id: string): boolean => sel.kind === 'zone' && sel.id === id;
 
 /** The iframe has its own realm: elements are checked by nodeType (isElement), never with instanceof. */
-function partPlan(svg: SVGSVGElement, kind: PartKind, e: PointerLike, p: Point): Plan | undefined {
-  const gesture = PART_GESTURES[kind];
+function partPlan(svg: SVGSVGElement, e: PointerLike, p: Point): Plan | undefined {
+  const gesture = gestureOf(svg);
   if (!gesture || e.shiftKey || !isElement(e.target)) return undefined;
   const handle = closestIn(e.target, '.oak-ov [data-grip]');
-  if (handle) return { mode: 'part', kind, id: idOf(handle), grip: handle.getAttribute('data-grip') ?? '', p0: p };
+  if (handle) return { mode: 'part', id: idOf(handle), grip: handle.getAttribute('data-grip') ?? '', p0: p };
   const hit = closestIn(e.target, 'g.oak-node');
   const group = hit && groupOf(svg, 'oak-node', idOf(hit));
   if (!group) return undefined;
   const grip = gesture.grip(group, e.target, p);
-  return grip === undefined ? undefined : { mode: 'part', kind, id: idOf(group), grip, p0: p };
+  return grip === undefined ? undefined : { mode: 'part', id: idOf(group), grip, p0: p };
 }
 
 function startPart(svg: SVGSVGElement, plan: Extract<Plan, { mode: 'part' }>): Gesture | undefined {
@@ -107,7 +100,7 @@ function startPart(svg: SVGSVGElement, plan: Extract<Plan, { mode: 'part' }>): G
   const selection = useSelection.getState();
   if (!group) return undefined;
   if (!nodesOnly(selection.selection).includes(plan.id)) selection.select({ kind: 'node', ids: [plan.id] });
-  const drag = PART_GESTURES[plan.kind]?.start(svg, { path: plan.id, group, grip: plan.grip, p0: plan.p0 });
+  const drag = gestureOf(svg)?.start(svg, { path: plan.id, group, grip: plan.grip, p0: plan.p0 });
   return drag && { mode: 'part', drag };
 }
 
@@ -122,16 +115,14 @@ export function paintSelection(svg: SVGSVGElement, sel: Selection): void {
   drawRouteHandles(svg, layer(svg, 'sel'), sel);
   drawEdgeHandles(svg, layer(svg, 'sel'), sel);
   drawTurnHandle(svg, layer(svg, 'sel'), sel);
-  const kind = partSvgKind(svg);
-  const decorate = kind && PART_GESTURES[kind]?.decorate;
+  const decorate = gestureOf(svg)?.decorate;
   if (decorate && sel.kind === 'node') decorate(svg, layer(svg, 'sel'), sel.ids);
 }
 
 /** Double-click handled by a bend handle or by the part drawing (select tool only). */
-export function partDoubleClick(svg: SVGSVGElement, e: { target: EventTarget | null; clientX: number; clientY: number }): boolean {
+export function partDoubleClick(svg: SVGSVGElement, e: PointerAt): boolean {
   if (useTools.getState().tool === 'select' && routeDoubleClick(svg, e.target)) return true;
-  const kind = partSvgKind(svg);
-  const handler = kind && PART_GESTURES[kind]?.doubleClick;
+  const handler = gestureOf(svg)?.doubleClick;
   const p = toSvgPoint(svg, e.clientX, e.clientY);
   return Boolean(handler && p && isElement(e.target) && useTools.getState().tool === 'select' && handler(svg, e.target, p));
 }
@@ -140,7 +131,7 @@ export function partDoubleClick(svg: SVGSVGElement, e: { target: EventTarget | n
 function onMixed(svg: SVGSVGElement, e: PointerLike, p: Point): boolean {
   const sel = useSelection.getState().selection;
   const isMixed = sel.kind === 'mixed' || (sel.kind === 'several' && nodesOnly(sel).length === 0);
-  if (!isMixed || e.shiftKey || useTools.getState().tool !== 'select' || partSvgKind(svg) || closestIn(e.target, '.hdl, .pin')) return false;
+  if (!isMixed || e.shiftKey || useTools.getState().tool !== 'select' || !traitsOf(svg).isPlaced || closestIn(e.target, '.hdl, .pin')) return false;
   const shape = shapeAt(svg, p);
   if (shape) return sel.shapes.includes(idOf(shape));
   const node = closestIn(e.target, 'g.oak-node');
@@ -168,11 +159,10 @@ export function planFor(svg: SVGSVGElement, e: PointerLike): Plan | undefined {
   const handle = useTools.getState().tool === 'select' && !e.shiftKey ? closestIn(e.target, '.hdl:not([data-grip])') : null;
   if (handle) return { mode: 'connect', from: idOf(handle), p0: { x: Number(handle.getAttribute('cx')), y: Number(handle.getAttribute('cy')) } };
   if (onMixed(svg, e, p)) return { mode: 'mixed', p0: p };
-  const begin = overlayPlan(svg, e, p);
+  const begin = overlayPlan(svg, e, p, paintSelection);
   if (begin) return { mode: 'custom', begin };
   if (closestIn(e.target, '.pin')) return undefined;
-  const part = partSvgKind(svg);
-  if (part) return partPlan(svg, part, e, p) ?? boxPlan(e, p);
+  if (!traitsOf(svg).isPlaced) return partPlan(svg, e, p) ?? boxPlan(e, p);
   if (e.shiftKey) return boxPlan(e, p);
   if (closestIn(e.target, 'g.oak-edge, g.oak-elabel')) return boxPlan(e, p);
   const sel = useSelection.getState().selection;

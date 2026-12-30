@@ -227,11 +227,10 @@ describe('StylesPanel', () => {
     expect(getAt(docNow(), 'colors')).toEqual({ cielo: '#88bbee' });
   });
 
-  it('offers only free shapes where there are no boxes', async () => {
+  it('offers the page, the blocks, the pieces and the messages where there are no boxes', async () => {
     open({ type: 'sequence', participants: [], steps: [] }, 'sequence');
     await userEvent.click(button('Nuevo estilo'));
-    expect(button('Todas las formas libres')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Todas las cajas' })).toBeNull();
+    for (const name of ['La página', 'Todas las zonas', 'Todas las cajas', 'Todas las conexiones', 'Todas las formas libres']) expect(button(name)).toBeTruthy();
   });
 
   it('can be looked at but not changed when the file is locked', () => {

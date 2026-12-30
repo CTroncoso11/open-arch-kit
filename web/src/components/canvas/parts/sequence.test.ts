@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import type { JsonObject } from 'oak-format/engine/model/model.js';
+import { renderSequence } from 'oak-format/engine/render/sequence.js';
+import { SequenceSpecSchema } from 'oak-format/engine/specs/sequence.js';
 import { objects, str } from '../../../spec/parts/common';
 import { setupDom } from '../../../test/setup-dom';
 import { docNow, openPartDoc } from '../../inspector/parts/test-utils';
@@ -64,6 +66,86 @@ describe('sequence gesture', () => {
     expect(drag?.finish()).toBe(false);
     drag?.restore();
     expect(group(svg, 'participants.1').getAttribute('transform')).toBeNull();
+  });
+});
+
+describe('the label of a message', () => {
+  const FILE: JsonObject = {
+    type: 'sequence',
+    participants: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }],
+    steps: [{ from: 'a', to: 'b', label: 'comprar' }, { from: 'a', to: 'a', label: 'pensar' }, { from: 'a', to: 'b' }],
+  };
+
+  async function drawn(doc: JsonObject): Promise<SVGSVGElement> {
+    document.body.innerHTML = (await renderSequence(SequenceSpecSchema.parse(doc))).svg;
+    const svg = document.querySelector('svg');
+    if (!svg) throw new Error('sin svg');
+    return svg;
+  }
+
+  const labelOf = (svg: SVGSVGElement, path: string): SVGTextElement => {
+    const text = group(svg, path).querySelector<SVGTextElement>('text');
+    if (!text) throw new Error(path);
+    return text;
+  };
+  const placeOf = (el: Element): { x: number; y: number } => ({ x: Number(el.getAttribute('x')), y: Number(el.getAttribute('y')) });
+  const saved = (i: number): unknown => objects(docNow().steps)[i]?.labelAt;
+
+  it.each([undefined, 5])('is the only part of a message that can be dragged (format %s)', async (format) => {
+    const svg = await drawn({ ...FILE, ...(format ? { format } : {}) });
+    expect(sequenceGesture.grip(group(svg, 'steps.0'), labelOf(svg, 'steps.0'), { x: 0, y: 0 })).toBe('label');
+    const line = group(svg, 'steps.0').querySelector('path.oak-hit');
+    expect(line && sequenceGesture.grip(group(svg, 'steps.0'), line, { x: 0, y: 0 })).toBeUndefined();
+  });
+
+  it.each([undefined, 5])('follows the pointer along the line and stays where the engine draws it (format %s)', async (format) => {
+    const doc = { ...FILE, ...(format ? { format } : {}) };
+    openPartDoc(doc, 'sequence', ['steps.0']);
+    const svg = await drawn(doc);
+    const text = labelOf(svg, 'steps.0');
+    const from = placeOf(text);
+    const drag = sequenceGesture.start(svg, { path: 'steps.0', group: group(svg, 'steps.0'), grip: 'label', p0: from });
+    drag?.move({ x: from.x + 20, y: from.y + 50 }, false);
+    expect(text.getAttribute('transform')).toBe('translate(20 0)');
+    expect(drag?.finish()).toBe(true);
+    expect(saved(0)).toBeGreaterThan(0.5);
+    const after = placeOf(labelOf(await drawn(docNow()), 'steps.0'));
+    expect(Math.abs(after.x - from.x - 20)).toBeLessThan(2);
+    expect(after.y).toBe(from.y);
+  });
+
+  it('goes back to its usual place when it is let go near it', async () => {
+    const doc = { ...FILE, steps: [{ from: 'a', to: 'b', label: 'comprar', labelAt: 0.9 }] };
+    openPartDoc(doc, 'sequence', ['steps.0']);
+    const svg = await drawn(doc);
+    const from = placeOf(labelOf(svg, 'steps.0'));
+    const usual = placeOf(labelOf(await drawn({ ...FILE }), 'steps.0'));
+    const again = await drawn(doc);
+    const drag = sequenceGesture.start(again, { path: 'steps.0', group: group(again, 'steps.0'), grip: 'label', p0: from });
+    drag?.move({ x: usual.x + 1, y: from.y }, false);
+    expect(drag?.finish()).toBe(true);
+    expect(objects(docNow().steps)[0]).not.toHaveProperty('labelAt');
+  });
+
+  it('goes around a message to itself', async () => {
+    openPartDoc(FILE, 'sequence', ['steps.1']);
+    const svg = await drawn(FILE);
+    const from = placeOf(labelOf(svg, 'steps.1'));
+    const drag = sequenceGesture.start(svg, { path: 'steps.1', group: group(svg, 'steps.1'), grip: 'label', p0: from });
+    drag?.move({ x: from.x, y: from.y + 200 }, false);
+    expect(drag?.finish()).toBe(true);
+    expect(saved(1)).toBe(1);
+  });
+
+  it('comes back when the drag is cancelled', async () => {
+    openPartDoc(FILE, 'sequence', ['steps.0']);
+    const svg = await drawn(FILE);
+    const text = labelOf(svg, 'steps.0');
+    const drag = sequenceGesture.start(svg, { path: 'steps.0', group: group(svg, 'steps.0'), grip: 'label', p0: placeOf(text) });
+    drag?.move({ x: 0, y: 0 }, false);
+    drag?.restore();
+    expect(text.getAttribute('transform')).toBeNull();
+    expect(saved(0)).toBeUndefined();
   });
 });
 

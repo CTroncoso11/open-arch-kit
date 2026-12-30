@@ -1,13 +1,15 @@
 import { useEffect } from 'react';
 import type { Json, JsonObject, PartKind } from 'oak-format/engine/model/model.js';
 import { PARTS } from '../../spec/parts';
-import { getAt, objectAt, patchAt } from 'oak-format/engine/model/path.js';
+import { getAt, objectAt, patchAt, joinPath } from 'oak-format/engine/model/path.js';
 import { runUi } from '../../commands/run';
 import { useSelection } from '../../store/selection';
 import { useWorkspace } from '../../store/workspace';
 import { deleteSelection, duplicateSelection } from '../canvas/actions';
 import { Button } from '../ui/Button';
 import { applyEdit } from './edit';
+import { dressPieces } from 'oak-format/engine/model/look/pieces.js';
+import { PageLookSections, WholeLook } from './DressSections';
 import { FieldControl } from './FieldControl';
 import { Actions, Note, Section, Shell } from './InspectorParts';
 import { PART_VIEWS } from './parts';
@@ -47,6 +49,7 @@ function PartEditor({ doc, kind, path, obj }: { doc: JsonObject; kind: PartKind;
 
   if (!view) return null;
   const Extra = view.extra;
+  const dressed = path === '' ? undefined : dressPieces(doc).find((piece) => joinPath(...piece.path) === path);
   return (
     <>
       {view.fields.length > 0 && (
@@ -65,6 +68,8 @@ function PartEditor({ doc, kind, path, obj }: { doc: JsonObject; kind: PartKind;
         </div>
       )}
       {Extra && <Extra doc={doc} path={path} />}
+      {dressed && <WholeLook at={path} obj={obj} role={dressed.role} />}
+      {path === '' && <PageLookSections />}
       {path !== '' && <PartActions duplicable={view.duplicable !== false} />}
       {view.hint && (
         <Section title={texts.common.shortcuts}>

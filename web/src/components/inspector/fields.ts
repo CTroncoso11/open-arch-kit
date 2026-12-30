@@ -8,7 +8,8 @@ import {
   ZONE_KIND_LABEL,
 } from 'oak-format/engine/model/catalog.js';
 import { ARCH_VARIANTS, DIAGRAM_DIRECTIONS, ICON_COLORS, type FieldSet } from '../../../../src/model/fields.ts';
-import { CARRY_EVERY_MAX_MS, CARRY_EVERY_MIN_MS, CARRY_EVERY_MS, GRADIENT_ANGLE, HEAD_SIZE_MAX, HEAD_SIZE_MIN, RADIUS_MAX, SCALE_MAX, SHADOW_BLUR_MAX, SHADOW_SHIFT_MAX, SHIFT_MAX, TURN_MAX } from 'oak-format/engine/model/limits.js';
+import { CARRY_EVERY_MAX_MS, CARRY_EVERY_MIN_MS, CARRY_EVERY_MS, CORNER_MAX, GRADIENT_ANGLE, PAGE_PAD_MAX, PATTERN_SIZE, PATTERN_SIZE_MAX, PATTERN_SIZE_MIN, PIECE_GLOW_MAX, PIECE_SCALE_MAX, PIECE_SCALE_MIN, PIECE_SHIFT_MAX, PIECE_TURN_MAX, SERIES_COLORS_MAX, HEAD_SIZE_MAX, HEAD_SIZE_MIN, RADIUS_MAX, SCALE_MAX, SHADOW_BLUR_MAX, SHADOW_SHIFT_MAX, SHIFT_MAX, TURN_MAX } from 'oak-format/engine/model/limits.js';
+import { FONT_SIZE_MAX, FONT_SIZE_MIN } from 'oak-format/engine/specs/font-size.js';
 import type { JsonObject, ShapeColor } from 'oak-format/engine/model/model.js';
 import type { AngleDialProps } from '../ui/AngleDial';
 import type { NumberSliderProps } from '../ui/NumberSlider';
@@ -108,12 +109,14 @@ export type FieldDef =
   | (Base & { t: 'refs'; scalar?: boolean; min?: number; max?: number })
   /** Colour swatches; `fallback` is drawn when the key is missing, `none` adds a swatch that removes the key. */
   | (Base & { t: 'color'; fallback?: ShapeColor; none?: string })
+  /** A short list of colours, each one with its place. */
+  | (Base & { t: 'colors'; max: number })
   /** ER relation foreign-key columns, picked by the relation's roles. */
   | (Base & { t: 'erKey' });
 
-const ID: FieldDef = { k: 'id', label: texts.field.id, t: 'id' };
+export const ID: FieldDef = { k: 'id', label: texts.field.id, t: 'id' };
 export const STATUS: FieldDef = { k: 'status', label: texts.field.status, t: 'select', opts: 'status', half: true, blank: texts.field.none };
-const LABEL: FieldDef = { k: 'label', label: texts.field.label, t: 'text' };
+export const LABEL: FieldDef = { k: 'label', label: texts.field.label, t: 'text' };
 const TITLED: readonly FieldDef[] = [{ k: 'title', label: texts.field.title, t: 'text' }, ID];
 const ENDS: readonly FieldDef[] = [
   { k: 'from', label: texts.field.from, t: 'ref', half: true },
@@ -140,7 +143,7 @@ export const BORDER_FIELDS: readonly FieldDef[] = [
   RADIUS_FIELD,
   OPACITY_FIELD,
 ];
-const EDGE_COLOR: FieldDef = { k: 'color', label: texts.common.color, t: 'paint', swatches: 'named', none: texts.field.typeColor };
+export const LINE_COLOR: FieldDef = { k: 'color', label: texts.common.color, t: 'paint', swatches: 'named', none: texts.field.typeColor };
 
 /** Connector look: the kind gives the defaults, each field overrides one of them. */
 const EDGE_STYLE: readonly FieldDef[] = [
@@ -148,12 +151,12 @@ const EDGE_STYLE: readonly FieldDef[] = [
   { ...LINE_FIELD, implied: (o) => (dashedKind(o) ? 'dashed' : 'solid') },
   DASH_FIELD,
   WEIGHT_FIELD,
-  EDGE_COLOR,
+  LINE_COLOR,
   OPACITY_FIELD,
 ];
 
 /** A relation of er and class keeps its line and its ends, which are part of what it means. */
-const RELATION_STYLE: readonly FieldDef[] = [WEIGHT_FIELD, EDGE_COLOR, HEAD_SIZE_FIELD, OPACITY_FIELD];
+const RELATION_STYLE: readonly FieldDef[] = [WEIGHT_FIELD, LINE_COLOR, HEAD_SIZE_FIELD, OPACITY_FIELD];
 
 /** Free colours of a node body, over its kind, variant and status. */
 export const NODE_PAINT: readonly FieldDef[] = [
@@ -184,6 +187,59 @@ export const shadowFields = (usual: ShadowUsual = {}): readonly FieldDef[] => [
   { k: 'shadowOpacity', label: texts.effects.opacity, t: 'slider', percent: true, min: 0, max: 1, step: 0.05, usual: usual.shadowOpacity },
 ];
 
+const { dress } = texts;
+const SLIDE_PIECE_SHIFT = 100;
+const usually = (k: string, label: string, swatches: SwatchSet): FieldDef => ({ k, label, t: 'paint', swatches, none: dress.usual });
+/** The form and the light of a box, a piece or a zone. */
+export const FORM_FIELDS: readonly FieldDef[] = [
+  { k: 'figure', label: dress.figure, t: 'choice', options: dress.figures, blank: dress.ownFigure },
+  { k: 'glow', label: dress.glow, t: 'slider', min: 0, max: PIECE_GLOW_MAX, usual: 0, unit: 'px' },
+  { ...usually('glowColor', dress.glowColor, 'stroke'), needs: 'glow' },
+  usually('titleFill', dress.titleFill, 'fill'),
+  { k: 'titleCase', label: dress.titleCase, t: 'choice', options: dress.titleCases, blank: dress.usual, half: true },
+  { k: 'titlePlace', label: dress.titlePlace, t: 'choice', options: dress.titlePlaces, implied: 'inside', half: true },
+  usually('subColor', dress.subColor, 'stroke'),
+  usually('iconColor', dress.iconColor, 'stroke'),
+  usually('iconFill', dress.iconFill, 'fill'),
+  { k: 'scale', label: dress.scale, t: 'slider', min: PIECE_SCALE_MIN, max: PIECE_SCALE_MAX, step: 0.05, usual: 1, unit: '×' },
+  { k: 'shiftX', label: texts.field.moveX, t: 'slider', min: -PIECE_SHIFT_MAX, max: PIECE_SHIFT_MAX, slideMin: -SLIDE_PIECE_SHIFT, slideMax: SLIDE_PIECE_SHIFT, usual: 0, unit: 'px' },
+  { k: 'shiftY', label: texts.field.moveY, t: 'slider', min: -PIECE_SHIFT_MAX, max: PIECE_SHIFT_MAX, slideMin: -SLIDE_PIECE_SHIFT, slideMax: SLIDE_PIECE_SHIFT, usual: 0, unit: 'px' },
+];
+/** A box of a graph turns with its own control, which also moves its connections. */
+export const TURN_FIELD: FieldDef = { k: 'rotate', label: texts.field.turn, t: 'angle', min: -PIECE_TURN_MAX, max: PIECE_TURN_MAX, usual: 0, zero: 'up' };
+
+/** What a connection has beside its line: its corners, its light and the box of its label. */
+export const LABEL_FIELDS: readonly FieldDef[] = [
+  { k: 'corner', label: dress.corner, t: 'slider', min: 0, max: CORNER_MAX, unit: 'px' },
+  { k: 'glow', label: dress.glow, t: 'slider', min: 0, max: PIECE_GLOW_MAX, usual: 0, unit: 'px' },
+  { ...usually('glowColor', dress.glowColor, 'stroke'), needs: 'glow' },
+  usually('labelFill', dress.labelFill, 'fill'),
+  usually('labelStroke', dress.labelStroke, 'stroke'),
+  usually('labelColor', dress.labelColor, 'stroke'),
+  { k: 'labelFont', label: dress.labelFont, t: 'choice', options: texts.textStyle.fonts, blank: dress.usual, half: true },
+  { k: 'labelSize', label: dress.labelSize, t: 'num', min: FONT_SIZE_MIN, max: FONT_SIZE_MAX, placeholder: 'auto', half: true },
+];
+
+/** The background of the page, and what all the pieces take from it. */
+export const PAGE_FIELDS: readonly FieldDef[] = [
+  usually('fill', texts.field.fill, 'fill'),
+  { k: 'fillTo', label: texts.field.fillTo, t: 'paint', swatches: 'fill', none: texts.field.noGradient },
+  { k: 'fillAngle', label: texts.field.fillAngle, t: 'angle', usual: GRADIENT_ANGLE, needs: 'fillTo' },
+  usually('aura', dress.aura, 'stroke'),
+  usually('auraTo', dress.auraTo, 'stroke'),
+  { k: 'pattern', label: dress.pattern, t: 'choice', options: dress.patterns, implied: 'none' },
+  { ...usually('patternColor', dress.patternColor, 'stroke'), needs: 'pattern' },
+  { k: 'patternSize', label: dress.patternSize, t: 'slider', min: PATTERN_SIZE_MIN, max: PATTERN_SIZE_MAX, usual: PATTERN_SIZE, unit: 'px', needs: 'pattern' },
+  { k: 'pad', label: dress.pad, t: 'slider', min: 0, max: PAGE_PAD_MAX, unit: 'px' },
+  usually('accent', dress.accent, 'stroke'),
+  usually('surface', dress.surface, 'fill'),
+  usually('stroke', dress.softLines, 'stroke'),
+  usually('textColor', texts.textStyle.color, 'stroke'),
+  usually('subColor', dress.subColor, 'stroke'),
+  { k: 'font', label: texts.textStyle.font, t: 'choice', options: texts.textStyle.fonts, blank: dress.usual },
+  { k: 'series', label: dress.series, t: 'colors', max: SERIES_COLORS_MAX },
+];
+
 const EVERY_SLIDE_MAX = 5000;
 /** How often a packet leaves along a line that always carries one. */
 export const EVERY_FIELD: FieldDef = {
@@ -211,7 +267,7 @@ const MOVE_FIELDS: readonly FieldDef[] = [
 const CHANGING_COLORS: readonly FieldDef[] = [
   ...NODE_PAINT,
   { k: 'textColor', label: texts.textStyle.color, t: 'paint', swatches: 'stroke' },
-  { ...EDGE_COLOR },
+  { ...LINE_COLOR },
 ];
 const alone = (def: FieldDef): FieldDef => ({ ...def, needs: undefined, half: false, ...(def.t === 'paint' ? { none: undefined } : {}) });
 /** The sizes of one side, which no piece has when it is still. */

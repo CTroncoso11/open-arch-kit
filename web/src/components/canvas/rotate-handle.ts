@@ -1,14 +1,15 @@
 import { normalizeAngle } from 'oak-format/engine/geometry-rotation.js';
-import type { Point } from 'oak-format/engine/model/model.js';
+import type { Box, JsonObject, Point } from 'oak-format/engine/model/model.js';
 import { unionBox } from 'oak-format/engine/model/edit/placement.js';
-import { findNode, unlocked } from 'oak-format/engine/model/ops.js';
+import { findNode, graphKind, unlocked } from 'oak-format/engine/model/ops.js';
 import type { Turn, Turns } from 'oak-format/engine/render/turn.js';
+import { isPiece } from '../../../../src/model/pieces.ts';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
 import { runUi, type UiRunOptions } from '../../commands/run';
 import { currentDoc, currentResolved } from '../../store/doc';
 import { type Selection, selectionParts } from '../../store/selected';
 import { useSelection } from '../../store/selection';
-import { closestIn, groupOf, outline, partSvgKind, shape, svgUnit } from './dom';
+import { boxOf, closestIn, groupOf, isInOnePlace, outline, shape, svgUnit } from './dom';
 import { turnFor } from './drawn-turn';
 import { LiveRoute } from './live-route';
 import { clearLayer, layer } from './overlay';
@@ -17,7 +18,8 @@ import { cornerOf, pinsOn } from './pins';
 import { activeCanvas } from './registry';
 import { isArrow, isCanvasEditable, shapeEl } from './shape-dom';
 import { turnable } from './trace';
-import { middle, rotation, seen, toPage, turnedLayer, turnedOf, type Turned } from './turn';
+import { dressOf, rotation, seen, toPage, turnedLayer, turnedOf, type Turned } from './turn';
+import { middle } from '../../../../src/model/edit/resize.ts';
 
 /** Each stop of the handle and each press of the key, in degrees. */
 export const TURN_STEP = 15;
@@ -34,14 +36,16 @@ interface Body {
   box: Turned;
 }
 
-/** The selected elements the hand can turn: nodes that are not locked and free shapes that are not arrows. */
+/** Whether the hand can turn a piece: a node, or what the look of the other drawings turns. */
+const canTurn = (svg: SVGSVGElement, doc: JsonObject, id: string): boolean => (graphKind(doc) ? findNode(doc, id) !== undefined : isPiece(doc, id) && isInOnePlace(svg, id));
+
+/** The selected elements the hand can turn: pieces that are not locked and free shapes that are not arrows. */
 function bodiesOf(svg: SVGSVGElement, sel: Selection): Body[] {
   const doc = currentDoc();
   if (!doc || !isCanvasEditable()) return [];
   const { nodes, shapes } = selectionParts(sel);
-  const turnable = partSvgKind(svg) ? [] : unlocked(doc, nodes).filter((id) => findNode(doc, id));
   const els = [
-    ...turnable.map((id) => ({ id, el: groupOf(svg, 'oak-node', id) })),
+    ...unlocked(doc, nodes).filter((id) => canTurn(svg, doc, id)).map((id) => ({ id, el: groupOf(svg, 'oak-node', id) })),
     ...shapes.map((id) => ({ id, el: shapeEl(svg, id) })).filter(({ el }) => el && !isArrow(el)),
   ];
   return els.flatMap(({ id, el }) => (el ? [{ id, el, box: turnedOf(el) }] : []));
@@ -94,6 +98,8 @@ export function turnDoubleClick(svg: SVGSVGElement, target: EventTarget | null):
 
 interface Layer {
   el: Element;
+  /** Its box, as the coordinates around the layer have it: what is inside a look is still in its own place. */
+  box: Box;
   transform: string | null;
 }
 
@@ -102,13 +108,16 @@ class Turning {
   private readonly layers: Layer[];
 
   constructor(readonly body: Body) {
-    this.layers = turnable(body.el).map((el) => ({ el, transform: el.getAttribute('transform') }));
+    const dress = dressOf(body.el);
+    this.layers = turnable(body.el).map((el) => ({ el, box: el !== dress && dress?.contains(el) ? boxOf(body.el) : body.box, transform: el.getAttribute('transform') }));
     body.el.classList.add('oak-moving');
   }
 
   show(angle: number): void {
-    const own = rotation(this.body.box, angle);
-    for (const { el, transform } of this.layers) el.setAttribute('transform', this.body.box.turn === undefined && transform ? `${own} ${transform}` : own);
+    for (const { el, box, transform } of this.layers) {
+      const own = rotation(box, angle);
+      el.setAttribute('transform', this.body.box.turn === undefined && transform ? `${own} ${transform}` : own);
+    }
   }
 
   /** The drawing that comes says the same: until then the element counts as turned. */

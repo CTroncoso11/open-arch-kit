@@ -8,7 +8,7 @@ import { selectionRefs as refsOf } from '../api/panel';
 import { allBoxes } from '../components/canvas/boxes';
 import { activeCanvas } from '../components/canvas/registry';
 import { currentDoc, currentFileDoc, currentView, flushCollab, useDoc, type HistoryMode } from '../store/doc';
-import { loadCodecs, packTools } from '../spec/codec';
+import { codecFor, loadCodecs, packTools } from '../spec/codec';
 import { useIcons } from '../store/icons';
 import { type Selection, selectionParts } from '../store/selected';
 import { useSelection } from '../store/selection';
@@ -86,6 +86,17 @@ export function runUiAll(calls: readonly Omit<CommandCall, 'page'>[], options: U
     if (nodes.length > 0) activeCanvas()?.follow?.(nodes);
   }
   return { changed, refused, result };
+}
+
+/** The text that the open file would have after a command, which is not run on it; undefined when it is refused. */
+export function textAfter(name: string, args: unknown): string | undefined {
+  const file = currentFileDoc();
+  const { file: path, page: open, text } = useDoc.getState();
+  if (!file || path === undefined) return undefined;
+  const page = isPagesDoc(file) ? activePage(file, open)?.id : undefined;
+  const { doc, refused } = runCommands(file, [{ name, args, ...(page === undefined ? {} : { page }) }], ctxOf());
+  if (refused !== undefined) return undefined;
+  return doc === undefined ? text : codecFor(path).serialize(doc);
 }
 
 /** Edits of the animation itself, and those whose loss the person already knows. */

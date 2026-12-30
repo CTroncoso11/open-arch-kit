@@ -23,6 +23,7 @@ import { STACK_ACTIONS, stackEnabled, stackIds, stackSelection } from '../../can
 import { useAnimationPanel, usePlayer } from '../../canvas/player/store';
 import { useTouchable } from '../../canvas/player/useTouchable';
 import { openCloudDialog, useDocAccess } from '../../cloud/doc-actions';
+import { useReviewAction } from '../../review/action';
 import { logout, useCloud, useCollab } from '../../cloud/state';
 import { collabTexts } from '../../../../../src/i18n/collab.ts';
 import { closeSide, isLookTab, openSidePanel, toggleProperties, useSidePanel } from '../side-panels';
@@ -79,6 +80,8 @@ function useCatalog(): Actions {
   const collab = useCollab();
   const user = useCloud((s) => s.user);
   const shared = useDocAccess();
+
+  const review = useReviewAction();
 
   const texts = islesTexts();
   const { needsConnection } = collabTexts().bar;
@@ -142,7 +145,8 @@ function useCatalog(): Actions {
     code: make('panels', 'code', { keys: 'Alt C', on: layout.code !== 'hidden', disabled: !file, run: ui.toggleCode }),
     props: make('panels', 'props', { on: showSide && side === undefined, disabled: !file, run: toggleProperties }),
     styles: make('panels', 'styles', { on: looks, disabled: !file, run: () => (looks ? closeSide() : openSidePanel('styles')) }),
-    comments: make('panels', 'comments', { on: side === 'comments', badge: pending, disabled: !file, run: useComments.getState().toggle }),
+    comments: make('panels', 'comments', { on: side === 'comments', badge: pending, ...(pending > 0 ? { counted: shellTexts().toolbar.commentsCount(pending) } : {}), disabled: !file, run: useComments.getState().toggle }),
+    review: make('panels', 'review', { on: side === 'review', ...review, disabled: isCovered }),
     assist: make('panels', 'assist', { keys: 'Ctrl J', on: assistOpen, run: useAssist.getState().toggle }),
     share: make('people', 'share', { hidden: !shared.canShare, ...online, run: () => openCloudDialog('share') }),
     connect: make('people', 'connect', { run: () => useAssist.getState().setConnecting('editor') }),
@@ -167,7 +171,7 @@ const GLYPHS: Record<ActionId, Action['glyph']> = {
   undo: 'undo', redo: 'redo', select: 'select', rect: 'rect', ellipse: 'ellipse', diamond: 'diamond', text: 'text', arrow: 'arrow', comment: 'comment', shapes: 'shapes',
   fill: 'fill', rename: 'rename', duplicate: 'duplicate', stepadd: 'stepadd', commentOn: 'comment', front: 'front', forward: 'forward', backward: 'backward', back: 'back', remove: 'remove',
   play: 'play', build: 'build', walkthrough: 'walkthrough', pulse: 'pulse', scene: 'scene', touch: 'touch', steps: 'steps',
-  code: 'code', props: 'props', styles: 'styles', comments: 'comments', assist: 'assist', share: 'share', connect: 'connect', tokens: 'tokens', exit: 'exit', account: 'remove',
+  code: 'code', props: 'props', styles: 'styles', comments: 'comments', review: 'review', assist: 'assist', share: 'share', connect: 'connect', tokens: 'tokens', exit: 'exit', account: 'remove',
   zoomout: 'zoomout', zoom100: 'zoom100', zoomin: 'zoomin', fit: 'fit', pageview: 'pageview', find: 'find', theme: 'theme', motion: 'motion', lang: 'lang', keys: 'keys',
 };
 

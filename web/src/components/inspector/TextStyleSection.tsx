@@ -66,14 +66,19 @@ function toFontSize(text: string): number | undefined {
   return Math.round(Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, n)));
 }
 
+interface TextStyleSectionProps extends LookTarget {
+  /** False for a title that keeps its place, as that of a zone. */
+  aligns?: boolean;
+}
+
 /** "Texto" section shared by every element with a text style: colour, font, size and alignment. */
-export function TextStyleSection({ ids, objs, inherited, set: apply = setterFor(ids) }: LookTarget) {
+export function TextStyleSection({ ids, objs, inherited, set: apply = setterFor(ids), aligns = true }: TextStyleSectionProps) {
   const first = objs[0];
   if (!first) return null;
   const set = (key: TextKey, value: Json | undefined, typing = false): void => {
     apply({ [key]: value ?? null }, typing ? 'coalesce' : 'push');
   };
-  const reset = (): void => void apply(Object.fromEntries(TEXT_KEYS.map((key) => [key, null])));
+  const reset = (): void => void apply(Object.fromEntries(TEXT_KEYS.filter((key) => aligns || (key !== 'align' && key !== 'valign')).map((key) => [key, null])));
   const from = (key: TextKey): InheritedValue | undefined => inherited?.[key];
   const shown = (key: TextKey): Json | undefined => first[key] ?? from(key)?.value;
   const implied = (key: TextKey): boolean => first[key] === undefined;
@@ -102,12 +107,12 @@ export function TextStyleSection({ ids, objs, inherited, set: apply = setterFor(
             onCommit={(x, typing) => set('fontSize', toFontSize(x), typing)}
           />
         </Field>
-        <Row title={texts.textStyle.horizontal} note={note('align', texts.textStyle.horizontal)}>
+        {aligns && <><Row title={texts.textStyle.horizontal} note={note('align', texts.textStyle.horizontal)}>
           <ToggleGroup label={texts.textStyle.horizontal} options={ALIGNS} glyph={hGlyph} value={oneOf(ALIGNS, shown('align'))} implied={implied('align')} onChange={(v) => set('align', v)} />
         </Row>
         <Row title={texts.textStyle.vertical} note={note('valign', texts.textStyle.vertical)}>
           <ToggleGroup label={texts.textStyle.vertical} options={VALIGNS} glyph={vGlyph} value={oneOf(VALIGNS, shown('valign'))} implied={implied('valign')} onChange={(v) => set('valign', v)} />
-        </Row>
+        </Row></>}
       </div>
       <Button className="mt-2.5" disabled={!touched} onClick={reset}>
         {texts.common.reset}

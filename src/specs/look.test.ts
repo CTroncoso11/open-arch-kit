@@ -129,7 +129,7 @@ describe('StylesSchema', () => {
     expect(styleRefusals({ [selector]: { order: 1, ...look } })).toEqual([{ path: `${selector}.${key}`, message: lookTexts().notForSelector(key, selector) }]);
   });
 
-  it.each(['rotate', 'icon', 'tech', 'label', 'x', 'width', 'class', 'constructor', 'toString'])('refuses %s, that is not a look', (key) => {
+  it.each(['icon', 'tech', 'label', 'x', 'width', 'class', 'constructor', 'toString'])('refuses %s, that is not a look', (key) => {
     expect(styleRefusals({ '.a': { order: 1, [key]: 1 } }).map((i) => i.path)).toEqual([`.a.${key}`]);
   });
 
@@ -193,7 +193,7 @@ describe('the table of properties', () => {
 
   it('knows the values of each property and nothing else', () => {
     for (const key of selectorKeys('.a', 'flow')) expect(isLookKey(key), key).toBe(true);
-    for (const key of ['rotate', 'constructor', '__proto__', 'order']) expect(isLookKey(key), key).toBe(false);
+    for (const key of ['icon', 'constructor', '__proto__', 'order']) expect(isLookKey(key), key).toBe(false);
   });
 
   it('tells a colour of a box from the fill of a free shape', () => {

@@ -13,11 +13,12 @@ import { Palette } from '../Palette';
 import { closeSide, isLookTab, useSidePanel, type SidePanel } from '../side-panels';
 import { PanelCard, type CardLevel, type CardPlace } from './PanelCard';
 import { useKept, type Kept } from './presence';
-import type { Resizing } from './ResizeEdge';
+import type { Resizing, PanelSide } from './ResizeEdge';
 import { Sheet } from './Sheet';
 
 /** Files mode does not need them to draw: they load the first time they are shown. */
 const CodePanel = lazy(() => Promise.all([import('../../code/CodePanel'), loadCodecs()]).then(([m]) => ({ default: m.CodePanel })));
+const ReviewPanel = lazy(() => import('../../review/ReviewPanel').then((m) => ({ default: m.ReviewPanel })));
 const AnimationPanel = lazy(() => import('../../canvas/player/AnimationPanel').then((m) => ({ default: m.AnimationPanel })));
 
 type RightPanel = 'properties' | SidePanel;
@@ -25,7 +26,7 @@ type RightPanel = 'properties' | SidePanel;
 const openerOf = (panel: RightPanel): ActionId => {
   if (panel === 'properties') return 'props';
   if (isLookTab(panel)) return 'styles';
-  return panel === 'animation' ? 'steps' : 'comments';
+  return panel === 'animation' ? 'steps' : panel;
 };
 
 function titleOf(panel: RightPanel): string {
@@ -36,6 +37,7 @@ function titleOf(panel: RightPanel): string {
 function rightContent(panel: RightPanel): ReactNode {
   if (panel === 'properties') return <Inspector />;
   if (panel === 'comments') return <CommentsPanel />;
+  if (panel === 'review') return <ReviewPanel />;
   return panel === 'animation' ? <AnimationPanel /> : <LookPanels tab={panel} />;
 }
 
@@ -46,7 +48,8 @@ function placeOf(layout: Layout, mode: PanelMode, offset: number, width: number,
   if (mode === 'hidden') return undefined;
   const { insets, device } = layout;
   const isOver = mode === 'drawer';
-  return { level: layout.mobile ? 'sheet' : mode, offset, width, top: insets.top, bottom: isOver && device === 'tablet' ? insets.bottom : keyboard + EDGE };
+  // The islands of the top make room for a docked card, so it takes the whole height.
+  return { level: layout.mobile ? 'sheet' : mode, offset, width, top: mode === 'docked' ? EDGE : insets.top, bottom: isOver && device === 'tablet' ? insets.bottom : keyboard + EDGE };
 }
 
 /** A drawer on the left leaves the tools of a tablet in sight, unless the code is already there. */
@@ -54,7 +57,7 @@ const leftDrawer = ({ device, code, insets }: Layout): number => (device === 'ta
 
 interface FloatingPanelProps {
   kept: Kept<Place>;
-  side: 'left' | 'right';
+  side: PanelSide;
   title: string;
   opener: ActionId;
   onClose: () => void;

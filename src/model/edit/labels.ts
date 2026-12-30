@@ -71,8 +71,9 @@ const PART_TEXTS: readonly (readonly [place: RegExp, key: string, type?: string]
   [/^groups\.\d+$/, 'title', 'topic'],
   [/^events\.\d+$/, 'label', 'topic'],
   [/^root(?:\.children\.\d+)*$/, 'label', 'mindmap'],
-  [/^sections\.\d+\.tasks\.\d+$/, 'label', 'gantt'],
+  [/^sections\.\d+\.tasks\.\d+$/, 'name', 'gantt'],
   [/^sections\.\d+$/, 'title', 'gantt'],
+  [/^markers\.\d+$/, 'label', 'gantt'],
   [/^participants\.\d+$/, 'label', 'sequence'],
   [/^screens\.\d+$/, 'title', 'wireframe'],
   [/^screens\.\d+\.elements\.\d+(?:\.children\.\d+)*$/, 'text', 'wireframe'],
@@ -164,7 +165,7 @@ function needsText(doc: JsonObject, t: LabelTarget): JsonObject | undefined {
 
 /** A part that is only its text, or that is not right without it. */
 const isPartText = (doc: JsonObject, t: LabelTarget, key: string): boolean =>
-  t.kind === 'part' && ((doc.type === 'sequence' && key !== 'label') || (doc.type === 'gantt' && t.path.startsWith('sections.')) || (doc.type === 'topic' && t.path.startsWith('events.')) || /^(?:scenarios|traces)\.\d+$/.test(t.path));
+  t.kind === 'part' && ((doc.type === 'sequence' && key !== 'label') || (doc.type === 'gantt' && /^(?:sections|markers)\./.test(t.path)) || (doc.type === 'topic' && t.path.startsWith('events.')) || /^(?:scenarios|traces)\.\d+$/.test(t.path));
 
 /** The document with `text` as the label of `t`, or without it. */
 function writeLabel(doc: JsonObject, t: LabelTarget, { key, fallback }: LabelSpec, text: string): JsonObject {

@@ -9,7 +9,7 @@ import {
   ACTIONS_MAX, ACTION_LEVELS_MAX, FRAMES_MAX, ICONS_BYTES_MAX, ICONS_MAX, ICON_BYTES_MAX, MOTION_MAX_MS, MOTION_MIN_MS, PACKETS_ON_SCREEN_MAX, REPEAT_MAX, SCENE_MAX_MS, SEND_EVERY_MS, SEND_LEGS_MAX, SEND_LEG_MS, SET_MS, SHOW_MS,
 } from 'oak-format/engine/model/limits.js';
 import { frameKeys, isFrameKey, setKeys } from 'oak-format/engine/model/look/animated.js';
-import { lookKeys, type LookRole } from 'oak-format/engine/model/look/table.js';
+import { lookKeys, type DressRole, type LookRole } from 'oak-format/engine/model/look/table.js';
 import { LOOK_LIMIT } from 'oak-format/engine/model/look/rules.js';
 import { checkDiagram } from 'oak-format/engine/read-diagram.js';
 import { ROOT } from './root.js';
@@ -92,7 +92,7 @@ const markRows = (roles: number, more: number): { keys: string[]; marks: string[
 const takenIn = (rows: ReturnType<typeof markRows>, column: number): string[] => rows.flatMap(({ keys, marks }) => (marks[column]?.startsWith('sí') ? keys : [])).sort();
 
 describe('the table of what each element takes', () => {
-  const COLUMNS: readonly LookRole[] = ['node', 'edge', 'relation', 'shape', 'arrow'];
+  const COLUMNS: readonly DressRole[] = ['node', 'edge', 'relation', 'shape', 'arrow', 'zone', 'piece', 'link'];
   const rows = markRows(COLUMNS.length, 0);
 
   test.each(COLUMNS.map((role, i) => [role, i] as const))('%s', (role, i) => {

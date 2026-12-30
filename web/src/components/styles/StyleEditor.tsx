@@ -9,7 +9,8 @@ import type { Definitions } from 'oak-format/engine/specs/look.js';
 import { runUi } from '../../commands/run';
 import type { HistoryMode } from '../../store/doc';
 import { FieldControl } from '../inspector/FieldControl';
-import { BORDER_FIELDS, EDGE_MARKERS, LINE_FIELDS, NODE_PAINT, RADIUS_FIELD, ROUTE_FIELD, type FieldDef } from '../inspector/fields';
+import { DressSection } from '../inspector/DressSections';
+import { BORDER_FIELDS, EDGE_MARKERS, LINE_FIELDS, NODE_PAINT, PAGE_FIELDS, RADIUS_FIELD, ROUTE_FIELD, type FieldDef } from '../inspector/fields';
 import { EffectsSection } from '../inspector/EffectsSection';
 import { Section } from '../inspector/InspectorParts';
 import { fieldSetter } from '../inspector/look-target';
@@ -38,9 +39,10 @@ const unset = (def: FieldDef, label: string): FieldDef => (def.t === 'paint' ? {
 
 /** The colours of a style; one with a name says where each one goes, because it can be on boxes and on lines. */
 function paintFields(selector: string): readonly FieldDef[] {
+  if (selector === 'page') return PAGE_FIELDS;
   if (selector === 'shape') return [COLOR, SHAPE_FILL];
   if (selector === 'edge') return [COLOR];
-  if (selector === 'node') return NODE_PAINT.map((def) => unset(def, def.label));
+  if (selector === 'node' || selector === 'zone') return NODE_PAINT.map((def) => unset(def, def.label));
   const labels: Readonly<Record<string, string>> = { fill: texts.boxFill, stroke: texts.boxStroke };
   return [...NODE_PAINT.map((def) => unset(def, labels[def.k] ?? def.label)), { ...COLOR, label: texts.lineColor }];
 }
@@ -137,9 +139,11 @@ export function StyleEditor({ item: { selector, rule }, level, paged, colors, ki
         </div>
       )}
       <Section title={texts.paint}>{grid(paintFields(selector))}</Section>
-      <Section title={texts.border}>{grid(selector === 'node' ? BORDER_FIELDS : [...LINE_FIELDS, RADIUS_FIELD])}</Section>
-      {keys.includes('textColor') && <TextStyleSection objs={[rule]} set={set} />}
+      {keys.includes('opacity') && <Section title={texts.border}>{grid(selector === 'node' || selector === 'zone' ? BORDER_FIELDS : [...LINE_FIELDS, RADIUS_FIELD])}</Section>}
+      {selector !== 'page' && keys.includes('textColor') && <TextStyleSection objs={[rule]} set={set} aligns={keys.includes('align')} />}
       {keys.includes('shadow') && <EffectsSection objs={[rule]} turns={false} set={set} inStyle />}
+      {selector !== 'page' && keys.includes('glow') && selector !== 'edge' && <DressSection objs={[rule]} set={set} keys={keys} inStyle />}
+      {keys.includes('corner') && <DressSection objs={[rule]} set={set} keys={isClass ? keys.filter((key) => key !== 'glow' && key !== 'glowColor') : keys} line inStyle />}
       {keys.includes('route') && <Section title={texts.connections}>{grid([ROUTE_FIELD, ...EDGE_MARKERS])}</Section>}
       {keys.includes('speed') ? (
         <MotionSection objs={[rule]} set={set} definitions={definitions} roles={PIECES[selector]} carries={keys.includes('carry')} inStyle />

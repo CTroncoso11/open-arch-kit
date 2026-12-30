@@ -32,6 +32,7 @@ const MESSAGE: readonly FieldDef[] = [
   { k: 'from', label: texts.field.from, t: 'ref', half: true },
   { k: 'to', label: texts.field.to, t: 'ref', half: true },
   { k: 'label', label: texts.common.text, t: 'text' },
+  { k: 'labelAt', label: texts.sequence.labelAt, t: 'slider', percent: true, min: 0, max: 1, step: 0.05, needs: 'label' },
   {
     k: 'kind',
     label: texts.field.kind,

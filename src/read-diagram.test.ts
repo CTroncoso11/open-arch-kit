@@ -87,7 +87,7 @@ describe('readDiagram', () => {
     ['a format that is too new, and nothing else', flow({ id: 'a b' }, { format: 9 }), ['format']],
     ['a format that is not a number', flow({}, { format: 'dos' }), ['format']],
     ['a colour that is not one', flow({}, { colors: { marca: 'rojo' } }), ['colors.marca']],
-    ['a style with a property that is not of a style', flow({}, { styles: { node: { order: 1, rotate: 3 } } }), ['styles.node.rotate']],
+    ['a style with a property that is not of a style', flow({}, { styles: { node: { order: 1, width: 3 } } }), ['styles.node.width']],
     ['definitions and elements at once', flow({ id: 'a b' }, { colors: { marca: 'rojo' } }), ['colors.marca', 'nodes.0.id']],
     ['a fill that is not a colour', flow({ fill: 'No es' }), ['nodes.0.fill']],
     ['a palette fill without format', { ...page({ fill: 'teal' }) }, ['nodes.0.fill']],

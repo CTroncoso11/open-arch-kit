@@ -44,6 +44,7 @@ export const shellEs = {
     code: 'Código',
     properties: 'Propiedades',
     comments: 'Comentarios',
+    review: 'Revisión visual',
     library: 'Biblioteca',
     styles: 'Estilos',
     motions: 'Animaciones',
@@ -418,6 +419,7 @@ export const shellEs = {
       'El punto bajo la barra seleccionada fija el avance, de 5 en 5 %.',
       'Doble clic en un espacio vacío de una sección: tarea nueva de 5 días ese día.',
       'Doble clic en el título de una sección: la pliega o despliega.',
+      'Doble clic en una tarea o en su nombre: cambia el nombre. F2 lo hace también con una sección.',
     ],
     styles: 'Estilos y colores con nombre',
     stylesTips: [

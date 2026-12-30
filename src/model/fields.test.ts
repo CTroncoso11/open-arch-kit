@@ -55,7 +55,7 @@ describe('fields', () => {
     }
     for (const role of ['node', 'edge', 'relation', 'shape', 'arrow'] as const) for (const key of lookKeys(role)) expect(isStyleField(key), key).toBe(true);
     expect(isStyleField('kind')).toBe(false);
-    expect(isStyleField('rotate')).toBe(false);
+    expect(isStyleField('width')).toBe(false);
   });
 
   it('validates values with the role schema in Spanish', () => {

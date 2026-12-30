@@ -5,6 +5,7 @@ import { turnedRoom } from 'oak-format/engine/model/edit/placement.js';
 import type { Box as Rect } from 'oak-format/engine/render/geometry.js';
 import { landing } from 'oak-format/engine/render/turn.js';
 import { boxOf, inBox, shape } from './dom';
+import { middle } from '../../../../src/model/edit/resize.ts';
 
 /** The box of an element before its turn, and the degrees it is turned around its centre (none: upright). */
 export interface Turned extends Box {
@@ -13,14 +14,59 @@ export interface Turned extends Box {
   outline?: Point[][];
 }
 
-export const middle = (b: Box): Point => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 export const rectOf = (b: Box): Rect => ({ x: b.x, y: b.y, width: b.w, height: b.h });
 
 export const turnOf = (el: Element): number => normalizeAngle(Number(el.getAttribute('data-rotate')) || 0);
 
+/** The layers that an animation puts around what a piece draws. */
+const OVER_DRESS = ['oak-ground', 'oak-own'];
+
+/** The layer that takes a piece to where its look says; its group keeps the place where it was laid out. */
+export function dressOf(el: Element): Element | undefined {
+  const layer = [...el.children].find(({ classList }) => classList.contains('oak-dress') || OVER_DRESS.some((name) => classList.contains(name)));
+  return !layer || layer.classList.contains('oak-dress') ? layer : dressOf(layer);
+}
+
+/** How the look of a piece takes it from its place, around its middle. */
+interface Placing {
+  dx: number;
+  dy: number;
+  scale: number;
+  turn: number;
+}
+
+const MOVE = /translate\((\S+) (\S+)\)/g;
+
+function placingOf(el: Element): Placing {
+  const moves = dressOf(el)?.getAttribute('transform') ?? '';
+  const number = (name: string): number | undefined => {
+    const found = new RegExp(`${name}\\((\\S+)\\)`).exec(moves)?.[1];
+    return found === undefined ? undefined : Number(found);
+  };
+  // One move goes to its new middle and the other comes from the old one: their sum is the way between them.
+  const [dx, dy] = [...moves.matchAll(MOVE)].reduce<[number, number]>(([x, y], [, mx, my]) => [x + Number(mx), y + Number(my)], [0, 0]);
+  return { dx, dy, scale: number('scale') ?? 1, turn: number('rotate') ?? 0 };
+}
+
+function placed(b: Box, { dx, dy, scale }: Placing): Box {
+  const [w, h] = [b.w * scale, b.h * scale];
+  return { x: b.x + dx - (w - b.w) / 2, y: b.y + dy - (h - b.h) / 2, w, h };
+}
+
+/** Between the place of an element in the file and where its look shows it. */
+export function placeIn(el: Element): { toStored: (p: Point) => Point; toSeen: (b: Box) => Box } {
+  const placing = placingOf(el);
+  const { x, y } = middle(boxOf(el));
+  const { dx, dy, scale } = placing;
+  return { toStored: (p) => ({ x: (p.x - dx - x) / scale + x, y: (p.y - dy - y) / scale + y }), toSeen: (b) => placed(b, placing) };
+}
+
+/** The box of an element where it is seen. What is saved in the file comes from `boxOf`. */
 export function turnedOf(el: Element): Turned {
-  const turn = turnOf(el);
-  return turn === 0 ? boxOf(el) : { ...boxOf(el), turn };
+  const placing = placingOf(el);
+  const box = placed(boxOf(el), placing);
+  const turn = turnOf(el) || normalizeAngle(placing.turn);
+  return turn === 0 ? box : { ...box, turn };
 }
 
 /** The upright box a turned one takes on the page. */

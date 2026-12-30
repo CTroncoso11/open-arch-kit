@@ -34,7 +34,8 @@ export function PlayedFrame({ preset, from, run, motion }: { preset: MotionPrese
     page.current = shown;
     const svg = drawn();
     if (svg) stillCamera(svg);
-    if (isFree) svg?.style.setProperty('--paper', FREE_PAPER);
+    // A drawing with its own page writes over that one.
+    if (isFree && svg?.style.getPropertyValue('--paper') === '') svg.style.setProperty('--paper', FREE_PAPER);
     setSeen({ of: key, frame: svg && frameOf(svg) });
   };
   const onReady = (playback: Playback): void => {

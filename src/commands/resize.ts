@@ -14,7 +14,6 @@ import {
   shapeDefaultSize,
   shapeKind,
   type Box,
-  type Json,
   type JsonObject,
   type Selection,
   type Size,
@@ -34,8 +33,12 @@ import { resolveLook } from 'oak-format/engine/model/look/resolve.js';
 import { isRefusal, resolveRefs, targetRef, type Refusal, type Target } from './refs.js';
 import { RefListSchema } from './schemas.js';
 import { defineCommand, edited, refuse } from './types.js';
-import { TYPICAL_SIZE, nodeSize } from '../size/index.js';
+import { TYPICAL_SIZE, nodeResizer, nodeSize } from '../size/index.js';
+import { patchAt } from 'oak-format/engine/model/path.js';
+import { isPiece, pieceBox, pieceLook } from '../model/pieces.js';
 import { commandsTexts } from '../i18n/commands.js';
+import { num } from 'oak-format/engine/size/read.js';
+import type { Point } from 'oak-format/engine/model/model.js';
 
 export const ResizeHandleSchema = z.enum(RESIZE_HANDLES);
 
@@ -49,9 +52,9 @@ const StartBoxSchema = z.object({
 type Resizable =
   | { kind: 'node'; id: string; ref: string }
   | { kind: 'shape'; id: string; ref: string }
-  | { kind: 'mind'; path: string; ref: string };
-
-const num = (v: Json | undefined): number | undefined => (typeof v === 'number' ? v : undefined);
+  | { kind: 'mind'; path: string; ref: string }
+  /** A piece that the layout places: its look makes it bigger or smaller. */
+  | { kind: 'piece'; path: string; ref: string };
 
 const isMindPath = (doc: JsonObject, path: string): boolean =>
   doc.type === 'mindmap' && (path === 'root' || path.startsWith('root.')) && objectAt(doc, path) !== undefined;
@@ -66,6 +69,8 @@ function classify(doc: JsonObject, targets: readonly Target[], refs: readonly st
       out.push({ kind: 'shape', id: t.id, ref: t.id });
     } else if (t.kind === 'part' && isMindPath(doc, t.path)) {
       out.push({ kind: 'mind', path: t.path, ref: t.path });
+    } else if (t.kind === 'part' && isPiece(doc, t.path)) {
+      out.push({ kind: 'piece', path: t.path, ref: t.path });
     } else if (t.kind === 'zone' || t.kind === 'lane' || t.kind === 'note') {
       return { refused: `resize: ${commandsTexts().resize.fitsContent(label)}` };
     } else {
@@ -75,7 +80,7 @@ function classify(doc: JsonObject, targets: readonly Target[], refs: readonly st
   return out;
 }
 
-function pointOf(doc: JsonObject, id: string): { x: number; y: number } | undefined {
+function pointOf(doc: JsonObject, id: string): Point | undefined {
   const pos = isObject(doc.positions) ? doc.positions[id] : undefined;
   return isObject(pos) && typeof pos.x === 'number' && typeof pos.y === 'number' ? { x: pos.x, y: pos.y } : undefined;
 }
@@ -96,6 +101,7 @@ function startBoxOf(doc: JsonObject, r: Resizable, boxes: Record<string, Box>, s
     const shape = findShape(resolveLook(doc, shared), r.id);
     return box ?? shapeBox(shape ?? {});
   }
+  if (r.kind === 'piece' && box) return start ?? pieceBox(resolveLook(doc, shared), r.path, box);
   const node = objectAt(doc, r.path);
   return {
     x: box?.x ?? 0,
@@ -108,6 +114,7 @@ function startBoxOf(doc: JsonObject, r: Resizable, boxes: Record<string, Box>, s
 function optionsFor(doc: JsonObject, r: Resizable): ResizeOptions {
   const min: Size = r.kind === 'shape' ? { w: MIN_SIDE, h: MIN_SIDE } : { w: MIN_NODE_SIDE, h: MIN_NODE_SIDE };
   if (r.kind === 'mind') return { min };
+  if (r.kind === 'piece') return { min, fixedAspect: true, turn: num(objectAt(doc, r.path)?.rotate) };
   const obj = r.kind === 'node' ? findNode(doc, r.id) : findShape(doc, r.id);
   return { min, fixedAspect: isFixedAspect(doc, r.id), turn: num(obj?.rotate) };
 }
@@ -120,11 +127,15 @@ function applyResize(doc: JsonObject, r: Resizable, box: Box, boxes: Record<stri
       return reshape(doc, r.id, box);
     case 'mind':
       return resizeMindNode(doc, r.path, { w: box.w, h: box.h });
+    case 'piece': {
+      const laid = boxes[r.ref];
+      return laid ? patchAt(doc, r.path, pieceLook(laid, box)) : doc;
+    }
   }
 }
 
 function selectionOfResized(list: readonly Resizable[]): Selection | undefined {
-  const nodes = list.flatMap((r) => (r.kind === 'node' ? [r.id] : r.kind === 'mind' ? [r.path] : []));
+  const nodes = list.flatMap((r) => (r.kind === 'node' ? [r.id] : r.kind === 'shape' ? [] : [r.path]));
   if (nodes.length > 0) return { kind: 'node', ids: nodes };
   const shapes = list.flatMap((r) => (r.kind === 'shape' ? [r.id] : []));
   return shapes.length > 0 ? { kind: 'shape', ids: shapes } : undefined;
@@ -140,7 +151,7 @@ export const resizeCommand = defineCommand({
   name: 'resize',
   title: 'Redimensionar',
   description:
-    'Cambia el tamaño de nodos, formas libres o nodos de mapa mental. Con handle + x, y: arrastra esa asa hasta el punto (las esquinas mantienen la proporción salvo keepRatio: false; los lados estiran un solo eje). Con w y/o h: tamaño nuevo con la esquina superior izquierda fija. reset: true quita el tamaño manual. El texto nunca queda más chico que lo que necesita. Un solo paso deshacible.',
+    'Cambia el tamaño de nodos, formas libres, nodos de mapa mental o piezas de los demás diagramas (estas crecen enteras, con su texto: es su scale). Con handle + x, y: arrastra esa asa hasta el punto (las esquinas mantienen la proporción salvo keepRatio: false; los lados estiran un solo eje). Con w y/o h: tamaño nuevo con la esquina superior izquierda fija. reset: true quita el tamaño manual. El texto nunca queda más chico que lo que necesita. Un solo paso deshacible.',
   args: z.object({
     ids: RefListSchema,
     handle: ResizeHandleSchema.optional(),
@@ -192,17 +203,21 @@ export const resizeCommand = defineCommand({
           const entry = shape ? catalogEntryOfShape(shape) : undefined;
           const def = entry && (entry.size.w > 0 || entry.size.h > 0) ? entry.size : shapeDefaultSize(kind);
           next = reshape(next, r.id, { x: num(shape?.x) ?? 0, y: num(shape?.y) ?? 0, w: def.w, h: def.h });
+        } else if (r.kind === 'piece') {
+          next = patchAt(next, r.path, { scale: undefined });
         } else {
           next = resetMindNodeSize(next, r.path);
         }
         touched.push(r.ref);
         continue;
       }
+      if (r.kind === 'piece' && !ctx.boxes[r.ref]) return refuse(`resize: ${t.missingBox(r.ref)}`);
       const opts = optionsFor(doc, r);
+      const sized = r.kind === 'shape' || r.kind === 'piece' ? resizeBox : nodeResizer(next, r.kind === 'node' ? r.id : r.path, ctx.shared);
       if (handle !== undefined) {
-        const boxStart = start ?? ctx.boxes[r.ref];
+        const boxStart = start ?? (ctx.boxes[r.ref] && startBoxOf(next, r, ctx.boxes, undefined, ctx.shared));
         if (!boxStart) return refuse(`resize: ${t.missingBox(r.ref)}`);
-        const box = resizeBox(boxStart, handle, { x: x ?? 0, y: y ?? 0 }, { ...opts, keepRatio });
+        const box = sized(boxStart, handle, { x: x ?? 0, y: y ?? 0 }, { ...opts, keepRatio });
         next = applyResize(next, r, box, ctx.boxes);
       } else {
         if (opts.fixedAspect === true && w !== undefined && h !== undefined) {
@@ -213,7 +228,7 @@ export const resizeCommand = defineCommand({
         const lockRatio = (keepRatio === true || opts.fixedAspect === true) && oneAxis && startBox.w > 0 && startBox.h > 0;
         const wantW = w ?? (lockRatio && h !== undefined ? (h * startBox.w) / startBox.h : startBox.w);
         const wantH = h ?? (lockRatio && w !== undefined ? (w * startBox.h) / startBox.w : startBox.h);
-        const box = resizeBox(startBox, 'se', { x: startBox.x + wantW, y: startBox.y + wantH }, { ...opts, turn: 0, keepRatio: lockRatio });
+        const box = sized(startBox, 'se', { x: startBox.x + wantW, y: startBox.y + wantH }, { ...opts, turn: 0, keepRatio: lockRatio });
         next = applyResize(next, r, box, ctx.boxes);
       }
       touched.push(r.ref);

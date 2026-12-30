@@ -56,8 +56,8 @@ describe('PanelHost', () => {
       toggleProperties();
     });
     expect(await screen.findByRole('textbox', { name: 'el código' })).toBeTruthy();
-    expect(card('code')?.style).toMatchObject({ left: '12px', top: '76px', bottom: '12px', width: '460px' });
-    expect(card('props')?.style).toMatchObject({ right: '12px', width: '300px' });
+    expect(card('code')?.style).toMatchObject({ left: '12px', top: '12px', bottom: '12px', width: '460px' });
+    expect(card('props')?.style).toMatchObject({ right: '12px', top: '12px', width: '300px' });
     act(() => useUi.getState().togglePalette());
     expect(card('shapes')?.style).toMatchObject({ left: '12px', width: '272px' });
     expect(card('code')?.style.left).toBe('296px');

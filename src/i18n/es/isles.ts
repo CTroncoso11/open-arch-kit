@@ -56,6 +56,7 @@ export const islesEs = {
     props: 'Propiedades',
     styles: 'Biblioteca',
     comments: 'Comentarios',
+    review: 'Revisión visual',
     assist: 'Asistente IA',
     share: 'Compartir',
     connect: 'Conectar IA',

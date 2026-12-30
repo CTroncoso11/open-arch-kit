@@ -2,10 +2,11 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { JsonObject } from 'oak-format/engine/model/model.js';
 import { readDiagram } from 'oak-format/engine/read-diagram.js';
+import { routeDrawing } from 'oak-format/engine/render/corner-loops.js';
 import { roundedPathData, type Point } from 'oak-format/engine/render/geometry.js';
 import { renderDiagram } from 'oak-format/engine/render/index.js';
 import { routeFromContext, type RouteContext } from 'oak-format/engine/render/route.js';
-import { LiveRoute, routedPoints } from './live-route';
+import { LiveRoute, readContext, routedPoints } from './live-route';
 
 const ctx: RouteContext = {
   edges: [{ id: 'e0', from: 'a', to: 'b' }],
@@ -289,6 +290,92 @@ describe('LiveRoute while dragging', () => {
     route?.restore();
     frames[1]?.(0);
     expect(paths(svg)[0]).toBe('M0 0L1 1');
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('LiveRoute and the last look at the lines', () => {
+  const LANES: JsonObject = {
+    type: 'flow',
+    format: 2,
+    nodes: [{ id: 'cart', label: 'Carro' }, { id: 'pay', label: 'Pagar' }, { id: 'done', label: 'Listo' }, { id: 'valid', label: '¿Hay stock?', kind: 'decision' }, { id: 'order', label: 'Crear pedido' }, { id: 'charge', label: 'Cobrar' }],
+    lanes: [
+      { id: 'web', title: 'Tienda', nodes: ['cart', 'pay', 'done'] },
+      { id: 'core', title: 'Pedidos', nodes: ['valid', 'order'] },
+      { id: 'bank', title: 'Banco', nodes: ['charge'] },
+    ],
+    edges: [
+      { from: 'cart', to: 'valid', label: 'revisa' },
+      { from: 'valid', to: 'pay', label: 'sí' },
+      { from: 'valid', to: 'cart', label: 'no' },
+      { from: 'pay', to: 'charge', label: 'cobra' },
+      { from: 'charge', to: 'order', label: 'pagado' },
+      { from: 'order', to: 'done' },
+      { from: 'cart', to: 'done', label: 'sale' },
+    ],
+  };
+  const drawn = async (doc: JsonObject): Promise<SVGSVGElement> => {
+    document.body.innerHTML = (await renderDiagram(readDiagram(doc).spec, { editor: true })).svg;
+    const svg = document.querySelector('svg');
+    if (!(svg instanceof SVGSVGElement)) throw new Error('sin svg');
+    return svg;
+  };
+  const lines = (svg: SVGSVGElement): (string | null)[] => [...svg.querySelectorAll('.oak-edge .oak-hit')].map((p) => p.getAttribute('d'));
+
+  /** With all in its place, as the first drag leaves it: until then the lines are of the automatic layout. */
+  const placed = (svg: SVGSVGElement, moved?: string, dy = 0): JsonObject => ({
+    ...LANES,
+    positions: Object.fromEntries(
+      [...svg.querySelectorAll('g.oak-node')].map((g) => {
+        const id = g.getAttribute('data-id') ?? '';
+        return [id, { x: Number(g.getAttribute('data-x')), y: Number(g.getAttribute('data-y')) + (id === moved ? dy : 0) }];
+      }),
+    ),
+  });
+
+  it('lays a drawing with lanes as the server drew it, before a drag and where it ends', async () => {
+    const auto = await drawn(LANES);
+    const still = placed(auto);
+    const ends = placed(auto, 'charge', 40);
+    const after = lines(await drawn(ends));
+    const svg = await drawn(still);
+    expect(readContext(svg)?.tidy?.frames).toHaveLength(3);
+    const before = lines(svg);
+    const routed = routedPoints(svg);
+    expect([...svg.querySelectorAll('.oak-edge')].map((g) => roundedPathData(routed.get(Number(g.getAttribute('data-index'))) ?? []))).toEqual(before);
+    LiveRoute.read(svg)?.update(new Set(['charge']), 0, 40);
+    expect(lines(svg)).not.toEqual(before);
+    expect(lines(svg)).toEqual(after);
+  });
+
+  it('keeps the outlines, the frames and the fixed lines that the engine says', () => {
+    const tidy = { frames: [{ x: 0, y: 0, width: 9, height: 9 }], titles: [], fixed: ['e0'], outlines: { a: { angle: 0 } } };
+    expect(readContext(fixture(JSON.stringify({ ...ctx, tidy })))?.tidy).toEqual(tidy);
+    expect(readContext(fixture(JSON.stringify({ ...ctx, tidy: { frames: 'no' } })))).toBeUndefined();
+  });
+
+  it('a drag goes without it until the pointer rests, and ends with it', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+    // A line beside another box: only the last look takes it away from there.
+    const near: RouteContext = { ...ctx, leaves: { ...ctx.leaves, c: { x: 150, y: 27, width: 80, height: 60 } }, tidy: {} };
+    const at = (c: RouteContext): string => roundedPathData(routeDrawing(c, 'class', false).get('e0')?.points ?? []);
+    const { tidy: _tidy, ...plain } = near;
+    const now = (c: RouteContext): RouteContext => ({ ...c, leaves: { ...c.leaves, b: { x: 300, y: 2, width: 100, height: 50 } } });
+    const svg = fixture(JSON.stringify(near));
+    const d = (): string | null | undefined => svg.querySelector('g.oak-edge path')?.getAttribute('d');
+    const route = LiveRoute.read(svg);
+    route?.schedule(new Set(['b']), 0, 2);
+    frames[0]?.(0);
+    expect(d()).toBe(at(now(plain)));
+    vi.advanceTimersByTime(200);
+    expect(d()).toBe(at(now(near)));
+    route?.restore();
+    vi.advanceTimersByTime(200);
+    expect(d()).toBe('M0 0L1 1');
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 });

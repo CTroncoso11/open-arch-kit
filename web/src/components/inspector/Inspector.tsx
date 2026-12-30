@@ -11,7 +11,7 @@ import { useSelection } from '../../store/selection';
 import { isPartKind } from '../../spec/parts';
 import { useCurrentFile, useViewKind, useWorkspace } from '../../store/workspace';
 import type { AnimatedRole } from 'oak-format/engine/model/look/animated.js';
-import { edgeRole, isLookKey, type LookRole } from 'oak-format/engine/model/look/table.js';
+import { edgeRole, isLookKey, lookKeys, type LookRole } from 'oak-format/engine/model/look/table.js';
 import { BodySection } from '../bodies/BodySection';
 import { ClassField } from '../styles/ClassField';
 import { useInherited } from '../styles/look';
@@ -31,6 +31,7 @@ import { LatencySection } from './LatencySection';
 import { LiveTableSection } from './LiveTableSection';
 import { MeterSection } from './MeterSection';
 import { TapSection } from './TapSection';
+import { DressSection, PageLookSections, WholeLook } from './DressSections';
 import { FieldControl } from './FieldControl';
 import { FIELDS, NODE_LOOK, type FieldDef, type FieldSet } from './fields';
 import { MotionSection } from './MotionSection';
@@ -45,6 +46,7 @@ import { PageFileNote } from '../shell/pages/PageFileNote';
 import { Actions, Note, Section, Shell, ShortcutList } from './InspectorParts';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
 import { inspectorTexts } from '../../../../src/i18n/inspector.ts';
+import { historyMode } from './set-fields';
 
 const texts = inspectorTexts();
 
@@ -81,8 +83,6 @@ const DISTRIBUTE_BUTTONS = [
   ['h', 'distributeH', texts.inspector.distributeHorizontal],
   ['v', 'distributeV', texts.inspector.distributeVertical],
 ] as const;
-
-const historyMode = (typing: boolean): 'coalesce' | 'push' => (typing ? 'coalesce' : 'push');
 
 /** `boxes`: every selected element with a shadow and a turn, free shapes included. `styled`: these and the free arrows, which take a style too. */
 function MultiSelection({ doc, ids, boxes, styled = boxes }: { doc: JsonObject; ids: string[]; boxes: readonly JsonObject[]; styled?: readonly JsonObject[] }) {
@@ -138,6 +138,7 @@ function MultiSelection({ doc, ids, boxes, styled = boxes }: { doc: JsonObject; 
       {styled.length > 0 && <ClassField ids={styled.map(idOf)} objs={styled} />}
       <TextStyleSection ids={ids} objs={nodes} inherited={inherited} />
       <EffectsSection ids={boxes.map(idOf)} objs={boxes} inherited={inherited} locked={boxes.every((o) => isLocked(doc, idOf(o)))} />
+      <DressSection ids={ids} objs={nodes} inherited={inherited} keys={lookKeys('node')} turned />
       <BoxMotionSection ids={boxes.map(idOf)} objs={boxes} inherited={inherited} roles={rolesIn(doc, boxes)} />
       <Section title={texts.inspector.position}>
         <LockToggle ids={ids} checked={locked} label={texts.inspector.lockMany} />
@@ -353,6 +354,8 @@ function TargetEditor({ doc, kind, target, obj, set, canNext }: TargetEditorProp
       {target.kind === 'node' && <TextStyleSection ids={[target.id]} objs={[obj]} inherited={inherited} />}
       {target.kind === 'node' && <EffectsSection ids={[target.id]} objs={[obj]} inherited={inherited} locked={isLocked(doc, target.id)} />}
       {target.kind === 'zone' && kind === 'state' && <EffectsSection ids={[target.id]} objs={[obj]} inherited={inherited} turns={false} />}
+      {role && ref !== undefined && <DressSection ids={[ref]} objs={[obj]} inherited={inherited} keys={lookKeys(role)} line={target.kind === 'edge'} turned={target.kind === 'node'} />}
+      {(target.kind === 'lane' || (target.kind === 'zone' && kind !== 'state')) && <WholeLook at={target.id} obj={obj} role="zone" />}
       {role === 'node' && ref !== undefined && <BoxMotionSection ids={[ref]} objs={[obj]} inherited={inherited} roles={['node']} />}
       {target.kind === 'edge' && <MotionSection ids={[edgeRef(target.index)]} objs={[obj]} inherited={inherited} roles={['edge']} carries />}
       {target.kind === 'edge' && WITH_BODIES.has(kind) && (
@@ -393,6 +396,7 @@ function TargetEditor({ doc, kind, target, obj, set, canNext }: TargetEditorProp
           </Button>
         </Actions>
       )}
+      {target.kind === 'root' && <PageLookSections />}
       {target.kind === 'root' && (
         <Section title={texts.common.shortcuts}>
           <ShortcutList />

@@ -1,18 +1,24 @@
 import { z } from 'zod';
 import { routeDrawing } from 'oak-format/engine/render/corner-loops.js';
-import { boxAround, overlaps, roundedPathData, type Point } from 'oak-format/engine/render/geometry.js';
+import { boxAround, center, overlaps, roundedPathData, type Point } from 'oak-format/engine/render/geometry.js';
 import { shortenLine, type LineEnd } from 'oak-format/engine/render/line-ends.js';
-import { routeFromContext, type LaidEdge, type RouteContext } from 'oak-format/engine/render/route.js';
+import type { LaidEdge, RouteContext, TidyRoom } from 'oak-format/engine/render/route.js';
 import { footprint, turnIn, type Turn, type Turns } from 'oak-format/engine/render/turn.js';
 import { TurnsSchema } from 'oak-format/engine/render/turned.js';
 import { placeDrawnAt } from './drawn-edges';
 import { pathPoints } from './edge-geometry';
+import { PointSchema } from '../../api/schemas';
 
 const SizeSchema = z.object({ width: z.number(), height: z.number() });
 const BoxSchema = SizeSchema.extend({ x: z.number(), y: z.number() });
 type Box = z.infer<typeof BoxSchema>;
-const PointSchema = z.object({ x: z.number(), y: z.number() });
 const SideSchema = z.enum(['top', 'right', 'bottom', 'left']);
+const TidyRoomSchema = z.object({
+  frames: z.array(BoxSchema).optional(),
+  titles: z.array(BoxSchema).optional(),
+  fixed: z.array(z.string()).optional(),
+  outlines: TurnsSchema.optional(),
+}) satisfies z.ZodType<TidyRoom>;
 const RouteContextSchema = z.object({
   edges: z.array(
     z.object({
@@ -34,6 +40,7 @@ const RouteContextSchema = z.object({
   obstacles: z.array(z.object({ box: BoxSchema, members: z.array(z.string()) })),
   centered: z.array(z.string()),
   turns: TurnsSchema.optional(),
+  tidy: TidyRoomSchema.optional(),
 }) satisfies z.ZodType<RouteContext>;
 
 /** A text pinned to one end of an edge (class multiplicities, `g.oak-ecard`): it follows that end point. */
@@ -89,7 +96,12 @@ export function readContext(svg: SVGSVGElement, meta: 'oak-route' | 'oak-arrows'
   const parsed = RouteContextSchema.safeParse(json);
   if (!parsed.success) return undefined;
   if (meta === 'oak-arrows') return parsed.data;
-  return { ...parsed.data, edges: parsed.data.edges.map((edge) => ({ ...edge, id: idNow(svg, edge.id) })) };
+  const { edges, tidy } = parsed.data;
+  return {
+    ...parsed.data,
+    edges: edges.map((edge) => ({ ...edge, id: idNow(svg, edge.id) })),
+    ...(tidy?.fixed ? { tidy: { ...tidy, fixed: tidy.fixed.map((id) => idNow(svg, id)) } } : {}),
+  };
 }
 
 /** The id of a connection in the data of the router, with the place that it has now; one that is gone has none. */
@@ -98,10 +110,10 @@ function idNow(svg: SVGSVGElement, id: string): string {
   return Number.isInteger(place) ? `e${placeDrawnAt(svg, place) ?? `-gone-${place}`}` : id;
 }
 
-type Router = (ctx: RouteContext) => Map<string, LaidEdge>;
+type Router = (ctx: RouteContext) => ReadonlyMap<string, LaidEdge>;
 
-/** The router of a drawing, which depends on its kind and on whether its file has a `format`. */
-const routerOf = (svg: SVGSVGElement): Router => (ctx) => routeDrawing(ctx, svg.getAttribute('data-oak'), svg.hasAttribute('data-format'));
+/** The router of a drawing, which depends on its kind and on whether its file has a `format`. The free arrows have no kind. */
+const routerOf = (svg: SVGSVGElement, kind = svg.getAttribute('data-oak')): Router => (ctx) => routeDrawing(ctx, kind, svg.hasAttribute('data-format'));
 
 /** Edge index (as in `data-index`) to the corner points the router laid for it. */
 export function routedPoints(svg: SVGSVGElement): Map<number, Point[]> {
@@ -138,6 +150,15 @@ function endTexts(svg: SVGSVGElement, index: string, points: readonly Point[] | 
 
 type Edge = RouteContext['edges'][number];
 
+/** The last look at the lines can take many frames: while the pointer moves they go without it, unless it is known to fit in this. */
+const TIDY_BUDGET_MS = 6;
+/** The pointer rests after this long, and then the lines get that look. */
+const REST_MS = 120;
+/** A look that takes longer than this is felt when the pointer moves again: the drop does it. */
+const REST_BUDGET_MS = 50;
+/** With more lines than these it always takes longer. */
+const MOST_TIDY_EDGES = 12;
+
 const passes = (points: readonly Point[], room: Box): boolean => points.slice(1).some((p, i) => overlaps(boxAround([points[i] ?? p, p]), room));
 
 /**
@@ -147,8 +168,12 @@ const passes = (points: readonly Point[], room: Box): boolean => points.slice(1)
  */
 export class LiveRoute {
   private frame: number | undefined;
-  private latest: (() => void) | undefined;
-  private drawn: Map<string, LaidEdge> | undefined;
+  private latest: ((isQuick: boolean) => void) | undefined;
+  private rest: ReturnType<typeof setTimeout> | undefined;
+  /** The lines before the turn, without the last look: it is to know which ones a body covers. */
+  private drawn: ReadonlyMap<string, LaidEdge> | undefined;
+  /** What the last look at the lines took the last time. */
+  private tidyMs: number | undefined;
   /** Edges of other elements that a turn has moved out of the way. */
   private readonly aside = new Set<string>();
 
@@ -167,7 +192,8 @@ export class LiveRoute {
     if (!ctx) return arrows;
     const views = new Map<string, EdgeView>();
     const routed = routerOf(svg);
-    const initial = routed(ctx);
+    // Only the texts at the ends need it, and it can take long.
+    const initial = svg.querySelector('g.oak-ecard') ? routed(ctx) : undefined;
     for (const e of ctx.edges) {
       const index = CSS.escape(e.id.slice(1));
       const g = svg.querySelector(`g.oak-edge[data-index="${index}"]`);
@@ -179,7 +205,7 @@ export class LiveRoute {
         square: isSquare(hit),
         paths: [...g.querySelectorAll('path')].map((el) => pathView(el, full)),
         label: lab ? { el: lab, x: Number(lab.dataset.x), y: Number(lab.dataset.y), transform: lab.getAttribute('transform') } : undefined,
-        ends: endTexts(svg, index, initial.get(e.id)?.points),
+        ends: endTexts(svg, index, initial?.get(e.id)?.points),
       });
     }
     return new LiveRoute(ctx, views, routed, arrows);
@@ -202,21 +228,22 @@ export class LiveRoute {
         ends: [],
       });
     }
-    return new LiveRoute(ctx, views, routeFromContext);
+    return new LiveRoute(ctx, views, routerOf(svg, null));
   }
 
   /** Like update, on the next animation frame, with the latest offset when several moves come in one frame. */
   schedule(moved: Set<string>, dx: number, dy: number): void {
-    this.later(() => this.update(moved, dx, dy));
+    this.later((isQuick) => this.update(moved, dx, dy, isQuick));
   }
 
   /** Like turn, on the next animation frame. */
   scheduleTurn(turns: ReadonlyMap<string, Turn | undefined>): void {
-    this.later(() => this.turn(turns));
+    this.later((isQuick) => this.turn(turns, isQuick));
   }
 
-  private later(run: () => void): void {
+  private later(run: (isQuick: boolean) => void): void {
     this.latest = run;
+    clearTimeout(this.rest);
     this.frame ??= requestAnimationFrame(() => this.flush());
   }
 
@@ -224,31 +251,67 @@ export class LiveRoute {
   flush(): void {
     const run = this.latest;
     this.cancel();
-    run?.();
+    if (!run) return;
+    const ms = this.slowest();
+    const isQuick = ms === undefined || ms > TIDY_BUDGET_MS;
+    run(isQuick);
+    if (isQuick && this.canTidy() && (ms ?? 0) <= REST_BUDGET_MS) this.rest = setTimeout(() => run(false), REST_MS);
   }
 
-  /** Drops an update scheduled for the next frame. */
+  private canTidy(): boolean {
+    const { tidy, edges } = this.ctx;
+    if (tidy && edges.length > MOST_TIDY_EDGES) return false;
+    return tidy !== undefined || this.arrows?.canTidy() === true;
+  }
+
+  private slowest(): number | undefined {
+    const known = [this.tidyMs, this.arrows?.slowest()].filter((ms) => ms !== undefined);
+    return known.length > 0 ? Math.max(...known) : undefined;
+  }
+
+  /** Drops an update scheduled for the next frame, or for when the pointer rests. */
   cancel(): void {
+    clearTimeout(this.rest);
     if (this.frame !== undefined) cancelAnimationFrame(this.frame);
     this.frame = undefined;
     this.latest = undefined;
   }
 
-  /** `moved` holds node ids and, for a zone drag, the zone ids (their empty placeholders move too). */
-  update(moved: Set<string>, dx: number, dy: number): void {
-    this.arrows?.update(moved, dx, dy);
+  /** `moved` holds node ids and, for a zone drag, the zone ids (their empty placeholders move too). `isQuick`: without the last look at the lines. */
+  update(moved: Set<string>, dx: number, dy: number, isQuick = false): void {
+    this.arrows?.update(moved, dx, dy, isQuick);
     const shifted = (id: string): boolean => moved.has(id) || (id.endsWith(EMPTY) && moved.has(id.slice(0, -EMPTY.length)));
     const leaves: RouteContext['leaves'] = {};
     for (const [id, b] of Object.entries(this.ctx.leaves)) leaves[id] = shifted(id) ? { ...b, x: b.x + dx, y: b.y + dy } : b;
     const obstacles = this.ctx.obstacles.map((o) =>
       o.members.length > 0 && o.members.every(shifted) ? { ...o, box: { ...o.box, x: o.box.x + dx, y: o.box.y + dy } } : o,
     );
-    this.relay(shifted, { leaves, obstacles });
+    this.relay(shifted, { leaves, obstacles, ...(isQuick ? {} : this.roomWith(shifted, dx, dy)) }, isQuick);
+  }
+
+  /** The frames, and their titles, that go with all that they hold. */
+  private roomWith(shifted: (id: string) => boolean, dx: number, dy: number): Pick<RouteContext, 'tidy'> {
+    const { tidy, leaves } = this.ctx;
+    if (!tidy?.frames) return {};
+    const holds = (frame: Box, box: Box): boolean => overlaps(boxAround([center(box)]), frame);
+    const gone = tidy.frames.filter((frame) => {
+      const inside = Object.entries(leaves).filter(([, box]) => holds(frame, box));
+      return inside.length > 0 && inside.every(([id]) => shifted(id));
+    });
+    if (gone.length === 0) return {};
+    const moved = (box: Box): Box => ({ ...box, x: box.x + dx, y: box.y + dy });
+    return {
+      tidy: {
+        ...tidy,
+        frames: tidy.frames.map((frame) => (gone.includes(frame) ? moved(frame) : frame)),
+        ...(tidy.titles ? { titles: tidy.titles.map((title) => (gone.some((frame) => holds(frame, title)) ? moved(title) : title)) } : {}),
+      },
+    };
   }
 
   /** The elements in `turns` get that turn, or none, around their centre. */
-  turn(turns: ReadonlyMap<string, Turn | undefined>): void {
-    this.arrows?.turn(turns);
+  turn(turns: ReadonlyMap<string, Turn | undefined>, isQuick = false): void {
+    this.arrows?.turn(turns, isQuick);
     const all: Turns = { ...this.ctx.turns };
     for (const [id, turn] of turns) {
       if (turn) all[id] = turn;
@@ -258,19 +321,33 @@ export class LiveRoute {
       const box = Object.hasOwn(this.ctx.leaves, id) ? this.ctx.leaves[id] : undefined;
       return box ? [footprint(box, turnIn(all, id))] : [];
     });
-    this.drawn ??= this.routed(this.ctx);
+    this.drawn ??= this.lay(this.ctx, true);
     for (const [id, laid] of this.drawn) if (rooms.some((room) => passes(laid.points, room))) this.aside.add(id);
-    this.relay((id) => turns.has(id), { turns: all });
+    this.relay((id) => turns.has(id), { turns: all }, isQuick);
+  }
+
+  private lay(ctx: RouteContext, isQuick: boolean): ReadonlyMap<string, LaidEdge> {
+    if (!ctx.tidy) return this.routed(ctx);
+    if (isQuick) {
+      const { tidy: _tidy, ...rest } = ctx;
+      return this.routed(rest);
+    }
+    const start = performance.now();
+    const laid = this.routed(ctx);
+    this.tidyMs = performance.now() - start;
+    return laid;
   }
 
   /** Lays again the edges that touch what changed. */
-  private relay(affected: (id: string) => boolean, now: Partial<RouteContext>): void {
+  private relay(affected: (id: string) => boolean, now: Partial<RouteContext>, isQuick: boolean): void {
     const touches = (e: Edge): boolean => affected(e.from) || affected(e.to) || this.aside.has(e.id);
     const changed = this.ctx.edges.filter(touches);
     if (changed.length === 0) return;
     const ends = new Set(changed.flatMap((e) => [e.from, e.to]));
-    const edges = this.ctx.edges.filter((e) => touches(e) || ends.has(e.from) || ends.has(e.to));
-    const laidOut = this.routed({ ...this.ctx, ...now, edges });
+    // The last look puts each line beside all the others; without it only those that share a box count.
+    const isWhole = !isQuick && this.ctx.tidy !== undefined;
+    const edges = isWhole ? this.ctx.edges : this.ctx.edges.filter((e) => touches(e) || ends.has(e.from) || ends.has(e.to));
+    const laidOut = this.lay({ ...this.ctx, ...now, edges }, isQuick);
     for (const e of changed) {
       const laid = laidOut.get(e.id);
       const view = this.views.get(e.id);

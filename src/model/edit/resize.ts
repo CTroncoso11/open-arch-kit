@@ -19,6 +19,8 @@ export interface ResizeOptions {
   keepRatio?: boolean;
   fixedAspect?: boolean;
   min?: Size;
+  /** A side handle keeps the height, except when it is less than the one of `min`: a narrower text has more lines. */
+  growsDown?: boolean;
   /** Degrees the element is turned around its centre: the pointer counts along its turned axes. */
   turn?: number;
 }
@@ -29,11 +31,11 @@ const side = (v: number): number => Math.min(NODE_SIDE_MAX, round(v));
 const baseOf = (n: number): number => (n > 0 ? n : 1);
 const roundSize = (v: number, min: number): number => Math.max(Math.round(v), Math.ceil(min));
 
-function sizeFromScale(baseW: number, baseH: number, scale: number, min: Size): { w: number; h: number } {
+function sizeFromScale(baseW: number, baseH: number, scale: number, min: Size): Size {
   return { w: roundSize(baseW * scale, min.w), h: roundSize(baseH * scale, min.h) };
 }
 
-const middle = (b: Box): Point => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+export const middle = (b: Box): Point => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 
 /**
  * The box after dragging `handle` to `pointer`. The box of a turned element is the one before its turn; it moves so that
@@ -79,7 +81,7 @@ function stretch(start: Box, handle: ResizeHandle, pointer: Point, opts: ResizeO
       return { x: round(x), y: round(start.y + (start.h - sizes.h) / 2), ...sizes };
     }
     const w = roundSize(rawW, minW);
-    return { x: round(left ? right - w : start.x), y: round(start.y), w, h: round(start.h) };
+    return { x: round(left ? right - w : start.x), y: round(start.y), w, h: opts.growsDown === true ? Math.max(round(start.h), Math.ceil(minH)) : round(start.h) };
   }
 
   if (opts.fixedAspect === true) {

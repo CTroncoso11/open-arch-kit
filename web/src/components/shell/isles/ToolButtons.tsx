@@ -6,7 +6,7 @@ import type { ActionId } from '../actions/types';
 
 export const DRAW_IDS = ['select', 'rect', 'ellipse', 'diamond', 'text', 'arrow', 'comment'] as const satisfies readonly ActionId[];
 
-export const PANEL_IDS = ['code', 'props', 'styles', 'comments', 'steps'] as const satisfies readonly ActionId[];
+export const PANEL_IDS = ['code', 'props', 'styles', 'comments', 'review', 'steps'] as const satisfies readonly ActionId[];
 
 export const isDrawTool = (id: ActionId): boolean => DRAW_IDS.some((tool) => tool === id);
 

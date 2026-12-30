@@ -4,6 +4,7 @@ import { parseOak, toOak } from 'oak-format/engine/dsl/index.js';
 import { dslTexts } from 'oak-format/engine/i18n/dsl.js';
 import { applyMotion } from 'oak-format/engine/motion/index.js';
 import { isObject, type JsonObject } from 'oak-format/engine/model/model.js';
+import { newKeysOf } from 'oak-format/engine/model/look/pieces.js';
 import { selectorKeys } from 'oak-format/engine/model/look/table.js';
 import { diagramPageHtml } from 'oak-format/engine/page.js';
 import { canRead, checkDiagram, readDiagram, readPages } from 'oak-format/engine/read-diagram.js';
@@ -16,7 +17,7 @@ const HOSTILE = [`"${MARK}`, `'${MARK}`, `</style><script>${MARK}</script>`, `ur
 
 const flow = (more: JsonObject, node: JsonObject = {}, edge: JsonObject = {}, shape: JsonObject = {}): JsonObject => ({
   type: 'flow',
-  format: 2,
+  format: 5,
   nodes: [{ id: 'a', ...node }, { id: 'b' }],
   edges: [{ from: 'a', to: 'b', ...edge }],
   shapes: [{ id: 's', kind: 'rect', x: 0, y: 0, width: 50, height: 30, ...shape }],
@@ -85,6 +86,10 @@ describe.each(HOSTILE)('a name, a colour or a property that holds %j', (bad) => 
       expect(() => checkDiagram(data), JSON.stringify(data)).toThrow();
       expect(await filesOf(data), JSON.stringify(data)).not.toContain(MARK);
     }
+  });
+
+  it('is nothing for a file of an older format, as any other unknown field', async () => {
+    for (const key of newKeysOf('node')) expect(await filesOf(flow({ format: 2 }, { [key]: bad })), key).not.toContain(MARK);
   });
 
   it('is an error in the text, and never gets into a drawing', async () => {

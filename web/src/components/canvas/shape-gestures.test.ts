@@ -62,7 +62,9 @@ function resizeGrip(svg: SVGSVGElement, id: string, handle: string): Element {
   return grip;
 }
 
-function ghostOf(svg: SVGSVGElement): { x: number; y: number; w: number; h: number } {
+/** Here there is no worker to draw the diagram, so the outline of what will stay takes its place. */
+async function ghostOf(svg: SVGSVGElement): Promise<{ x: number; y: number; w: number; h: number }> {
+  await vi.waitFor(() => expect(svg.querySelector('.oak-ov .ov-drop .ghost')).not.toBeNull());
   const ghost = svg.querySelector('.oak-ov .ov-drop .ghost');
   if (!ghost) throw new Error('sin fantasma');
   const num = (name: string): number => Number(ghost.getAttribute(name));
@@ -82,7 +84,7 @@ describe('free drawing on the canvas', () => {
   it('a drag with the rectangle tool draws a step of the flow at that size, in one undo step, then goes back to select', () => {
     const svg = drawing();
     useTools.getState().setTool('rect');
-    const drag = overlayPlan(svg, at(svg, 401, 403), { x: 401, y: 403 })?.(svg);
+    const drag = overlayPlan(svg, at(svg, 401, 403), { x: 401, y: 403 }, paintSelection)?.(svg);
     drag?.move({ x: 563, y: 497 }, false);
     expect(drag?.finish()).toBe(true);
     const made = findNode(docNow(), 'nueva-accion');
@@ -97,7 +99,7 @@ describe('free drawing on the canvas', () => {
   it('with Alt it draws one snapped free rectangle in one undo step, then goes back to select', () => {
     const svg = drawing();
     useTools.getState().setTool('rect');
-    const drag = overlayPlan(svg, { ...at(svg, 401, 403), altKey: true }, { x: 401, y: 403 })?.(svg);
+    const drag = overlayPlan(svg, { ...at(svg, 401, 403), altKey: true }, { x: 401, y: 403 }, paintSelection)?.(svg);
     drag?.move({ x: 563, y: 497 }, false);
     expect(svg.querySelector('.oak-ov .ghost')).not.toBeNull();
     expect(drag?.finish()).toBe(true);
@@ -142,7 +144,7 @@ describe('free drawing on the canvas', () => {
     const s1 = svg.querySelector('[data-id="s1"] rect');
     expect(overlayClick(svg, at(s1, 120, 120))).toBe(true);
     expect(useSelection.getState().selection).toEqual({ kind: 'shape', ids: ['s1', 's2'] });
-    const drag = overlayPlan(svg, at(s1, 120, 120), { x: 120, y: 120 })?.(svg);
+    const drag = overlayPlan(svg, at(s1, 120, 120), { x: 120, y: 120 }, paintSelection)?.(svg);
     drag?.move({ x: 161, y: 139 }, false);
     expect(svg.querySelector('[data-id="s2"]')?.getAttribute('transform')).toBe('translate(44 20)');
     expect(drag?.finish()).toBe(true);
@@ -151,12 +153,12 @@ describe('free drawing on the canvas', () => {
     expect(useDoc.getState().past).toHaveLength(1);
   });
 
-  it('una esquina mantiene la proporción, dibuja el fantasma en la capa drop y termina en un solo paso', () => {
+  it('una esquina mantiene la proporción, dibuja el fantasma en la capa drop y termina en un solo paso', async () => {
     const svg = drawing();
     const handle = resizeGrip(svg, 's1', 'se');
-    const drag = overlayPlan(svg, at(handle, 180, 140), { x: 180, y: 140 })?.(svg);
+    const drag = overlayPlan(svg, at(handle, 180, 140), { x: 180, y: 140 }, paintSelection)?.(svg);
     drag?.move({ x: 264, y: 184 }, false);
-    expect(ghostOf(svg)).toEqual({ x: 100, y: 100, w: 168, h: 84 });
+    expect(await ghostOf(svg)).toEqual({ x: 100, y: 100, w: 168, h: 84 });
     expect(layer(svg, 'sel').style.visibility).toBe('hidden');
     const setState = vi.spyOn(useCanvas, 'setState');
     expect(drag?.finish()).toBe(true);
@@ -168,38 +170,38 @@ describe('free drawing on the canvas', () => {
     expect(useDoc.getState().past).toHaveLength(1);
   });
 
-  it('Shift sobre un asa inicia el redimensionado y libera la proporción', () => {
+  it('Shift sobre un asa inicia el redimensionado y libera la proporción', async () => {
     const svg = drawing();
     const handle = resizeGrip(svg, 's1', 'se');
-    const drag = overlayPlan(svg, at(handle, 180, 140, true), { x: 180, y: 140 })?.(svg);
+    const drag = overlayPlan(svg, at(handle, 180, 140, true), { x: 180, y: 140 }, paintSelection)?.(svg);
     expect(drag).toBeDefined();
     drag?.move({ x: 264, y: 184 }, false, true);
-    expect(ghostOf(svg)).toEqual({ x: 100, y: 100, w: 164, h: 84 });
+    expect(await ghostOf(svg)).toEqual({ x: 100, y: 100, w: 164, h: 84 });
     expect(drag?.finish()).toBe(true);
     expect(findShape(docNow(), 's1')).toMatchObject({ x: 100, y: 100, width: 164, height: 84 });
   });
 
-  it('un asa lateral estira un solo eje', () => {
+  it('un asa lateral estira un solo eje', async () => {
     const svg = drawing();
     const handle = resizeGrip(svg, 's1', 'e');
-    const drag = overlayPlan(svg, at(handle, 180, 120), { x: 180, y: 120 })?.(svg);
+    const drag = overlayPlan(svg, at(handle, 180, 120), { x: 180, y: 120 }, paintSelection)?.(svg);
     drag?.move({ x: 280, y: 200 }, false);
-    expect(ghostOf(svg)).toEqual({ x: 100, y: 100, w: 180, h: 40 });
+    expect(await ghostOf(svg)).toEqual({ x: 100, y: 100, w: 180, h: 40 });
     expect(drag?.finish()).toBe(true);
     expect(findShape(docNow(), 's1')).toMatchObject({ x: 100, y: 100, width: 180, height: 40 });
   });
 
-  it('respeta el mínimo de las formas libres y limpia el fantasma al cancelar', () => {
+  it('respeta el mínimo de las formas libres y limpia el fantasma al cancelar', async () => {
     const svg = drawing();
     const handle = resizeGrip(svg, 's1', 'w');
-    const drag = overlayPlan(svg, at(handle, 100, 120), { x: 100, y: 120 })?.(svg);
+    const drag = overlayPlan(svg, at(handle, 100, 120), { x: 100, y: 120 }, paintSelection)?.(svg);
     drag?.move({ x: 176, y: 120 }, false);
-    expect(ghostOf(svg)).toEqual({ x: 172, y: 100, w: 8, h: 40 });
+    expect(await ghostOf(svg)).toEqual({ x: 172, y: 100, w: 8, h: 40 });
     drag?.restore();
     expect(svg.querySelector('.oak-ov .ov-drop .ghost')).toBeNull();
     expect(layer(svg, 'sel').style.visibility).toBe('');
     expect(findShape(docNow(), 's1')).toMatchObject({ x: 100, y: 100, width: 80, height: 40 });
-    const again = overlayPlan(svg, at(handle, 100, 120), { x: 100, y: 120 })?.(svg);
+    const again = overlayPlan(svg, at(handle, 100, 120), { x: 100, y: 120 }, paintSelection)?.(svg);
     again?.move({ x: 176, y: 120 }, false);
     expect(again?.finish()).toBe(true);
     expect(findShape(docNow(), 's1')).toMatchObject({ x: 172, y: 100, width: 8, height: 40 });
@@ -230,22 +232,25 @@ describe('free drawing on the canvas', () => {
     expect(useDoc.getState().past).toHaveLength(1);
   });
 
-  it('redimensiona nodos con su mínimo de 16 px', () => {
+  it('redimensiona nodos hasta lo que ocupa su texto, y el recuadro muestra lo que queda', async () => {
     openPartDoc({ type: 'flow', nodes: [{ id: 'a', label: 'A' }], edges: [] }, 'flow');
-    useCanvas.getState().setBoxes({ a: { x: 0, y: 0, w: 80, h: 40 } }, {});
+    useCanvas.getState().setBoxes({ a: { x: 0, y: 0, w: 200, h: 60 } }, {});
     const svg = drawing();
+    const node = svg.querySelector('.oak-node[data-id="a"]');
+    node?.setAttribute('data-w', '200');
+    node?.setAttribute('data-h', '60');
     const handle = resizeGrip(svg, 'a', 'w');
-    const drag = overlayPlan(svg, at(handle, 0, 20), { x: 0, y: 20 })?.(svg);
-    drag?.move({ x: 64, y: 60 }, false);
-    expect(ghostOf(svg)).toEqual({ x: 64, y: 0, w: 16, h: 40 });
+    const drag = overlayPlan(svg, at(handle, 0, 20), { x: 0, y: 20 }, paintSelection)?.(svg);
+    drag?.move({ x: 184, y: 60 }, false);
+    expect(await ghostOf(svg)).toEqual({ x: 80, y: 0, w: 120, h: 60 });
     expect(drag?.finish()).toBe(true);
-    expect((docNow().nodes as JsonObject[])[0]).toMatchObject({ w: 16, h: 40 });
+    expect((docNow().nodes as JsonObject[])[0]).toMatchObject({ w: 120, h: 60 });
   });
 
   it('mueve un extremo de flecha sin redimensionar', () => {
     const svg = drawing();
     const handle = resizeGrip(svg, 'f1', 'end');
-    const end = overlayPlan(svg, at(handle, 200, 300), { x: 200, y: 300 })?.(svg);
+    const end = overlayPlan(svg, at(handle, 200, 300), { x: 200, y: 300 }, paintSelection)?.(svg);
     end?.move({ x: 200, y: 400 }, false);
     expect(end?.finish()).toBe(true);
     expect(findShape(docNow(), 'f1')).toMatchObject({ x: 0, y: 300, x2: 200, y2: 400 });

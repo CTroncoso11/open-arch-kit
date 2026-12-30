@@ -31,6 +31,11 @@ interface AddProps {
   paged: boolean;
 }
 
+/** The types that have something that goes around others, and those that have lines. */
+const WITH_ZONES: ReadonlySet<string> = new Set(['flow', 'architecture', 'state', 'class', 'sequence', 'gantt', 'wireframe']);
+const WITH_LINES: ReadonlySet<string> = new Set(['sequence', 'sankey']);
+const basesOf = (kind: string): string[] => ['page', ...(WITH_ZONES.has(kind) ? ['zone'] : []), 'node', ...(isGraphKind(kind) || WITH_LINES.has(kind) ? ['edge'] : []), 'shape'];
+
 /** A new style: one with a name, or the look of everything of a kind. */
 function AddStyle({ levels, paged, kind }: AddProps & { kind: string }) {
   const [open, setOpen] = useState(false);
@@ -43,7 +48,7 @@ function AddStyle({ levels, paged, kind }: AddProps & { kind: string }) {
     setOpen(false);
     useStylesPanel.getState().edit({ name: selector, level });
   };
-  const bases = (isGraphKind(kind) ? ['node', 'edge', 'shape'] : ['shape']).filter((selector) => where && !hasDefinition(where.place.owner, 'styles', selector));
+  const bases = basesOf(kind).filter((selector) => where && !hasDefinition(where.place.owner, 'styles', selector));
   if (!open) {
     return (
       <Button ref={button} variant="primary" className="w-full" onClick={() => setOpen(true)}>

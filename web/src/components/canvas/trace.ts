@@ -1,6 +1,6 @@
 import type { Box } from 'oak-format/engine/model/model.js';
 import { boxOf, hasBBox, outline, SVGNS } from './dom';
-import { turnedLayer, turnedOf } from './turn';
+import { dressOf, turnedLayer, turnedOf } from './turn';
 
 const BODY_SELECTOR = 'rect,path,polygon,ellipse,circle';
 const GEOMETRY = ['x', 'y', 'width', 'height', 'rx', 'ry', 'd', 'points', 'cx', 'cy', 'r'] as const;
@@ -32,12 +32,12 @@ const FADED_LAYER = ':scope > .oak-own';
  * (which always falls the same way) or all of it. With a shadow, also the body that casts it, last.
  */
 export function turnable(group: Element): Element[] {
-  const root = group.querySelector(FADED_LAYER) ?? group;
+  const root = dressOf(group) ?? group.querySelector(FADED_LAYER) ?? group;
   const cast = [...root.querySelectorAll(`${SHADOW_LAYER} > .oak-cast > :not(.oak-cast-room)`)];
   const layer = root.querySelector(`:scope > .oak-rot, ${SHADOW_LAYER} > .oak-rot`);
   if (layer) return [layer, ...cast];
   const inside = [...root.querySelectorAll(`${SHADOW_LAYER} > :not(.oak-cast)`)];
-  return inside.length > 0 ? [...inside, ...cast] : [group];
+  return inside.length > 0 ? [...inside, ...cast] : [root.classList.contains('oak-dress') ? root : group];
 }
 
 /** The layer where the body of a turned group has its upright box. */
@@ -94,11 +94,14 @@ function markedBody(group: Element): Element | undefined {
   return undefined;
 }
 
+/** The box that its body has where the candidates are measured: inside the layer of its turn, or on the page. */
+const bodyBox = (group: Element): Box => (turnLayer(group) ? boxOf(group) : turnedOf(group));
+
 /** The element that paints the group's own border: its marked body, or the biggest shape whose box equals the data box. */
 export function bodyOf(svg: SVGSVGElement, group: Element): Element | undefined {
   const marked = markedBody(group);
   if (marked) return marked;
-  const target = boxOf(group);
+  const target = bodyBox(group);
   const tol = 1.5 + Math.min(target.w, target.h) * 0.01;
   let best: Element | undefined;
   let area = 0;
@@ -124,7 +127,7 @@ function clone(parent: Element, svg: SVGSVGElement, body: Element, cls: string):
 }
 
 function fallbackRx(svg: SVGSVGElement, group: Element): number {
-  const target = boxOf(group);
+  const target = bodyBox(group);
   let best: Candidate | undefined;
   for (const c of candidates(svg, group)) {
     if (c.el.localName === 'rect' && (!best || distance(c.box, target) < distance(best.box, target))) best = c;
@@ -135,5 +138,5 @@ function fallbackRx(svg: SVGSVGElement, group: Element): number {
 /** Draws `cls` exactly over the border of `group`, turned with it: a clone of its body shape, or its exact box when it has none. */
 export function traceOutline(parent: Element, svg: SVGSVGElement, group: Element, cls: string): SVGElement {
   const body = bodyOf(svg, group);
-  return body ? clone(parent, svg, body, cls) : outline(turnedLayer(parent, turnedOf(group)), boxOf(group), 0, cls, fallbackRx(svg, group));
+  return body ? clone(parent, svg, body, cls) : outline(turnedLayer(parent, turnedOf(group)), turnedOf(group), 0, cls, fallbackRx(svg, group));
 }

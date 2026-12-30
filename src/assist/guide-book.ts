@@ -1,6 +1,7 @@
 import { DIAGRAM_TYPES } from 'oak-format/engine/dsl/vocab.js';
 import { COMMANDS_NOTE, FOUR_NOTE } from './guide-note.js';
-import type { EditFormat } from './prompt.js';
+import { POSITIONED } from '../commands/types.js';
+import type { DocFormat } from '../sync/json-yjs.js';
 
 export interface Chapter {
   /** Short and stable, in English: `flow`, `styles`, `motion`, `data-tables`… */
@@ -11,7 +12,7 @@ export interface Chapter {
 
 /** The reference of a format in parts, so a model reads only what a request needs. */
 export interface GuideBook {
-  format: EditFormat;
+  format: DocFormat;
   /** What every request needs: the lines of the format, its attributes and its connections. */
   core: string;
   chapters: readonly Chapter[];
@@ -51,6 +52,7 @@ const CHAPTERS = [
   ['wireframe', 'Wireframe', 'bocetos de pantallas y sus controles'],
   ['kinds', 'Figuras y puntas', 'los otros `kind` de las cajas (BPMN, C4, UML, DFD, Chen) y las puntas de las conexiones'],
   ['styles', 'Estilos y colores', 'colores, transparencia, estilos con nombre, texto, sombra, giro y apilado'],
+  ['dress', 'Todo el aspecto', 'cambiar por completo cualquier tipo: fondo de la página, zonas, silueta, brillo, esquinas y etiquetas (format 5)'],
   ['shapes', 'Formas y comentarios', 'formas libres, flechas libres, tablas, listas y comentarios'],
   ['motion', 'Movimiento', 'la reproducción por pasos, las animaciones propias, los paquetes y los iconos propios'],
   ['actions', 'Acciones', 'lo que pasa en cada paso: send, play, set, show y hide'],
@@ -72,7 +74,7 @@ const CHAPTERS = [
 type ChapterId = (typeof CHAPTERS)[number][0] | typeof CORE;
 
 /** The headings of each part, chosen by hand: a new one must be put here. */
-const HEADINGS: Readonly<Record<EditFormat, Partial<Record<ChapterId, readonly string[]>>>> = {
+const HEADINGS: Readonly<Record<DocFormat, Partial<Record<ChapterId, readonly string[]>>>> = {
   oak: {
     core: ['Lenguaje `.oak` — referencia', '1. Reglas léxicas', '2. Cabecera y directivas', '3. Atributos `[…]`', '4. Posiciones', '5. Conexiones', '6. Tipos'],
     kinds: ['Otras figuras y puntas'],
@@ -101,6 +103,7 @@ const HEADINGS: Readonly<Record<EditFormat, Partial<Record<ChapterId, readonly s
       'Nombres que no existen',
       'Un archivo nuevo en un programa anterior',
     ],
+    dress: ['Todo se puede cambiar (`format 5`)'],
     shapes: ['7. Formas libres y comentarios (todos los tipos)'],
     motion: [
       '7b. Animación (todos los tipos)',
@@ -152,6 +155,7 @@ const HEADINGS: Readonly<Record<EditFormat, Partial<Record<ChapterId, readonly s
       'Estilo del texto (`textColor`, `font`, `fontSize`, `align`, `valign`)',
       'Sombra y giro (`shadow`, `rotate`)',
     ],
+    dress: ['Todo se puede cambiar (`format 5`)'],
     shapes: ['Formas libres (`shapes`)', 'Comentarios (`comments`)'],
     motion: ['Movimiento de las conexiones (`motion`, `speed`, `travel`)', 'Animación (`animate`, `motions`, `packets`, `icons`)'],
     data: ['Datos, cuerpos y vistas (format 3)'],
@@ -159,7 +163,7 @@ const HEADINGS: Readonly<Record<EditFormat, Partial<Record<ChapterId, readonly s
     pages: ['Documento de varias páginas (`type: "pages"`)'],
     formats: ['Texto, Mermaid, D2 y Structurizr', 'Estilos en Mermaid'],
     tech: ['Tecnologías (`tech`) e íconos'],
-    'code-map': ['Mapa del código y drift'],
+    'code-map': ['Mapa del código y drift', 'Revisar el dibujo (`lint`)'],
     commands: ['Edición con tools del MCP (comandos del editor)'],
     workflow: ['Flujo de trabajo recomendado (agentes)'],
   },
@@ -187,17 +191,17 @@ export function guideSections(source: string): Section[] {
   return sections;
 }
 
-function chapterIdOf(format: EditFormat, heading: string): ChapterId | undefined {
+function chapterIdOf(format: DocFormat, heading: string): ChapterId | undefined {
   const entries = Object.entries(HEADINGS[format]) as [ChapterId, readonly string[]][];
   return entries.find(([, headings]) => headings.includes(heading))?.[0];
 }
 
 /** The headings that nobody put in a chapter yet. */
-export const unlistedHeadings = (format: EditFormat, source: string): string[] =>
+export const unlistedHeadings = (format: DocFormat, source: string): string[] =>
   guideSections(source).flatMap(({ heading }) => (chapterIdOf(format, heading) || WITH_THE_PART_BEFORE.includes(heading) ? [] : [heading]));
 
 /** Cuts the text of docs/DSL.md or docs/GUIDE.md. Nothing of it is lost: it is all in `core` or in one chapter. */
-export function guideBook(format: EditFormat, source: string): GuideBook {
+export function guideBook(format: DocFormat, source: string): GuideBook {
   const parts = new Map<ChapterId, string>();
   const add = (id: ChapterId, text: string): void => void parts.set(id, (parts.get(id) ?? '') + text);
   let current: ChapterId = CORE;
@@ -233,15 +237,12 @@ export function chapterParts({ text }: Chapter): { main: string; rest: string } 
   return { main: joined(false), rest: joined(true) };
 }
 
-/** Types whose boxes take other figures. */
-const WITH_KINDS: readonly string[] = ['flow', 'architecture', 'er', 'class', 'state'];
-
 export const isTypeChapter = (id: string): boolean => DIAGRAM_TYPES.some((type) => type === id);
 
 function neededIds(book: GuideBook, { type, usesStyles, usesMotion, usesData, usesFour, usesPages }: GuideNeeds): string[] {
   return [
-    ...(type && isTypeChapter(type) ? [type, ...(WITH_KINDS.includes(type) ? ['kinds'] : [])] : []),
-    ...(usesStyles ? ['styles'] : []),
+    ...(type && isTypeChapter(type) ? [type, ...(POSITIONED.some((one) => one === type) ? ['kinds'] : [])] : []),
+    ...(usesStyles ? ['styles', 'dress'] : []),
     ...(usesMotion ? ['motion', 'actions'] : []),
     ...(usesData ? book.chapters.map(({ id }) => id).filter((id) => id === 'data' || id.startsWith('data-')) : []),
     ...(usesFour ? [FOUR_CHAPTER] : []),

@@ -91,9 +91,9 @@ describe('the styles of what is selected', () => {
     expect(node('a')?.class).toBe('critico');
   });
 
-  it('is not offered to a zone or the page, which take no style', () => {
+  it('is offered to a zone, which takes a style as a box does', () => {
     show({ type: 'architecture', format: 2, styles: { '.x': { order: 1 } }, nodes: [], zones: [{ id: 'z', title: 'Z', nodes: [] }], edges: [] }, { kind: 'zone', id: 'z' }, 'architecture');
-    expect(screen.queryByRole('heading', { name: 'Estilos' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Estilos' })).toBeTruthy();
   });
 
   it('reaches a composite state', async () => {
@@ -164,7 +164,7 @@ describe('the new controls', () => {
     ['relation of classes', { type: 'class', classes: [{ id: 'a' }], relations: [{ ...RELATION, motion: 'dashes' }] }, edge(0), 'class', { 'Grosor en píxeles': true, 'Opacidad (%)': true, Línea: false, Sentido: true }],
     ['free shape', FLOW, { kind: 'shape', ids: ['nota'] }, 'flow', { 'Grosor en píxeles': true, 'Opacidad (%)': true, Sentido: false }],
     ['free arrow', FLOW, { kind: 'shape', ids: ['flecha'] }, 'flow', { 'Grosor en píxeles': true, 'Opacidad (%)': true, Sentido: true }],
-    ['zone', { type: 'architecture', nodes: [], zones: [{ id: 'z', title: 'Z', nodes: [] }], edges: [] }, { kind: 'zone', id: 'z' }, 'architecture', { 'Grosor en píxeles': false, 'Opacidad (%)': false }],
+    ['zone', { type: 'architecture', nodes: [], zones: [{ id: 'z', title: 'Z', nodes: [] }], edges: [] }, { kind: 'zone', id: 'z' }, 'architecture', { 'Grosor en píxeles': true, 'Opacidad (%)': true, Sentido: false }],
   ];
   it.each(cases)('are only where they do something: %s', (_name, doc, select, kind, expected) => {
     show(doc, select, kind);

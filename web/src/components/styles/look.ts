@@ -8,8 +8,9 @@ import { STATE_TRANSITIONS } from 'oak-format/engine/model/four/types.js';
 import { fourPanelTexts } from '../../../../src/i18n/four-panel.ts';
 import { lookElements } from 'oak-format/engine/model/look/elements.js';
 import { lookOrigins, paintOf } from 'oak-format/engine/model/look/resolve.js';
-import type { LookRole } from 'oak-format/engine/model/look/table.js';
-import type { Json, JsonObject } from 'oak-format/engine/model/model.js';
+import { dressPieces } from 'oak-format/engine/model/look/pieces.js';
+import type { DressRole, LookRole } from 'oak-format/engine/model/look/table.js';
+import { isObject, type Json, type JsonObject } from 'oak-format/engine/model/model.js';
 import { isPagesDoc, pagesOf, viewOf } from 'oak-format/engine/model/pages.js';
 import { joinPath, objectAt } from 'oak-format/engine/model/path.js';
 import { LOOK_NAME } from 'oak-format/engine/specs/color.js';
@@ -62,7 +63,7 @@ export type Inherited = Readonly<Record<string, InheritedValue>>;
 export const NOTHING_INHERITED: Inherited = {};
 
 /** All that an element takes from others: the text of a box too, when a template has it. */
-export function inheritedOf(doc: JsonObject, element: JsonObject, role: LookRole, definitions: Definitions): Inherited {
+export function inheritedOf(doc: JsonObject, element: JsonObject, role: DressRole, definitions: Definitions): Inherited {
   const bare: JsonObject = { ...(element.as === undefined ? {} : { as: element.as }), ...(element.class === undefined ? {} : { class: element.class }) };
   const out: Record<string, InheritedValue> = {};
   const template = element.as === undefined ? undefined : expansionOf(expandFour(doc, definitions))?.openElement(bare);
@@ -78,7 +79,7 @@ export function inheritedOf(doc: JsonObject, element: JsonObject, role: LookRole
   return out;
 }
 
-export function useInherited(element: JsonObject | undefined, role: LookRole | undefined): Inherited {
+export function useInherited(element: JsonObject | undefined, role: DressRole | undefined): Inherited {
   const doc = useParsedDoc();
   const definitions = useWrittenDefinitions();
   return useMemo(() => (!doc || !element || !role || definitions === NO_DEFINITIONS ? NOTHING_INHERITED : inheritedOf(doc, element, role, definitions)), [doc, element, role, definitions]);
@@ -120,15 +121,18 @@ export function panelLevels(file: JsonObject, page: string | undefined): PanelLe
 /** Whether a name is in use anywhere that `level` sees. */
 export const isNameTaken = (levels: readonly PanelLevel[], kind: NamedKind, name: string): boolean => levels.some(({ place }) => hasDefinition(place.owner, kind, name));
 
-const BASE_ROLES: Readonly<Record<string, readonly LookRole[]>> = { node: ['node'], edge: ['edge', 'relation'], shape: ['shape', 'arrow'] };
+const BASE_ROLES: Readonly<Record<string, readonly LookRole[]>> = { node: ['node'], edge: ['edge', 'relation'], shape: ['shape', 'arrow'], zone: [], page: [] };
+/** The same in the types without boxes, and what goes around others. */
+const BASE_PIECES: Readonly<Record<string, DressRole>> = { node: 'piece', edge: 'link', zone: 'zone' };
 
 /** How many elements take a style: those that name it, or every one of its kind. */
 export function countUses(file: JsonObject, { place }: PanelLevel, selector: string): number {
   const roles = BASE_ROLES[selector];
+  if (selector === 'page') return levelsOf(file).filter((level) => isObject(level.owner) && typeof level.owner.type === 'string' && !isPagesDoc(level.owner)).filter((level) => level.at === place.at || place.at === '').length;
   if (!roles) return usesOf(file, place.at, 'styles', selector).length;
   return levelsOf(file)
     .filter((level) => level.at === place.at || (place.at === '' && !hasDefinition(level.owner, 'styles', selector)))
-    .reduce((sum, { owner }) => sum + lookElements(owner).filter(({ role }) => roles.includes(role)).length, 0);
+    .reduce((sum, { owner }) => sum + lookElements(owner).filter(({ role }) => roles.includes(role)).length + dressPieces(owner).filter(({ role }) => role === BASE_PIECES[selector]).length, 0);
 }
 
 const text = (v: Json | undefined): string | undefined => (typeof v === 'string' && v.trim() !== '' ? v : undefined);

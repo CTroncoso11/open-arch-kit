@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { formatError } from 'oak-format/engine/names.js';
 import { commandByName, issuesText } from '../commands/index.js';
-import type { AskDeps, StepKind } from './ask.js';
+import type { AskDeps, StepKind, StepState } from './ask.js';
 import type { Part, ToolAnswer, ToolCall, ToolSpec } from './chat.js';
 import { commandHelpWithin } from './command-help.js';
 import { AssistCommandsSchema, checkCommands } from './commands.js';
@@ -9,13 +9,13 @@ import { RefusedChange, type WorkingCopy } from './copy.js';
 import { chapterOf, chapterParts, type GuideBook } from './guide-book.js';
 import { elementLines, lineCount, linesWith, numbered, outlineOf } from './outline.js';
 import { problemReport } from './problem-text.js';
-import type { EditFormat } from './prompt.js';
+import type { DocFormat } from '../sync/json-yjs.js';
 
 /** Letters of one answer, about 2,300 tokens: it stays in the conversation until the end, and each turn reads it again. */
 export const ANSWER_LETTERS = 8_000;
 /** What cannot be cut without another turn for the rest: a chapter of the guide, or the arguments of the biggest command. */
 const WHOLE_LETTERS = 14_000;
-const HELP_LETTERS = 13_500;
+const HELP_LETTERS = 14_000;
 /** Leaves room for the note that says how to go on. */
 const READ_LETTERS = ANSWER_LETTERS - 300;
 /** The lines that a command wrote are only to go on from them. */
@@ -26,7 +26,7 @@ const DETAIL_MAX = 160;
 
 export interface Bench {
   copy: WorkingCopy;
-  format: EditFormat;
+  format: DocFormat;
   page?: string;
   book: GuideBook;
   find: AskDeps['find'];
@@ -222,7 +222,7 @@ function unknownTool(name: string, canLook: boolean): string {
 
 export interface StepSaid {
   kind: StepKind;
-  state: 'running' | 'done' | 'failed';
+  state: StepState;
   detail?: string;
 }
 

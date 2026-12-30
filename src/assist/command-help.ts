@@ -11,7 +11,7 @@ const GROUPS: readonly (readonly [title: string, names: readonly string[]])[] = 
   ['Elementos', ['add_node', 'set_text', 'set_fields', 'delete', 'duplicate', 'rename', 'reparent', 'group', 'table_edit']],
   ['Conexiones', ['connect', 'reverse_edge', 'reconnect_edge', 'edge_route', 'relation_key']],
   ['Disposición', ['move', 'nudge', 'resize', 'rotate', 'align', 'distribute', 'auto_arrange', 'lock', 'order']],
-  ['Aspecto y ajustes', ['style', 'style_rule', 'diagram_settings']],
+  ['Aspecto y ajustes', ['style', 'style_rule', 'look_apply', 'diagram_settings']],
   ['Partes y gráficos', ['part_add', 'part_delete', 'part_duplicate', 'part_rename', 'part_key', 'chart_edit', 'chart_shape', 'sankey_edit', 'topic_edit', 'gantt_edit']],
   ['Movimiento', ['animation_edit', 'motion_define', 'packet_define', 'scenario_edit', 'tap_edit', 'ready_apply']],
   ['Constantes, plantillas, efectos y paquetes', ['value_define', 'template_define', 'transition_define', 'effect_define', 'package_edit']],
