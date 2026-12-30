@@ -19,7 +19,7 @@ if (buildError) console.warn(`mcp.test skipped: ${buildError}`);
 /** With OAK_TOOLS=all; the short list is in mcp/server.test.ts. */
 const TOOLS = [
   'command_help',
-  'guide', 'list_icons', 'find_icons_for', 'list_tech', 'list_shapes', 'list_starter_templates', 'get_starter_template', 'validate', 'render_diagram', 'convert',
+  'guide', 'diagram_lint', 'diagram_autofix', 'list_icons', 'find_icons_for', 'list_tech', 'list_shapes', 'list_starter_templates', 'get_starter_template', 'validate', 'render_diagram', 'convert',
   'discover_architecture', 'drift_report', 'discover_database', 'diagram_create', 'diagram_open', 'diagram_save', 'live_preview', 'canvas_state', 'canvas_screenshot', 'canvas_edit',
   'add_node', 'set_text', 'set_fields', 'diagram_settings', 'lock', 'connect', 'move', 'nudge', 'resize', 'rotate', 'style', 'style_rule', 'motion_define', 'packet_define', 'table_edit', 'chart_edit', 'gantt_edit', 'animation_edit', 'scenario_edit', 'tap_edit', 'ready_apply', 'dataset_edit', 'body_edit', 'endpoint_edit', 'trace_edit', 'heat_set', 'order', 'delete', 'align', 'distribute', 'auto_arrange', 'reparent', 'group', 'rename', 'duplicate', 'paste', 'reverse_edge', 'reconnect_edge', 'edge_route', 'relation_key', 'part_add', 'part_delete', 'part_duplicate', 'part_rename', 'part_key', 'page_add', 'page_rename', 'page_move', 'page_delete', 'replace',
   'fit_view', 'explain_element', 'list_comments', 'start_thread', 'reply_comment', 'resolve_thread',
@@ -714,9 +714,9 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
       });
 
       it('style says which fields do not apply', async () => {
-        const result = await call('style', { ids: ['gcp'], fill: '#000000' });
+        const result = await call('style', { ids: ['gcp'], route: 'curved' });
         expect(result.isError).toBe(true);
-        expect(textOf(result)).toMatch(/fill no aplica a gcp/);
+        expect(textOf(result)).toMatch(/route no aplica a gcp/);
       });
 
       it('a refusal says which tool does what was asked', async () => {

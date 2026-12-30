@@ -16,6 +16,7 @@ import { registerCommandTools } from './tools-commands.js';
 import { registerCommentTools } from './tools-comments.js';
 import { registerDbTools } from './tools-db.js';
 import { registerFileTools } from './tools-files.js';
+import { registerLintTools } from './tools-lint.js';
 import { registerRenderTools } from './tools-render.js';
 
 /** The server with the tools that go with its environment: the account of the person, or the files of this computer. */
@@ -24,6 +25,8 @@ export function createMcpServer(env: NodeJS.ProcessEnv = process.env, deps: Clou
   const server = new McpServer({ name: 'open-arch-kit', version: packageVersion() }, { instructions: instructions(cloudConfigFromEnv(env)?.url, mode) });
   registerCatalogTools(server, mode);
   registerRenderTools(server);
+  // With an account the diagrams are not files, as for the other file tools.
+  if (mode.hasAll || !mode.isOnline) registerLintTools(server);
   registerCodeTools(server);
   registerFileTools(server, mode);
   registerCanvasTools(server, mode);

@@ -45,6 +45,10 @@ ${existsSync(new URL('../cloud', import.meta.url)) ? SERVE_HELP : ''}  link   <r
   connect                 [--to URL | --local] [--agent claude|codex|cursor] [--print]
                           conecta Claude Code, Codex y Cursor con el editor (se autoriza en el navegador)
   mcp                     inicia el servidor MCP (stdio)
+  lint    <archivo|carpeta...> [--profile draft|standard|presentation|strict] [--format text|json]
+                          [--baseline archivo] [--fix [--dry-run]]   más opciones con lint --help
+                          revisa el dibujo terminado; sale con 0 (pasa), 1 (bloquea), 2 (orden o
+                          configuración mal) o 3 (algo sin medir)
 
 Por defecto: render → svg,png · salida en ./out`;
 
@@ -83,6 +87,11 @@ async function main(): Promise<void> {
   const [first, ...rest] = process.argv.slice(2);
   if (first === 'link') return link(rest);
   if (first === 'connect') return connect(rest);
+  if (first === 'lint') {
+    // It has its own options and exit codes.
+    process.exitCode = await (await import('./lint/cli.js')).runLint(rest);
+    return;
+  }
   const { values, positionals } = parseCliArgs({
     allowPositionals: true,
     options: {

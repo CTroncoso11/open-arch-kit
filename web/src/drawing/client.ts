@@ -1,5 +1,4 @@
 import type { ConvertResult, ConvertTarget } from '../api/schemas';
-import type { EditFormat } from '../../../src/assist/prompt.ts';
 import type { SqlDialect } from '../../../src/convert/to-sql/dialects.ts';
 import type { SourcePreview } from '../../../src/draw-preview.ts';
 import { errorsOf } from '../../../src/problems.ts';
@@ -7,10 +6,13 @@ import type { Problem } from 'oak-format/engine/analysis/types.js';
 import type { Failure } from 'oak-format/engine/failure.js';
 import type { Lang } from 'oak-format/engine/i18n/lang.js';
 import { panelTexts } from 'oak-format/engine/i18n/panel.js';
+import type { FixResult } from 'oak-format/engine/visual-lint/fixes.js';
+import type { Report } from 'oak-format/engine/visual-lint/types.js';
 import { ApiError } from '../api/client';
 import { NETWORK_ERROR } from '../api/errors';
-import type { FileRefs, FromWorker, Job, JobResult } from './protocol';
+import type { FileRefs, FixJob, FromWorker, Job, JobResult, Reviewed } from './protocol';
 import { JobQueue } from './queue';
+import type { DocFormat } from '../../../src/sync/json-yjs.ts';
 
 /** Why the local drawing worker could not finish a job. */
 export type DrawingErrorReason = 'crash' | 'timeout' | 'missing' | 'unsupported';
@@ -48,7 +50,11 @@ export interface Drawing {
   preview(file: string, text: string, page?: string, signal?: AbortSignal, use?: 'canvas' | 'thumbnail'): Promise<SourcePreview>;
   convert(text: string, to: ConvertTarget | 'sql', file?: string, dialect?: SqlDialect): Promise<ConvertResult>;
   sheet(request: Omit<Extract<Job, { kind: 'sheet' }>, 'kind' | 'fileRefs'>, signal?: AbortSignal): Promise<Extract<JobResult, { kind: 'sheet' }>>;
-  validate(text: string, format: EditFormat, signal?: AbortSignal): Promise<Problem[]>;
+  validate(text: string, format: DocFormat, signal?: AbortSignal): Promise<Problem[]>;
+  /** What a person would see wrong in the finished drawing. A newer request takes the place of one that waits. */
+  review(what: Reviewed, signal?: AbortSignal): Promise<Report>;
+  /** Looks for changes of the text that leave fewer things wrong; the text stays as it is. */
+  fix(what: Omit<FixJob, 'kind'>, signal?: AbortSignal): Promise<FixResult>;
   /** Creates the worker before the first job needs it. */
   start(): void;
 }
@@ -57,6 +63,8 @@ const CANVAS_PRIORITY = 3;
 const EXPORT_PRIORITY = 2;
 const THUMBNAIL_PRIORITY = 1;
 const JOB_TIMEOUT_MS = 30_000;
+/** A fix draws the diagram many times. */
+const FIX_TIMEOUT_MS = 90_000;
 
 interface Entry {
   job: Job;
@@ -156,7 +164,7 @@ export function createDrawing(deps: DrawingDeps): Drawing {
   }
 
   function startTimer(current: Running): void {
-    current.timer = setTimeout(() => onTimeout(current), JOB_TIMEOUT_MS);
+    current.timer = setTimeout(() => onTimeout(current), current.entry.job.kind === 'fix' ? FIX_TIMEOUT_MS : JOB_TIMEOUT_MS);
   }
 
   function dispatch(entry: Entry): void {
@@ -370,6 +378,18 @@ export function createDrawing(deps: DrawingDeps): Drawing {
       const result = await request(job, EXPORT_PRIORITY, undefined, signal);
       if (result.kind !== 'validate') throw new Error('Unexpected validation result');
       return result.errors;
+    },
+
+    async review(what, signal) {
+      const result = await request({ ...what, kind: 'review' }, THUMBNAIL_PRIORITY, 'review', signal);
+      if (result.kind !== 'review') throw new Error('Unexpected review result');
+      return result.report;
+    },
+
+    async fix(what, signal) {
+      const result = await request({ ...what, kind: 'fix' }, EXPORT_PRIORITY, 'fix', signal);
+      if (result.kind !== 'fix') throw new Error('Unexpected fix result');
+      return result.fix;
     },
   };
 }

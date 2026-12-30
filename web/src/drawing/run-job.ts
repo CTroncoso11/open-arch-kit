@@ -1,4 +1,3 @@
-import type { EditFormat } from '../../../src/assist/prompt.ts';
 import { validateSource } from '../../../src/assist/validate.ts';
 import { noFileRefs, type RefResolver } from '../../../src/diagram-ref.ts';
 import { drawPreview, ProblemsError } from '../../../src/draw-preview.ts';
@@ -24,6 +23,7 @@ import type { ExportFormat } from '../api/schemas';
 import { analysisOf } from './analysis';
 import { takeLoadProblem } from './elk-engine';
 import type { Job, JobOutcome, JobResult } from './protocol';
+import type { DocFormat } from '../../../src/sync/json-yjs.ts';
 
 interface IconQueue {
   begin(): void;
@@ -43,6 +43,7 @@ interface FileQueue {
 type PreviewJob = Extract<Job, { kind: 'preview' }>;
 type ValidateJob = Extract<Job, { kind: 'validate' }>;
 type SheetJob = Extract<Job, { kind: 'sheet' }>;
+type ReviewJob = Extract<Job, { kind: 'review' | 'fix' }>;
 type SourceResult = { spec: DiagramSpec; rendered: RenderedDiagram; name: string };
 
 const MAX_PASSES = 5;
@@ -103,7 +104,7 @@ function requestOf(job: Extract<Job, { kind: 'preview' | 'sheet' }>): SourceRequ
   return { file: job.file, text: job.text, ...(job.page === undefined ? {} : { page: job.page }) };
 }
 
-function analysed(text: string, format: EditFormat, icons: IconQueue | undefined): Analysis {
+function analysed(text: string, format: DocFormat, icons: IconQueue | undefined): Analysis {
   const analysis = analysisOf(text, format, () => icons?.pending() ?? []);
   if (!analysis) throw new PendingIconError(format);
   return analysis;
@@ -127,6 +128,19 @@ async function errorsIn({ text, format }: ValidateJob, icons: IconQueue | undefi
 async function previewOf(job: PreviewJob, refs: RefResolver, icons: IconQueue | undefined): Promise<JobResult> {
   const out = await drawPreview({ ...requestOf(job), ...(job.still ? { still: job.still } : {}) }, refs, problemsOf(job, icons));
   return { kind: 'preview', ...out };
+}
+
+/** The review has a worker of its own, so the one that draws does not carry its code. */
+async function reviewOf(job: ReviewJob, icons: IconQueue | undefined): Promise<JobResult> {
+  const { text, format, page } = job;
+  const where = { format, ...(page === undefined ? {} : { page }) };
+  const { lint } = await import('oak-format/engine/visual-lint/lint.js');
+  const report = await lint(text, where);
+  if (job.kind === 'review') return { kind: 'review', report };
+  // The look asked for the icons: without them the many drawings of the search would be for nothing.
+  if ((icons?.pending().length ?? 0) > 0) throw new PendingIconError(format);
+  const { fixDiagram } = await import('oak-format/engine/visual-lint/fixes.js');
+  return { kind: 'fix', fix: await fixDiagram(text, { ...where, ...(job.findings ? { findings: job.findings } : {}), preserveManualRoutes: job.withManual !== true }) };
 }
 
 function lookOf(job: SheetJob): Look {
@@ -193,7 +207,7 @@ export async function runJob(job: Job): Promise<JobOutcome> {
   const icons = isIconQueue(platform.icons) ? platform.icons : undefined;
   fileQueue?.begin();
   icons?.begin();
-  const refs: RefResolver | undefined = job.kind === 'validate' ? undefined : job.fileRefs === 'refuse' ? noFileRefs : refResolver(job.file, fileQueue);
+  const refs: RefResolver | undefined = !('fileRefs' in job) ? undefined : job.fileRefs === 'refuse' ? noFileRefs : refResolver(job.file, fileQueue);
 
   let pass = 0;
   for (;;) {
@@ -202,6 +216,8 @@ export async function runJob(job: Job): Promise<JobOutcome> {
     try {
       if (job.kind === 'validate') {
         outcome = { type: 'done', result: { kind: 'validate', errors: await errorsIn(job, icons) } };
+      } else if (job.kind === 'review' || job.kind === 'fix') {
+        outcome = { type: 'done', result: await reviewOf(job, icons) };
       } else {
         const resolver = refs ?? noFileRefs;
         const result = job.kind === 'preview' ? await previewOf(job, resolver, icons) : sheetResult(job, await sheetOf(requestOf(job), resolver, false));

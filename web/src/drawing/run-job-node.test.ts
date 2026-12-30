@@ -34,3 +34,22 @@ describe('runJob with the Node platform', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe('the visual review', () => {
+  const TEXT = 'flow right\na "A"\nb "B"\nc "C"\na -> b\nb -> c\n';
+
+  it('looks at a text and at one page of it', async () => {
+    const out = await runJob({ kind: 'review', text: TEXT, format: 'oak' });
+    if (out.type !== 'done' || out.result.kind !== 'review') throw new Error('no report');
+    expect(out.result.report).toMatchObject({ complete: true, scope: { pages: 1 } });
+    // It goes from one thread to another.
+    expect(structuredClone(out.result.report)).toEqual(out.result.report);
+    const page = await runJob({ kind: 'review', text: PAGES, format: 'json', page: 'nadie' });
+    expect(page.type === 'done' && page.result.kind === 'review' && page.result.report.scope.pages).toBe(0);
+  });
+
+  it('proposes a fix and leaves the text as it is', async () => {
+    const out = await runJob({ kind: 'fix', text: TEXT, format: 'oak', findings: ['nada'] });
+    expect(out.type === 'done' && out.result.kind === 'fix' && out.result.fix).toMatchObject({ text: TEXT, changed: [], left: [] });
+  });
+});

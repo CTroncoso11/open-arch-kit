@@ -22,7 +22,7 @@ describe('the rail of panels', () => {
   it('has every panel, with the open comments counted', () => {
     renderWithActions(<Rail />);
     const buttons = within(screen.getByRole('toolbar', { name: 'Paneles' })).getAllByRole('button');
-    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Código', 'Propiedades', 'Biblioteca', 'Comentarios (1)', 'Editar los pasos']);
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Código', 'Propiedades', 'Biblioteca', 'Comentarios (1)', 'Revisión visual', 'Editar los pasos']);
   });
 
   it('opens one panel at a time and marks it', async () => {

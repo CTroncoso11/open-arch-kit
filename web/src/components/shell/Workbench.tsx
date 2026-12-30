@@ -6,6 +6,7 @@ import { useLayout, type Layout } from '../../store/ui';
 import { CanvasPanel } from '../canvas/CanvasPanel';
 import { useOrderBar } from '../canvas/order-bar';
 import '../canvas/player/opener';
+import { watchReview } from '../review/store';
 import { usePlayer } from '../canvas/player/store';
 import { LoadWhen } from '../ui/LoadWhen';
 import { ActionsProvider } from './actions/catalog';
@@ -34,6 +35,7 @@ export function Workbench() {
   usePageTitle();
   useEffect(openKeptPanel, []);
   useEffect(() => watchFormatRaise(), []);
+  useEffect(() => watchReview(), []);
   useEffect(() => () => usePopups.getState().show(undefined), []);
 
   return (

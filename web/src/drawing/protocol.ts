@@ -1,24 +1,43 @@
-import type { EditFormat } from '../../../src/assist/prompt.ts';
 import type { SourcePreview } from '../../../src/draw-preview.ts';
 import type { ConvertTarget } from '../../../src/convert-to.ts';
 import type { ExportOptions } from '../../../src/export-options.ts';
 import type { Problem } from 'oak-format/engine/analysis/types.js';
 import type { Failure } from 'oak-format/engine/failure.js';
+import type { FixResult } from 'oak-format/engine/visual-lint/fixes.js';
+import type { Report } from 'oak-format/engine/visual-lint/types.js';
 import type { Lang } from 'oak-format/engine/i18n/lang.js';
 import type { PlayedTimeline } from 'oak-format/engine/motion/types.js';
 import type { BriefThing } from '../../../src/scene/brief.ts';
 import type { SourceFormat } from '../../../src/source.ts';
 import type { SqlDialect } from '../../../src/convert/to-sql/dialects.ts';
 import type { ExportFormat } from '../api/schemas';
+import type { DocFormat } from '../../../src/sync/json-yjs.ts';
 
 /** How a page that names another file is read: from the local server, or refused as in the cloud. */
 export type FileRefs = 'fetch' | 'refuse';
+
+/** What the visual review looks at: a text, or one page of it. */
+export interface Reviewed {
+  text: string;
+  format: DocFormat;
+  page?: string;
+}
+
+export interface FixJob extends Reviewed {
+  kind: 'fix';
+  /** The keys of the findings to put right; all of them without this. */
+  findings?: readonly string[];
+  /** The lines placed by hand can change too. */
+  withManual?: true;
+}
 
 export type Job =
   | { kind: 'preview'; file: string; text: string; page?: string; still?: true; fileRefs: FileRefs }
   | { kind: 'convert'; text: string; file?: string; from?: SourceFormat; to: ConvertTarget; dialect?: SqlDialect }
   | { kind: 'sheet'; file: string; text: string; page?: string; fileRefs: FileRefs; format: ExportFormat; options: ExportOptions }
-  | { kind: 'validate'; text: string; format: EditFormat };
+  | { kind: 'validate'; text: string; format: DocFormat }
+  | ({ kind: 'review' } & Reviewed)
+  | FixJob;
 
 export interface SheetResult {
   kind: 'sheet';
@@ -40,7 +59,9 @@ export type JobResult =
   | ({ kind: 'preview' } & SourcePreview)
   | { kind: 'convert'; text: string; losses: string[]; from: SourceFormat }
   | SheetResult
-  | { kind: 'validate'; /** All that stops the drawing, with what puts it right. */ errors: Problem[] };
+  | { kind: 'validate'; /** All that stops the drawing, with what puts it right. */ errors: Problem[] }
+  | { kind: 'review'; report: Report }
+  | { kind: 'fix'; fix: FixResult };
 
 export type ToWorker = { type: 'init'; lang: Lang; data: string } | { type: 'job'; id: number; job: Job };
 

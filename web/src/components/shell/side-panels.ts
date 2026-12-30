@@ -5,6 +5,7 @@ import { useAnimationPanel } from '../canvas/player/store';
 import { openData, useDataPanel } from '../data/store';
 import type { DataKind } from '../data/kinds';
 import { useMotionPanel } from '../motion/store';
+import { useReview } from '../review/store';
 import { useConstantsPanel, usePackagesPanel, useTemplatesPanel } from '../styles/four-store';
 import { useStylesPanel } from '../styles/store';
 
@@ -13,7 +14,7 @@ import { useStylesPanel } from '../styles/store';
 /** The library of the file, one tab for each. */
 export const LOOK_TABS = ['styles', 'motions', 'data', 'constants', 'templates', 'packages'] as const;
 export type LookTab = (typeof LOOK_TABS)[number];
-export type SidePanel = 'comments' | 'animation' | LookTab;
+export type SidePanel = 'comments' | 'review' | 'animation' | LookTab;
 
 interface OpenState {
   open: boolean;
@@ -26,6 +27,7 @@ interface PanelStore {
 
 const STORES: Readonly<Record<SidePanel, PanelStore>> = {
   comments: useComments,
+  review: useReview,
   animation: useAnimationPanel,
   styles: useStylesPanel,
   motions: useMotionPanel,
@@ -98,6 +100,7 @@ export const isLookTab = (panel: string | undefined): panel is LookTab => LOOK_T
 /** The open panel; undefined while the properties are there. */
 export function useSidePanel(): SidePanel | undefined {
   const comments = useComments((s) => s.open);
+  const review = useReview((s) => s.open);
   const animation = useAnimationPanel((s) => s.open);
   const styles = useStylesPanel((s) => s.open);
   const motions = useMotionPanel((s) => s.open);
@@ -106,6 +109,7 @@ export function useSidePanel(): SidePanel | undefined {
   const templates = useTemplatesPanel((s) => s.open);
   const packages = usePackagesPanel((s) => s.open);
   if (comments) return 'comments';
+  if (review) return 'review';
   if (animation) return 'animation';
   if (styles) return 'styles';
   if (motions) return 'motions';

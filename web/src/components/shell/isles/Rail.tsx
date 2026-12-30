@@ -1,5 +1,4 @@
 import { islesTexts } from '../../../../../src/i18n/isles.ts';
-import { shellTexts } from '../../../../../src/i18n/shell.ts';
 import { ActionButton, Isle } from '../../ui/Isle';
 import { pick, useActions } from '../actions/catalog';
 import { aboveDock, usePillLayout } from './places';
@@ -12,10 +11,9 @@ export function Rail() {
   return (
     <div style={{ bottom: aboveDock(layout) }} className="pointer-events-none absolute top-[76px] right-[var(--room-right)] z-30 flex items-center transition-[right,bottom] duration-500 ease-grow">
       <Isle vertical label={islesTexts().zones.panels} className="max-h-full overflow-y-auto">
-        {panels.map((action) => {
-          const counted = action.badge ? shellTexts().toolbar.commentsCount(action.badge) : undefined;
-          return <ActionButton key={action.id} action={action} {...(counted ? { 'aria-label': counted, 'data-tip': counted } : {})} />;
-        })}
+        {panels.map((action) => (
+          <ActionButton key={action.id} action={action} {...(action.counted ? { 'aria-label': action.counted, 'data-tip': action.counted } : {})} />
+        ))}
       </Isle>
     </div>
   );
