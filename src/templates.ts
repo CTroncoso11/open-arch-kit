@@ -2,13 +2,14 @@ import { templatesEn } from './i18n/en/templates.js';
 import { templatesEs } from './i18n/es/templates.js';
 import { uiLang } from 'oak-format/engine/i18n/lang.js';
 import type { DiagramType } from 'oak-format/engine/types.js';
+import type { DocFormat } from './sync/json-yjs.js';
 
 export interface Template {
   id: string;
   title: string;
   description: string;
   type: DiagramType;
-  format: 'oak' | 'json';
+  format: DocFormat;
   content: string;
 }
 

@@ -52,7 +52,7 @@ function resolvePartPaths(doc: JsonObject, parts: PartDescriptor, refs: readonly
 const labelsOf = (doc: JsonObject, parts: PartDescriptor, paths: readonly string[]): string[] =>
   paths.map((path) => parts.name(doc, path) || path);
 
-const nodeSelection = (paths: readonly string[]): Selection => ({ kind: 'node', ids: [...paths] });
+export const nodeSelection = (paths: readonly string[]): Selection => ({ kind: 'node', ids: [...paths] });
 
 export const partAddCommand = defineCommand({
   name: 'part_add',

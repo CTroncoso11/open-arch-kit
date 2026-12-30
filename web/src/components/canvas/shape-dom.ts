@@ -2,9 +2,13 @@ import { closestOnSegment } from 'oak-format/engine/render/route-manual.js';
 import type { Point } from 'oak-format/engine/model/model.js';
 import { codecFor } from '../../spec/codec';
 import { diagramLocked, useDoc } from '../../store/doc';
-import { closestIn, isElement, partSvgKind, shape, svgUnit } from './dom';
+import { closestIn, isElement, shape, svgUnit } from './dom';
+import { traitsOf } from './kinds';
 import { traceOutline } from './trace';
 import { inTurned, toLocal, turnedLayer, turnedOf, type Turned } from './turn';
+
+/** An end of a free arrow. */
+export type ArrowEnd = 'start' | 'end';
 
 /** True when the open view can be edited on the canvas (editable format, full access, not comparing). */
 export function isCanvasEditable(): boolean {
@@ -14,8 +18,6 @@ export function isCanvasEditable(): boolean {
 
 const HANDLE_NAMES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w', 'start', 'end'] as const;
 export type ShapeHandle = (typeof HANDLE_NAMES)[number];
-
-export const isShapeHandle = (v: string | null | undefined): v is ShapeHandle => HANDLE_NAMES.some((h) => h === v);
 
 const ARROW_HIT_PX = 6;
 
@@ -80,7 +82,7 @@ export function joinAt(svg: SVGSVGElement, target: EventTarget | null, p: Point 
 }
 
 /** Whether the canvas offers joining from this element: every free shape, and the nodes of the diagrams with connections. */
-export const joinsFrom = (svg: SVGSVGElement, id: string): boolean => !partSvgKind(svg) || shapeEl(svg, id) !== undefined;
+export const joinsFrom = (svg: SVGSVGElement, id: string): boolean => traitsOf(svg).hasLines || shapeEl(svg, id) !== undefined;
 
 /** Below this size on screen, the eight handles would hide the shape: only the bottom-right corner stays. */
 const SMALL_PX = 40;

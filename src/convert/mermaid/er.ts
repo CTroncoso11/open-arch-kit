@@ -4,9 +4,9 @@ import { CLASS_REF, MermaidStyles } from './class-defs.js';
 import { baseFields, decodeText, type MermaidSource, NAME_MAX, oneLine } from './text.js';
 import { convertTexts } from '../../i18n/convert.js';
 
-type EntityInput = ErInput['entities'][number];
-type ColumnInput = NonNullable<EntityInput['columns']>[number];
-type RelationInput = NonNullable<ErInput['relations']>[number];
+export type EntityInput = ErInput['entities'][number];
+export type ColumnInput = NonNullable<EntityInput['columns']>[number];
+export type RelationInput = NonNullable<ErInput['relations']>[number];
 
 const NAME = String.raw`("[^"]+"|[\w-]{1,${NAME_MAX}})`;
 const SYMBOLIC = new RegExp(String.raw`^${NAME}\s*([|}o][|o{}])(--|\.\.)([|o{}][|o{])\s*${NAME}\s*(?::\s*(.*))?$`);

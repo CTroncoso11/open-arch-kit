@@ -9,8 +9,8 @@ import { joinGroup, joinsFrom } from './shape-dom';
 import { sidePoints } from './turn';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
 import type { Selection } from '../../store/selected';
+import { SIDES } from '../../../../src/model/edit/route.ts';
 
-const SIDES: readonly Side[] = ['top', 'right', 'bottom', 'left'];
 const OFFSET_PX = 24;
 const AWAY: Record<Side, readonly [number, number]> = { top: [0, -OFFSET_PX], right: [OFFSET_PX, 0], bottom: [0, OFFSET_PX], left: [-OFFSET_PX, 0] };
 const HINT = canvasTexts().plus.hint;

@@ -1,7 +1,7 @@
 import type { JsonObject, Point, ShapeKind } from 'oak-format/engine/model/model.js';
 import { addShape, duplicateShapes, moveShapes, patchShape, removeShapes, reshape, withGroups } from 'oak-format/engine/model/shapes.js';
 import { runUi } from '../../commands/run';
-import { currentDoc, useDoc } from '../../store/doc';
+import { currentDoc, useDoc, type StepMode } from '../../store/doc';
 import { selectionParts } from '../../store/selected';
 import { useSelection } from '../../store/selection';
 import { useTools } from '../../store/tools';
@@ -39,7 +39,7 @@ export function pickShape(id: string, add: boolean): void {
   else useSelection.getState().select({ kind: 'shape', ids });
 }
 
-export const moveShapesBy = (ids: readonly string[], delta: Point, mode: 'push' | 'coalesce' = 'push'): boolean =>
+export const moveShapesBy = (ids: readonly string[], delta: Point, mode: StepMode = 'push'): boolean =>
   useDoc.getState().edit((doc) => {
     const next = moveShapes(doc, ids, delta);
     return next === doc ? undefined : next;
@@ -51,8 +51,6 @@ export const reachArrow = (id: string, a: Point, b: Point, ends: { from: string 
     const next = patchShape(reshape(doc, id, { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y }), id, ends);
     return next === doc ? undefined : next;
   });
-
-export const setShapeText = (id: string, text: string): boolean => useDoc.getState().edit((doc) => patchShape(doc, id, { text: text === '' ? undefined : text }));
 
 export function deleteShapes(): boolean {
   const ids = selectedShapes();

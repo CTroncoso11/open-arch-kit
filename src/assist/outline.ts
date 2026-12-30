@@ -5,8 +5,8 @@ import { LineIndex, parseSource } from 'oak-format/engine/source-map.js';
 import { isRefusal, resolveRef, targetRef, visits, type Target, type Visit } from '../commands/index.js';
 import { isObject, isPagesDoc, joinPath, objectAt, pagesOf, parsePath, type JsonObject } from '../model/index.js';
 import type { WorkingCopy } from './copy.js';
-import type { EditFormat } from './prompt.js';
 import { names } from './request-words.js';
+import type { DocFormat } from '../sync/json-yjs.js';
 
 /** More of one kind do not help to understand a diagram: the rest is read by ranges of lines. */
 const MAX_OF_A_KIND = 200;
@@ -127,7 +127,7 @@ interface LineRange {
 type Path = (string | number)[];
 type Locate = (path: Path) => LineRange | undefined;
 
-function locator(text: string, format: EditFormat): Locate {
+function locator(text: string, format: DocFormat): Locate {
   if (format === 'oak') {
     const { locate } = parseOak(text);
     const lines = linesOf(text);
@@ -212,7 +212,7 @@ interface LinesAsked {
 }
 
 /** The lines that write some elements or definitions, and those of the connections of each one. */
-export function elementLines(copy: WorkingCopy, format: EditFormat, { refs, room, page, isBrief = false }: LinesAsked): string {
+export function elementLines(copy: WorkingCopy, format: DocFormat, { refs, room, page, isBrief = false }: LinesAsked): string {
   const { data, text } = copy;
   const view = copy.view(page);
   if (!data || !view || view.kind === 'file') return 'The text cannot be read as a diagram: read its lines.';

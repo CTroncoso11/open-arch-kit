@@ -2,7 +2,7 @@ import { boxOfRow } from 'oak-format/engine/model/data/endpoint-names.js';
 import type { CaseDatum, DatumChange } from 'oak-format/engine/model/data/case-data.js';
 import type { Json } from 'oak-format/engine/model/model.js';
 import { ACTION_LEVELS_MAX } from 'oak-format/engine/model/limits.js';
-import type { Action, ValueAction } from 'oak-format/engine/model/scene/data.js';
+import type { ValueAction } from 'oak-format/engine/model/scene/data.js';
 import { walkActions, type ActionPath } from 'oak-format/engine/model/scene/walk.js';
 import type { AnimateStep } from 'oak-format/engine/motion/types.js';
 import { overMsOf } from 'oak-format/engine/scene/timing.js';
@@ -10,11 +10,11 @@ import { runUiAll } from '../../commands/run';
 import { actionAt } from '../canvas/player/action-tree';
 import type { Call } from '../canvas/player/edit-action';
 import { nextValue, valueAt } from '../canvas/player/first-action';
+import type { Send } from '../canvas/player/step-times';
 
 /* When a datum of a case changes: the action `value` of a step, written with the commands of the actions. */
 
 type Steps = readonly AnimateStep[];
-type Send = Extract<Action, { do: 'send' }>;
 
 /** The edits go to the steps of that case, open or not. */
 const runIn = (scenario: string, calls: readonly Call[]): boolean =>

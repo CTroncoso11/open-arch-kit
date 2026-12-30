@@ -14,6 +14,9 @@ import { countActions } from 'oak-format/engine/model/scene/rules.js';
 import { pieceIndex } from 'oak-format/engine/model/scene/targets.js';
 import { allDocIds } from 'oak-format/engine/model/shapes.js';
 
+/** What names a case, by its id, or a tap, by the piece it is on. */
+export type CaseKey = 'id' | 'on';
+
 /* The steps of the `animate` block name elements by id, by JSON path (parts without an id) and connections by their ends. Their actions name pieces by id and connections by their ends too, and so do the scenarios, the taps and the traces. */
 
 export { renameHeat, renameInSteps, stepsOf, withSteps } from 'oak-format/engine/model/follow.js';
@@ -223,7 +226,7 @@ export function settleSteps(before: JsonObject, after: JsonObject): JsonObject {
     });
   const written = (list: readonly JsonObject[]): Json[] => list.map((s) => [s.ids ?? null, s.actions ?? null]);
   const held = (list: readonly JsonObject[]): Json[] => list.map((s) => [s.ids ?? null, s.edges ?? null, s.actions ?? null]);
-  const oldItem = (key: 'scenarios' | 'taps', name: 'id' | 'on', item: JsonObject): JsonObject | undefined => objects(before[key]).find((other) => other[name] === item[name]);
+  const oldItem = (key: 'scenarios' | 'taps', name: CaseKey, item: JsonObject): JsonObject | undefined => objects(before[key]).find((other) => other[name] === item[name]);
   const oldTraces = new Set(objects(before.traces).map((trace) => JSON.stringify(trace)));
 
   return followGroups(after, {

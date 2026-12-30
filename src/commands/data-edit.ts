@@ -22,13 +22,12 @@ import { ForceSchema, LevelSchema, levelWhere, nameText, onDefinitions, problemT
 import { isRefusal, type Refusal } from './refs.js';
 import { defineCommand, edited, type Command, type CommandCtx, type CommandResult } from './types.js';
 import { newProblem } from './wrongs.js';
+import { refused } from './ready.js';
 
 /* The tables and the bodies of a file. Every edit works on a copy of the file and follows its names into their uses. */
 
 type ListKey = 'datasets' | 'bodies';
 type Outcome = CommandResult | Refusal;
-
-const refused = (reason: string): Refusal => ({ refused: reason });
 
 const listOf = (owner: JsonObject, key: ListKey | 'packets'): JsonObject => {
   const found = owner[key];

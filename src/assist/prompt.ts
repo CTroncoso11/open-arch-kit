@@ -4,10 +4,9 @@ import { LOCAL_ICONS } from 'oak-format/engine/local-icons.js';
 import { TECH } from 'oak-format/engine/tech.js';
 import { commandCatalogue } from './commands.js';
 import { problemList } from './problem-text.js';
+import type { DocFormat } from '../sync/json-yjs.js';
 
-export type EditFormat = 'json' | 'oak';
-
-export const LANGUAGE: Record<EditFormat, string> = { json: 'JSON spec', oak: '.oak text language' };
+export const LANGUAGE: Record<DocFormat, string> = { json: 'JSON spec', oak: '.oak text language' };
 
 /** The answer is asked for in the language of the editor. */
 export const answerLanguage = (): string => (uiLang() === 'en' ? 'English' : 'Spanish');
@@ -15,7 +14,7 @@ export const answerLanguage = (): string => (uiLang() === 'en' ? 'English' : 'Sp
 const summaryLine = (): string => `una línea de resumen en ${uiLang() === 'en' ? 'inglés' : 'español'} que describa el cambio que pidió la persona, sin mencionar estos errores`;
 
 /** What a good change keeps, for the two ways to ask. */
-export const diagramRules = (format: EditFormat): string => `Rules for the diagram:
+export const diagramRules = (format: DocFormat): string => `Rules for the diagram:
 - Keep the type of the diagram and every id, position, style and element that the request does not ask to change. Do not drop content silently.
 - Another type of diagram is only for a request that asks for it in plain words. When this type cannot have all that is asked, do what it can, say what is missing and propose the other type in words: the person decides.
 - When the person has chosen elements, the request is about them unless it clearly says otherwise.
@@ -26,7 +25,7 @@ export const diagramRules = (format: EditFormat): string => `Rules for the diagr
 - Give each element only the attributes that the reference lists for its type of diagram.
 - Labels are in ${answerLanguage()} unless the file or the person uses another language.`;
 
-const TEXT_RULES = (format: EditFormat): string => `You are the diagram assistant inside the Oak editor.
+const TEXT_RULES = (format: DocFormat): string => `You are the diagram assistant inside the Oak editor.
 The person edits one diagram file written in the ${LANGUAGE[format]} described in the reference below.
 
 How to answer:
@@ -51,7 +50,7 @@ function valueCatalogue(): string {
 }
 
 /** For a model without tools: how to answer, the part of the guide that the diagram needs, and all that it cannot ask for. */
-export function textSystem(format: EditFormat, guide: string, type?: string): string {
+export function textSystem(format: DocFormat, guide: string, type?: string): string {
   return `${TEXT_RULES(format)}${guide}\n\n${valueCatalogue()}\n\nCommand catalogue (name(args): what it does; [archivo] works on the whole file):\n${commandCatalogue(type)}\n`;
 }
 

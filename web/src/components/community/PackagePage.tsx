@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { readPack, type ReadPack } from 'oak-format/engine/model/four/pack.js';
 import { PACKAGE_LICENSES, PACKAGE_NAME } from 'oak-format/engine/model/four/limits.js';
 import { PACKAGE_CONTENT_KEYS } from 'oak-format/engine/model/four/types.js';
-import { isObject } from 'oak-format/engine/model/model.js';
 import { CloudError, cloud, type CloudDoc } from '../../api/cloud';
 import { errorText } from '../../api/errors';
 import { packages, type PackageVersion, type PackageVersionRow } from '../../api/packages';
@@ -23,6 +22,8 @@ import { PublishDialog, type PackageRemix } from './PublishDialog';
 import { ReportDialog } from './ReportDialog';
 import { applyPackageToOpen, queuePackageUse, startPackageTry } from './package-actions';
 import { useSight } from './useSight';
+import { entriesOf } from './entries';
+import type { LoadStatus } from './load-status';
 
 interface PackagePageProps {
   owner: string;
@@ -36,7 +37,7 @@ interface Parsed {
 }
 
 interface VersionsState {
-  status: 'loading' | 'ready' | 'error';
+  status: LoadStatus;
   rows: PackageVersionRow[];
   error: string;
 }
@@ -44,8 +45,6 @@ interface VersionsState {
 /** Diagrams that «Usar en» shows before the button that shows the rest. */
 const SHORT_LIST = 5;
 const BOX = 'rounded-md border border-line bg-white';
-
-const entriesOf = (value: unknown): string[] => (isObject(value) ? Object.keys(value) : []);
 
 function shareLink(owner: string, name: string, version: number): string {
   return new URL(pkgHash(owner, name, version), location.href).href;
@@ -86,7 +85,7 @@ export function PackagePage({ owner, name, version }: PackagePageProps) {
   const hasOpen = openDoc !== undefined && openFile !== undefined && !openLoading;
   const sight = useSight<HTMLDivElement>();
   const [data, setData] = useState<PackageVersion>();
-  const [status, setStatus] = useState<'loading' | 'ready' | 'not-found' | 'error'>('loading');
+  const [status, setStatus] = useState<LoadStatus | 'not-found'>('loading');
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const [versions, setVersions] = useState<VersionsState>({ status: 'loading', rows: [], error: '' });

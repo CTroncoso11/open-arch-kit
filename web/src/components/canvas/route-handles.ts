@@ -9,7 +9,8 @@ import { currentDoc, currentResolved } from '../../store/doc';
 import { type EdgeId, edgeIds, edgePlace, placeToEdit } from '../../store/edge-trail';
 import type { Selection } from '../../store/selected';
 import { useSelection } from '../../store/selection';
-import { boxOf, closestIn, partSvgKind, svgUnit } from './dom';
+import { boxOf, closestIn, svgUnit } from './dom';
+import { traitsOf } from './kinds';
 import { placeOf } from './drawn-edges';
 import { edgeEndPoints, endBoxes, nearestSide } from './edge-handles';
 import { edgePoints, segmentsOf } from './edge-geometry';
@@ -20,6 +21,7 @@ import { drawGrip, drawMark } from './route-marks';
 import type { BeginDrag } from './shape-gestures';
 import { rectOf, seen, sidePoints, type Turned } from './turn';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
+import { distance } from './geometry';
 
 const MIN_SEGMENT_PX = 32;
 /** Screen size of a grip's hit target: a midpoint needs one of them of room on each side, two beside an edge end. */
@@ -47,12 +49,11 @@ interface EdgeLine {
   toBox: Turned | undefined;
 }
 
-const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 const isVertical = (a: Point, b: Point): boolean => Math.abs(b.x - a.x) < Math.abs(b.y - a.y);
 
 const segmentDistance = (p: Point, a: Point, b: Point): number => closestOnSegment(a, b, p).dist;
 
-const lengthOf = (points: readonly Point[]): number => segmentsOf(points).reduce((sum, s) => sum + dist(s.a, s.b), 0);
+const lengthOf = (points: readonly Point[]): number => segmentsOf(points).reduce((sum, s) => sum + distance(s.a, s.b), 0);
 
 /** Length along the line up to the point of it nearest `p`. */
 function arcOf(points: readonly Point[], p: Point): number {
@@ -63,9 +64,9 @@ function arcOf(points: readonly Point[], p: Point): number {
     const near = closestOnSegment(a, b, p);
     if (near.dist < best) {
       best = near.dist;
-      arc = run + dist(a, b) * near.t;
+      arc = run + distance(a, b) * near.t;
     }
-    run += dist(a, b);
+    run += distance(a, b);
   }
   return arc;
 }
@@ -96,12 +97,12 @@ export function viaAfterSlide(via: Point[], points: Point[], seg: number, delta:
   const entries = [
     ...via.map((p) => ({ arc: arcOf(points, p), p: segmentDistance(p, a, b) <= FLAT ? slid(p, vertical, delta) : p })),
     { arc: start, p: slid(a, vertical, delta) },
-    { arc: start + dist(a, b), p: slid(b, vertical, delta) },
+    { arc: start + distance(a, b), p: slid(b, vertical, delta) },
   ].sort((x, y) => x.arc - y.arc);
   const out: Point[] = [];
   for (const { p } of entries) {
     const last = out[out.length - 1];
-    if (!last || dist(last, p) > FLAT) out.push(p);
+    if (!last || distance(last, p) > FLAT) out.push(p);
   }
   return out;
 }
@@ -123,7 +124,7 @@ function corners(points: readonly Point[]): Point[] {
   const out: Point[] = [];
   for (const p of points) {
     const last = out[out.length - 1];
-    if (last && dist(last, p) < FLAT) continue;
+    if (last && distance(last, p) < FLAT) continue;
     const prev = out[out.length - 2];
     if (last && prev && segmentDistance(last, prev, p) < FLAT) out.pop();
     out.push(p);
@@ -133,7 +134,7 @@ function corners(points: readonly Point[]): Point[] {
 
 const sameEnds = (a: readonly Point[], b: readonly Point[]): boolean => {
   const [a0, a1, b0, b1] = [a[0], a[a.length - 1], b[0], b[b.length - 1]];
-  return !!a0 && !!a1 && !!b0 && !!b1 && dist(a0, b0) <= 1 && dist(a1, b1) <= 1;
+  return !!a0 && !!a1 && !!b0 && !!b1 && distance(a0, b0) <= 1 && distance(a1, b1) <= 1;
 };
 
 const styleOf = (route: Json | undefined): RouteStyle => (route === 'curved' || route === 'straight' ? route : 'ortho');
@@ -150,7 +151,7 @@ function lineOf(svg: SVGSVGElement, index: number): EdgeLine | undefined {
   const last = raw[raw.length - 1];
   if (!first || !last || raw.length < 2) return undefined;
   const from = edgeEndPoints(svg, index)?.from;
-  const points = from && dist(last, from) < dist(first, from) ? [...raw].reverse() : raw;
+  const points = from && distance(last, from) < distance(first, from) ? [...raw].reverse() : raw;
   const fromBox = boxFor(svg, e.from);
   const toBox = boxFor(svg, e.to);
   const [start, end] = [points[0], points[points.length - 1]];
@@ -180,7 +181,7 @@ function orthoHandles(target: SVGGElement, points: readonly Point[], u: number):
     const a = points[i];
     const b = points[i + 1];
     if (!a || !b) continue;
-    const px = dist(a, b) / u;
+    const px = distance(a, b) / u;
     const inner = i >= 1 && i < points.length - 2;
     const at = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     const vertical = isVertical(a, b);
@@ -206,7 +207,7 @@ function spanHandles(target: SVGGElement, points: readonly Point[], via: readonl
 
 /** Bend, middle and segment handles of the selected edge. */
 export function drawRouteHandles(svg: SVGSVGElement, target: SVGGElement, sel: Selection): void {
-  if (sel.kind !== 'edge' || partSvgKind(svg)) return;
+  if (sel.kind !== 'edge' || !traitsOf(svg).hasLines) return;
   const line = lineOf(svg, sel.index);
   if (!line || line.loop) return;
   const u = svgUnit(svg);
@@ -390,7 +391,7 @@ function labelDrag(svg: SVGSVGElement, line: EdgeLine, label: Element): PartDrag
 
 const selectedEdge = (svg: SVGSVGElement): number | undefined => {
   const sel = useSelection.getState().selection;
-  return sel.kind === 'edge' && !partSvgKind(svg) ? sel.index : undefined;
+  return sel.kind === 'edge' && traitsOf(svg).hasLines ? sel.index : undefined;
 };
 
 /** Pointerdown on a route handle or on the label of the selected edge. */

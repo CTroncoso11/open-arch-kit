@@ -1,7 +1,6 @@
 import { AssistError } from '../../../src/assist/errors.ts';
 import { ask, type AskDeps, type AskInput, type AssistResult } from '../../../src/assist/ask.ts';
 import type { ImagePart } from '../../../src/assist/chat.ts';
-import type { EditFormat } from '../../../src/assist/prompt.ts';
 import { panelTexts } from 'oak-format/engine/i18n/panel.js';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
 import type { Box, JsonObject } from 'oak-format/engine/model/model.js';
@@ -14,10 +13,11 @@ import { findFor } from './find';
 import { loadGuideBook } from './guide';
 import { progressFeed, type Progress } from './progress';
 import { chatOf, type Connection } from './transport';
+import type { DocFormat } from '../../../src/sync/json-yjs.ts';
 
 const LOOK_SCALE = 1;
 
-function editFormatOf(file: string): EditFormat {
+function editFormatOf(file: string): DocFormat {
   const format = formatOf(file);
   if (!isEditableFormat(format)) throw new AssistError(400, serverTexts().assist.readOnly(file, format));
   return format;
@@ -42,7 +42,7 @@ async function lookAt(file: string, text: string, page: string | undefined, sign
 }
 
 /** What the conversation needs, from this browser. `validate` goes on when the person stops it: what is done is checked before it is given. */
-const browserDeps = (chat: AskDeps['chat'], file: string, format: EditFormat, signal: AbortSignal): AskDeps => ({
+const browserDeps = (chat: AskDeps['chat'], file: string, format: DocFormat, signal: AbortSignal): AskDeps => ({
   chat,
   guide: () => loadGuideBook(format),
   validate: (text, as) => drawing.validate(text, as),

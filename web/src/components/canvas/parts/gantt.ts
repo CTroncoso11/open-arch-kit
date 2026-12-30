@@ -9,6 +9,7 @@ import { runUi } from '../../../commands/run';
 import { currentDoc } from '../../../store/doc';
 import { useUi } from '../../../store/ui';
 import { boxOf, closestIn, groupOf, idOf, shape, svgUnit } from '../dom';
+import { labelTexts, textsWithin } from '../inplace';
 import { clearLayer, drawInsert, drawTarget, drawWire, layer } from '../overlay';
 import { Lift } from './drag';
 import { bandAt, dayAt, ganttLayout, rowAt, slotAt, timelineLeft, type RowSlot, type SectionBand } from './gantt-rows';
@@ -242,6 +243,15 @@ function doubleClick(svg: SVGSVGElement, target: Element, p: Point): boolean {
  * bar's right edge to change its duration; drag a date marker to any day. The handles of a selected task draw
  * dependencies and set its progress.
  */
+/** The name of a task in the table, which is out of the group of its bar; a long one is cut there. */
+function nameTexts(svg: SVGSVGElement, path: string, text: string): SVGTextElement[] {
+  const row = ganttLayout(svg).flatMap((s) => s.rows).find((r) => r.path === path);
+  if (!row) return [];
+  const inRow = textsWithin(svg, { x: 0, y: row.top, w: timelineLeft(svg), h: row.bottom - row.top });
+  const whole = labelTexts(inRow, text);
+  return whole.length > 0 ? whole : inRow.slice(0, 1);
+}
+
 export const ganttGesture: PartGesture = {
   grip: (group, _target, p) => ganttGrip(group, p),
   start(svg, press) {
@@ -261,5 +271,7 @@ export const ganttGesture: PartGesture = {
     return moveDrag(svg, press, day);
   },
   decorate,
+  textsOf: nameTexts,
+  textAt: (svg, p) => (p.x < timelineLeft(svg) ? rowAt(ganttLayout(svg), p.y)?.path : undefined),
   doubleClick,
 };

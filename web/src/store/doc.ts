@@ -15,7 +15,9 @@ import { useUi } from './ui';
 import { panelTexts } from 'oak-format/engine/i18n/panel.js';
 
 export type SaveState = 'saved' | 'dirty' | 'saving' | 'error';
-export type HistoryMode = 'push' | 'coalesce' | 'skip';
+/** Whether a change is an undo step of its own or goes on with the last one. */
+export type StepMode = 'push' | 'coalesce';
+export type HistoryMode = StepMode | 'skip';
 /** What this session may change: everything, only the comments (shared «comment» role) or nothing (shared «view» role). */
 export type DocAccess = 'edit' | 'comment' | 'view';
 
@@ -646,9 +648,3 @@ export function useParsedDoc(): JsonObject | undefined {
   return view && view.kind !== 'file' ? view.doc : undefined;
 }
 
-/** `useParsedDoc` with the final look of each element. */
-export function useResolvedView(): ResolvedDoc | undefined {
-  const file = useFileDoc();
-  const page = useDoc((s) => s.page);
-  return file && resolvedView(file, page);
-}

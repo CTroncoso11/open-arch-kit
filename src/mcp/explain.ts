@@ -7,6 +7,7 @@ import { parsePath } from 'oak-format/engine/model/path.js';
 import { pieceIndex } from 'oak-format/engine/model/scene/targets.js';
 import type { Definitions } from 'oak-format/engine/specs/look.js';
 import { actionsOn, lineNote, noLines, type LineAt } from './scene-text.js';
+import { EDGE_KEYS, NODE_KEYS } from '../commands/refs.js';
 
 /** The diagram a tool works on, and the JSON path prefix of it inside the file ("" or "pages.N.diagram."). */
 export interface Scope {
@@ -30,9 +31,6 @@ export function scopeOf(root: JsonValue, page?: string): Scope {
   if (!chosen) throw new Error(page === undefined ? `Documento de páginas: pasa page (${ids}).` : `No existe la página "${page}" con el diagrama en línea (${ids}).`);
   return { spec: chosen.diagram, prefix: `pages.${chosen.i}.diagram.`, type: chosen.type, definitions: definitionsFor(root, String(chosen.id)) };
 }
-
-const EDGE_KEYS: ReadonlySet<string> = new Set(['edges', 'relations', 'transitions', 'messages']);
-const NODE_KEYS: ReadonlySet<string> = new Set(['nodes', 'entities', 'classes', 'states', 'participants']);
 
 export type Role = 'node' | 'edge' | 'zone' | 'group' | 'shape' | 'comment' | 'task' | 'endpoint' | 'other';
 

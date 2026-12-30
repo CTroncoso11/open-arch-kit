@@ -8,6 +8,7 @@ import type { Definitions } from 'oak-format/engine/specs/look.js';
 import { useInSight } from '../../hooks/useInSight';
 import { bringIcon } from './icon-file';
 import { finalPacket, ownIconOf, type OwnIcons } from './packet-data';
+import type { Point } from 'oak-format/engine/model/model.js';
 
 interface PacketLook {
   packet: PacketDefinition;
@@ -59,7 +60,7 @@ interface TravelProps {
   drawing: PacketDrawing;
   hasTrail: boolean;
   /** Where it waits. */
-  rest: { x: number; y: number };
+  rest: Point;
 }
 
 /** The packet on its way, with its trail. */

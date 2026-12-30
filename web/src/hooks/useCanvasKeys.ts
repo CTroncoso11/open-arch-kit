@@ -17,6 +17,7 @@ import { useSelection } from '../store/selection';
 import { closeNextMenu, openNextFromSelection } from '../components/canvas/next-menu';
 import type { Side } from 'oak-format/engine/model/edit/placement.js';
 import { inspectorTexts } from '../../../src/i18n/inspector.ts';
+import type { Point } from 'oak-format/engine/model/model.js';
 
 const GRID = 8;
 const ZOOM_STEP = 1.25;
@@ -26,7 +27,7 @@ const NEXT_SIDE: Readonly<Record<string, Side>> = { ArrowUp: 'top', ArrowRight: 
 /** Drawing tools: V select, R rectangle, O ellipse, D diamond, T text, A arrow, C comment. */
 export const TOOL_KEYS: Readonly<Record<string, Tool>> = { v: 'select', r: 'rect', o: 'ellipse', d: 'diamond', t: 'text', a: 'arrow', c: 'comment' };
 
-const ARROWS: Record<string, { x: number; y: number }> = {
+const ARROWS: Record<string, Point> = {
   ArrowLeft: { x: -1, y: 0 },
   ArrowRight: { x: 1, y: 0 },
   ArrowUp: { x: 0, y: -1 },

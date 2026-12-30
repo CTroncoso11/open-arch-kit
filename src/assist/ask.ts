@@ -13,10 +13,13 @@ import { AssistError } from './errors.js';
 import type { GuideBook } from './guide-book.js';
 import { conversions, type Conversion } from './kept-type.js';
 import { ANSWER_CUT, CALL_CUT, CONFIRM_TYPE, FEW_STEPS_LEFT, loopSystem, openingTurns, stillWrong, typeChanged, UNDO_TYPE } from './loop-prompt.js';
-import type { EditFormat } from './prompt.js';
 import { asksToConvert, plainChapters } from './request-words.js';
 import { Talk, untilAborted, userTurn } from './talk.js';
 import { answerCall, toolSpecs, type Bench, type LastDrawing } from './tools.js';
+import type { DocFormat } from '../sync/json-yjs.js';
+
+/** How far a step of the assistant is. */
+export type StepState = 'running' | 'done' | 'failed';
 
 /** A request of before about the same diagram, and what came of it. */
 export interface PastAsk {
@@ -26,7 +29,7 @@ export interface PastAsk {
 
 export interface AskInput {
   file: string;
-  format: EditFormat;
+  format: DocFormat;
   text: string;
   /** The page that the person has open. */
   page?: string;
@@ -43,7 +46,7 @@ export interface AskDeps {
   chat: Chat;
   guide: () => Promise<GuideBook>;
   /** All that is wrong in a text, with what puts it right; empty when it can be drawn whole. */
-  validate: (text: string, format: EditFormat) => Promise<Problem[]>;
+  validate: (text: string, format: DocFormat) => Promise<Problem[]>;
   /** Where the elements of a page are drawn, for the commands that need it. */
   boxes: (doc: JsonObject, page: string | undefined) => Promise<Record<string, Box>>;
   icons: () => IconCatalog | undefined;
@@ -62,7 +65,7 @@ export type AskEvent =
   | { type: 'said'; piece: string }
   /** What the model said until now was not its answer, but a note before a step. */
   | { type: 'unsaid' }
-  | { type: 'step'; id: number; kind: StepKind; state: 'running' | 'done' | 'failed'; /** What it did, for a person. */ detail?: string }
+  | { type: 'step'; id: number; kind: StepKind; state: StepState; /** What it did, for a person. */ detail?: string }
   | { type: 'usage'; usage: Usage };
 
 /** `stopped`: by the person. `failed`: the service stopped answering after some changes, and `summary` says why. `limit`: it used all the steps or tokens of one request. */

@@ -4,6 +4,7 @@ import { nameFrom, slug } from 'oak-format/engine/names.js';
 import { useCloud } from '../../components/cloud/state';
 import { oakText } from '../../spec/codec';
 import { currentFileDoc, useDoc } from '../../store/doc';
+import type { DocFormat } from '../../../../src/sync/json-yjs.ts';
 
 const baseName = (): string => {
   const cloudDoc = useCloud.getState().current;
@@ -13,7 +14,7 @@ const baseName = (): string => {
 };
 
 /** The open document as a downloadable JSON or .oak file, with the same text and name as the cloud export. */
-export function documentFile(format: 'json' | 'oak'): { blob: Blob; name: string } {
+export function documentFile(format: DocFormat): { blob: Blob; name: string } {
   const doc = currentFileDoc();
   if (!doc) throw new Error(panelTexts().export.noDocument);
   const name = `${baseName()}.${format}`;

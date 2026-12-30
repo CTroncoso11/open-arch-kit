@@ -2,6 +2,7 @@ import { toJson, type JsonValue } from './canvas-ops.js';
 import { toOak } from 'oak-format/engine/dsl/index.js';
 import { patchJson } from './json-patch.js';
 import { formatOf, type SourceFormat } from './source.js';
+import type { DocFormat } from './sync/json-yjs.js';
 
 /** Text for spec data in an editable format; JSON keeps the untouched lines of `previous`. */
 export function writeSource(data: JsonValue, format: SourceFormat, previous?: string): string {
@@ -12,5 +13,5 @@ export function writeSource(data: JsonValue, format: SourceFormat, previous?: st
 }
 
 /** What a found diagram is saved as: .oak when the file ends in .oak, JSON otherwise. */
-export const foundFormat = (file?: string): 'json' | 'oak' => (file !== undefined && formatOf(file) === 'oak' ? 'oak' : 'json');
-export const foundText = (spec: unknown, format: 'json' | 'oak'): string => writeSource(toJson(spec), format);
+export const foundFormat = (file?: string): DocFormat => (file !== undefined && formatOf(file) === 'oak' ? 'oak' : 'json');
+export const foundText = (spec: unknown, format: DocFormat): string => writeSource(toJson(spec), format);

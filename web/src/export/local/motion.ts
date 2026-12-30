@@ -2,6 +2,7 @@ import { panelTexts } from 'oak-format/engine/i18n/panel.js';
 import { frameLoop, frameTimes, type ScenePlay } from 'oak-format/engine/motion-encode/loop.js';
 import { frames } from './frames';
 import type { FromWorker, MotionFormat, ToWorker } from './motion.worker';
+import { abortError, throwIfAborted } from './abort';
 
 export interface MotionOptions extends ScenePlay {
   scale: 1 | 2 | 3;
@@ -16,14 +17,6 @@ const MIME: Record<MotionFormat, string> = {
   webm: 'video/webm',
   mp4: 'video/mp4',
 };
-
-function abortError(): Error {
-  return new DOMException('The operation was aborted.', 'AbortError');
-}
-
-function throwIfAborted(signal: AbortSignal | undefined): void {
-  if (signal?.aborted) throw abortError();
-}
 
 function exactBuffer(bytes: Uint8ClampedArray | Uint8Array): ArrayBuffer {
   const buffer = bytes.buffer;

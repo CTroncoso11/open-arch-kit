@@ -15,16 +15,17 @@ import { PackageCard } from './PackageCard';
 import { PublishDialog } from './PublishDialog';
 import { ReviewList } from './ReviewList';
 import { communityTexts } from '../../../../src/i18n/community.ts';
+import type { LoadStatus } from './load-status';
 
 interface ListState {
-  status: 'loading' | 'ready' | 'error';
+  status: LoadStatus;
   items: PackageSummary[];
   cursor: string | null | undefined;
   error: string;
 }
 
 interface ReviewState {
-  status: 'hidden' | 'loading' | 'ready' | 'error';
+  status: 'hidden' | LoadStatus;
   rows: ReviewRow[];
   error: string;
 }

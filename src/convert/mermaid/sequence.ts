@@ -3,7 +3,7 @@ import { IdPool, type Losses, pick, type SequenceInput, unquote } from '../share
 import { baseFields, decodeText, type MermaidSource, oneLine } from './text.js';
 import { convertTexts } from '../../i18n/convert.js';
 
-type StepInput = SequenceInput['steps'][number];
+export type StepInput = SequenceInput['steps'][number];
 type ParticipantInput = SequenceInput['participants'][number];
 
 interface MessageIn {
@@ -41,7 +41,7 @@ const ARROWS: [token: string, kind: MessageKind, loss?: 'bidirectional' | 'cross
   ['->', 'sync'],
 ];
 
-const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const ARROW = new RegExp(ARROWS.map(([t]) => escapeRe(t)).join('|'), 'g');
 
 interface MessageParts {

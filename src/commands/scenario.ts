@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { stepsOf, type Json, type JsonObject } from '../model/index.js';
-import { datumNames, renameDatum, settleTapData } from '../model/animation.js';
+import { datumNames, renameDatum, settleTapData, type CaseKey } from '../model/animation.js';
 import { objects } from 'oak-format/engine/model/parts/common.js';
 import { TAP_HINTS } from 'oak-format/engine/model/data/types.js';
 import { commandsTexts } from '../i18n/commands.js';
@@ -13,7 +13,7 @@ import { droppedActions } from './wrongs.js';
 
 /* The cases of a diagram and what a touch does. Their steps and their actions are edited with `animation_edit`. */
 
-const indexIn = (list: readonly Json[], field: 'id' | 'on', name: string): number => list.findIndex((item) => objects([item])[0]?.[field] === name);
+const indexIn = (list: readonly Json[], field: CaseKey, name: string): number => list.findIndex((item) => objects([item])[0]?.[field] === name);
 
 const SCENARIO_ACTIONS = ['add', 'copy', 'set', 'rename', 'rename_datum', 'move', 'delete'] as const;
 const Id = z.string().min(1).describe('Id del escenario (minúsculas, números y -).');

@@ -31,7 +31,7 @@ function hexOf({ h, s, v }: Hsv): string {
 }
 
 const unit = (n: number): number => Math.min(1, Math.max(0, n));
-const around = (degrees: number): number => ((degrees % FULL) + FULL) % FULL;
+export const around = (degrees: number): number => ((degrees % FULL) + FULL) % FULL;
 /** To turn the tone of a grey or of black has to be seen. */
 const lively = ({ h, s, v }: Hsv): Hsv => ({ h, s: s < 0.08 ? 0.6 : s, v: v < 0.12 ? 0.7 : v });
 

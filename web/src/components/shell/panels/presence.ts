@@ -5,6 +5,7 @@ import { motionIsFull, useUi } from '../../../store/ui';
 import { activeCanvas } from '../../canvas/registry';
 import { GROW } from '../../ui/Morph';
 import type { ActionId } from '../actions/types';
+import { isSeen } from '../../../hooks/keep-focus';
 
 const LEAVE_MS = 200;
 /** What is written in or picked from: Escape leaves it before it closes anything. With `data-closes` the panel is only that field, and closes at once. */
@@ -40,11 +41,9 @@ interface FloatingInput extends PanelPresence {
   away: Keyframe;
 }
 
-const isVisible = (el: Element): boolean => el.isConnected && (typeof el.checkVisibility !== 'function' || el.checkVisibility({ visibilityProperty: true }));
-
 function giveFocusBack(opener: Element | null, action: ActionId): void {
   const buttons = [opener, ...document.querySelectorAll(`[data-action="${action}"]`), ...document.querySelectorAll('[data-opens="panels"]')];
-  const canTake = (el: Element | null): boolean => el instanceof HTMLElement && el !== document.body && isVisible(el) && !el.matches(':disabled');
+  const canTake = (el: Element | null): boolean => el instanceof HTMLElement && el !== document.body && isSeen(el) && !el.matches(':disabled');
   const next = buttons.find(canTake);
   if (next instanceof HTMLElement) return next.focus({ preventScroll: true });
   activeCanvas()?.focus?.();

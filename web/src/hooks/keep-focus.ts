@@ -18,7 +18,7 @@ interface Stop {
   opener?: Stop;
 }
 
-const isSeen = (el: Element): boolean => el.isConnected && (typeof el.checkVisibility !== 'function' || el.checkVisibility({ visibilityProperty: true }));
+export const isSeen = (el: Element): boolean => el.isConnected && (typeof el.checkVisibility !== 'function' || el.checkVisibility({ visibilityProperty: true }));
 const isUsable = (el: Element): boolean => isSeen(el) && !el.matches(':disabled');
 
 function aroundOf(el: Focusable): HTMLElement[] {

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { linkContentPath } from './link-content.js';
 import { DOC_FORMATS, type JsonObject } from './sync/json-yjs.js';
+import { isObject } from 'oak-format/engine/model/model.js';
 
 export { CLOUD_BASE, LinkContentSchema, type LinkContent } from './link-content.js';
 
@@ -64,7 +65,6 @@ export const cloudPaths = {
   packageDecision: (owner: string, name: string): string => `/packages-review/${enc(owner)}/${enc(name)}`,
 } as const;
 
-const isObject = (v: unknown): v is JsonObject => typeof v === 'object' && v !== null && !Array.isArray(v);
 export const JsonObjectSchema = z.custom<JsonObject>(isObject, 'Se esperaba un objeto JSON');
 
 export const IdSchema = z.object({ id: z.string() });

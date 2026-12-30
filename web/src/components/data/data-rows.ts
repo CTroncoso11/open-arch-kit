@@ -13,7 +13,7 @@ import { resolveLook } from 'oak-format/engine/model/look/resolve.js';
 import { FORMAT_DATA } from 'oak-format/engine/model/look/rules.js';
 import { isObject, type Json, type JsonObject } from 'oak-format/engine/model/model.js';
 import { isPagesDoc, pagesOf, viewOf } from 'oak-format/engine/model/pages.js';
-import { objects } from 'oak-format/engine/model/parts/common.js';
+import { objects, str } from 'oak-format/engine/model/parts/common.js';
 import { joinPath, objectAt } from 'oak-format/engine/model/path.js';
 import { stepsWithActions } from 'oak-format/engine/model/scene/groups.js';
 import { pieceIndex, type PieceIndex } from 'oak-format/engine/model/scene/targets.js';
@@ -47,7 +47,6 @@ interface Place extends DefinitionLevel {
 
 type Named = Extract<DefinitionKey, 'packets' | 'bodies' | 'datasets'>;
 
-const text = (v: Json | undefined): string => (typeof v === 'string' ? v : '');
 const isText = (v: Json | undefined): v is string => typeof v === 'string';
 const hasName = (owner: JsonObject, key: Named, name: string): boolean => {
   const list = owner[key];
@@ -67,7 +66,7 @@ const rowAt = (index: PieceIndex, id: string): JsonObject | undefined => {
 const boxAt = (index: PieceIndex, id: string): string => (rowAt(index, id) ? boxOfRow(id) : id);
 
 /** What an endpoint is called: `GET /pedidos`. */
-export const endpointName = ({ method, path, id }: JsonObject): string => `${text(method)} ${text(path)}`.trim() || text(id);
+export const endpointName = ({ method, path, id }: JsonObject): string => `${str(method)} ${str(path)}`.trim() || str(id);
 
 /** The connections that packets go along: what the actions send, then what the connections carry always. */
 function waysIn(diagram: JsonObject, look: JsonObject): { packet: string; from: string; to: string }[] {
@@ -141,7 +140,7 @@ class Uses {
   private tableUse({ owner, names, boxesOf }: Place, { owner: holder, key, path }: NameUse, said: (words: string) => string): Use {
     const { t } = this;
     if (key === 'table') {
-      const id = text(holder.id);
+      const id = str(holder.id);
       return { id: `box ${id}`, say: () => said(t.in(names().piece(id))), boxes: () => boxesOf([id]) };
     }
     // The query of a chart is in the shape that draws it, or in the diagram when all of it is the chart.

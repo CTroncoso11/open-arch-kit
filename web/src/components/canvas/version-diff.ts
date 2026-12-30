@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { diffDocs, isDiffable, withDefinitions, type DiffBoxes, type DiffItem, type DocDiff } from '../../../../src/model/diff.ts';
 import { sameJson } from '../../../../src/model/list-pairs.ts';
-import { isFree, overlaps, type Obstacles } from 'oak-format/engine/model/edit/placement.js';
+import { isFree, overlaps, type Obstacles, type Size } from 'oak-format/engine/model/edit/placement.js';
 import { resolveLook, resolvedView, type ResolvedDoc } from 'oak-format/engine/model/look/resolve.js';
 import type { Box, JsonObject, Point } from 'oak-format/engine/model/model.js';
 import { graphKind } from 'oak-format/engine/model/ops.js';
@@ -184,7 +184,7 @@ type Side = 'below' | 'above' | 'right' | 'left';
 const LABEL_SIDES: readonly Side[] = ['below', 'above', 'right', 'left'];
 
 /** Center of a name of `w`×`h` placed on `side` of `box` grown by `out`. */
-function labelCenter(box: Box, out: number, w: number, h: number, side: Side): { x: number; y: number } {
+function labelCenter(box: Box, out: number, w: number, h: number, side: Side): Point {
   const cx = box.x + box.w / 2;
   const cy = box.y + box.h / 2;
   switch (side) {
@@ -199,7 +199,7 @@ function labelCenter(box: Box, out: number, w: number, h: number, side: Side): {
   }
 }
 
-const nameSize = (label: string, u: number): { w: number; h: number } => ({ w: label.length * CHAR_W * u, h: LINE_H * u });
+const nameSize = (label: string, u: number): Size => ({ w: label.length * CHAR_W * u, h: LINE_H * u });
 
 const nameFree = (c: Point, w: number, h: number, u: number, obstacles: Obstacles): boolean =>
   isFree({ x: c.x - w / 2, y: c.y - h / 2, w, h }, obstacles, LABEL_CLEAR * u);

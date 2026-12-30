@@ -13,6 +13,7 @@ import type { AnimateStep } from 'oak-format/engine/motion/types.js';
 import type { LookIssue } from 'oak-format/engine/read-diagram.js';
 import { animateOf, buildScene, compileScenario, compileTap, presetIn, readScene, sceneSourceOf, type Scene, type SceneActionTime } from 'oak-format/engine/scene/index.js';
 import type { DiagramSpec } from 'oak-format/engine/types.js';
+import { samePath } from '../model/scene/action-path.js';
 
 /* What moves in a diagram and when, in words: an agent does not see the animation. Steps and actions go with the numbers that `animation_edit` takes. */
 
@@ -57,8 +58,6 @@ export function actionText({ then: _then, ...action }: Action): string {
   writeActions(out, [action], 0);
   return out.toString().trim();
 }
-
-const samePath = (a: ActionPath, b: ActionPath): boolean => a.length === b.length && a.every((n, i) => n === b[i]);
 
 type Path = readonly (string | number)[];
 

@@ -17,7 +17,7 @@ export function endSide(doc: JsonObject, index: number, end: EdgeEnd): Side | un
   return sideOf(edgeAt(doc, index)?.[end === 'from' ? 'exit' : 'enter']);
 }
 
-const isPoint = (v: Json | undefined): v is { x: number; y: number } =>
+const isPoint = (v: Json | undefined): v is JsonObject & Point =>
   typeof v === 'object' && v !== null && !Array.isArray(v) && typeof v.x === 'number' && typeof v.y === 'number';
 
 export function edgeVia(doc: JsonObject, index: number): Point[] {

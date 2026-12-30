@@ -49,11 +49,11 @@ export interface ForeignGuard {
   prune: () => void;
 }
 
-type Container = Y.Map<unknown> | Y.Array<unknown>;
+export type Container = Y.Map<unknown> | Y.Array<unknown>;
 
 const isContainer = (value: unknown): value is Container => value instanceof Y.Map || value instanceof Y.Array;
 
-const idOf = (value: unknown): string | undefined => {
+export const idOf = (value: unknown): string | undefined => {
   if (!(value instanceof Y.Map)) return undefined;
   const id: unknown = value.get('id');
   return typeof id === 'string' ? id : undefined;

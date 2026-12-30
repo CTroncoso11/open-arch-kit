@@ -24,6 +24,7 @@ import { TapSection } from './TapSection';
 import { TextStyleSection } from './TextStyleSection';
 import { Actions, Note, Section, Shell } from './InspectorParts';
 import { inspectorTexts } from '../../../../src/i18n/inspector.ts';
+import { historyMode } from './set-fields';
 
 const texts = inspectorTexts();
 
@@ -87,8 +88,6 @@ function shapeFields(kind: ShapeKind): readonly FieldDef[] {
   const base = kind === 'arrow' ? [TEXT] : kind === 'chart' ? BOX_FIELDS.filter(({ k }) => k !== TEXT.k) : BOX_FIELDS;
   return [...base, ...freeShapeFields(kind).flatMap((field) => [freeFieldDef(field), FOLLOWERS[field] ?? []].flat())];
 }
-
-const historyMode = (typing: boolean): 'coalesce' | 'push' => (typing ? 'coalesce' : 'push');
 
 function setShapeField(id: string, key: string, value: Json | undefined, typing: boolean): void {
   const mode = historyMode(typing);

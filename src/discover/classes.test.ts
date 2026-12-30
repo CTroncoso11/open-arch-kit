@@ -1,20 +1,21 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parseDiagram, renderDiagram } from 'oak-format/engine/render/index.js';
-import { classDiagramsOfFiles, extractClasses, readClasses, type ClassDiagram, type ClassSpecInput } from './classes.js';
+import { classDiagramsOfFiles, extractClasses, readClasses, type ClassDiagram } from './classes.js';
+import type { ClassInput } from '../convert/shared.js';
 
 const here = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url));
 /** Outside src/ so neither tsc nor discovering this repository reads them as code. */
 const FIXTURES = here('../../test/fixtures/classes');
 
-const only = (diagrams: ClassDiagram[]): ClassSpecInput => {
+const only = (diagrams: ClassDiagram[]): ClassInput => {
   expect(diagrams).toHaveLength(1);
   const spec = diagrams[0]?.spec;
   if (!spec) throw new Error('sin diagrama');
   return spec;
 };
-const cls = (spec: ClassSpecInput, id: string) => spec.classes.find((c) => c.id === id);
-const rel = (spec: ClassSpecInput): string[] => (spec.relations ?? []).map((r) => `${r.from} ${r.kind} ${r.to}${r.toCard ? ` ${r.toCard}` : ''}`);
+const cls = (spec: ClassInput, id: string) => spec.classes.find((c) => c.id === id);
+const rel = (spec: ClassInput): string[] => (spec.relations ?? []).map((r) => `${r.from} ${r.kind} ${r.to}${r.toCard ? ` ${r.toCard}` : ''}`);
 
 describe('class extractor', () => {
   it('reads TypeScript classes, interfaces and enums with members and relations', async () => {

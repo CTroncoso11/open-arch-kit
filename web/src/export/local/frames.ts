@@ -3,6 +3,7 @@ import { frameTimes, type FrameLoop } from 'oak-format/engine/motion-encode/loop
 import { fontFaceCss } from './fonts';
 import { flattenPrintGrey } from './print-grey';
 import { cleanSheetHtml, createSheetFrame, loadImage, scopeSvgStyles, svgDataUrl } from './sheet-image';
+import { throwIfAborted } from './abort';
 
 export interface FrameOptions {
   scale: 1 | 2 | 3;
@@ -113,14 +114,6 @@ export function applyFrameTime(bindings: readonly AnimationBinding[], timeMs: nu
     style.setProperty('animation-play-state', 'paused');
     style.setProperty('animation-delay', binding.delays.map((delay) => `${delay - timeMs}ms`).join(', '));
   }
-}
-
-function abortError(): Error {
-  return new DOMException('The operation was aborted.', 'AbortError');
-}
-
-function throwIfAborted(signal: AbortSignal | undefined): void {
-  if (signal?.aborted) throw abortError();
 }
 
 /**

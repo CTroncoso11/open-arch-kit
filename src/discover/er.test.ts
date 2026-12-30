@@ -1,7 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parseDiagram, renderDiagram } from 'oak-format/engine/render/index.js';
-import { erDiagram, erDiagramOfFiles, extractEr, type ErDiagram, type ErSpecInput } from './er.js';
+import { erDiagram, erDiagramOfFiles, extractEr, type ErDiagram } from './er.js';
+import type { ErInput } from '../convert/shared.js';
 
 const here = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url));
 /** Outside src/ so neither tsc nor discovering this repository reads them as code. */
@@ -13,8 +14,8 @@ async function found(pending: Promise<ErDiagram | undefined>): Promise<ErDiagram
   expect((await renderDiagram(parseDiagram(d.spec))).svg).toContain('<svg');
   return d;
 }
-const entity = (spec: ErSpecInput, id: string) => spec.entities.find((e) => e.id === id);
-const rels = (spec: ErSpecInput): string[] =>
+const entity = (spec: ErInput, id: string) => spec.entities.find((e) => e.id === id);
+const rels = (spec: ErInput): string[] =>
   (spec.relations ?? []).map((r) => `${r.from} ${r.fromCard}-${r.toCard} ${r.to}${r.identifying ? ' id' : ''}${r.label ? ` [${r.label}]` : ''}`);
 
 describe('ER extractor', () => {

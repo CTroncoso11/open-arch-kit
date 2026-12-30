@@ -2,8 +2,7 @@ import type { Point } from 'oak-format/engine/model/model.js';
 import type { CodeMode } from './highlight';
 import { lineAt, lineStarts, lineTextAt } from './text-lines';
 import type { Selection } from '../../store/selected';
-
-const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+import { escapeRe } from '../../../../src/convert/mermaid/sequence.ts';
 
 const ARROW_LINE = /(^|[^-<>])(<-{1,2}>?|-{1,2}>{1,2}|-\.->|\.\.>|==>|--)/;
 
@@ -28,7 +27,7 @@ function textOffset(text: string, sel: Selection, json: boolean): number {
   }
   const id = sel.kind === 'node' || sel.kind === 'shape' ? (sel.ids.length === 1 ? sel.ids[0] : undefined) : sel.kind === 'zone' || sel.kind === 'lane' ? sel.id : undefined;
   if (id === undefined) return -1;
-  const name = escapeRegExp(id);
+  const name = escapeRe(id);
   if (json) return text.search(new RegExp(`"id"\\s*:\\s*"${name}"`));
   const declared = new RegExp(`^(\\s*(?:[A-Za-z][\\w-]*\\s+)?)${name}(?![\\w.-])`, 'm').exec(text);
   const hit = declared ?? new RegExp(`(^|[^\\w.-])${name}(?![\\w.-])`, 'm').exec(text);

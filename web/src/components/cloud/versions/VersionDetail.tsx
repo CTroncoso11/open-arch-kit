@@ -22,7 +22,7 @@ const common = collabTexts().common;
 export type Question = 'restore' | 'remove';
 
 /** Lets the canvas notice explain that the drawing worker must be reloaded or is not supported. */
-function reportWorkerError(err: unknown): void {
+export function reportWorkerError(err: unknown): void {
   if (err instanceof DrawingError && (err.reason === 'missing' || err.reason === 'unsupported')) {
     usePreview.setState({ error: err.message, errorReason: err.reason, diagnostics: [] });
   }

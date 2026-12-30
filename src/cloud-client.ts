@@ -102,7 +102,7 @@ function authHeaders(auth: CloudAuth): Record<string, string> {
   return headers;
 }
 
-const withSlash = (url: string): string => (url.endsWith('/') ? url : `${url}/`);
+export const withSlash = (url: string): string => (url.endsWith('/') ? url : `${url}/`);
 
 /** The WebSocket URL of a document room. The token goes in the Authorization header, never in the URL (proxy logs keep URLs). */
 function roomUrl(serverUrl: string, id: string): string {

@@ -1,6 +1,7 @@
 import { placeEdges, placeOf } from './drawn-edges';
 import type { Motion } from '../../store/ui';
-import { partSvgKind, SVGNS } from './dom';
+import { SVGNS } from './dom';
+import { traitsOf } from './kinds';
 import { NO_SELECTION, type Selection } from '../../store/selected';
 
 export type Focus = { kind: 'node'; ids: readonly string[] } | { kind: 'edge'; index: number } | { kind: 'several'; ids: readonly string[]; edges: readonly number[] };
@@ -58,7 +59,7 @@ export function clearFocus(svg: SVGSVGElement): void {
 /** Dims everything but the focused nodes, their edges and labels, and adds a marching overlay to each focused edge. */
 export function applyFocus(svg: SVGSVGElement, focus: Focus | undefined): void {
   clearFocus(svg);
-  if (!focus || partSvgKind(svg)) return;
+  if (!focus || !traitsOf(svg).hasLines) return;
   const { ids, edges } = focus.kind === 'edge' ? { ids: [], edges: [focus.index] } : { edges: [], ...focus };
   const nodes = new Set(ids);
   placeEdges(svg);

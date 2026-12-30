@@ -1,6 +1,6 @@
 import { basename, extname } from 'node:path';
 import { SQL_DIALECT_LABELS, type SqlDialect } from '../convert/to-sql/dialects.js';
-import { maskUrl, type DbSource } from '../db-introspect.js';
+import { maskUrl, type DbSource, safeDecode } from '../db-introspect.js';
 import type {
   Catalog,
   CatalogColumn,
@@ -18,6 +18,7 @@ import type {
 import type { ErDiagram } from './er.js';
 import { foundText } from '../write-source.js';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
+import type { DocFormat } from '../sync/json-yjs.js';
 
 export interface DbIntrospectionResult {
   diagram: ErDiagram;
@@ -25,14 +26,6 @@ export interface DbIntrospectionResult {
   warnings: string[];
   /** Read only when the details were asked for. */
   catalog?: Catalog;
-}
-
-function safeDecode(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
 }
 
 function stripSqliteScheme(value: string): string {
@@ -117,7 +110,7 @@ export function introspectionSummary({ diagram, dialect, catalog }: Pick<DbIntro
   return [SQL_DIALECT_LABELS[dialect], ...counts].join(' · ');
 }
 
-export const diagramText = (diagram: ErDiagram, format: 'json' | 'oak' = 'json'): string => foundText(diagram.spec, format);
+export const diagramText = (diagram: ErDiagram, format: DocFormat = 'json'): string => foundText(diagram.spec, format);
 
 /** About what an agent can read at once. */
 export const REPORT_LIMIT = 40_000;

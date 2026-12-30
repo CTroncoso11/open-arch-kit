@@ -4,8 +4,11 @@ import { fontFaceCss } from './fonts';
 import { paintScaled } from './index';
 import { sheetImage } from './sheet-image';
 
+/** An image made of pixels. */
+export type RasterFormat = 'png' | 'webp';
+
 export interface RasterOptions {
-  type: 'png' | 'webp';
+  type: RasterFormat;
   scale: ExportScale;
   transparent: boolean;
   /** Rejection text when even scale 1 cannot be made, already in the language of the interface. */
@@ -24,9 +27,9 @@ export interface Painted<T> {
 
 export type Finish<T> = (canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, width: number, height: number) => T | null | Promise<T | null>;
 
-const MIME: Record<'png' | 'webp', string> = { png: 'image/png', webp: 'image/webp' };
+const MIME: Record<RasterFormat, string> = { png: 'image/png', webp: 'image/webp' };
 
-function canvasBlob(canvas: HTMLCanvasElement, type: 'png' | 'webp'): Promise<Blob | null> {
+function canvasBlob(canvas: HTMLCanvasElement, type: RasterFormat): Promise<Blob | null> {
   return new Promise((resolve) => {
     const quality = type === 'webp' ? 1 : undefined;
     canvas.toBlob((blob) => resolve(blob), MIME[type], quality);

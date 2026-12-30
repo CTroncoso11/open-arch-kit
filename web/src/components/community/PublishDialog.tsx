@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { packageFrom, packageHash, writePack, type PackagePicks, type ReadPack } from 'oak-format/engine/model/four/pack.js';
 import { PACKAGE_LICENSES } from 'oak-format/engine/model/four/limits.js';
 import { PACKAGE_CONTENT_KEYS, type PackageCopy } from 'oak-format/engine/model/four/types.js';
-import { isObject, type JsonObject } from 'oak-format/engine/model/model.js';
+import { type JsonObject } from 'oak-format/engine/model/model.js';
 import { CloudError, cloud, type CloudDoc } from '../../api/cloud';
 import { errorText } from '../../api/errors';
 import { PACKAGE_LEVELS, packages, type PackageLevel, type PackageSummary, type PublishPackage } from '../../api/packages';
@@ -19,6 +19,9 @@ import { Select } from '../ui/Select';
 import { INPUT } from '../ui/TextInput';
 import { licenceName } from './look';
 import { useRestoreFocus } from './useRestoreFocus';
+import { entriesOf } from './entries';
+import type { ContentKey } from '../styles/package-parts';
+import type { LoadStatus } from './load-status';
 
 export interface PackageRemix {
   summary: PackageSummary;
@@ -43,8 +46,6 @@ interface PublishDialogProps {
   start?: PackageStart;
 }
 
-type ContentKey = (typeof PACKAGE_CONTENT_KEYS)[number];
-
 const PUBLISH_NEEDS = ['owner', 'diagram', 'contents', 'name', 'title', 'team', 'rights'] as const;
 type PublishNeed = (typeof PUBLISH_NEEDS)[number];
 
@@ -52,8 +53,6 @@ const OWN_PART = /^[a-z][a-z\d-]{1,39}$/;
 const VERSION_WAIT_MS = 200;
 /** A field that only says something does not look like one to write in. */
 const READ_ONLY = 'w-full min-w-0 rounded-xl border border-line px-2.5 py-1.5 text-[13px] text-muted placeholder:text-muted focus:border-brand focus:shadow-[0_0_0_2px_rgba(237,81,25,.18)] focus:outline-none pointer-coarse:min-h-11';
-
-const entriesOf = (value: unknown): string[] => (isObject(value) ? Object.keys(value) : []);
 
 const availableOf = (content: JsonObject): Record<ContentKey, string[]> => ({
   palette: entriesOf(content.palette),
@@ -89,16 +88,16 @@ export function PublishDialog({ open, onClose, remix, start }: PublishDialogProp
   const [ownerInput, setOwnerInput] = useState('');
   const [ownerError, setOwnerError] = useState('');
   const [docs, setDocs] = useState<CloudDoc[]>([]);
-  const [docsState, setDocsState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [docsState, setDocsState] = useState<LoadStatus>('loading');
   const [docsError, setDocsError] = useState('');
   const [docId, setDocId] = useState('');
   const [content, setContent] = useState<JsonObject | undefined>(undefined);
-  const [contentState, setContentState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [contentState, setContentState] = useState<'idle' | LoadStatus>('idle');
   const [contentError, setContentError] = useState('');
   const [picks, setPicks] = useState<PackagePicks>({});
   const [name, setName] = useState('');
   const [version, setVersion] = useState<number | undefined>(undefined);
-  const [versionState, setVersionState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [versionState, setVersionState] = useState<'idle' | LoadStatus>('idle');
   const [versionError, setVersionError] = useState('');
   const [title, setTitle] = useState(remix?.summary.title ?? '');
   const [description, setDescription] = useState(remix?.summary.description ?? '');

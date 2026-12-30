@@ -1,10 +1,10 @@
 import { NO_USAGE, type Usage } from '../../../src/assist/chat.ts';
-import type { AskEvent, StepKind } from '../../../src/assist/ask.ts';
+import type { AskEvent, StepKind, StepState } from '../../../src/assist/ask.ts';
 
 export interface AssistStep {
   id: number;
   kind: StepKind;
-  state: 'running' | 'done' | 'failed';
+  state: StepState;
   detail?: string;
 }
 

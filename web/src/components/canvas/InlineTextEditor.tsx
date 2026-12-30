@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 import { useShareDraft } from '../../hooks/useShareDraft';
-import type { Box } from 'oak-format/engine/model/model.js';
+import type { Box, Point } from 'oak-format/engine/model/model.js';
 import type { TextVAlign } from 'oak-format/engine/specs/style.js';
 import { currentInsets, EDGE, isCoarse, useLayout, type Insets } from '../../store/ui';
 import { ConstantList, constantOption, useConstants } from './ConstantList';
 import type { Inplace } from './inplace';
 import { activeCanvas } from './registry';
+import type { Size } from 'oak-format/engine/model/edit/placement.js';
 
 export interface ScreenRect {
   left: number;
@@ -16,7 +17,7 @@ export interface ScreenRect {
 }
 
 /** How far to move the drawing so that no control covers `rect`; its start goes first when it is larger than the free part. */
-export function intoFree(rect: ScreenRect, stage: { w: number; h: number }, insets: Insets): { x: number; y: number } {
+export function intoFree(rect: ScreenRect, stage: Size, insets: Insets): Point {
   const shift = (from: number, size: number, min: number, max: number): number => (from < min || size > max - min ? min - from : Math.min(0, max - from - size));
   return { x: shift(rect.left, rect.width, insets.left, stage.w - insets.right), y: shift(rect.top, rect.height, insets.top, stage.h - insets.bottom) };
 }
@@ -33,7 +34,7 @@ const CARD = { width: 240, height: 112, padding: 12, text: 16, line: 22 } as con
 const between = (at: number, min: number, max: number): number => Math.max(min, Math.min(at, max));
 
 /** The card stands on the middle of the element, inside the free part. */
-export function cardPlace(rect: ScreenRect, stage: { w: number; h: number }, insets: Insets): { left: number; top: number; width: number } {
+export function cardPlace(rect: ScreenRect, stage: Size, insets: Insets): { left: number; top: number; width: number } {
   const width = Math.min(Math.max(CARD.width, rect.width), stage.w - insets.left - insets.right);
   return {
     width,

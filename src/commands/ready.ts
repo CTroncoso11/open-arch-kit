@@ -97,7 +97,7 @@ export function drawingOf(doc: JsonObject, boxes: Readonly<Record<string, Box>>,
   return { pieces, links };
 }
 
-const refused = (reason: string): Refusal => ({ refused: reason });
+export const refused = (reason: string): Refusal => ({ refused: reason });
 
 /** The roles that were given, and a guess for the rest. */
 function rolesFor(drawing: ReadyDrawing, spec: ReadyRoleSpec, given: ReadyRoles = {}): ReadyRoles | Refusal {

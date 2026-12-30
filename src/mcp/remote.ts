@@ -3,7 +3,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import WebSocket from 'ws';
 import { isObject } from '../model/index.js';
 import { setAgentClientName } from '../agent-identity.js';
-import { bytesOf, type CloudClientDeps, type SocketFactory } from '../cloud-client.js';
+import { bytesOf, type CloudClientDeps, type SocketFactory, withSlash } from '../cloud-client.js';
 import { packageVersion } from '../root.js';
 import { remoteInstructions } from './instructions.js';
 import { FEW_TOOLS } from './tool-mode.js';
@@ -43,8 +43,6 @@ export interface RemoteReply {
 const RESULT_MAX = 140_000;
 /** A wait inside a request that has little time. */
 const PATIENCE_MS = 3000;
-
-const withSlash = (url: string): string => (url.endsWith('/') ? url : `${url}/`);
 
 /** Reaches the server from inside with the addresses that the person sees. */
 export function innerDeps({ publicUrl, innerUrl }: Pick<RemoteCaller, 'publicUrl' | 'innerUrl'>): CloudClientDeps {

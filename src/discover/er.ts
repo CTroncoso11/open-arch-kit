@@ -8,16 +8,14 @@ import { readPrismaModel } from './parse/er-prisma.js';
 import { readSqlModel } from './parse/er-sql.js';
 import { isSchemaFile, listRepoFiles, readRepo, readTextFile } from './walk.js';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
+import type { ErInput } from '../convert/shared.js';
+import type { ColumnInput, EntityInput, RelationInput } from '../convert/mermaid/er.js';
 
 export type { DataModelSource, RawModel } from './parse/er-model.js';
-export type ErSpecInput = z.input<typeof ErSpecSchema>;
-type EntityInput = ErSpecInput['entities'][number];
-type ColumnInput = NonNullable<EntityInput['columns']>[number];
-type ErRelationInput = NonNullable<ErSpecInput['relations']>[number];
 
 export interface ErDiagram {
   source: DataModelSource;
-  spec: ErSpecInput;
+  spec: ErInput;
 }
 
 export interface ErOptions {
@@ -107,7 +105,7 @@ function relationKeyOf(
 }
 
 /** Parent → child for a foreign key, either way round for many-to-many. */
-function relationOf(r: RawRelation, ids: Map<string, string>, entities: Map<string, RawEntity>): ErRelationInput | undefined {
+function relationOf(r: RawRelation, ids: Map<string, string>, entities: Map<string, RawEntity>): RelationInput | undefined {
   const child = ids.get(r.from);
   const parent = ids.get(r.to);
   if (child === undefined || parent === undefined) return undefined;
@@ -120,7 +118,7 @@ function relationOf(r: RawRelation, ids: Map<string, string>, entities: Map<stri
   const parentEntity = entities.get(r.to);
   const pk = new Set(childEntity?.columns.filter((c) => c.pk).map((c) => c.name));
   const identifying = r.columns.length > 0 && r.columns.every((c) => pk.has(c));
-  const relation: ErRelationInput = {
+  const relation: RelationInput = {
     from: parent,
     to: child,
     fromCard: r.optional ? 'zero-one' : 'one',
@@ -132,10 +130,10 @@ function relationOf(r: RawRelation, ids: Map<string, string>, entities: Map<stri
 }
 
 /** One relation per foreign key; many-to-many and relations without columns stay one per pair. */
-function relationsOf(model: RawModel, ids: Map<string, string>): ErRelationInput[] {
+function relationsOf(model: RawModel, ids: Map<string, string>): RelationInput[] {
   const entities = new Map(model.entities.map((e) => [e.name, e]));
   const seen = new Map<string, number>();
-  const pending: { relation: ErRelationInput; pair: string; label: string; own?: string; notes: Set<string> }[] = [];
+  const pending: { relation: RelationInput; pair: string; label: string; own?: string; notes: Set<string> }[] = [];
   for (const r of model.relations) {
     const relation = relationOf(r, ids, entities);
     if (!relation) continue;

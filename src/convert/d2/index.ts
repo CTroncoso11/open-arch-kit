@@ -23,11 +23,11 @@ import {
 import { D2Model, keyOf, type D2Shape } from './model.js';
 import { readD2 } from './reader.js';
 import { convertTexts } from '../../i18n/convert.js';
+import type { StepInput } from '../mermaid/sequence.js';
 
 type ColumnKey = 'pk' | 'fk' | 'uk';
 type EdgeKind = NonNullable<EdgeInput['kind']>;
 type ParticipantKind = 'participant' | 'actor' | 'database' | 'queue';
-type SeqStepInput = SequenceInput['steps'][number];
 
 interface Row {
   name: string;
@@ -297,7 +297,7 @@ function toSequence(ctx: Ctx): SequenceInput {
     return { id, ...(label !== id ? { label } : {}), kind: pick(PARTICIPANT_KINDS, n.shape ?? '') ?? 'participant' };
   });
   const lifeline = (n: D2Shape): string => idOf(ctx, rootOf(n));
-  const steps: { order: number; step: SeqStepInput }[] = [];
+  const steps: { order: number; step: StepInput }[] = [];
   const named = new Set<D2Shape>();
   for (const e of model.edges) {
     named.add(e.from).add(e.to);

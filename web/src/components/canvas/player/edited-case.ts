@@ -5,6 +5,7 @@ import { caseDataIn, dataIn, type CaseDatum } from 'oak-format/engine/model/data
 import { objects } from 'oak-format/engine/model/parts/common.js';
 import { currentDoc, useDoc, useParsedDoc } from '../../../store/doc';
 import { useAnimationPanel } from './store';
+import type { CaseKey } from '../../../../../src/model/animation.ts';
 
 /*
  * The steps that the panel, the timeline and the canvas show: those of the animation of the diagram, those of the case
@@ -34,7 +35,7 @@ export const casesIn = (doc: JsonObject | undefined): JsonObject[] => objects(do
 export const tapsIn = (doc: JsonObject | undefined): JsonObject[] => objects(doc?.taps);
 
 /** The list that holds what is edited, and where in it. */
-function lookUp(doc: JsonObject | undefined, { kind, id }: EditedPlace): { list: JsonObject[]; key: 'id' | 'on'; at: number } {
+function lookUp(doc: JsonObject | undefined, { kind, id }: EditedPlace): { list: JsonObject[]; key: CaseKey; at: number } {
   const [list, key] = kind === 'case' ? ([casesIn(doc), 'id'] as const) : ([tapsIn(doc), 'on'] as const);
   return { list, key, at: list.findIndex((item) => item[key] === id) };
 }

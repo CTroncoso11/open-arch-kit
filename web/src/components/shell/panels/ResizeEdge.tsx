@@ -1,5 +1,8 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
 
+/** The side of the window that a panel belongs to. */
+export type PanelSide = 'left' | 'right';
+
 const KEY_STEP = 16;
 
 export interface Resizing {
@@ -11,7 +14,7 @@ export interface Resizing {
 }
 
 /** The inner edge of a docked card: dragged, or moved with the arrows, it changes its width. It takes the gap beside the card. */
-export function ResizeEdge({ side, label, width, min, max, onWidth }: Resizing & { side: 'left' | 'right' }) {
+export function ResizeEdge({ side, label, width, min, max, onWidth }: Resizing & { side: PanelSide }) {
   const drag = useRef<{ x: number; width: number }>(undefined);
   const outwards = side === 'left' ? 1 : -1;
 

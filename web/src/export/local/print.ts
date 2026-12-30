@@ -2,6 +2,7 @@ import { panelTexts } from 'oak-format/engine/i18n/panel.js';
 import { fontFaceCss } from './fonts';
 import { flattenPrintGrey } from './print-grey';
 import { cleanSheetHtml } from './sheet-image';
+import { abortError } from './abort';
 
 const FRAME_STYLE = 'position:fixed;left:-10000px;top:0;width:1600px;height:1000px;border:0;opacity:0;pointer-events:none';
 const PRINT_TIMEOUT_MS = 10 * 60 * 1000;
@@ -14,10 +15,6 @@ export interface PreparedPrint {
 
 let active: PreparedPrint | undefined;
 let cancelPreparing: (() => void) | undefined;
-
-function abortError(): Error {
-  return new DOMException('The operation was aborted.', 'AbortError');
-}
 
 function usesPrintWindow(): boolean {
   if (/iPad|iPhone|iPod/.test(navigator.userAgent)) return true;

@@ -1,7 +1,8 @@
-import { useRef, useState, type DragEvent, type HTMLAttributes } from 'react';
+import { useRef, useState, type HTMLAttributes } from 'react';
 import type { ImagePart } from '../../../../src/assist/chat.ts';
 import { collabTexts } from '../../../../src/i18n/collab.ts';
 import { PICTURES_MAX, readPictures } from './pictures';
+import { holdsFiles } from '../packets/IconDrop';
 
 export interface Pictures {
   list: readonly ImagePart[];
@@ -53,8 +54,6 @@ export function usePictures(): Pictures {
     },
   };
 }
-
-const holdsFiles = (e: DragEvent): boolean => e.dataTransfer.types.includes('Files');
 
 type DropHandlers = Pick<HTMLAttributes<HTMLElement>, 'onDragOver' | 'onDragLeave' | 'onDrop'>;
 

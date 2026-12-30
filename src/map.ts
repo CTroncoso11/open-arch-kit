@@ -7,7 +7,6 @@ import {
   formatDiscovery,
   formatDrift,
   toArchSpec,
-  type ArchSpecInput,
   type DiscoverOptions,
   type Discovery,
   type DriftReport,
@@ -17,10 +16,11 @@ import { isJsonObject } from './json-value.js';
 import { canRead, readDiagram } from 'oak-format/engine/read-diagram.js';
 import { readSource } from './read-source.js';
 import { foundFormat, foundText } from './write-source.js';
+import type { ArchInput } from './convert/shared.js';
 
 export interface MapResult {
   discovery: Discovery;
-  spec: ArchSpecInput;
+  spec: ArchInput;
   /** The spec as file text: .oak when the target ends in .oak, JSON otherwise. */
   text: string;
   summary: string;
@@ -33,7 +33,7 @@ export interface DriftResult {
   updated?: string;
 }
 
-export function specText(spec: ArchSpecInput, file?: string): string {
+export function specText(spec: ArchInput, file?: string): string {
   return foundText(spec, foundFormat(file));
 }
 
@@ -46,11 +46,11 @@ export async function mapRepo(dir: string, opts: DiscoverOptions & { outPath?: s
   return { discovery, spec, text, summary: formatDiscovery(discovery) };
 }
 
-function isArchInput(data: unknown): data is ArchSpecInput {
+function isArchInput(data: unknown): data is ArchInput {
   return isJsonObject(data) && data.type === 'architecture' && canRead(data);
 }
 
-function readArchDiagram(path: string): ArchSpecInput {
+function readArchDiagram(path: string): ArchInput {
   const ext = extname(path).toLowerCase();
   if (ext !== '.json' && ext !== '.oak') throw new Error(`${path}: el diagrama para comparar debe ser .json o .oak.`);
   const src = readSource(path);

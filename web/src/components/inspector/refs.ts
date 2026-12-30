@@ -4,7 +4,7 @@ import { findNode, findZone } from 'oak-format/engine/model/ops.js';
 import { withValues } from 'oak-format/engine/model/four/refs.js';
 import type { SelectOption } from '../ui/Select';
 
-const text = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined);
+export const text = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined);
 
 /** The constants of the file and of its packages, by name. */
 export type Values = Readonly<Record<string, string>>;

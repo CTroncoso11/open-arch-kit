@@ -19,6 +19,7 @@ import { frameLoop } from 'oak-format/engine/motion-encode/loop.js';
 import { slug } from 'oak-format/engine/names.js';
 import { briefLines } from './brief';
 import { withCase } from './variant';
+import type { DocFormat } from '../../../src/sync/json-yjs.ts';
 
 export { isMotionFormat };
 
@@ -70,7 +71,7 @@ export function saveBlob(blob: Blob, name: string): void {
 }
 
 /** Saves the open document as JSON or .oak. */
-export function downloadDocument(format: 'json' | 'oak'): void {
+export function downloadDocument(format: DocFormat): void {
   const { blob, name } = documentFile(format);
   saveBlob(blob, name);
 }

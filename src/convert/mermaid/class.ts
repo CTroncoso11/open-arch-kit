@@ -4,9 +4,9 @@ import { CLASS_REF, MermaidStyles } from './class-defs.js';
 import { baseFields, decodeText, directionOf, type MermaidSource, NAME_MAX, oneLine } from './text.js';
 import { convertTexts } from '../../i18n/convert.js';
 
-type ClassItemInput = ClassInput['classes'][number];
-type RelationInput = NonNullable<ClassInput['relations']>[number];
-type NamespaceInput = NonNullable<ClassInput['namespaces']>[number];
+export type ClassItemInput = ClassInput['classes'][number];
+export type RelationInput = NonNullable<ClassInput['relations']>[number];
+export type NamespaceInput = NonNullable<ClassInput['namespaces']>[number];
 
 interface Item extends ClassItemInput {
   attributes: string[];

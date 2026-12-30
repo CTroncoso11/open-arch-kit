@@ -1,4 +1,5 @@
 import { SVGNS } from './dom';
+import type { Point, Box } from 'oak-format/engine/model/model.js';
 
 export const EASE_OUT = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const MOVE_MS = 200;
@@ -12,16 +13,9 @@ const MAX_CHANGES = 160;
 const SAME_PX = 0.5;
 const GROUPS = 'g.oak-node, g.oak-zone, g.oak-lane';
 
-interface Rect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
 interface Keyed {
   el: SVGGElement;
-  rect: Rect;
+  rect: Box;
 }
 
 /** The visible sheet just before a redraw: element boxes on screen (mid-animation included) and edge paths. */
@@ -32,9 +26,9 @@ export interface SheetSnapshot {
   edges: Map<string, SVGGElement>;
   edgeCount: number;
   labels: Map<string, Keyed>;
-  paper: { w: number; h: number; screen: Rect } | undefined;
+  paper: { w: number; h: number; screen: Box } | undefined;
   /** The sheet's HTML parts around the drawing (page header, legend), by class. */
-  parts: Map<string, Rect>;
+  parts: Map<string, Box>;
 }
 
 /** The panel's own choice (classes on the app's <html>) wins over the OS setting. */
@@ -51,7 +45,7 @@ const sheetOf = (svg: SVGSVGElement): HTMLElement | null => svg.closest<HTMLElem
 
 const sheetParts = (sheet: HTMLElement): HTMLElement[] => [...sheet.children].filter((el): el is HTMLElement => 'offsetWidth' in el && typeof el.className === 'string' && el.className !== '');
 
-const rectOf = (el: Element): Rect => {
+const rectOf = (el: Element): Box => {
   const r = el.getBoundingClientRect();
   return { x: r.x, y: r.y, w: r.width, h: r.height };
 };
@@ -61,13 +55,13 @@ const turnOn = (el: Element): string | null => el.getAttribute('data-rotate');
 /** How far a kept node goes: by its middle when it was turned, since the room a turned one takes changes around it. */
 function shiftOf(before: Keyed, now: Keyed): { dx: number; dy: number } {
   const half = turnOn(before.el) === turnOn(now.el) ? 0 : 0.5;
-  const at = ({ rect }: Keyed): { x: number; y: number } => ({ x: rect.x + rect.w * half, y: rect.y + rect.h * half });
+  const at = ({ rect }: Keyed): Point => ({ x: rect.x + rect.w * half, y: rect.y + rect.h * half });
   const from = at(before);
   const to = at(now);
   return { dx: from.x - to.x, dy: from.y - to.y };
 }
 
-const same = (a: Rect, b: Rect): boolean =>
+const same = (a: Box, b: Box): boolean =>
   Math.abs(a.x - b.x) < SAME_PX && Math.abs(a.y - b.y) < SAME_PX && Math.abs(a.w - b.w) < SAME_PX && Math.abs(a.h - b.h) < SAME_PX;
 
 const groupKey = (el: Element): string => `${el.getAttribute('class')?.split(' ').find((c) => c.startsWith('oak-')) ?? ''}:${el.getAttribute('data-path') ?? el.getAttribute('data-id') ?? ''}`;
@@ -92,7 +86,7 @@ export function snapshotSheet(svg: SVGSVGElement | undefined): SheetSnapshot | u
   const sheet = sheetOf(svg);
   if (sheet) clearPaper(sheet);
   for (const old of svg.ownerDocument.querySelectorAll('.oak-paper')) old.remove();
-  const parts = new Map<string, Rect>();
+  const parts = new Map<string, Box>();
   if (sheet) for (const el of sheetParts(sheet)) parts.set(el.className, rectOf(el));
   return { svg, ctm, groups, edges, edgeCount: edgeEls.length, labels, paper: sheet ? { w: sheet.offsetWidth, h: sheet.offsetHeight, screen: rectOf(sheet) } : undefined, parts };
 }
@@ -136,7 +130,7 @@ function clearPaper(sheet: HTMLElement): void {
  * The paper resizes with the drawing instead of snapping: a stand-in behind the sheet moves and scales from the old
  * paper rectangle to the new one (a transform, so the layout and the view fit already see the final size).
  */
-function resizePaper(sheet: HTMLElement, from: { w: number; h: number; screen: Rect }): void {
+function resizePaper(sheet: HTMLElement, from: { w: number; h: number; screen: Box }): void {
   clearPaper(sheet);
   const w = sheet.offsetWidth;
   const h = sheet.offsetHeight;

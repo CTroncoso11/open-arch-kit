@@ -12,9 +12,9 @@ import { useSelection } from '../../store/selection';
 import { useUi } from '../../store/ui';
 import { ICON_SIZE } from '../../../../src/size/index.ts';
 import { allBoxes } from './boxes';
-import { containerAt, partSvgKind } from './dom';
+import { containerAt } from './dom';
 import { drawnEdges } from './edge-geometry';
-import { PART_GESTURES } from './parts';
+import { gestureOf } from './parts';
 import type { PartEdit } from '../../spec/parts/types';
 import { addPart, currentParts, deleteParts, duplicateParts, prunePaths } from './part-actions';
 import { activeCanvas } from './registry';
@@ -24,7 +24,7 @@ import { entryShapeSize, findShape, shapesOf } from 'oak-format/engine/model/sha
 import { markFresh } from './label-edit';
 import { stackIds } from './stack-actions';
 import { newNodeSpot, obstaclesOf, placesFreely } from './place-new';
-import { freeSpot } from 'oak-format/engine/model/edit/placement.js';
+import { freeSpot, type Size } from 'oak-format/engine/model/edit/placement.js';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
 
 export function parsePaletteItem(raw: string): PaletteItem | undefined {
@@ -50,8 +50,7 @@ export function editWith<T>(fn: (doc: JsonObject) => { doc: JsonObject | undefin
 /** Where a palette drop at `at` puts a part drawing's new element, when that drawing places by position. */
 function partDropAt(at: Point): ((made: PartEdit) => PartEdit | undefined) | undefined {
   const svg = activeCanvas()?.svg();
-  const kind = svg && partSvgKind(svg);
-  const place = kind ? PART_GESTURES[kind]?.placeDrop : undefined;
+  const place = svg && gestureOf(svg)?.placeDrop;
   return svg && place ? (made) => place(svg, at, made) : undefined;
 }
 
@@ -89,7 +88,7 @@ const docKind = (): string | undefined => {
 };
 
 /** Top-left of a free shape of this size: centred on the drop, or in the free spot nearest to the middle of the view. */
-function freeCorner(size: { w: number; h: number }, at: Point | undefined): Point {
+function freeCorner(size: Size, at: Point | undefined): Point {
   const canvas = activeCanvas();
   const centre = at ?? canvas?.centerPoint() ?? { x: size.w / 2, y: size.h / 2 };
   const corner = { x: Math.round(centre.x - size.w / 2), y: Math.round(centre.y - size.h / 2) };

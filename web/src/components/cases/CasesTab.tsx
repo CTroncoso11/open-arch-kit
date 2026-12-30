@@ -19,7 +19,7 @@ import { ReadyCases } from './ReadyCases';
 import { TapEditor, TapList, placeKey } from './TapEditor';
 import { useCaseResults } from './useCaseResults';
 
-interface TabProps {
+export interface TabProps {
   doc: JsonObject;
   locked: boolean;
 }

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { classDiagramsOfFiles, type ClassSpecInput } from '../discover/classes.js';
-import { erDiagramOfFiles, type ErSpecInput } from '../discover/er.js';
+import { classDiagramsOfFiles } from '../discover/classes.js';
+import { erDiagramOfFiles } from '../discover/er.js';
 import { discoverFiles, type SourceFile } from '../discover/index.js';
 import { isRecord } from '../discover/model.js';
 import { parseDiagram } from 'oak-format/engine/render/index.js';
 import type { JsonObject } from '../sync/json-yjs.js';
 import { GONE_MARK, RELATION_GONE_MARK, asJson, generatedSpec, merge } from './merge.js';
+import type { ErInput, ClassInput } from '../convert/shared.js';
 
 const repo: SourceFile[] = [
   { path: 'package.json', content: JSON.stringify({ name: 'shop', workspaces: ['apps/*'] }) },
@@ -77,7 +78,7 @@ describe('merge (architecture)', () => {
   });
 });
 
-const classesOf = async (files: SourceFile[]): Promise<ClassSpecInput> => {
+const classesOf = async (files: SourceFile[]): Promise<ClassInput> => {
   const spec = (await classDiagramsOfFiles(files))[0]?.spec;
   if (!spec) throw new Error('sin clases');
   return spec;
@@ -162,7 +163,7 @@ describe('merge (removed relations)', () => {
   });
 });
 
-const erOf = async (sql: string): Promise<ErSpecInput> => {
+const erOf = async (sql: string): Promise<ErInput> => {
   const d = await erDiagramOfFiles([{ path: 'db.sql', content: sql }]);
   if (!d) throw new Error('sin modelo');
   return d.spec;

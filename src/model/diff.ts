@@ -8,6 +8,7 @@ import { lookKeys } from 'oak-format/engine/model/look/table.js';
 import { isObject, type Box, type Json, type JsonObject, type Point } from 'oak-format/engine/model/model.js';
 import { containerOf, edgeObjects, findLane, findNode, findZone, graphKind, nodeIds, takenIds } from 'oak-format/engine/model/ops.js';
 import { shapeLabel, shapesOf } from 'oak-format/engine/model/shapes.js';
+import { str } from 'oak-format/engine/model/parts/common.js';
 
 export type DiffStatus = 'added' | 'removed' | 'changed';
 export type DiffTarget = 'node' | 'zone' | 'edge' | 'shape';
@@ -177,8 +178,7 @@ function diffById(
   return out;
 }
 
-const endOf = (v: Json | undefined): string => (typeof v === 'string' ? v : '');
-const edgeKey = (e: JsonObject): string => `${endOf(e.from)}>${endOf(e.to)}:${endOf(e.kind)}`;
+const edgeKey = (e: JsonObject): string => `${str(e.from)}>${str(e.to)}:${str(e.kind)}`;
 const EDGE_SKIP = new Set(['from', 'to', 'kind']);
 
 interface IndexedEdge {
@@ -188,7 +188,7 @@ interface IndexedEdge {
 
 const edgeLabel = (e: JsonObject): string => {
   const name = textOf(e);
-  return `${endOf(e.from)} → ${endOf(e.to)}${name ? ` (${name})` : ''}`;
+  return `${str(e.from)} → ${str(e.to)}${name ? ` (${name})` : ''}`;
 };
 
 /** Edges match by from/to/kind; parallel edges with the same ends pair up in order. */

@@ -1,4 +1,5 @@
 import type { PartKind } from 'oak-format/engine/model/model.js';
+import { partSvgKind } from '../dom';
 import { chartGesture } from './chart';
 import { gitgraphGesture } from './gitgraph';
 import { ganttGesture } from './gantt';
@@ -7,12 +8,20 @@ import { sequenceGesture } from './sequence';
 import type { PartGesture } from './types';
 import { wireframeGesture } from './wireframe';
 
-/** Canvas drags of part drawings; types without an entry only select on click. */
-export const PART_GESTURES: Partial<Record<PartKind, PartGesture>> = {
+/** What is special to the canvas of each part drawing; a type with nothing here only has what `KINDS` says. */
+const GESTURES: Readonly<Record<PartKind, PartGesture | undefined>> = {
   sequence: sequenceGesture,
   mindmap: mindmapGesture,
   gantt: ganttGesture,
   wireframe: wireframeGesture,
   chart: chartGesture,
   gitgraph: gitgraphGesture,
+  // The place and the size of what they show come from their data.
+  sankey: undefined,
+  topic: undefined,
+};
+
+export const gestureOf = (svg: SVGSVGElement): PartGesture | undefined => {
+  const kind = partSvgKind(svg);
+  return kind && GESTURES[kind];
 };

@@ -21,7 +21,6 @@ import { serviceKind } from './services.js';
 import { DEFAULT_MAX_FILES, isProductionSource, readRepo, scanOrder } from './walk.js';
 
 export type {
-  ArchSpecInput,
   DiscoverOptions,
   DiscoveredLink,
   DiscoveredPart,

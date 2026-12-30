@@ -1,7 +1,7 @@
 import { getAt, patchAt } from 'oak-format/engine/model/path.js';
 import { Button } from '../../ui/Button';
 import { applyEdit } from '../edit';
-import { HEADING, LANG, LEGEND, type FieldDef } from '../fields';
+import { HEADING, LANG, LEGEND, type FieldDef, ID, LABEL } from '../fields';
 import { GanttRootExtra, MarkerExtra } from './GanttLists';
 import type { PartExtraProps, PartViews } from './types';
 import { inspectorTexts } from '../../../../../src/i18n/inspector.ts';
@@ -9,12 +9,10 @@ import { inspectorTexts } from '../../../../../src/i18n/inspector.ts';
 const texts = inspectorTexts();
 
 const NAME: FieldDef = { k: 'name', label: texts.gantt.name, t: 'text' };
-const ID: FieldDef = { k: 'id', label: texts.field.id, t: 'id' };
 const AFTER: FieldDef = { k: 'after', label: texts.gantt.after, t: 'refs', scalar: true };
 const LAG: FieldDef = { k: 'lag', label: texts.gantt.lag, t: 'text', half: true };
 const OWNER: FieldDef = { k: 'owner', label: texts.gantt.owner, t: 'text' };
 const COLOR: FieldDef = { k: 'color', label: texts.common.color, t: 'color', none: texts.gantt.noColor };
-const LABEL: FieldDef = { k: 'label', label: texts.field.label, t: 'text' };
 const STATUS: FieldDef = {
   k: 'status',
   label: texts.field.status,

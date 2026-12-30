@@ -1,5 +1,5 @@
 import { type EdgeId, edgePlace, edgesIn, edgesNow } from '../../store/edge-trail';
-import { partSvgKind } from './dom';
+import { traitsOf } from './kinds';
 
 /*
  * A drawing names its connections by their place in the list of the text it was made from, and the diagram may have
@@ -40,7 +40,7 @@ function writePlaces(svg: SVGSVGElement, idAt: (place: number) => EdgeId | undef
 
 /** Brings the places in the drawing to those of the diagram as it is now. */
 export function placeEdges(svg: SVGSVGElement): void {
-  const now = partSvgKind(svg) || foreign.has(svg) ? undefined : edgesNow();
+  const now = !traitsOf(svg).hasLines || foreign.has(svg) ? undefined : edgesNow();
   const drawing = drawings.get(svg);
   if (!now || drawing?.now === now) return;
   drawings.set(svg, { first: drawing?.first ?? now, now });
@@ -51,7 +51,7 @@ export function placeEdges(svg: SVGSVGElement): void {
 /** Says from which text a drawing that has just arrived was made (undefined: from the one of now), or that it is not of the diagram. */
 export function drawnFrom(svg: SVGSVGElement, source: string | undefined, isInstead: boolean): void {
   if (isInstead) return void foreign.add(svg);
-  const now = partSvgKind(svg) ? undefined : edgesNow();
+  const now = traitsOf(svg).hasLines ? edgesNow() : undefined;
   if (!now) return;
   const first = source === undefined ? now : (edgesIn(source) ?? []);
   drawings.set(svg, { first, now });

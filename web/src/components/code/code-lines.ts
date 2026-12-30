@@ -30,7 +30,7 @@ export interface WrongPiece {
   kind: WrongKind;
 }
 
-const ENTITY: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+export const ENTITY: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 
 export const escapeHtml = (s: string): string => s.replace(/[&<>"]/g, (c) => ENTITY[c] ?? c);
 

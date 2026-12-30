@@ -1,10 +1,12 @@
 import type { Insets } from '../../store/ui';
 import { EASE_OUT, reducedMotion } from './morph';
+import type { Size } from 'oak-format/engine/model/edit/placement.js';
+import type { Box } from 'oak-format/engine/model/model.js';
 
 const MIN_ZOOM = 0.1;
 const GLIDE_MS = 360;
 const MAX_ZOOM = 4;
-const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+export const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 
 /** What the canvas had around it when its size was last read. */
 export interface Room {
@@ -31,14 +33,14 @@ export class PanZoom {
 
   constructor(
     private readonly doc: () => Document | undefined,
-    private readonly viewport: () => { w: number; h: number },
+    private readonly viewport: () => Size,
     private readonly onPaint: (k: number) => void,
     /** What floats over the edges of the viewport. */
     private readonly insets: () => Insets = () => NO_INSETS,
   ) {}
 
   /** The part of the viewport that nothing covers. */
-  room(): { x: number; y: number; w: number; h: number } {
+  room(): Box {
     const { w, h } = this.viewport();
     const { top, right, bottom, left } = this.insets();
     return { x: left, y: top, w: Math.max(1, w - left - right), h: Math.max(1, h - top - bottom) };

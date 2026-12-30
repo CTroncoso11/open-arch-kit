@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { parseDay } from 'oak-format/engine/render/gantt-calendar.js';
-import type { JsonObject, Selection } from 'oak-format/engine/model/model.js';
+import type { JsonObject } from 'oak-format/engine/model/model.js';
 import { objectAt, patchAt } from 'oak-format/engine/model/path.js';
 import { str } from 'oak-format/engine/model/parts/common.js';
 import {
@@ -21,6 +21,7 @@ import { ShapeColorSchema } from 'oak-format/engine/specs/style.js';
 import { isRefusal, resolveRef, type Refusal } from './refs.js';
 import { defineCommand, edited, refuse, type Command, type CommandResult } from './types.js';
 import { commandsTexts } from '../i18n/commands.js';
+import { nodeSelection } from './parts.js';
 
 const GANTT_ACTIONS = ['link', 'move', 'progress', 'add_task', 'collapse', 'dates', 'baseline', 'marker', 'holiday'] as const;
 const TASK_REF_HELP = 'Id de la tarea tal como aparece en el JSON, o su ruta JSON "sections.N.tasks.M".';
@@ -136,8 +137,6 @@ const DESCRIPTION =
   'baseline {op: save|clear}: guarda las fechas dibujadas de todas las tareas como línea base (falla si el plan no resuelve) o la borra. ' +
   'marker {op, marker?, date?, label?, color?, shift?}: hitos de fecha verticales; op add crea uno (date, label y color opcionales; por omisión fecha inicial del plan, «Fecha límite» y rojo), update cambia date/label/color (color null quita el color), move lo mueve con shift días o a date, remove lo elimina indicando marker. ' +
   'holiday {op: add|remove, day}: agrega o quita un feriado YYYY-MM-DD; se guardan ordenados y sin repetir, y al quedar vacíos se borra la lista.';
-
-const nodeSelection = (paths: readonly string[]): Selection => ({ kind: 'node', ids: [...paths] });
 
 interface ResolvedTask {
   path: string;

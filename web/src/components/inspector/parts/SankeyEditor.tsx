@@ -19,7 +19,7 @@ import { Glyph } from '../../ui/Glyph';
 import { FieldControl } from '../FieldControl';
 import type { FieldDef } from '../fields';
 import { parseNumber } from './ChartTable';
-import { DELETE } from './HandData';
+import { DELETE, HEADING } from './classes';
 import { columnOptions, Labeled, MeasureSelect } from './QueryFields';
 import type { PartExtraProps } from './types';
 import { useDatasets } from './useDatasets';
@@ -28,7 +28,6 @@ import { useShownRow } from './useShownRow';
 const edit = (args: JsonObject, typing = false): void => void runUi('sankey_edit', args, { mode: typing ? 'coalesce' : 'push', keepSelection: true });
 
 const COLOR: FieldDef = { k: 'color', label: inspectorTexts().common.color, t: 'paint', swatches: 'named', none: sankeyTexts().panel.ownColor };
-const HEADING = 'pt-3 pb-1 text-[10px] font-bold tracking-[.1em] text-muted uppercase';
 
 function ByHand({ doc, path }: PartExtraProps) {
   const t = sankeyTexts().panel;

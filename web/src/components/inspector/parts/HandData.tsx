@@ -8,11 +8,11 @@ import { IconButton } from '../../ui/IconButton';
 import { TextInput } from '../../ui/TextInput';
 import { Glyph } from '../../ui/Glyph';
 import { parseNumber } from './ChartTable';
+import { DELETE } from './classes';
 
-export const DELETE = 'h-6! min-w-6! px-1! text-xs! text-muted';
 const OPTIONS = { mode: 'coalesce', keepSelection: true } as const;
 
-const shown = (v: Json | undefined): string => (typeof v === 'number' ? String(v) : '');
+export const shown = (v: Json | undefined): string => (typeof v === 'number' ? String(v) : '');
 
 /** The points of a scatter chart, one row each. */
 export function PointList({ doc, path }: { doc: JsonObject; path: string }) {

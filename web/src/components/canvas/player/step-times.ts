@@ -7,7 +7,7 @@ import { FINE_MS, LONGEST_MS, lengthOf, lengthOfAll, lengthOfStep, overOf, usual
 /** The times go up and down by this, and no step without actions is shorter. */
 export const TURN_MS = 100;
 
-type Send = Extract<Action, { do: 'send' }>;
+export type Send = Extract<Action, { do: 'send' }>;
 
 const isTrip = (first: Send, action: Action, defined: Defined): action is Send =>
   action.do === 'send' && (action.delayMs ?? 0) === (first.delayMs ?? 0) && overOf(action, defined) === overOf(first, defined);

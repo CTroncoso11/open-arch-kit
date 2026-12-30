@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { SHADOWS, type ArrowMotion, type ArrowSpeed, type Shadow, type Travel } from 'oak-format/engine/model/kinds.js';
+import { DASHES } from '../styles/StyleSample';
 
 export type PreviewKind = 'route' | 'line' | 'weight' | 'shadow';
 
@@ -8,7 +9,6 @@ const ROUTE_PATH: Readonly<Record<string, string>> = {
   curved: 'M2 10C15 10 13 2 26 2',
   straight: 'M2 10L26 2',
 };
-const DASH: Readonly<Record<string, string>> = { dashed: '4 3', dotted: '0.1 3' };
 const WIDTH: Readonly<Record<string, number>> = { thin: 1, normal: 1.6, thick: 3 };
 
 function Mini({ children }: { children: ReactNode }) {
@@ -27,7 +27,7 @@ export function StylePreview({ kind, value }: { kind: PreviewKind; value: string
       <path
         d={kind === 'route' ? (ROUTE_PATH[value] ?? ROUTE_PATH.ortho) : 'M2 6H26'}
         strokeWidth={kind === 'weight' ? (WIDTH[value] ?? 1.6) : 1.6}
-        strokeDasharray={kind === 'line' ? DASH[value] : undefined}
+        strokeDasharray={kind === 'line' ? DASHES[value] : undefined}
       />
     </Mini>
   );
@@ -53,7 +53,7 @@ export function MotionPreview({ value }: { value: ArrowMotion }) {
   return (
     <Mini>
       {value === 'glow' && <path d="M4 6H24" strokeWidth="7" opacity=".3" />}
-      <path d="M2 6H26" strokeDasharray={value === 'dashes' ? DASH.dashed : undefined} />
+      <path d="M2 6H26" strokeDasharray={value === 'dashes' ? DASHES.dashed : undefined} />
       {value === 'dot' && <circle cx="14" cy="6" r="3.4" fill="currentColor" stroke="none" />}
     </Mini>
   );

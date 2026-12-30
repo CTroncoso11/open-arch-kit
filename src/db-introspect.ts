@@ -180,7 +180,7 @@ async function loadDriver(dialect: SqlDialect, loader: ModuleLoader): Promise<un
   }
 }
 
-function safeDecode(value: string): string {
+export function safeDecode(value: string): string {
   try {
     return decodeURIComponent(value);
   } catch {

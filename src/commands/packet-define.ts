@@ -4,8 +4,7 @@ import { readOwnIcon } from 'oak-format/engine/model/icons/own-svg.js';
 import { setDefinition, type DefinitionKind, type DefinitionLevel } from '../model/look/edit.js';
 import { iconProblems, packetProblems } from 'oak-format/engine/model/scene/rules.js';
 import { commandsTexts } from '../i18n/commands.js';
-import { ForceSchema, LevelSchema, nameProblem, nameText, onDefinitions, problemText, runDefinition, seenFrom, withChanges } from './definitions.js';
-import type { Refusal } from './refs.js';
+import { ForceSchema, LevelSchema, nameProblem, nameText, onDefinitions, problemText, runDefinition, seenFrom, withChanges, type Written } from './definitions.js';
 import { JsonObjectSchema } from './schemas.js';
 import { defineCommand, type Command } from './types.js';
 
@@ -36,8 +35,6 @@ const DESCRIPTION =
   'rename_packet y rename_icon {name, to}: cambian el nombre y todos sus usos. ' +
   'remove_packet y remove_icon {name, force?}: se niegan si algo lo usa y dicen dónde; force: true quita también esos usos. ' +
   'En un archivo de varias páginas, level elige file (común) o page. Un solo paso deshacible.';
-
-type Written = { doc: JsonObject; summary: string } | Refusal;
 
 function writtenPacket(file: JsonObject, level: DefinitionLevel, name: string, changes: JsonObject, icons: IconCatalog | undefined): Written {
   const { packets } = level.owner;

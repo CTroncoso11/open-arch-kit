@@ -1,7 +1,7 @@
 import { pointAlong } from 'oak-format/engine/render/route-manual.js';
 import type { Segment } from 'oak-format/engine/model/edit/placement.js';
 import type { Point } from 'oak-format/engine/model/model.js';
-import { partSvgKind } from './dom';
+import { traitsOf } from './kinds';
 import { placeEdges, placeOf } from './drawn-edges';
 
 const TOKENS = /[MLHVQCZmlhvqcz]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g;
@@ -62,9 +62,9 @@ function edgePath(svg: SVGSVGElement, index: number): Element | null {
   return g?.querySelector('path.oak-hit') ?? g?.querySelector('path') ?? null;
 }
 
-/** The places of the connections that are drawn; the lines of a part drawing are not connections that can be chosen. */
+/** The places of the connections that are drawn. */
 export function drawnEdges(svg: SVGSVGElement): number[] {
-  if (partSvgKind(svg)) return [];
+  if (!traitsOf(svg).hasLines) return [];
   placeEdges(svg);
   return [...svg.querySelectorAll('g.oak-edge')].flatMap((g) => placeOf(g) ?? []);
 }

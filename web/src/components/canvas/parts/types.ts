@@ -25,6 +25,10 @@ export interface PartGesture {
   decorate?: (svg: SVGSVGElement, layer: SVGGElement, ids: readonly string[]) => void;
   /** Palette drop at `p`: moves the element just added (`made`) to where it was dropped; undefined keeps it where it is. */
   placeDrop?: (svg: SVGSVGElement, p: Point, made: PartEdit) => PartEdit | undefined;
+  /** The drawn lines of the text of the piece at `path`, when they are not in its group as they are written. */
+  textsOf?: (svg: SVGSVGElement, path: string, text: string) => SVGTextElement[];
+  /** The piece whose text is at `p`, out of its group. */
+  textAt?: (svg: SVGSVGElement, p: Point) => string | undefined;
   /** Double-click on the drawing at `p`; true when it was handled. */
   doubleClick?: (svg: SVGSVGElement, target: Element, p: Point) => boolean;
 }

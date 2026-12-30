@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { renderDiagram } from 'oak-format/engine/render/index.js';
 import { ArchSpecSchema } from 'oak-format/engine/types.js';
-import { applyDrift, discoverFiles, driftReport, formatDrift, toArchSpec, type ArchSpecInput, type SourceFile } from './index.js';
+import { applyDrift, discoverFiles, driftReport, formatDrift, toArchSpec, type SourceFile } from './index.js';
+import type { ArchInput } from '../convert/shared.js';
 
 const files: SourceFile[] = [
   { path: 'package.json', content: JSON.stringify({ name: 'shop', workspaces: ['apps/*'] }) },
@@ -16,7 +17,7 @@ const files: SourceFile[] = [
 const d = await discoverFiles(files);
 const base = toArchSpec(d);
 
-type Mutable = ArchSpecInput & { zones: NonNullable<ArchSpecInput['zones']>; nodes: NonNullable<ArchSpecInput['nodes']> };
+type Mutable = ArchInput & { zones: NonNullable<ArchInput['zones']>; nodes: NonNullable<ArchInput['nodes']> };
 const copy = (): Mutable => {
   const spec = structuredClone(base);
   return { ...spec, zones: spec.zones ?? [], nodes: spec.nodes ?? [] };

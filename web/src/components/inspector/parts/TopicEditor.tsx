@@ -12,14 +12,12 @@ import { IconButton } from '../../ui/IconButton';
 import { Segmented } from '../../ui/Segmented';
 import { TextInput } from '../../ui/TextInput';
 import { Glyph } from '../../ui/Glyph';
-import { DELETE } from './HandData';
+import { DELETE, HEADING } from './classes';
 import { Labeled } from './QueryFields';
 import type { PartExtraProps } from './types';
 import { useShownRow } from './useShownRow';
 
 const edit = (args: JsonObject): void => void runUi('topic_edit', args, { keepSelection: true });
-
-const HEADING = 'pt-3 pb-1 text-[10px] font-bold tracking-[.1em] text-muted uppercase';
 
 /** How a group reads, in plain words, and the times that make it so. */
 const PACES = {

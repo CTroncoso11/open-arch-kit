@@ -9,7 +9,7 @@ const texts = packetsPanelTexts();
 const NOTHING: IconsAdded = { names: [], problems: [] };
 const LIMITS = texts.limits(ICONS_MAX, ICON_BYTES_MAX / 1024, ICONS_BYTES_MAX / 1024);
 
-const holdsFiles = (e: DragEvent): boolean => e.dataTransfer.types.includes('Files');
+export const holdsFiles = (e: DragEvent): boolean => e.dataTransfer.types.includes('Files');
 
 /** Where .svg files are dropped or chosen; what happened with each one is said below. `level` goes only in a file with pages. */
 export function IconDrop({ level, locked }: { level?: StyleLevel; locked: boolean }) {

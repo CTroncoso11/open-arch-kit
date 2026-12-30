@@ -1,13 +1,13 @@
 import * as Y from 'yjs';
 import { z } from 'zod';
 import { DOC_META, DOC_ROOT, jsonSync, type Json, type JsonObject } from './json-yjs.js';
+import { isObject } from 'oak-format/engine/model/model.js';
 
 const sync = jsonSync(Y);
 
 /** Key of the document settings (`meta`) that holds the connector's pending proposal. */
 export const PROPOSAL_KEY = 'proposal';
 
-const isObject = (v: unknown): v is JsonObject => typeof v === 'object' && v !== null && !Array.isArray(v);
 const JsonObjectSchema = z.custom<JsonObject>(isObject);
 
 export const ProposalSchema = z.object({

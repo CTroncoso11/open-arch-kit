@@ -6,10 +6,11 @@ import type { Json } from 'oak-format/engine/model/model.js';
 import { paintOf } from 'oak-format/engine/model/look/resolve.js';
 import { shadowFilter, shadowPaint } from 'oak-format/engine/render/shadow.js';
 import type { Definitions, StyleRule } from 'oak-format/engine/specs/look.js';
+import { num } from 'oak-format/engine/size/read.js';
 
 const INK = '#3a332c';
 const CAST = '#1e1a16';
-const DASHES: Readonly<Record<string, string>> = { dashed: '4 3', dotted: '0.1 3' };
+export const DASHES: Readonly<Record<string, string>> = { dashed: '4 3', dotted: '0.1 3' };
 const WIDTHS: Readonly<Record<string, number>> = { thin: 1, normal: 1.6, thick: 2.6 };
 const FONTS: Readonly<Record<string, string>> = { serif: 'Georgia, serif', mono: 'Consolas, monospace', hand: '"Segoe Print", cursive' };
 const SHADOWS: Readonly<Record<string, string>> = {
@@ -25,8 +26,6 @@ const RADIUS = 3;
 const RADIUS_MAX = 9;
 
 const oneOf = <T,>(options: Readonly<Record<string, T>>, v: Json | undefined): T | undefined => (typeof v === 'string' && Object.hasOwn(options, v) ? options[v] : undefined);
-
-const num = (v: Json | undefined): number | undefined => (typeof v === 'number' ? v : undefined);
 
 /** The shadow of a style that sets it by its numbers, as small as the sample. Its usual colour is of the theme of the drawing, which does not reach here. */
 function ownShadow(rule: StyleRule, color = CAST): string | undefined {

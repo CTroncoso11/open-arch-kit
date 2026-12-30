@@ -1,4 +1,5 @@
 import type { Point } from 'oak-format/engine/model/model.js';
+import { distance } from './geometry';
 
 export interface TouchHost {
   /** Abandons the one-finger press (a drag in progress goes back) because a pinch or a long press took over. */
@@ -28,7 +29,6 @@ const STILL_PX = 10;
 type Phase = 'press' | 'pinch' | 'spent';
 
 const pointOf = (e: TouchLike): Point => ({ x: e.clientX, y: e.clientY });
-const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 export class TouchGestures {
   private readonly fingers = new Map<number, Point>();

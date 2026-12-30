@@ -2,6 +2,7 @@ import { ACTION_LEVELS_MAX } from 'oak-format/engine/model/limits.js';
 import type { Action } from 'oak-format/engine/model/scene/data.js';
 import { walkActions, type ActionPath, type PlacedAction } from 'oak-format/engine/model/scene/walk.js';
 import type { AnimateSpec, AnimateStep } from 'oak-format/engine/motion/types.js';
+import { samePath } from '../../../../../src/model/scene/action-path.ts';
 
 /* Where an action can go in the tree of its step. Paths `to` are counted after the action is taken out, as `move_action` reads them. */
 
@@ -10,7 +11,6 @@ export interface ActionPlace {
   path: ActionPath;
 }
 
-export const samePath = (a: ActionPath, b: ActionPath): boolean => a.length === b.length && a.every((n, i) => n === b[i]);
 export const samePlace = (a: ActionPlace | undefined, b: ActionPlace | undefined): boolean => a === b || (a !== undefined && b !== undefined && a.step === b.step && samePath(a.path, b.path));
 
 const last = (path: ActionPath): number => path.at(-1) ?? 0;

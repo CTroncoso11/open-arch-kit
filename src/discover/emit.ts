@@ -5,21 +5,21 @@ import {
   EXTERNAL_GROUP,
   byText,
   evidenceRef,
-  plural,
   partSlug,
   stripScope,
   uniqueId,
-  type ArchSpecInput,
   type DiscoveredLink,
   type DiscoveredPart,
   type Discovery,
   type LinkLabel,
   type PartKind,
 } from './model.js';
+import type { ArchInput } from '../convert/shared.js';
+import { countLabel } from '../model/diff.js';
 
-export type NodeInput = NonNullable<ArchSpecInput['nodes']>[number];
-export type ZoneInput = NonNullable<ArchSpecInput['zones']>[number];
-export type EdgeInput = ArchSpecInput['edges'][number];
+export type NodeInput = NonNullable<ArchInput['nodes']>[number];
+export type ZoneInput = NonNullable<ArchInput['zones']>[number];
+export type EdgeInput = ArchInput['edges'][number];
 
 const HIDE_ABOVE = 40;
 const EXTERNAL_TITLE = 'Servicios';
@@ -57,7 +57,7 @@ export function nodeFor(part: DiscoveredPart, id: string = part.id): NodeInput {
     title: part.title.replace(ROOT_MARK, word(ROOT_MARK)),
     ...(part.tech !== undefined && { tech: part.tech }),
     source: part.source,
-    ...(!isDepPart(part) && { lines: [plural(part.files, word('archivo'), word('archivos'))] }),
+    ...(!isDepPart(part) && { lines: [countLabel(part.files, word('archivo'), word('archivos'))] }),
     ...(part.kind === 'external' && { variant: 'ext' as const }),
   };
 }
@@ -74,9 +74,9 @@ export function edgeFor(link: Pick<DiscoveredLink, 'label' | 'evidence'>, from: 
 }
 
 /** An architecture diagram (input for `ArchSpecSchema`) of what `discover` found, written in `lang`. */
-export const toArchSpec = (d: Discovery, lang?: DrawLang): ArchSpecInput => drawIn(lang, () => archSpec(d, lang));
+export const toArchSpec = (d: Discovery, lang?: DrawLang): ArchInput => drawIn(lang, () => archSpec(d, lang));
 
-function archSpec(d: Discovery, lang: DrawLang | undefined): ArchSpecInput {
+function archSpec(d: Discovery, lang: DrawLang | undefined): ArchInput {
   const parts = visibleParts(d);
   const ids = new Set(parts.map((p) => p.id));
   const taken = new Set(ids);
@@ -107,14 +107,14 @@ export function formatDiscovery(d: Discovery): string {
   const kinds = (Object.keys(KIND_NAMES) as PartKind[]).flatMap((kind) => {
     const n = d.parts.filter((p) => p.kind === kind).length;
     const [one, many] = KIND_NAMES[kind];
-    return n > 0 ? [plural(n, one, many)] : [];
+    return n > 0 ? [countLabel(n, one, many)] : [];
   });
   const lines = [
-    `${d.name}: ${plural(d.parts.length, 'pieza', 'piezas')}${kinds.length > 0 ? ` (${kinds.join(', ')})` : ''}, ` +
-      `${plural(d.links.length, 'conexión', 'conexiones')}, ${plural(d.scanned, 'archivo leído', 'archivos leídos')}.`,
+    `${d.name}: ${countLabel(d.parts.length, 'pieza', 'piezas')}${kinds.length > 0 ? ` (${kinds.join(', ')})` : ''}, ` +
+      `${countLabel(d.links.length, 'conexión', 'conexiones')}, ${countLabel(d.scanned, 'archivo leído', 'archivos leídos')}.`,
   ];
   const hidden = d.parts.length - visibleParts(d).length;
-  if (hidden > 0) lines.push(`Se ocultan ${plural(hidden, 'pieza sin conexiones', 'piezas sin conexiones')} para que el diagrama se lea mejor.`);
+  if (hidden > 0) lines.push(`Se ocultan ${countLabel(hidden, 'pieza sin conexiones', 'piezas sin conexiones')} para que el diagrama se lea mejor.`);
   if (d.truncated) lines.push('Aviso: se alcanzó el límite de archivos; el mapa puede estar incompleto (usa maxFiles para leer más).');
   return lines.join('\n');
 }

@@ -47,6 +47,7 @@ import { EdgeLineSchema, EdgeMarkerSchema, EdgeSideSchema } from 'oak-format/eng
 import { RefSchema } from './schemas.js';
 import { defineCommand, edited, POSITIONED, refuse, type CommandResult } from './types.js';
 import { commandsTexts } from '../i18n/commands.js';
+import type { EdgeEnd } from '../model/edit/edges.js';
 
 export interface LinkOptions {
   kind?: string | undefined;
@@ -250,7 +251,7 @@ export const reverseEdgeCommand = defineCommand({
 });
 
 /** `reconnectEdge`, also onto a row of a box; a connection from a box to one of its own rows is a loop. */
-function reconnected(doc: JsonObject, index: number, end: 'from' | 'to', node: string): ReturnType<typeof reconnectEdge> {
+function reconnected(doc: JsonObject, index: number, end: EdgeEnd, node: string): ReturnType<typeof reconnectEdge> {
   const edge = edgeAt(doc, index);
   const other = edge?.[end === 'from' ? 'to' : 'from'];
   const boxOf = endsOf(doc);

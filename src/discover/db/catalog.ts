@@ -2,6 +2,7 @@ import type { SqlDialect } from '../../convert/to-sql/dialects.js';
 import type { RawColumn, RawEntity, RawModel, RawRelation } from '../parse/er-model.js';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
 import { modelTexts } from 'oak-format/engine/i18n/model.js';
+import { tableKey } from './rows.js';
 
 export interface CatalogColumn {
   name: string;
@@ -142,7 +143,6 @@ interface JoinCandidate {
   second: CatalogForeignKey;
 }
 
-const tableKey = (schema: string, name: string): string => `${schema}\u0000${name}`;
 const isPk = (column: CatalogColumn): boolean => column.pk !== undefined && column.pk > 0;
 const pkColumns = (table: CatalogTable): CatalogColumn[] =>
   table.columns.filter(isPk).sort((a, b) => (a.pk ?? 0) - (b.pk ?? 0));

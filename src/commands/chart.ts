@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isObject, type Json, type JsonObject } from 'oak-format/engine/model/model.js';
+import { isObject, type Json, type JsonObject, type Point } from 'oak-format/engine/model/model.js';
 import { matrix, points, series } from 'oak-format/engine/model/data/query.js';
 import { queryRuleProblems } from 'oak-format/engine/model/data/query-rules.js';
 import type { DataQuery, Dataset } from 'oak-format/engine/model/data/types.js';
@@ -121,7 +121,6 @@ export const ChartEditArgsSchema = z.discriminatedUnion(
   [ValueAction, ValuesAction, AddCategoryAction, AddSeriesAction, RemoveAction, RenameAction, KindAction, DataAction, PointsAction, MatrixAction],
   { error: () => commandsTexts().chart.badAction },
 );
-export type ChartEditArgs = z.infer<typeof ChartEditArgsSchema>;
 
 const chartEditShape = {
   action: z
@@ -419,7 +418,7 @@ const SHAPE_SIZE = { w: 420, h: 260 };
 const GAP = 60;
 
 /** To the right of everything that is drawn. */
-function freeSpot(boxes: CommandCtx['boxes']): { x: number; y: number } {
+function freeSpot(boxes: CommandCtx['boxes']): Point {
   const all = Object.values(boxes);
   if (all.length === 0) return { x: 40, y: 40 };
   return { x: Math.round(Math.max(...all.map((box) => box.x + box.w)) + GAP), y: Math.round(Math.min(...all.map((box) => box.y))) };

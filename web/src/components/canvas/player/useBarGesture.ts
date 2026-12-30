@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { AnimateSpec } from 'oak-format/engine/motion/types.js';
 import { useHeldPointer } from '../../ui/useHeldPointer';
-import { actionAt, samePath, withAction, withStep, type ActionPlace } from './action-tree';
+import { actionAt, withAction, withStep, type ActionPlace } from './action-tree';
 import { barOf, endingAt, FINE_MS, isSameTiming, lengthOfStep, movedTo, retimed, snapped, type Defined, type Timing } from './bars';
 import { editAnimation, updateAction } from './edit-action';
 import { roundOf, timesOf, type Round, type RoundSource } from './round';
@@ -9,6 +9,7 @@ import { followAction, followStep, type Followed } from './step-ids';
 import { heldFor, TURN_MS } from './step-times';
 import { msAt } from './TimeCursor';
 import { sayGone, useTimeline } from './timeline-store';
+import { samePath } from '../../../../../src/model/scene/action-path.ts';
 
 /** What a gesture holds: a bar, its right edge, or the end of a step. */
 export type Grip = { on: 'body' | 'end'; place: ActionPlace } | { on: 'step'; step: number };

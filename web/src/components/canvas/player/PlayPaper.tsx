@@ -13,6 +13,7 @@ import { useDockShape } from './dock-shape';
 import { fadeAway } from './ghost';
 import { placeIn, zoomedAt } from './place';
 import { usePlayer } from './store';
+import type { Size } from 'oak-format/engine/model/edit/placement.js';
 
 const GLIDE_MS = 500;
 const WHEEL_ZOOM = 0.002;
@@ -26,7 +27,7 @@ function canvasOrigin(): ScreenOrigin | undefined {
   return page && originOnScreen(page);
 }
 
-function useSize(box: RefObject<HTMLElement | null>): { w: number; h: number } {
+function useSize(box: RefObject<HTMLElement | null>): Size {
   const [size, setSize] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
     const el = box.current;

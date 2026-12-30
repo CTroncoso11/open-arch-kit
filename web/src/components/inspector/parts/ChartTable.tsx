@@ -1,4 +1,3 @@
-import type { Json } from 'oak-format/engine/model/model.js';
 import { chartPart, pathAfterRemoval, pointName } from '../../../spec/parts/chart';
 import { objects, str, strings } from '../../../spec/parts/common';
 import { runUi } from '../../../commands/run';
@@ -12,6 +11,8 @@ import { Glyph } from '../../ui/Glyph';
 import { Section } from '../InspectorParts';
 import type { PartExtraProps } from './types';
 import { inspectorTexts } from '../../../../../src/i18n/inspector.ts';
+import { DELETE } from './classes';
+import { shown } from './HandData';
 
 const texts = inspectorTexts();
 
@@ -24,8 +25,6 @@ export function parseNumber(text: string): number | undefined {
   const n = Number(plain);
   return t === '' || !Number.isFinite(n) ? undefined : n;
 }
-
-const shown = (v: Json | undefined): string => (typeof v === 'number' ? String(v) : '');
 
 function removeAndReselect(path: string, removed: Removed): void {
   const args = 's' in removed ? { action: 'remove', series: removed.s } : { action: 'remove', categories: removed.c };
@@ -41,7 +40,6 @@ function commitValue(s: number, c: number, text: string): void {
   if (n !== undefined) runUi('chart_edit', { action: 'value', series: s, category: c, value: n }, { mode: 'coalesce', keepSelection: true });
 }
 
-const DELETE = 'h-6! min-w-6! px-1! text-xs! text-muted';
 const ON = 'bg-soft';
 
 /** Editable data grid of a chart: categories as columns, series as rows (name + one value per category). */

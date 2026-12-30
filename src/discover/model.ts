@@ -1,10 +1,11 @@
 import { posix } from 'node:path';
 import type { z } from 'zod';
 import type { ArchSpecSchema } from 'oak-format/engine/types.js';
+import { countLabel } from '../model/diff.js';
+import type { ArchInput } from '../convert/shared.js';
 
 /** A key of the `TECH` catalogue (`tech` of oak-format). */
 export type TechKey = string;
-export type ArchSpecInput = z.input<typeof ArchSpecSchema>;
 
 /** A file of the scanned repository. `path` is POSIX and relative to the repo root. */
 export interface SourceFile {
@@ -91,7 +92,6 @@ export const baseName = (path: string): string => posix.basename(path);
 export const joinPath = (dir: string, rel: string): string => posix.join(dir, rel);
 export const isUnder = (path: string, dir: string): boolean => dir === ROOT_DIR || path === dir || path.startsWith(`${dir}/`);
 export const stripScope = (name: string): string => name.replace(/^@[^/]+\//, '');
-export const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 export const isOutside = (path: string): boolean => path === '..' || path.startsWith('../') || path.startsWith('/');
 
 /** An id piece for a repository part (folder or package): keeps `.` and `_`, unlike the file-name `slug` of api.ts. */

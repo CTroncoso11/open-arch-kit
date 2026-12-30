@@ -18,24 +18,24 @@ import { OWN_MOTION_CSS, paintOwnMotion } from './own-motion';
 import { paintDots } from './dot-grid';
 import { diagramToScreen } from './coords';
 import { echoDone, echoing } from './echo';
-import { closestIn, idOf, partSvgKind, readBoxes, toSvgPoint, visualSvg } from './dom';
+import { closestIn, idOf, readBoxes, toSvgPoint, visualSvg, type PointerAt } from './dom';
+import { traitsOf } from './kinds';
 import { turnDoubleClick } from './rotate-handle';
 import { finishGesture, moveGesture, paintSelection, partDoubleClick, planFor, restoreGesture, startGesture, type Gesture, type Plan } from './gestures';
 import { drawnFrom, placeEdges, placeOf } from './drawn-edges';
 import { clearLayer, drawHandles, rescaleOverlay } from './overlay';
-import { hasResizeGrip } from './shape-dom';
+import { hasResizeGrip, joinAt, shapeEl } from './shape-dom';
 import { paletteDragOver, paletteDrop } from './palette-drop';
 import { drawPins } from './pins';
 import { onCursors } from '../../store/cursors';
 import { reportView, VIEW_EVERY_MS } from '../../sync/cursor-port';
 import { PresencePainter } from './presence-layer';
 import { pickShape } from './shape-actions';
-import { joinAt, shapeEl } from './shape-dom';
 import { overlayClick, overlayDoubleClick } from './shape-gestures';
 import { keepOrigin, keepScale, originOnScreen, type ScreenOrigin } from './origin';
 import { setActiveCanvas, type CanvasHandle } from './registry';
 import { isPageInUse, onlyDockMoved, PanZoom, type Room } from './view';
-import { useAnimationPanel } from './player/store';
+import { useAnimationPanel, usePlayer } from './player/store';
 import { bindClipboard } from './clipboard';
 import { aligning, realignTracked } from './align-next';
 import { boxesFromSvg } from 'oak-format/engine/render/boxes.js';
@@ -51,7 +51,6 @@ import { TouchGestures } from './touch';
 import { isAutoLayout, layoutSig, ViewFollow, type LayoutSig } from './view-follow';
 import { morphPage, morphSheet, snapshotSheet } from './morph';
 import { PageFrameHold, setFrame } from './page-frame';
-import { usePlayer } from './player/store';
 import { useTimeline } from './player/timeline-store';
 import { sayDoublePress, sayPiecePress } from './piece-press';
 import { applyFocusFor, carryFocus, syncMotionClass } from './focus-motion';
@@ -721,7 +720,7 @@ export class CanvasController implements CanvasHandle {
     this.view.zoomAt(Math.exp(-e.deltaY * unit * WHEEL_ZOOM), e.clientX, e.clientY);
   }
 
-  private doubleClick(e: { target: EventTarget | null; clientX: number; clientY: number }): boolean {
+  private doubleClick(e: PointerAt): boolean {
     sayDoublePress();
     const svg = this.svg();
     return !!svg && !diagramLocked(useDoc.getState()) && (turnDoubleClick(svg, e.target) || overlayDoubleClick(svg, e) || partDoubleClick(svg, e) || labelDoubleClick(svg, e));
@@ -880,7 +879,7 @@ export class CanvasController implements CanvasHandle {
     drawHandles(svg, id);
   }
 
-  private click(e: { target: EventTarget | null; clientX: number; clientY: number; shiftKey: boolean }): void {
+  private click(e: PointerAt & { shiftKey: boolean }): void {
     const svg = this.svg();
     if (!svg || closestIn(e.target, '.rsz, .trn') || overlayClick(svg, e)) return;
     const plus = plusAt(e.target);
@@ -893,7 +892,7 @@ export class CanvasController implements CanvasHandle {
     if (onEdgeHandle(e.target)) return e.shiftKey && s.selection.kind === 'edge' ? s.toggleEdge(s.selection.index) : undefined;
     const index = placeOf(closestIn(e.target, 'g.oak-edge, g.oak-elabel'));
     if (index !== undefined) {
-      return e.shiftKey && !partSvgKind(svg) ? s.toggleEdge(index) : s.select({ kind: 'edge', index });
+      return e.shiftKey && traitsOf(svg).hasLines ? s.toggleEdge(index) : s.select({ kind: 'edge', index });
     }
     const node = closestIn(e.target, 'g.oak-node, .hdl');
     if (node && shapeEl(svg, idOf(node))) return pickShape(idOf(node), e.shiftKey);

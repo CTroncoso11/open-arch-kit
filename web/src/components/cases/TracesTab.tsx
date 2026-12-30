@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
 import { casesPanelTexts } from '../../../../src/i18n/cases-panel.ts';
 import type { Trace, TraceCall } from 'oak-format/engine/model/data/types.js';
-import type { JsonObject } from 'oak-format/engine/model/model.js';
 import { useUi } from '../../store/ui';
 import { useTimeline } from '../canvas/player/timeline-store';
 import { usePieces } from '../canvas/player/usePieces';
@@ -18,6 +17,7 @@ import { tracePlay } from './trace-play';
 import { startTrace, stopTrace, useTracePlayer, useTraceRun } from './trace-play-run';
 import { useTraceView } from './trace-view';
 import { connectionOf, connectionsIn, latencyIn, tracesIn } from './trace-tree';
+import type { TabProps } from './CasesTab';
 
 const touch = (): void => {
   stopTrace();
@@ -43,11 +43,6 @@ function PlayButton({ canPlay, onPlay }: { canPlay: boolean; onPlay: () => void 
   const isOn = useTraceRun((s) => s.isOn);
   const name = isOn ? t.stop : t.play;
   return <IconChip tone="ember" glyph={isOn ? 'stop' : 'play'} label={name} disabled={!canPlay} onClick={isOn ? stopTrace : onPlay} />;
-}
-
-interface TabProps {
-  doc: JsonObject;
-  locked: boolean;
 }
 
 function TraceBody({ doc, at, trace, locked }: TabProps & { at: number; trace: Trace }) {

@@ -2,7 +2,7 @@ import type { Point } from 'oak-format/engine/model/model.js';
 import { boxOf, groups, idOf, inBox } from '../dom';
 import { layer } from '../overlay';
 
-interface Lifted {
+export interface Lifted {
   el: SVGGElement;
   transform: string | null;
 }

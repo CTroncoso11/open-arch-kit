@@ -7,6 +7,7 @@ import { pieceIndex } from 'oak-format/engine/model/scene/targets.js';
 import type { Action, SetLook } from 'oak-format/engine/model/scene/data.js';
 import { READY_LOOKS, READY_MOTIONS, playAction, setAction } from '../../../../src/model/scene/ready/index.ts';
 import type { Definitions } from 'oak-format/engine/specs/look.js';
+import type { EdgeEnd } from '../../../../src/model/edit/edges.ts';
 
 /* The ready answers of a touch: what each one does, and which one a list of actions is. */
 
@@ -19,7 +20,7 @@ export const answerKey = (answer: TapAnswer): string => (answer.kind === 'send' 
 /** The pieces that a connection of this one goes to; those it comes from when it goes nowhere. */
 export function neighbours(doc: JsonObject, on: string): string[] {
   const links = objects(doc[Array.isArray(doc.relations) ? 'relations' : 'edges']);
-  const ends = (near: 'from' | 'to', far: 'from' | 'to'): string[] => [...new Set(links.flatMap((link) => (link[near] === on && typeof link[far] === 'string' && link[far] !== on ? [link[far]] : [])))];
+  const ends = (near: EdgeEnd, far: EdgeEnd): string[] => [...new Set(links.flatMap((link) => (link[near] === on && typeof link[far] === 'string' && link[far] !== on ? [link[far]] : [])))];
   const out = ends('from', 'to');
   return out.length > 0 ? out : ends('to', 'from');
 }

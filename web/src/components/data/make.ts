@@ -14,7 +14,7 @@ import { BODY_STARTS } from '../bodies/commands';
 import { pieceNames } from '../canvas/player/targets';
 import { casesOf, freeId } from '../cases/case-edit';
 import { definitionsNow, panelLevels, type StyleLevel } from '../styles/look';
-import { blankTable, canHold, freeEndpointId, holdersOf, runEndpoint, showTableCall } from './commands';
+import { blankTable, canHold, freeEndpointId, holdersOf, runEndpoint, showTableCall, DEFINED_LISTS } from './commands';
 import { tableSaid } from './data-presses';
 import { allPieces } from './data-rows';
 import type { DataKind, DatumKey } from './kinds';
@@ -42,11 +42,9 @@ export function whyNot(kind: DataKind, file: JsonObject | undefined, doc: JsonOb
   return holdersOf(doc, allPieces(doc), 'endpoint').length === 0 ? t.needsBox : undefined;
 }
 
-const LISTS = { packet: 'packets', body: 'bodies', table: 'datasets' } as const;
-
-function makeDefined(kind: keyof typeof LISTS, file: JsonObject, doc: JsonObject | undefined, { level: asked = 'page', box }: At): DatumKey | undefined {
+function makeDefined(kind: keyof typeof DEFINED_LISTS, file: JsonObject, doc: JsonObject | undefined, { level: asked = 'page', box }: At): DatumKey | undefined {
   const taken = levelsOf(file).flatMap(({ owner }) => {
-    const list = owner[LISTS[kind]];
+    const list = owner[DEFINED_LISTS[kind]];
     return isObject(list) ? Object.keys(list) : [];
   });
   const name = freeId(dataEditorTexts().newNames[kind], taken);

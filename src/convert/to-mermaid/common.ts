@@ -2,6 +2,7 @@ import { hasManualPath, type PathFields } from 'oak-format/engine/render/route.j
 import type { Direction, EdgeMotion, EdgeRoute, EdgeStyle, Effects, NodePaint, TextStyle } from 'oak-format/engine/types.js';
 import type { Losses } from '../shared.js';
 import { convertTexts } from '../../i18n/convert.js';
+import type { Point } from 'oak-format/engine/model/model.js';
 
 const SAFE_ID = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -68,7 +69,7 @@ interface BaseFields {
   lead?: string;
   aspect?: number;
   direction?: Direction;
-  positions?: Record<string, { x: number; y: number }>;
+  positions?: Record<string, Point>;
   shapes?: readonly unknown[];
   comments?: readonly unknown[];
   edges?: readonly Link[];

@@ -2,7 +2,8 @@ import { drawIn } from 'oak-format/engine/render/lang.js';
 import { TECH } from 'oak-format/engine/tech.js';
 import { readDiagram } from 'oak-format/engine/read-diagram.js';
 import { LINK_TEXT, edgeFor, nodeFor, visibleParts, type EdgeInput, type NodeInput, type ZoneInput } from './emit.js';
-import { evidenceRef, uniqueId, type ArchSpecInput, type DiscoveredLink, type DiscoveredPart, type Discovery, type Evidence, type LinkLabel } from './model.js';
+import { evidenceRef, uniqueId, type DiscoveredLink, type DiscoveredPart, type Discovery, type Evidence, type LinkLabel } from './model.js';
+import type { ArchInput } from '../convert/shared.js';
 
 /** Differences between a diagram and the code. Links are given by part `source`, not by node id. */
 export interface DriftReport {
@@ -26,14 +27,14 @@ function eachZone(zones: ZoneInput[] | undefined, visit: (zone: ZoneInput) => vo
   }
 }
 
-function allNodes(spec: ArchSpecInput): NodeInput[] {
+function allNodes(spec: ArchInput): NodeInput[] {
   const nodes = [...(spec.nodes ?? [])];
   eachZone(spec.zones, (zone) => nodes.push(...(zone.nodes ?? [])));
   return nodes;
 }
 
 /** Diagram nodes made by `discover` (they carry `source`), by source; hand-made nodes are left out. */
-function sourcedNodes(spec: ArchSpecInput): Map<string, SourcedNode> {
+function sourcedNodes(spec: ArchInput): Map<string, SourcedNode> {
   const map = new Map<string, SourcedNode>();
   for (const node of allNodes(spec)) {
     if (node.source !== undefined && !map.has(node.source)) map.set(node.source, { ...node, source: node.source });
@@ -41,7 +42,7 @@ function sourcedNodes(spec: ArchSpecInput): Map<string, SourcedNode> {
   return map;
 }
 
-function computeDrift(spec: ArchSpecInput, d: Discovery): DriftReport {
+function computeDrift(spec: ArchInput, d: Discovery): DriftReport {
   const nodes = sourcedNodes(spec);
   const sourceOfId = new Map([...nodes.values()].map((n) => [n.id, n.source]));
   const parts = new Map(d.parts.map((p) => [p.source, p]));
@@ -76,7 +77,7 @@ function computeDrift(spec: ArchSpecInput, d: Discovery): DriftReport {
 }
 
 /** Compares a diagram (raw JSON, validated with `readDiagram`) with what `discover` found. Nodes without `source` are ignored. */
-export function driftReport(diagram: ArchSpecInput, d: Discovery): DriftReport {
+export function driftReport(diagram: ArchInput, d: Discovery): DriftReport {
   readDiagram(diagram);
   return computeDrift(diagram, d);
 }
@@ -88,9 +89,9 @@ function linkBetween(d: Discovery, from: string, to: string): DiscoveredLink | u
 }
 
 /** The diagram updated to match the code. Hand-made nodes, titles, zones, styles and positions of kept nodes stay as they were. */
-export const applyDrift = (raw: ArchSpecInput, d: Discovery): ArchSpecInput => drawIn(raw.lang, () => withDrift(raw, d));
+export const applyDrift = (raw: ArchInput, d: Discovery): ArchInput => drawIn(raw.lang, () => withDrift(raw, d));
 
-function withDrift(raw: ArchSpecInput, d: Discovery): ArchSpecInput {
+function withDrift(raw: ArchInput, d: Discovery): ArchInput {
   readDiagram(raw);
   const out = structuredClone(raw);
   const report = computeDrift(out, d);
@@ -151,7 +152,7 @@ function withDrift(raw: ArchSpecInput, d: Discovery): ArchSpecInput {
   return out;
 }
 
-function zoneOfGroup(spec: ArchSpecInput, group: string, parts: Map<string, DiscoveredPart>): ZoneInput | undefined {
+function zoneOfGroup(spec: ArchInput, group: string, parts: Map<string, DiscoveredPart>): ZoneInput | undefined {
   let found: ZoneInput | undefined;
   eachZone(spec.zones, (zone) => {
     if (!found && (zone.nodes ?? []).some((n) => n.source !== undefined && parts.get(n.source)?.group === group)) found = zone;

@@ -3,7 +3,8 @@ import { END_LABEL, SIDE_LABEL, SIDES, type Side } from '../../../../src/model/e
 import type { Point } from 'oak-format/engine/model/model.js';
 import { edgeAt, edgeEnds } from 'oak-format/engine/model/ops.js';
 import { currentDoc } from '../../store/doc';
-import { closestIn, groups, idOf, outline, partSvgKind, shape, svgUnit } from './dom';
+import { closestIn, groups, idOf, outline, shape, svgUnit } from './dom';
+import { traitsOf } from './kinds';
 import { bodyOf } from './drawn-turn';
 import { edgePoints } from './edge-geometry';
 import { reconnectEnd } from './node-actions';
@@ -11,12 +12,12 @@ import { clearLayer, clearTransient, drawWire, layer } from './overlay';
 import type { PartDrag } from './parts/types';
 import { drawGrip } from './route-marks';
 import type { BeginDrag } from './shape-gestures';
-import { inTurned, middle, seen, sidePoints, toLocal, turnedLayer, type Turned } from './turn';
+import { inTurned, seen, sidePoints, toLocal, turnedLayer, type Turned } from './turn';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
 import { type EdgeId, edgeIds, edgePlace } from '../../store/edge-trail';
 import type { Selection } from '../../store/selected';
-
-const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
+import { distance } from './geometry';
+import { middle } from '../../../../src/model/edit/resize.ts';
 
 /** What a connection may end on, by id, with its turn. */
 export function endBoxes(svg: SVGSVGElement): Record<string, Turned> {
@@ -34,13 +35,13 @@ export function edgeEndPoints(svg: SVGSVGElement, index: number): Record<EdgeEnd
   const from = doc && edgeAt(doc, index)?.from;
   const box = typeof from === 'string' ? endBoxes(svg)[from] : undefined;
   if (!box) return { from: a, to: b };
-  return dist(a, middle(box)) <= dist(b, middle(box)) ? { from: a, to: b } : { from: b, to: a };
+  return distance(a, middle(box)) <= distance(b, middle(box)) ? { from: a, to: b } : { from: b, to: a };
 }
 
 const END_TITLE = canvasTexts().edge.reconnect;
 
 export function drawEdgeHandles(svg: SVGSVGElement, target: SVGGElement, sel: Selection): void {
-  if (sel.kind !== 'edge' || partSvgKind(svg)) return;
+  if (sel.kind !== 'edge' || !traitsOf(svg).hasLines) return;
   const ends = edgeEndPoints(svg, sel.index);
   if (!ends) return;
   for (const end of ['from', 'to'] as const) {
@@ -68,7 +69,7 @@ export function endAt(svg: SVGSVGElement, p: Point): string | undefined {
 /** The side of the page `p` is nearest to; a turned box has the points where connections reach it as its sides. */
 export function nearestSide(box: Turned, p: Point): Side {
   const at = sidePoints(box);
-  const gaps: [Side, number][] = box.turn ? SIDES.map((side) => [side, dist(at[side], p)]) : [
+  const gaps: [Side, number][] = box.turn ? SIDES.map((side) => [side, distance(at[side], p)]) : [
     ['top', Math.abs(p.y - box.y)],
     ['right', Math.abs(box.x + box.w - p.x)],
     ['bottom', Math.abs(box.y + box.h - p.y)],

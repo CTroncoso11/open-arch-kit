@@ -19,6 +19,7 @@ import { sceneTexts } from 'oak-format/engine/i18n/scene.js';
 import { isRefusal, type Refusal } from './refs.js';
 import { edited, refuse, type CommandCtx, type CommandResult } from './types.js';
 import { droppedActions, newProblem } from './wrongs.js';
+import type { CaseKey } from '../model/animation.js';
 
 /* What the commands of the definitions share: the level they work on, and how a definition is renamed and removed. */
 
@@ -84,7 +85,7 @@ const endOf = (v: unknown): string => (typeof v === 'string' ? v : '?');
 /** How a person finds the element, the step or the definition that uses a name in a file. */
 function placeOf(file: JsonObject, { holder, key, path, page }: DefinitionUse): string {
   const [list, name, at] = path;
-  const owner = (key: 'id' | 'on'): string => endOf(objectAt(levelsOf(file).find((level) => level.page === page)?.owner ?? {}, joinPath(...path.slice(0, 2)))?.[key]);
+  const owner = (key: CaseKey): string => endOf(objectAt(levelsOf(file).find((level) => level.page === page)?.owner ?? {}, joinPath(...path.slice(0, 2)))?.[key]);
   const inDefinition: Readonly<Record<string, string>> = { styles: `style ${name}`, motions: `motion ${name}`, packets: `packet ${name}`, templates: `template ${name}`, transitions: `transition ${name}`, effects: `effect ${name}`, animate: commandsTexts().look.step(Number(at)), scenarios: commandsTexts().scenarios.place(owner('id')), taps: commandsTexts().taps.place(owner('on')) };
   const place = (typeof name === 'number' && list === 'transitions' ? undefined : inDefinition[String(list)]) ?? (typeof holder.id === 'string' ? holder.id : 'from' in holder ? `${endOf(holder.from)} -> ${endOf(holder.to)}` : joinPath(...path) || key);
   return page === undefined ? place : `${page}: ${place}`;

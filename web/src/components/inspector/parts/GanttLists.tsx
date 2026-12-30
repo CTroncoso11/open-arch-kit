@@ -14,10 +14,10 @@ import { Glyph } from '../../ui/Glyph';
 import { Section } from '../InspectorParts';
 import type { PartExtraProps } from './types';
 import { inspectorTexts } from '../../../../../src/i18n/inspector.ts';
+import { DELETE } from './classes';
 
 const texts = inspectorTexts();
 
-const DELETE = 'h-6! min-w-6! px-1! text-xs! text-muted';
 const EMPTY = 'text-xs leading-[1.55] text-muted';
 
 function editMarker(path: string, patch: MarkerPatch, typing: boolean): boolean {

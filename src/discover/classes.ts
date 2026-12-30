@@ -7,17 +7,15 @@ import { readPythonClasses } from './parse/classes-py.js';
 import { readJavaScriptClasses, readTsxClasses, readTypeScriptClasses } from './parse/classes-ts.js';
 import { isProductionSource, readRepo } from './walk.js';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
+import type { ClassInput } from '../convert/shared.js';
+import type { ClassItemInput, RelationInput, NamespaceInput } from '../convert/mermaid/class.js';
 
 export type { RawClass } from './parse/class-model.js';
-export type ClassSpecInput = z.input<typeof ClassSpecSchema>;
-type ClassItemInput = ClassSpecInput['classes'][number];
-type RelationInput = NonNullable<ClassSpecInput['relations']>[number];
-type NamespaceInput = NonNullable<ClassSpecInput['namespaces']>[number];
 
 /** One class diagram; `module` is set when the repository was split by top folder. */
 export interface ClassDiagram {
   module?: string;
-  spec: ClassSpecInput;
+  spec: ClassInput;
 }
 
 export interface ClassOptions {
@@ -175,7 +173,7 @@ function namespacesOf(entries: Entry[], taken: Set<string>): NamespaceInput[] | 
   return [...dirs].sort(([a], [b]) => byText(a, b)).map(([dir, classes]) => ({ id: uniqueId(`ns-${partSlug(dir)}`, taken), title: dir, classes }));
 }
 
-function specOf(entries: Entry[], relations: RelationInput[], title: string): ClassSpecInput {
+function specOf(entries: Entry[], relations: RelationInput[], title: string): ClassInput {
   const ids = new Set(entries.map((e) => e.id));
   const namespaces = namespacesOf(entries, new Set(ids));
   return {

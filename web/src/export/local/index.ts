@@ -4,10 +4,11 @@ import { drawing } from '../../drawing/index';
 import { fontFaceCss } from './fonts';
 import type { MotionFormat } from './motion.worker';
 import { imagePdf } from './pdf';
-import { rasterize, type Finish, type PaintOptions, type Painted } from './raster';
+import { rasterize, type Finish, type PaintOptions, type Painted, type RasterFormat } from './raster';
 import { sheetImage } from './sheet-image';
 import { exportSvg } from './svg';
 import type { ExportOutcome, ExportScale, LocalExport } from './types';
+import { throwIfAborted } from './abort';
 
 export type { ExportOutcome, LocalExport } from './types';
 export { documentFile } from './text';
@@ -20,14 +21,6 @@ export const isMotionFormat = (format: ExportFormat): format is MotionFormat => 
 
 function scaleOf(value: number | undefined): ExportScale {
   return value === 1 || value === 2 || value === 3 ? value : 2;
-}
-
-function abortError(): Error {
-  return new DOMException('The operation was aborted.', 'AbortError');
-}
-
-function throwIfAborted(signal: AbortSignal | undefined): void {
-  if (signal?.aborted) throw abortError();
 }
 
 /** True for the errors a browser raises when a canvas is larger than it can make. */
@@ -103,7 +96,7 @@ async function exportPdf(request: LocalExport): Promise<ExportOutcome> {
   return painted.scale === PDF_SCALE ? { blob } : { blob, scale: painted.scale };
 }
 
-async function exportRaster(request: LocalExport, format: 'png' | 'webp'): Promise<ExportOutcome> {
+async function exportRaster(request: LocalExport, format: RasterFormat): Promise<ExportOutcome> {
   const sheet = await drawing.sheet(
     {
       file: request.file,

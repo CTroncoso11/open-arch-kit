@@ -22,10 +22,9 @@ import { endpointPlaces } from './places';
 import { usePressNote } from './press-note';
 import { RemoveDatum } from './RemoveDatum';
 import { openData } from './store';
+import { str } from 'oak-format/engine/model/parts/common.js';
 
 const METHODS = HTTP_METHODS.map((method) => ({ value: method, label: method }));
-
-const text = (v: Json | undefined): string => (typeof v === 'string' ? v : '');
 
 interface EndpointEditorProps {
   box: string;
@@ -65,10 +64,10 @@ export function EndpointEditor({ box, id, locked, onKey, onRemoved }: EndpointEd
       <fieldset disabled={locked} className="m-0 grid min-w-0 grid-cols-2 gap-x-2 gap-y-2.5 border-0 p-0">
         <div className="col-span-2 grid grid-cols-[112px_minmax(0,1fr)] gap-x-2">
           <Field label={texts.method} htmlFor={`${field}-method`} half>
-            <Select id={`${field}-method`} mono value={text(row.method)} options={METHODS} onChange={(method) => set({ method })} />
+            <Select id={`${field}-method`} mono value={str(row.method)} options={METHODS} onChange={(method) => set({ method })} />
           </Field>
           <Field label={texts.path} htmlFor={`${field}-path`} half>
-            <TextInput id={`${field}-path`} mono mode="blur" keepDraft value={text(row.path)} onCommit={(url) => url.trim() !== '' && set({ url: url.trim() })} />
+            <TextInput id={`${field}-path`} mono mode="blur" keepDraft value={str(row.path)} onCommit={(url) => url.trim() !== '' && set({ url: url.trim() })} />
           </Field>
         </div>
         <Field label={texts.status} htmlFor={`${field}-status`} half>

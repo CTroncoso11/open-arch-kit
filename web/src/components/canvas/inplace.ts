@@ -3,13 +3,8 @@ import { FONT_STACK, LINE_RATIO, textLook } from 'oak-format/engine/render/text-
 import type { TextAlign, TextStyle, TextVAlign } from 'oak-format/engine/specs/style.js';
 import type { ScreenRect } from './InlineTextEditor';
 import type { Turned } from './turn';
-
-export interface Insets {
-  top: number;
-  right: number;
-  bottom: number;
-  left: number;
-}
+import type { Insets } from '../../store/ui';
+import { NO_INSETS } from './view';
 
 const TRANSFORMS = ['none', 'uppercase', 'lowercase', 'capitalize'] as const;
 export type TextTransform = (typeof TRANSFORMS)[number];
@@ -56,7 +51,6 @@ export interface TextArea {
 /** Size of the main label of the theme, used when the element shows no text yet. */
 const BASE_SIZE = 11.5;
 const INK = '#1e1a16';
-const NO_INSET: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 
 const squash = (s: string): string => s.replace(/\s+/g, '');
 
@@ -76,6 +70,9 @@ export function labelTexts(candidates: readonly SVGTextElement[], label: string)
 }
 
 export const textsIn = (el: Element): SVGTextElement[] => [...el.querySelectorAll<SVGTextElement>('text')];
+
+/** The `<text>` lines of the piece at `path`: some have two groups, one under the others and one over them. */
+export const pieceTexts = (svg: SVGSVGElement, path: string): SVGTextElement[] => [...svg.querySelectorAll(`g.oak-node[data-path="${CSS.escape(path)}"]`)].flatMap(textsIn);
 
 /** The `<text>` lines of `label` inside `group`. */
 export const groupLabelTexts = (group: Element | null, label: string): SVGTextElement[] => (group ? labelTexts(textsIn(group), label) : []);
@@ -192,7 +189,7 @@ export function measureLook(svg: SVGSVGElement, texts: readonly SVGTextElement[]
     lineHeight,
     align,
     valign,
-    inset: block ? insetsOf(box, block, lead, align, valign) : NO_INSET,
+    inset: block ? insetsOf(box, block, lead, align, valign) : NO_INSETS,
   };
 }
 

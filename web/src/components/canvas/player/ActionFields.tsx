@@ -21,7 +21,7 @@ import { Select, type SelectOption } from '../../ui/Select';
 import { TextInput } from '../../ui/TextInput';
 import type { ActionPlace } from './action-tree';
 import { inSeconds, readSeconds, usualOver } from './bars';
-import { CameraFields, CountFields, MeterFields, PacketDataFields, RowFields, ValueFields, WriteFields } from './DataFields';
+import { CameraFields, CountFields, MeterFields, PacketDataFields, RowFields, ValueFields, WriteFields, type SetFields } from './DataFields';
 import { updateAction } from './edit-action';
 import { AddFrom, Group, NameField } from './field-parts';
 import { fits, nextStops, pieceOptions, targetOf, toggled, wantOf, wayOf } from './targets';
@@ -114,11 +114,10 @@ interface FieldsProps<A extends Action = Action> {
   place: ActionPlace;
   pieces: Pieces;
   /** Writes the changes of an action that is not of a step on screen: that of an effect, whose piece is not on the canvas. */
-  apply?: ApplyChanges | undefined;
+  apply?: SetFields | undefined;
 }
 
-type ApplyChanges = (changes: Readonly<Record<string, Json>>, mode?: HistoryMode) => boolean;
-const writerOf = ({ apply, place }: Pick<FieldsProps, 'apply' | 'place'>): ApplyChanges => apply ?? ((changes, mode) => updateAction(place, changes, mode));
+const writerOf = ({ apply, place }: Pick<FieldsProps, 'apply' | 'place'>): SetFields => apply ?? ((changes, mode) => updateAction(place, changes, mode));
 
 /** A list and its button, one under the other where the list would be cut. */
 const PICK_ROW = 'flex min-w-0 flex-wrap gap-1.5 [&>select]:grow [&>select]:basis-36';

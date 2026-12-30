@@ -1,6 +1,7 @@
 import * as Y from 'yjs';
 import { TYPICAL_SIZE } from 'oak-format/engine/size/defaults.js';
-import type { VisualKind } from 'oak-format/engine/model/model.js';
+import type { VisualKind, Point } from 'oak-format/engine/model/model.js';
+import { idOf, type Container } from './keep-foreign';
 
 /** Origin of the fixes below: not this tab's edit, so undo never brings a repeated id back. */
 export const RENAME_ORIGIN = Symbol('oak-repeated-ids');
@@ -17,8 +18,6 @@ const ACTION_LISTS = new Set(['ids', 'on', 'path']);
 /** Keys of maps keyed by item id. */
 const ID_KEYED = new Set(['positions']);
 
-type YType = Y.Map<unknown> | Y.Array<unknown>;
-
 interface Rename {
   map: Y.Map<unknown>;
   id: string;
@@ -33,14 +32,8 @@ interface StringEntry {
   client: number;
 }
 
-const idOf = (value: unknown): string | undefined => {
-  if (!(value instanceof Y.Map)) return undefined;
-  const id: unknown = value.get('id');
-  return typeof id === 'string' ? id : undefined;
-};
-
 /** The key `type` has in its parent map (undefined for array items and roots). */
-const keyOf = (type: YType): string | undefined => type._item?.parentSub ?? undefined;
+const keyOf = (type: Container): string | undefined => type._item?.parentSub ?? undefined;
 
 const isDiagram = (map: Y.Map<unknown>): boolean => typeof map.get('type') === 'string';
 
@@ -68,8 +61,8 @@ function collect(value: unknown, out: Y.Array<unknown>[]): void {
 }
 
 /** Every map and array of the diagram `scope`, itself included, without entering nested diagrams (pages). */
-function typesOf(scope: Y.Map<unknown>): YType[] {
-  const out: YType[] = [];
+function typesOf(scope: Y.Map<unknown>): Container[] {
+  const out: Container[] = [];
   const visit = (value: unknown): void => {
     if (value instanceof Y.Map && value !== scope && isDiagram(value)) return;
     if (!(value instanceof Y.Map || value instanceof Y.Array)) return;
@@ -81,7 +74,7 @@ function typesOf(scope: Y.Map<unknown>): YType[] {
 }
 
 /** The diagram that holds `type`: the nearest map with a `type` (a page's diagram), else the root. */
-function scopeOf(type: YType, root: Y.Map<unknown>): Y.Map<unknown> {
+function scopeOf(type: Container, root: Y.Map<unknown>): Y.Map<unknown> {
   for (let at = type.parent; at instanceof Y.Map && at !== root; at = at.parent) {
     if (isDiagram(at)) return at;
   }
@@ -162,7 +155,7 @@ const isVisual = (kind: unknown): kind is VisualKind => typeof kind === 'string'
 const GAP = 32;
 const TRIES = 8;
 
-const pointOf = (value: unknown): { x: number; y: number } | undefined => {
+const pointOf = (value: unknown): Point | undefined => {
   const json: unknown = value instanceof Y.Map ? value.toJSON() : value;
   if (typeof json !== 'object' || json === null || !('x' in json) || !('y' in json)) return undefined;
   return typeof json.x === 'number' && typeof json.y === 'number' ? { x: json.x, y: json.y } : undefined;
@@ -180,7 +173,7 @@ function separate(scope: Y.Map<unknown>, id: string): void {
   if (!at) return;
   const kind: unknown = scope.get('type');
   const { w, h } = TYPICAL_SIZE[isVisual(kind) ? kind : 'flow'];
-  const others: { x: number; y: number }[] = [];
+  const others: Point[] = [];
   positions.forEach((value: unknown, key: string) => {
     const p = key === id ? undefined : pointOf(value);
     if (p) others.push(p);

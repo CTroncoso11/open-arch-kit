@@ -1,12 +1,20 @@
 import { GRAPHS, isGraphKind } from 'oak-format/engine/model/graph.js';
 import type { Box, Container, PartKind, Point, VisualKind } from 'oak-format/engine/model/model.js';
 import { isPartKind } from '../../spec/parts';
+import { isDrawnKind } from './kinds';
 import { groupSelector, ROW_CLASS, type BoxGroupClass } from 'oak-format/engine/render/boxes.js';
 import { screenToDiagram } from './coords';
 
 export const SVGNS = 'http://www.w3.org/2000/svg';
 
 export type GroupClass = BoxGroupClass;
+
+/** Where a press, a click or a double click lands, in client pixels of the canvas. */
+export interface PointerAt {
+  target: EventTarget | null;
+  clientX: number;
+  clientY: number;
+}
 
 export const isElement = (t: EventTarget | null): t is Element => t !== null && (t as Node).nodeType === 1;
 
@@ -35,10 +43,16 @@ export const groupOf = (svg: SVGSVGElement, cls: GroupClass, id: string): SVGGEl
   return svg.querySelector<SVGGElement>(`g.${cls}[data-path="${key}"]`) ?? svg.querySelector<SVGGElement>(`g.${cls}[data-id="${key}"]:not([data-path])`);
 };
 
+/** Whether a piece is seen in one place. One that is in many, such as a group of readers with a mark in each partition, has no shape for the hand to change. */
+export function isInOnePlace(svg: SVGSVGElement, id: string): boolean {
+  const places = new Set(groups(svg, 'oak-node').filter((g) => idOf(g) === id).map((g) => Object.values(boxOf(g)).join(' ')));
+  return places.size === 1;
+}
+
 export function visualSvg(doc: ParentNode | null | undefined): SVGSVGElement | undefined {
   const svg = doc?.querySelector<SVGSVGElement>('svg[data-oak]');
   const kind = svg?.getAttribute('data-oak') ?? undefined;
-  return svg && (isGraphKind(kind) || isPartKind(kind)) ? svg : undefined;
+  return svg && isDrawnKind(kind) ? svg : undefined;
 }
 
 export function partSvgKind(svg: SVGSVGElement): PartKind | undefined {

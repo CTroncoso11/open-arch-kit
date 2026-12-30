@@ -1,23 +1,20 @@
 import { isJsonObject, toJson } from '../canvas-ops.js';
-import type { ClassSpecInput } from '../discover/classes.js';
-import type { ErSpecInput } from '../discover/er.js';
-import { applyDrift, driftReport, toArchSpec, type ArchSpecInput, type Discovery } from '../discover/index.js';
+import { applyDrift, driftReport, toArchSpec, type Discovery } from '../discover/index.js';
 import type { JsonObject } from '../sync/json-yjs.js';
 import { canRead } from 'oak-format/engine/read-diagram.js';
 import type { Status } from 'oak-format/engine/types.js';
+import type { NodeInput, ZoneInput } from '../discover/emit.js';
+import type { ArchInput, ErInput, ClassInput } from '../convert/shared.js';
+import type { NamespaceInput } from '../convert/mermaid/class.js';
 
 /** What the connector produced from the code. */
-export type Generated = { kind: 'arch'; discovery: Discovery } | { kind: 'classes'; spec: ClassSpecInput } | { kind: 'er'; spec: ErSpecInput };
+export type Generated = { kind: 'arch'; discovery: Discovery } | { kind: 'classes'; spec: ClassInput } | { kind: 'er'; spec: ErInput };
 
 /** Written on boxes, classes and entities the code no longer has; they are kept so nothing done by hand is lost. */
 export const GONE_MARK = 'ya no está en el código';
 /** Label (or label suffix) of a relation the code no longer has between two elements it still has. */
 export const RELATION_GONE_MARK = '(ya no está)';
 const GONE_STATUS = 'risk';
-
-type NodeInput = NonNullable<ArchSpecInput['nodes']>[number];
-type ZoneInput = NonNullable<ArchSpecInput['zones']>[number];
-type NamespaceInput = NonNullable<ClassSpecInput['namespaces']>[number];
 
 interface Item {
   id: string;
@@ -40,9 +37,9 @@ export function asJson(value: unknown): JsonObject {
   return json;
 }
 
-const isArch = (v: JsonObject): v is JsonObject & ArchSpecInput => v.type === 'architecture' && canRead(v);
-const isClass = (v: JsonObject): v is JsonObject & ClassSpecInput => v.type === 'class' && canRead(v);
-const isEr = (v: JsonObject): v is JsonObject & ErSpecInput => v.type === 'er' && canRead(v);
+const isArch = (v: JsonObject): v is JsonObject & ArchInput => v.type === 'architecture' && canRead(v);
+const isClass = (v: JsonObject): v is JsonObject & ClassInput => v.type === 'class' && canRead(v);
+const isEr = (v: JsonObject): v is JsonObject & ErInput => v.type === 'er' && canRead(v);
 
 /** The diagram as the generator draws it, with nothing kept from a previous version. */
 export function generatedSpec(g: Generated): JsonObject {
@@ -67,7 +64,7 @@ export function merge(current: JsonObject, generated: Generated): JsonObject {
   return isClass(current) ? asJson(mergeClasses(current, generated.spec)) : generatedSpec(generated);
 }
 
-function eachNodeList(spec: ArchSpecInput, visit: (nodes: NodeInput[], zone: ZoneInput | undefined) => void): void {
+function eachNodeList(spec: ArchInput, visit: (nodes: NodeInput[], zone: ZoneInput | undefined) => void): void {
   const walk = (zones: ZoneInput[] | undefined): void => {
     for (const zone of zones ?? []) {
       visit(zone.nodes ?? [], zone);
@@ -78,7 +75,7 @@ function eachNodeList(spec: ArchSpecInput, visit: (nodes: NodeInput[], zone: Zon
   walk(spec.zones);
 }
 
-function zoneById(spec: ArchSpecInput, id: string): ZoneInput | undefined {
+function zoneById(spec: ArchInput, id: string): ZoneInput | undefined {
   let found: ZoneInput | undefined;
   eachNodeList(spec, (_, zone) => {
     if (zone?.id === id) found ??= zone;
@@ -95,7 +92,7 @@ function unmarkNode(node: NodeInput): NodeInput {
 }
 
 /** `applyDrift` drops boxes the code lost; they are put back, marked, where they were, with their links and positions. */
-export function mergeArch(current: ArchSpecInput, d: Discovery): ArchSpecInput {
+export function mergeArch(current: ArchInput, d: Discovery): ArchInput {
   const goneIds = new Set(driftReport(current, d).gone.map((g) => g.id));
   const out = applyDrift(current, d);
   const sources = new Set(d.parts.map((p) => p.source));
@@ -195,7 +192,7 @@ function mergeNamespaces(current: NamespaceInput[] | undefined, generated: Names
 }
 
 /** Classes are matched by id: members and kind come from the code, everything else stays as it was. */
-export function mergeClasses(current: ClassSpecInput, generated: ClassSpecInput): ClassSpecInput {
+export function mergeClasses(current: ClassInput, generated: ClassInput): ClassInput {
   const genById = new Map(generated.classes.map((c) => [c.id, c]));
   const curIds = new Set(current.classes.map((c) => c.id));
   const classes = [
@@ -221,7 +218,7 @@ function erLabel(cur: string | undefined, gen: string | undefined): string | und
 }
 
 /** Entities are matched by id: columns come from the code, and so do the ends and key of a relation; everything else stays. */
-export function mergeEr(current: ErSpecInput, generated: ErSpecInput): ErSpecInput {
+export function mergeEr(current: ErInput, generated: ErInput): ErInput {
   const genById = new Map(generated.entities.map((e) => [e.id, e]));
   const curIds = new Set(current.entities.map((e) => e.id));
   const entities = [

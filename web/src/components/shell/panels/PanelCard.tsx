@@ -2,10 +2,10 @@ import type { CSSProperties } from 'react';
 import { EDGE } from '../../../store/ui';
 import { PanelFrame, type PanelFrameProps } from './PanelHeader';
 import { useFloating, type PanelPresence } from './presence';
-import { ResizeEdge, type Resizing } from './ResizeEdge';
+import { ResizeEdge, type Resizing, type PanelSide } from './ResizeEdge';
 
 /** The corner or the edge that the card grows from. */
-export type CardOrigin = 'left' | 'right' | 'top-left' | 'top-right';
+export type CardOrigin = PanelSide | 'top-left' | 'top-right';
 
 const ORIGINS: Record<CardOrigin, string> = { left: 'origin-left', right: 'origin-right', 'top-left': 'origin-top-left', 'top-right': 'origin-top-right' };
 const AWAY: Keyframe = { opacity: 0, transform: 'scale(.86)' };
@@ -24,7 +24,7 @@ export interface CardPlace {
 }
 
 interface PanelCardProps extends PanelFrameProps, PanelPresence, CardPlace {
-  side: 'left' | 'right';
+  side: PanelSide;
   origin?: CardOrigin;
   level?: CardLevel;
   /** Out of sight, as it was left, while a person touches the drawing under it. */

@@ -7,7 +7,8 @@ import { currentDoc } from '../../store/doc';
 import { type SelectedParts, type Selection, selectionOfParts, selectionParts } from '../../store/selected';
 import { type EdgeId, edgeIds, edgePlaces } from '../../store/edge-trail';
 import { holdSelection, useSelection } from '../../store/selection';
-import { groups, hasBBox, idOf, outline, partSvgKind } from './dom';
+import { groups, hasBBox, idOf, outline } from './dom';
+import { traitsOf } from './kinds';
 import { drawnEdges, edgeLine, edgePoints, segmentsOf } from './edge-geometry';
 import { clearLayer } from './overlay';
 import type { PartDrag } from './parts/types';
@@ -65,7 +66,7 @@ function linesIn(svg: SVGSVGElement): Line[] {
   });
 }
 
-/** In a part drawing the ids are paths and a part holds others: the outermost ones are enough. */
+/** A piece named by its path holds others: the outermost ones are enough. */
 const outermost = (paths: readonly string[]): string[] => paths.filter((p) => !paths.some((q) => p.startsWith(`${q}.`)));
 
 const sameParts = (a: SelectedParts, b: SelectedParts): boolean => (['nodes', 'shapes', 'zones', 'edges'] as const).every((k) => a[k].length === b[k].length && a[k].every((id, i) => id === b[k][i]));
@@ -81,7 +82,7 @@ export function marqueeDrag(svg: SVGSVGElement, p0: Point, add: boolean): PartDr
   const baseEdges = edgeIds(base.edges);
   const all = candidates(svg);
   const lines = linesIn(svg);
-  const inParts = partSvgKind(svg) !== undefined;
+  const isNested = traitsOf(svg).key === 'data-path';
   let rect: Box | undefined;
 
   const picked = (box: Box, touching: boolean): Selection => {
@@ -90,7 +91,7 @@ export function marqueeDrag(svg: SVGSVGElement, p0: Point, add: boolean): PartDr
     const doc = currentDoc();
     const shapes = ids('shapes');
     return selectionOfParts({
-      nodes: union(base.nodes, inParts ? outermost(ids('nodes')) : ids('nodes')),
+      nodes: union(base.nodes, isNested ? outermost(ids('nodes')) : ids('nodes')),
       shapes: union(base.shapes, doc && shapes.length > 0 ? withGroups(doc, shapes) : shapes),
       zones: union(base.zones, ids('zones')),
       edges: edgePlaces(

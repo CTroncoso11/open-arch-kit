@@ -3,12 +3,12 @@ import { GRADIENT_ANGLE_MAX } from 'oak-format/engine/model/limits.js';
 import { inspectorTexts } from '../../../../src/i18n/inspector.ts';
 import { TextInput } from './TextInput';
 import { isInRange, typedNumber } from './NumberSlider';
+import { around } from './ColorWheel';
 
 const texts = inspectorTexts().slider;
 
 const FULL = 360;
 const BIG_STEP = 15;
-const around = (degrees: number): number => ((degrees % FULL) + FULL) % FULL;
 
 export interface AngleDialProps {
   /** Of the number box, for its caption. */

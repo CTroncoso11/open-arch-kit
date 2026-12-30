@@ -42,6 +42,7 @@ import { Select } from '../ui/Select';
 import { popupClass } from '../ui/ActionMenu';
 import { shellTexts } from '../../../../src/i18n/shell.ts';
 import { panelTexts } from 'oak-format/engine/i18n/panel.js';
+import type { DocFormat } from '../../../../src/sync/json-yjs.ts';
 
 const TEXTS = shellTexts().export;
 
@@ -188,7 +189,7 @@ const ANIMATED_FORMATS = ['gif', 'webp-animated', 'webm', 'mp4'] as const satisf
 type DrawnExport = (typeof DRAWN_FORMATS)[number] | (typeof ANIMATED_FORMATS)[number];
 
 /** Saves the open document as JSON or .oak from memory. */
-async function downloadCloudDocument(format: 'json' | 'oak'): Promise<void> {
+async function downloadCloudDocument(format: DocFormat): Promise<void> {
   const { notify } = useUi.getState();
   try {
     const { blob, name } = documentFile(format);

@@ -28,6 +28,7 @@ import { definePacket, definePackets, IconScope, type OwnIcons } from './packet-
 import { PacketFields } from './PacketFields';
 import { PacketSample, PacketStage } from './PacketSample';
 import { ShapeGlyph } from './ShapeGlyph';
+import type { StepMode } from '../../store/doc';
 
 const texts = packetsPanelTexts();
 const shared = inspectorTexts().styles;
@@ -94,7 +95,7 @@ export function PacketEditor({ name, packet, file, level, colors, icons, bodies,
   const paged = isPagesDoc(file);
   const place = { level: level.level };
   const scope = useMemo(() => (paged ? { icons, level: level.level } : undefined), [paged, icons, level.level]);
-  const change = (changes: Readonly<Record<string, Json>>, mode: 'coalesce' | 'push' = 'push'): void => void definePacket({ action: 'set_packet', name, packet: changes, ...place }, { mode });
+  const change = (changes: Readonly<Record<string, Json>>, mode: StepMode = 'push'): void => void definePacket({ action: 'set_packet', name, packet: changes, ...place }, { mode });
   const set = (key: string, value: Json | undefined, typing: boolean): void => change({ [key]: value ?? null }, typing ? 'coalesce' : 'push');
   const rename = (typed: string): void => {
     const to = lookNameFrom(typed);

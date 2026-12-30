@@ -25,7 +25,6 @@ const CommandOpSchema = z.object({
 /** The raw JSON ops (set, add, delete, move, replace) plus `command`: any command of the shared registry. */
 export const CanvasOpSchema = z.discriminatedUnion('op', [...RawOpSchema.options, CommandOpSchema]);
 export type CanvasOp = z.infer<typeof CanvasOpSchema>;
-export type CommandOp = Extract<CanvasOp, { op: 'command' }>;
 export type DataOp = RawDataOp;
 
 const SUMMARY_MAX = 160;

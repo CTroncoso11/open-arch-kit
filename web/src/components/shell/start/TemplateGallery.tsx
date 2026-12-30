@@ -8,6 +8,7 @@ import { STARTER_CHOICES } from '../KindPicker';
 import { KindThumb } from '../ShapeThumb';
 import { useTemplatePreview, useTemplates } from './templates';
 import { shellTexts } from '../../../../../src/i18n/shell.ts';
+import type { Box } from 'oak-format/engine/model/model.js';
 
 const TYPE_NAME = new Map<FileKind, string>(STARTER_CHOICES);
 
@@ -16,13 +17,6 @@ const PAGE_W = 1123;
 const PAGE_H = 794;
 const PAGE: Box = { x: 0, y: 0, w: PAGE_W, h: PAGE_H };
 const MARGIN = 0.86;
-
-interface Box {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
 
 /** Bounds of the rendered sheet (title, diagram, legend), else of the diagrams; the whole page when they cannot be measured. */
 function contentBox(e: SyntheticEvent<HTMLIFrameElement>): Box {
