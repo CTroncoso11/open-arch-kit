@@ -19,6 +19,14 @@ export interface NotionConfig {
   secretsKey: Buffer;
 }
 
+/** The project of PostHog that counts the use of the panel. The token is public: the browser sends it. */
+export interface AnalyticsConfig {
+  key: string;
+  host: string;
+}
+
+const DEFAULT_POSTHOG_HOST = 'https://eu.i.posthog.com';
+
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
 /** Fastify `trustProxy`: false, true, a hop count, or addresses/subnets ("loopback, 10.0.0.0/8"). */
@@ -132,6 +140,7 @@ export interface CloudOptions {
   databaseUrl?: string;
   google?: GoogleConfig;
   notion?: NotionConfig;
+  analytics?: AnalyticsConfig;
   /** Public origin (https://diagramas.example.com); used for OAuth redirects, share links, secure cookies and the Origin check. */
   publicUrl?: string;
   /** Built panel to serve; default: the root package's dist/web. */
@@ -169,6 +178,7 @@ export interface CloudConfig {
   mode: Mode;
   google: GoogleConfig | undefined;
   notion: NotionConfig | undefined;
+  analytics: AnalyticsConfig | undefined;
   publicUrl: string | undefined;
   webDir: string;
   autoVersionMs: number;
@@ -223,6 +233,7 @@ export function resolveConfig(opts: CloudOptions): CloudConfig {
     mode: opts.mode,
     google: opts.google,
     notion: opts.notion,
+    analytics: opts.mode === 'cloud' ? opts.analytics : undefined,
     publicUrl,
     webDir,
     autoVersionMs: opts.autoVersionMs ?? 30 * 60 * 1000,
@@ -270,6 +281,8 @@ const EnvSchema = z.object({
   OAK_WEB_DIR: optional,
   OAK_PACKAGES_DIR: optional,
   OAK_REVIEWERS: optional,
+  POSTHOG_KEY: optional,
+  POSTHOG_HOST: optional,
   PACKAGE_REPORTS_TO_HIDE: z.coerce.number().int().min(1).optional(),
   TRUST_PROXY: optional,
   CLIENT_IP_HEADER: optional,
@@ -307,6 +320,7 @@ export function optionsFromEnv(env: NodeJS.ProcessEnv): CloudOptions {
     ...(e.DATABASE_URL ? { databaseUrl: e.DATABASE_URL } : {}),
     ...(google ? { google } : {}),
     ...(notion ? { notion } : {}),
+    ...(e.POSTHOG_KEY ? { analytics: { key: e.POSTHOG_KEY, host: (e.POSTHOG_HOST ?? DEFAULT_POSTHOG_HOST).replace(/\/+$/, '') } } : {}),
     ...(e.PUBLIC_URL ? { publicUrl: e.PUBLIC_URL } : {}),
     ...(e.OAK_WEB_DIR ? { webDir: resolve(e.OAK_WEB_DIR) } : {}),
     ...(e.OAK_PACKAGES_DIR ? { packagesDir: resolve(e.OAK_PACKAGES_DIR) } : {}),

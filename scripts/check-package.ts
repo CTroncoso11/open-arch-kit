@@ -92,6 +92,8 @@ try {
   const unsigned = built.filter((file) => !inPackage(file).slice(0, 5000).includes(credit));
   check(built.length > 10 && unsigned.length === 0 && inPackage('dist', 'web', 'index.html').includes(credit), `each built file says whose it is${unsigned.length === 0 ? '' : `, but not ${unsigned.join(', ')}`}`);
   check(inPackage('dist', 'web', 'THIRD-PARTY-LICENSES.txt').includes('Meta Platforms') && inPackage('dist', 'THIRD-PARTY-LICENSES.txt').includes('Brian M. Carlson'), 'the libraries of the panel and of the command line come with their licences');
+  const counting = built.filter((file) => /\/i\/v0\/e|posthog_cookieless|i\.posthog\.com|login_viewed|guest_started|diagram_created/.test(inPackage(file)));
+  check(counting.length === 0, `has no code that counts its use${counting.length === 0 ? '' : `, but it is in ${counting.join(', ')}`}`);
   const notices = ['notices/Apache-2.0.txt', 'notices/icons/si.md'];
   check(notices.every((file) => inPackage(file) !== '' && inPackage('dist', 'web', file) === inPackage(file)), 'the notices of the icons are in the package and in its panel');
   check(!existsSync(join(installed, 'elkjs')), 'npm installs no other layout engine');

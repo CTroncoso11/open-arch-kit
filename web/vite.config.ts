@@ -25,13 +25,20 @@ const language = (): Plugin => ({
   transformIndexHtml: (html, ctx) => (ctx.filename.endsWith('view.html') ? html : [{ tag: 'script', children: detectScript(), injectTo: 'head' }]),
 });
 
+/** Only the online editor counts its use: the npm package goes without the code that does it, and check-package.ts looks for it. */
+const noAnalytics = (): Plugin => ({
+  name: 'oak-no-analytics',
+  enforce: 'pre',
+  load: (id) => (process.env.OAK_PANEL_ONLY && id === local('src/api/analytics.ts') ? 'export const countUse = () => {};' : null),
+});
+
 const licences = libraryLicences();
 
 /** The public page of a diagram is served by the online server only: the npm package goes without it. */
 const pages = { index: local('index.html'), ...(process.env.OAK_PANEL_ONLY ? {} : { view: local('view.html') }) };
 
 export default defineConfig({
-  plugins: [browserPlatform(), noNodeModules(), panelData(), language(), wasmBrotli(), panelNotices(), licences.write, react(), tailwindcss()],
+  plugins: [browserPlatform(), noNodeModules(), noAnalytics(), panelData(), language(), wasmBrotli(), panelNotices(), licences.write, react(), tailwindcss()],
   base: '/',
   resolve: {
     alias: { 'oak-sync': local('../src/sync/index.ts'), 'elk-rs': local('../node_modules/@openedges/elk-layout') },

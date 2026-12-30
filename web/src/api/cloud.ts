@@ -50,7 +50,7 @@ const BASE = CLOUD_BASE;
 export const CloudModeSchema = z.enum(['local', 'cloud']);
 export type CloudMode = z.infer<typeof CloudModeSchema>;
 
-export const CloudConfigSchema = z.object({ mode: CloudModeSchema, google: z.boolean(), guestDays: z.number(), apps: z.boolean().default(false) });
+export const CloudConfigSchema = z.object({ mode: CloudModeSchema, google: z.boolean(), guestDays: z.number(), apps: z.boolean().default(false), analytics: z.object({ key: z.string(), host: z.string() }).optional() });
 export type CloudConfig = z.infer<typeof CloudConfigSchema>;
 
 export const CloudUserSchema = z.object({ id: z.string(), name: z.string(), kind: UserKindSchema, avatar: z.string().nullish() });

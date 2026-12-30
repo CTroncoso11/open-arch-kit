@@ -40,6 +40,14 @@ describe('optionsFromEnv apps of the internet', () => {
   });
 });
 
+describe('optionsFromEnv PostHog', () => {
+  it('counts only in cloud mode and with a token', () => {
+    expect(resolveConfig(optionsFromEnv({ OAK_MODE: 'cloud' })).analytics).toBeUndefined();
+    expect(resolveConfig(optionsFromEnv({ OAK_MODE: 'local', POSTHOG_KEY: 'phc_x' })).analytics).toBeUndefined();
+    expect(resolveConfig(optionsFromEnv({ OAK_MODE: 'cloud', POSTHOG_KEY: 'phc_x' })).analytics).toEqual({ key: 'phc_x', host: 'https://eu.i.posthog.com' });
+  });
+});
+
 describe('optionsFromEnv Notion', () => {
   const key = randomBytes(32);
   const encoded = key.toString('base64');

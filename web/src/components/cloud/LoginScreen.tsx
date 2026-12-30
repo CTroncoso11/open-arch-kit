@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { countUse } from '../../api/analytics';
 import { cloud } from '../../api/cloud';
 import { cleanName, MAX_NAME } from '../../api/identity';
 import { useMode } from '../../sync/mode';
@@ -11,6 +12,11 @@ import { useCloud } from './state';
 import { useAction } from './useAction';
 import { collabTexts } from '../../../../src/i18n/collab.ts';
 
+async function enterAsGuest(): Promise<void> {
+  await cloud.loginGuest();
+  countUse('guest_started');
+}
+
 /** Without a session: a name in local mode; Google (which also makes the account) or guest in the cloud. */
 export function LoginScreen() {
   const mode = useMode((s) => s.mode);
@@ -20,6 +26,10 @@ export function LoginScreen() {
   const { busy, error, run } = useAction();
   const [retry, setRetry] = useState<(() => Promise<void>) | undefined>(undefined);
   const t = collabTexts().login;
+
+  useEffect(() => {
+    countUse('login_viewed');
+  }, []);
 
   const enter = async (login: () => Promise<void>): Promise<void> => {
     setRetry(() => login);
@@ -62,7 +72,7 @@ export function LoginScreen() {
                 <p className="mb-2 text-xs text-muted">{t.firstTime}</p>
               </>
             )}
-            <Button variant={google ? 'default' : 'primary'} disabled={busy} onClick={() => void enter(() => cloud.loginGuest())}>
+            <Button variant={google ? 'default' : 'primary'} disabled={busy} onClick={() => void enter(enterAsGuest)}>
               {busy ? t.entering : t.guest}
             </Button>
             <p className="text-xs text-muted">{t.guestNote(guestDays)}</p>

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { countUse } from '../../api/analytics';
 import { cloud, CloudError, type CloudDoc, type CloudUser, type DocRole, type NewDoc, type Team } from '../../api/cloud';
 import { useAssist } from '../../store/assist';
 import { useUi, type Notice } from '../../store/ui';
@@ -102,6 +103,15 @@ export function showLoginFailure(): void {
   useUi.getState().showNotice(loginFailure);
 }
 
+/** A Google login that made the account (`?signup=google`): counts it once and takes it out of the URL. */
+function countSignUp(): void {
+  const url = new URL(location.href);
+  if (!url.searchParams.has('signup')) return;
+  url.searchParams.delete('signup');
+  history.replaceState(history.state, '', url);
+  countUse('signed_up');
+}
+
 export const useCloud = create<CloudState>()((set, get) => ({
   user: undefined,
   docs: [],
@@ -113,6 +123,7 @@ export const useCloud = create<CloudState>()((set, get) => ({
 
   async loadUser() {
     showLoginFailure();
+    countSignUp();
     const before = get().user;
     const user = await freshCloudUser();
     set({ user });
@@ -229,6 +240,7 @@ export async function freeTitle(title: string): Promise<string> {
 export async function createDoc(input: NewDoc, replace = false): Promise<void> {
   const { space } = useCloud.getState();
   const id = await cloud.createDoc(space ? { ...input, teamId: space } : input);
+  countUse('diagram_created');
   navigate(docHash(id), replace);
   void useCloud.getState().refresh();
   notify(t.created(input.title));

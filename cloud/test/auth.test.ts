@@ -120,6 +120,14 @@ describe('Google sign-in', () => {
     expect(createHash('sha256').update(verifier).digest('base64url')).toBe(authorize.searchParams.get('code_challenge'));
   });
 
+  it('with PostHog, tells the panel that the account is new, and only the first time', async () => {
+    const analytics = { key: 'phc_x', host: 'https://eu.i.posthog.com' };
+    app = await startApp({ mode: 'cloud', google: GOOGLE, fetch: fakeGoogle, analytics });
+    expect(await new Client(app.url).json('GET', '/api/cloud/config')).toMatchObject({ analytics });
+    expect(landing(await signInWithGoogle(new Client(app.url), 'ana'))).toEqual([302, '/?signup=google']);
+    expect(landing(await signInWithGoogle(new Client(app.url), 'ana'))).toEqual([302, '/']);
+  });
+
   it('a callback without the verifier cookie does not sign in', async () => {
     app = await startApp({ mode: 'cloud', google: GOOGLE, fetch: fakeGoogle });
     const c = new Client(app.url);

@@ -2,7 +2,7 @@ import { Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, Log
 import { and, eq } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { CONFIG, GUEST_DAYS, type CloudConfig, type Mode } from '../config.js';
+import { CONFIG, GUEST_DAYS, type AnalyticsConfig, type CloudConfig, type Mode } from '../config.js';
 import { DB, type Db } from '../db/client.js';
 import { users, type UserRow } from '../db/schema.js';
 import { GuestLoginBody, LocalLoginBody } from '../docs/schemas.js';
@@ -37,6 +37,8 @@ export interface PublicConfig {
   apps: boolean;
   /** Hash of the built panel; an open page with another one asks to reload. */
   build: string | null;
+  /** Project of PostHog where the panel counts its use; missing: it counts nothing. */
+  analytics?: AnalyticsConfig;
 }
 
 @Controller('api/cloud')
@@ -59,7 +61,7 @@ export class AuthController {
 
   @Get('config')
   publicConfig(): PublicConfig {
-    return { mode: this.config.mode, google: this.google !== undefined, guestDays: GUEST_DAYS, apps: this.config.mcp !== undefined, build: this.config.build };
+    return { mode: this.config.mode, google: this.google !== undefined, guestDays: GUEST_DAYS, apps: this.config.mcp !== undefined, build: this.config.build, ...(this.config.analytics ? { analytics: this.config.analytics } : {}) };
   }
 
   @Get('me')
@@ -128,12 +130,12 @@ export class AuthController {
     this.forgetOAuth(req, res);
     const profile = await this.profile(google, code, req, verifier);
     if (!profile) return this.failed(res, 'error');
-    const user = await this.googleUser(profile);
+    const { user, isNew } = await this.googleUser(profile);
     const previous = await this.sessions.find(req);
     const guest = previous?.user.kind === 'guest' ? previous : undefined;
     const session = await this.sessions.start(req, res, user, guest?.user.id ?? null);
     if (guest) await this.access.carryOver(guest, session.token);
-    res.redirect('/', 302);
+    res.redirect(isNew && this.config.analytics ? '/?signup=google' : '/', 302);
   }
 
   @Post('auth/logout')
@@ -172,9 +174,9 @@ export class AuthController {
     return `${requestOrigin(req, this.config.publicUrl)}/api/cloud/auth/google/callback`;
   }
 
-  private async googleUser(profile: GoogleProfile): Promise<UserRow> {
+  private async googleUser(profile: GoogleProfile): Promise<{ user: UserRow; isNew: boolean }> {
     const fields = { name: profile.name ?? profile.email ?? cloudTexts().names.googleUser, email: profile.email ?? null, avatar: profile.picture ?? null };
     const [updated] = await this.db.update(users).set(fields).where(eq(users.googleId, profile.sub)).returning();
-    return updated ?? this.sessions.createUser({ kind: 'google', googleId: profile.sub, ...fields });
+    return updated ? { user: updated, isNew: false } : { user: await this.sessions.createUser({ kind: 'google', googleId: profile.sub, ...fields }), isNew: true };
   }
 }

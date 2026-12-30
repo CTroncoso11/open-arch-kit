@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { cloud, type CloudMode } from '../api/cloud';
+import { cloud, type CloudConfig, type CloudMode } from '../api/cloud';
 
 /** files: the `open-arch-kit live` file server. local / cloud: the collaborative server. */
 export type Mode = 'files' | CloudMode;
@@ -11,6 +11,8 @@ interface ModeState {
   guestDays: number;
   /** Apps of the internet (Claude, ChatGPT) can connect to this server. */
   apps: boolean;
+  /** Project of PostHog that counts the use of the online editor; undefined everywhere else. */
+  analytics?: CloudConfig['analytics'];
 }
 
 const DEFAULT_GUEST_DAYS = 7;
