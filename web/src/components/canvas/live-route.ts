@@ -2,9 +2,10 @@ import { z } from 'zod';
 import { routeDrawing } from 'oak-format/engine/render/corner-loops.js';
 import { boxAround, center, overlaps, roundedPathData, type Point } from 'oak-format/engine/render/geometry.js';
 import { shortenLine, type LineEnd } from 'oak-format/engine/render/line-ends.js';
-import type { LaidEdge, RouteContext, TidyRoom } from 'oak-format/engine/render/route.js';
+import { portPoint, type LaidEdge, type LayoutEdgeIn, type RouteContext, type Side, type TidyRoom } from 'oak-format/engine/render/route.js';
 import { footprint, turnIn, type Turn, type Turns } from 'oak-format/engine/render/turn.js';
 import { TurnsSchema } from 'oak-format/engine/render/turned.js';
+import type { Straights } from './snap';
 import { placeDrawnAt } from './drawn-edges';
 import { pathPoints } from './edge-geometry';
 import { PointSchema } from '../../api/schemas';
@@ -30,11 +31,13 @@ const RouteContextSchema = z.object({
       via: z.array(PointSchema).optional(),
       exit: SideSchema.optional(),
       enter: SideSchema.optional(),
+      exitAt: z.number().optional(),
+      enterAt: z.number().optional(),
       labelAt: z.number().optional(),
       clear: z.literal(true).optional(),
       side: z.number().optional(),
       loop: z.number().optional(),
-    }),
+    } satisfies Record<keyof LayoutEdgeIn, z.ZodType>),
   ),
   leaves: z.record(z.string(), BoxSchema),
   obstacles: z.array(z.object({ box: BoxSchema, members: z.array(z.string()) })),
@@ -65,6 +68,11 @@ interface EdgeView {
   label: { el: SVGGElement; x: number; y: number; transform: string | null } | undefined;
   ends: EndText[];
 }
+
+const isLevel = (side: Side | undefined): boolean => side === undefined || side === 'left' || side === 'right';
+const isUpright = (side: Side | undefined): boolean => side === undefined || side === 'top' || side === 'bottom';
+/** Where a line touches a box: at its port, or else in the middle. */
+const endAt = (box: Box, side: Side | undefined, along: number | undefined, turn: Turn | undefined): Point => (side !== undefined && along !== undefined ? portPoint(box, side, along, turn) : center(box));
 
 const EMPTY = '__empty';
 /** The box of an arrow's label is drawn this much wider than its text on each side. */
@@ -362,6 +370,24 @@ export class LiveRoute {
         if (p) t.el.setAttribute('transform', translated(t.transform, p.x - t.end.x, p.y - t.end.y));
       }
     }
+  }
+
+  /** How much the pieces in `moved` must go, along each axis, for each of their lines to other pieces to be straight. */
+  straights(moved: ReadonlySet<string>): Straights {
+    const { edges, leaves, turns } = this.ctx;
+    const out: Straights = { x: [], y: [] };
+    const bodies = new Map(Object.entries(leaves));
+    for (const { from, to, exit, enter, exitAt, enterAt, route, via } of edges) {
+      const [a, b] = [bodies.get(from), bodies.get(to)];
+      if (!a || !b || moved.has(from) === moved.has(to) || (via?.length ?? 0) > 0 || (route ?? 'ortho') !== 'ortho') continue;
+      if ((exitAt === undefined && enterAt === undefined) || turnIn(turns, from)?.angle || turnIn(turns, to)?.angle) continue;
+      const [p, q] = [endAt(a, exit, exitAt, turnIn(turns, from)), endAt(b, enter, enterAt, turnIn(turns, to))];
+      const axis = isLevel(exit) && isLevel(enter) ? 'y' : isUpright(exit) && isUpright(enter) ? 'x' : undefined;
+      if (!axis) continue;
+      const [own, other] = moved.has(from) ? [p, q] : [q, p];
+      out[axis].push({ by: other[axis] - own[axis], own, other });
+    }
+    return out;
   }
 
   restore(): void {

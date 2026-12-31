@@ -27,7 +27,7 @@ import { portNear, portOf, type Port } from './ports';
 import { isOutlineOnly } from './player/outline-only';
 import { isCanvasEditable, shapeAt, shapeGroups } from './shape-dom';
 import { overlayPlan, type BeginDrag } from './shape-gestures';
-import { snapMove } from './snap';
+import { snapMove, type Straights } from './snap';
 import type { PartDrag } from './parts/types';
 import { drawEdgeHandles, reconnectPlan } from './edge-handles';
 import { drawPlusHandles, plusAt } from './plus-handles';
@@ -54,6 +54,8 @@ interface Drag {
   stored: Box | undefined;
   items: Lifted[];
   others: Box[];
+  /** Where the lines to what stays are straight. */
+  straights: Straights | undefined;
   moved: Set<string>;
   route: LiveRoute | undefined;
   dx: number;
@@ -244,6 +246,8 @@ export function startGesture(svg: SVGSVGElement, plan: Plan): Gesture | undefine
     .filter((el): el is SVGGElement => el !== null)
     .map((el) => ({ el, transform: el.getAttribute('transform') }));
   for (const it of items) it.el.classList.add('oak-moving');
+  const moved = new Set([...nodeIds, ...zoneIds, ...shapeIds]);
+  const route = LiveRoute.read(svg);
   return {
     mode: plan.mode,
     id: plan.mode === 'mixed' ? '' : plan.id,
@@ -255,8 +259,9 @@ export function startGesture(svg: SVGSVGElement, plan: Plan): Gesture | undefine
     others: groups(svg, 'oak-node')
       .filter((el) => !moving.has(idOf(el)))
       .map(seenBox),
-    moved: new Set([...nodeIds, ...zoneIds, ...shapeIds]),
-    route: LiveRoute.read(svg),
+    moved,
+    route,
+    straights: route?.straights(moved),
     dx: 0,
     dy: 0,
     p: undefined,
@@ -277,7 +282,7 @@ export function moveGesture(svg: SVGSVGElement, g: Gesture, e: PointerLike): voi
     drawAim(svg, g.from, g.p0, p, g.aim);
     return;
   }
-  const d = snapMove(svg, g.box, g.others, p.x - g.p0.x, p.y - g.p0.y, e.altKey, g.stored);
+  const d = snapMove(svg, g.box, g.others, p.x - g.p0.x, p.y - g.p0.y, e.altKey, g.stored, g.straights);
   g.dx = d.x;
   g.dy = d.y;
   g.p = p;

@@ -69,6 +69,25 @@ describe('LiveRoute', () => {
     expect(endText?.getAttribute('transform')).toBe('rotate(0)');
   });
 
+  it('keeps the lines at their ports, and knows where they are straight', () => {
+    const ports: RouteContext = {
+      ...ctx,
+      edges: [
+        { id: 'e0', from: 'a', to: 'b', exit: 'right', enter: 'left', exitAt: 0.2, enterAt: 0.8 },
+        { id: 'e1', from: 'a', to: 'c', exit: 'right', enter: 'left', exitAt: 0.2, enterAt: 0.5 },
+      ],
+      leaves: { ...ctx.leaves, c: { x: 300, y: 200, width: 100, height: 50 } },
+    };
+    const svg = fixture(JSON.stringify(ports));
+    const route = LiveRoute.read(svg);
+    expect(route?.straights(new Set(['b']))).toEqual({ x: [], y: [{ by: -30, own: { x: 300, y: 40 }, other: { x: 100, y: 10 } }] });
+    expect(route?.straights(new Set(['a', 'b', 'c']))).toEqual({ x: [], y: [] });
+    route?.update(new Set(['a']), 0, 100);
+    const laid = routeFromContext({ ...ports, leaves: { ...ports.leaves, a: { x: 0, y: 100, width: 100, height: 50 } } }).get('e0');
+    expect(laid?.points[0]?.y).toBe(110);
+    expect(svg.querySelector('path.oak-hit')?.getAttribute('d')).toBe(roundedPathData(laid?.points ?? []));
+  });
+
   it('carries the end texts of a faded edge along', () => {
     const svg = fixture(JSON.stringify(ctx));
     const card = svg.querySelector('g.oak-ecard');
