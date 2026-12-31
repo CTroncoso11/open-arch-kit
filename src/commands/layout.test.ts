@@ -73,6 +73,31 @@ describe('nudge', () => {
   });
 });
 
+describe('nudge in a drawing that is laid out from its content', () => {
+  const SEQUENCE: JsonObject = { type: 'sequence', participants: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B', shiftX: 10 }], steps: [{ from: 'a', to: 'b', label: 'go' }] };
+
+  it('takes a piece anywhere by its look, from where it already is', () => {
+    const doc = changed(run(SEQUENCE, 'nudge', { ids: ['a', 'b'], dx: 24, dy: -8 }));
+    expect(getAt(doc, 'participants')).toMatchObject([{ id: 'a', shiftX: 24, shiftY: -8 }, { id: 'b', shiftX: 34, shiftY: -8 }]);
+    expect(doc.format).toBe(5);
+  });
+
+  it('writes nothing when it is back in its place', () => {
+    expect(getAt(changed(run(SEQUENCE, 'nudge', { ids: ['b'], dx: -10, dy: 0 })), 'participants.1')).toEqual({ id: 'b', label: 'B' });
+  });
+
+  it('counts from what its style says, and a 0 wins over it', () => {
+    const doc: JsonObject = { ...SEQUENCE, format: 5, styles: { node: { order: 1, shiftX: 30 } } };
+    expect(getAt(changed(run(doc, 'nudge', { ids: ['a'], dx: 5, dy: 0 })), 'participants.0')).toMatchObject({ shiftX: 35 });
+    expect(getAt(changed(run(doc, 'nudge', { ids: ['a'], dx: -30, dy: 0 })), 'participants.0')).toMatchObject({ shiftX: 0 });
+  });
+
+  it('does not go further than the look lets it, nor moves a message', () => {
+    expect(getAt(changed(run(SEQUENCE, 'nudge', { ids: ['a'], dx: 9000, dy: 0 })), 'participants.0.shiftX')).toBe(4000);
+    expect(run(SEQUENCE, 'nudge', { ids: ['steps.0'], dx: 8, dy: 0 }).refused).toBeDefined();
+  });
+});
+
 describe('align and distribute', () => {
   it('align top snaps the boxes to the grid, as the editor does', () => {
     const r = run(FLOW, 'align', { ids: ['a', 'b'], mode: 'top' }, BOXES);

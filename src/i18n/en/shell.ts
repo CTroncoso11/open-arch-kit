@@ -552,6 +552,8 @@ export const shellEn: typeof shellEs = {
     turn: 'turn 15° right / left',
     turnHandleKeys: 'Round handle',
     turnHandle: 'drag to turn (Shift: free) · double click: back to 0°',
+    moveHandleKeys: 'Four-arrow handle',
+    moveHandle: 'move the piece anywhere (Alt: no snapping) · double click: back to its place',
     group: 'group / ungroup shapes',
     distribute: 'distribute horizontally / vertically',
     frontBack: 'bring to front / send to back (Cmd on Mac)',

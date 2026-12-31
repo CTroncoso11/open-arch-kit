@@ -438,6 +438,7 @@ export function shortcutsOf(actions: Actions): readonly (readonly [group: string
         [KEYS.arrowKeys, KEYS.nudge],
         ['G / Shift G', KEYS.turn],
         [KEYS.turnHandleKeys, KEYS.turnHandle],
+        [KEYS.moveHandleKeys, KEYS.moveHandle],
         ['Ctrl G / Ctrl Shift G', KEYS.group],
         ['Alt Shift H / Alt Shift V', KEYS.distribute],
         ['Ctrl Shift F / Ctrl Shift B', KEYS.frontBack],

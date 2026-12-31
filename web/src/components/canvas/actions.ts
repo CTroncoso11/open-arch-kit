@@ -20,6 +20,7 @@ import type { PartEdit } from '../../spec/parts/types';
 import { addPart, currentParts, deleteParts, duplicateParts, prunePaths } from './part-actions';
 import { activeCanvas } from './registry';
 import { runUi, selectionRefs } from '../../commands/run';
+import { shiftable } from './move-handle';
 import { deleteShapes, duplicateSelectedShapes, nudgeShapes } from './shape-actions';
 import { entryShapeSize, findShape, shapesOf } from 'oak-format/engine/model/shapes.js';
 import { markFresh } from './label-edit';
@@ -257,7 +258,12 @@ export function nudgeSelection(delta: Point): boolean {
   }
   if (nudgeShapes(delta)) return true;
   const sel = useSelection.getState().selection;
-  if (sel.kind !== 'node' || currentParts()) return false;
+  if (sel.kind !== 'node') return false;
+  if (currentParts()) {
+    const svg = activeCanvas()?.svg();
+    const ids = svg ? shiftable(svg, sel) : [];
+    return ids.length > 0 && runUi('nudge', { ids, dx: delta.x, dy: delta.y }, { mode: 'coalesce', keepSelection: true }).changed;
+  }
   const boxes = allBoxes();
   useDoc.getState().edit((doc) => ops.nudge(doc, sel.ids, delta, boxes), 'coalesce', boxes);
   return true;

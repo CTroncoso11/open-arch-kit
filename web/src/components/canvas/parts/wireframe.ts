@@ -1,9 +1,10 @@
 import type { Box, Point } from 'oak-format/engine/model/model.js';
 import { isInside, splitPath } from 'oak-format/engine/model/path.js';
 import { childList, isControlPath, moveControl } from '../../../spec/parts/wireframe';
-import { boxOf, groups, idOf } from '../dom';
+import { groups, idOf } from '../dom';
 import { clearLayer, drawInsert, drawTarget } from '../overlay';
 import { editParts } from '../part-actions';
+import { seenBox } from '../turn';
 import { Lift, partAt, slotAmong } from './drag';
 import type { PartGesture } from './types';
 
@@ -51,7 +52,7 @@ export function wireDropAt(svg: SVGSVGElement, dragged: string, p: Point): WireD
   const axis = hit.getAttribute('data-axis') ?? 'y';
   const list = childList(target);
   const kids: Piece[] = all
-    .map((g) => ({ path: idOf(g), box: boxOf(g) }))
+    .map((g) => ({ path: idOf(g), box: seenBox(g) }))
     .filter((k) => splitPath(k.path)?.list === list)
     .sort((a, b) => (splitPath(a.path)?.index ?? 0) - (splitPath(b.path)?.index ?? 0));
   const v = axis === 'x' ? p.x : p.y;
@@ -59,7 +60,7 @@ export function wireDropAt(svg: SVGSVGElement, dragged: string, p: Point): WireD
     kids.map((k) => (axis === 'x' ? k.box.x + k.box.w / 2 : k.box.y + k.box.h / 2)),
     v,
   );
-  return { target, index, line: marker(axis, kids, index, boxOf(hit)) };
+  return { target, index, line: marker(axis, kids, index, seenBox(hit)) };
 }
 
 /** Drag a control to reorder it or move it into another container or screen (screens themselves stay put). */

@@ -27,14 +27,14 @@ import {
   withGroups,
   zoneMembers,
   type AlignMode,
-  type Box,
   type Container,
   type JsonObject,
   type Point,
 } from '../model/index.js';
+import { isPiece, shiftedLook } from '../model/pieces.js';
 import { isRefusal, resolveRefs, selectionOf, targetRef, type Refusal, type Target } from './refs.js';
 import { RefListSchema } from './schemas.js';
-import { defineCommand, edited, POSITIONED, refuse, type CommandResult } from './types.js';
+import { defineCommand, edited, POSITIONED, refuse, type CommandCtx, type CommandResult } from './types.js';
 import { commandsTexts } from '../i18n/commands.js';
 
 const MIN_ALIGN = 2;
@@ -62,7 +62,7 @@ interface Shift {
  * Moves shapes, comments, placed boxes and zones. Placed boxes go through `moveNodes`/`nudge`, so locked ones stay and
  * keep `{ locked }`; the rest of the canvas is pinned first so it keeps its place, as a drag on the web does.
  */
-function shiftTargets(what: string, doc: JsonObject, items: readonly { target: Target; ref: string; shift: Shift }[], boxes: Record<string, Box>): CommandResult {
+function shiftTargets(what: string, doc: JsonObject, items: readonly { target: Target; ref: string; shift: Shift }[], { boxes, shared }: Pick<CommandCtx, 'boxes' | 'shared'>): CommandResult {
   const texts = commandsTexts().layout;
   let next = doc;
   const pins: Record<string, Point> = {};
@@ -81,6 +81,11 @@ function shiftTargets(what: string, doc: JsonObject, items: readonly { target: T
     if (t.kind === 'comment') {
       next = commentAt(next, t.path, (x, y) => shift.to ?? { x: x + shift.delta.x, y: y + shift.delta.y });
       touched.push(t.id);
+      continue;
+    }
+    if (t.kind === 'part' && !shift.to && isPiece(doc, t.path)) {
+      next = patchAt(next, t.path, shiftedLook(next, t.path, shift.delta, shared));
+      touched.push(targetRef(doc, t));
       continue;
     }
     const graph = graphKind(doc) !== undefined;
@@ -125,7 +130,7 @@ const moveCommand = defineCommand({
       const target = targets[i];
       return target ? [{ target, ref: m.id, shift: { to: { x: m.x, y: m.y }, delta: { x: 0, y: 0 } } }] : [];
     });
-    return shiftTargets('move', doc, items, ctx.boxes);
+    return shiftTargets('move', doc, items, ctx);
   },
 });
 
@@ -138,7 +143,7 @@ function membersOf(doc: JsonObject, zone: string): string[] {
 const nudgeCommand = defineCommand({
   name: 'nudge',
   title: 'Desplazar elementos',
-  description: 'Desplaza nodos, zonas, formas libres y comentarios dx, dy px desde donde están. Los nodos bloqueados no se mueven. Un solo paso deshacible.',
+  description: 'Desplaza nodos, zonas, formas libres y comentarios dx, dy px desde donde están. En los diagramas que se ordenan solos (sequence, gantt, topic…) lleva una pieza a cualquier lugar con su aspecto (shiftX, shiftY), sin cambiar lo que dice; sus líneas la siguen. Los nodos bloqueados no se mueven. Un solo paso deshacible.',
   args: z.object({
     ids: RefListSchema,
     dx: z.number().describe('Desplazamiento horizontal (px, + a la derecha).'),
@@ -153,7 +158,7 @@ const nudgeCommand = defineCommand({
     const items = targets.flatMap((target, i) =>
       (target.kind === 'node' || target.kind === 'zone') && carried.has(target.id) ? [] : [{ target, ref: ids[i] ?? '', shift: { delta: { x: dx, y: dy } } }],
     );
-    return shiftTargets('nudge', doc, items, ctx.boxes);
+    return shiftTargets('nudge', doc, items, ctx);
   },
 });
 

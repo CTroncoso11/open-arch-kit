@@ -23,9 +23,10 @@ import { dressOf, rotation, seen, toPage, turnedLayer, turnedOf, type Turned } f
 /** Each stop of the handle and each press of the key, in degrees. */
 export const TURN_STEP = 15;
 /** Screen px from the box to the handle: past the "+" of a lone element, or just over several. */
-const ALONE_PX = 52;
-const GROUP_PX = 28;
+export const ALONE_PX = 52;
+export const GROUP_PX = 28;
 const TAG_PX = 24;
+const TURN = '.trn:not(.mvh)';
 /** An open circle with its arrow head. */
 const ICON = 'M3.6 -2.1A4.2 4.2 0 1 0 4.2 0M4.4 -4.6V-1.7H1.5';
 
@@ -61,13 +62,20 @@ function overTop(bodies: readonly Body[], px: number, u: number): Point | undefi
 
 const reach = (bodies: readonly Body[]): number => (bodies.length === 1 ? ALONE_PX : GROUP_PX);
 
-function drawKnob(parent: Element, at: Point): SVGElement {
-  const button = shape(parent, 'g', { class: 'trn', role: 'button', 'aria-label': canvasTexts().turn.handle, transform: `translate(${at.x} ${at.y})` });
+interface Knob {
+  /** `trn` is the class of all the round handles. */
+  name: string;
+  icon: string;
+  texts: { handle: string; hint: string };
+}
+
+export function drawKnob(parent: Element, at: Point, { name, icon, texts }: Knob): SVGElement {
+  const button = shape(parent, 'g', { class: name, role: 'button', 'aria-label': texts.handle, transform: `translate(${at.x} ${at.y})` });
   const inner = shape(button, 'g', { class: 'trn-k' });
-  shape(inner, 'title', {}).textContent = canvasTexts().turn.hint;
+  shape(inner, 'title', {}).textContent = texts.hint;
   shape(inner, 'circle', { class: 'trn-hit', r: 12 });
   shape(inner, 'circle', { class: 'trn-dot', r: 9 });
-  shape(inner, 'path', { d: ICON });
+  shape(inner, 'path', { d: icon });
   return button;
 }
 
@@ -75,7 +83,7 @@ function drawKnob(parent: Element, at: Point): SVGElement {
 export function drawTurnHandle(svg: SVGSVGElement, l: SVGGElement, sel: Selection): void {
   const bodies = bodiesOf(svg, sel);
   const at = overTop(bodies, reach(bodies), svgUnit(svg));
-  if (at) drawKnob(l, at);
+  if (at) drawKnob(l, at, { name: 'trn', icon: ICON, texts: canvasTexts().turn });
 }
 
 function turnBodies(bodies: readonly Body[], turn: { angle: number } | { by: number }, options: UiRunOptions = {}): boolean {
@@ -90,7 +98,7 @@ export function turnSelection(by: number): boolean {
 
 /** Double click on the handle: everything selected goes back to 0. */
 export function turnDoubleClick(svg: SVGSVGElement, target: EventTarget | null): boolean {
-  if (!closestIn(target, '.trn')) return false;
+  if (!closestIn(target, TURN)) return false;
   turnBodies(bodiesOf(svg, useSelection.getState().selection), { angle: 0 });
   return true;
 }
@@ -216,5 +224,5 @@ function turnDrag(svg: SVGSVGElement, p0: Point, repaint: (svg: SVGSVGElement, s
 
 /** What a press on the handle starts. `repaint` draws the selection again around the turned elements. */
 export function turnPlan(target: EventTarget | null, p0: Point, repaint: (svg: SVGSVGElement, sel: Selection) => void): ((svg: SVGSVGElement) => PartDrag | undefined) | undefined {
-  return closestIn(target, '.trn') ? (svg) => turnDrag(svg, p0, repaint) : undefined;
+  return closestIn(target, TURN) ? (svg) => turnDrag(svg, p0, repaint) : undefined;
 }

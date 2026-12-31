@@ -282,7 +282,7 @@ export const commandsEn: typeof commandsEs = {
   },
   layout: {
     noPositions: (type: string, allowed: string) => `${type} does not save positions (these do: ${allowed}); free shapes and comments can be moved.`,
-    notMovable: (ref: string) => `"${ref}" cannot be moved (only nodes, zones, free shapes and comments).`,
+    notMovable: (ref: string) => `"${ref}" cannot be moved (only nodes, zones, pieces, free shapes and comments).`,
     zoneWithoutBoxes: (id: string) => `"${id}" is a zone with content and there are no canvas boxes to move it: move its nodes.`,
     moved: (what: string) => `moves ${what}`,
     notNode: (ref: string) => `"${ref}" is not a node.`,

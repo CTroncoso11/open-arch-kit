@@ -554,6 +554,8 @@ export const shellEs = {
     turn: 'girar 15° a la derecha / a la izquierda',
     turnHandleKeys: 'Tirador redondo',
     turnHandle: 'arrastrar para girar (Shift: libre) · doble clic: volver a 0°',
+    moveHandleKeys: 'Tirador de cuatro flechas',
+    moveHandle: 'mover la pieza a cualquier lugar (Alt: sin ajuste) · doble clic: vuelve a su lugar',
     group: 'agrupar / desagrupar formas',
     distribute: 'distribuir en horizontal / vertical',
     frontBack: 'traer al frente / enviar al fondo (Cmd en Mac)',

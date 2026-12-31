@@ -8,10 +8,11 @@ import { objectAt } from 'oak-format/engine/model/path.js';
 import { runUi } from '../../../commands/run';
 import { currentDoc } from '../../../store/doc';
 import { useUi } from '../../../store/ui';
-import { boxOf, closestIn, groupOf, idOf, shape, svgUnit } from '../dom';
+import { closestIn, groupOf, idOf, shape, svgUnit } from '../dom';
 import { labelTexts, textsWithin } from '../inplace';
 import { clearLayer, drawInsert, drawTarget, drawWire, layer } from '../overlay';
-import { Lift } from './drag';
+import { placeIn, seenBox } from '../turn';
+import { Lift, partAt } from './drag';
 import { bandAt, dayAt, ganttLayout, rowAt, slotAt, timelineLeft, type RowSlot, type SectionBand } from './gantt-rows';
 import type { PartDrag, PartGesture, PartPress } from './types';
 import { canvasTexts } from '../../../../../src/i18n/canvas.ts';
@@ -34,7 +35,7 @@ function ganttGrip(group: SVGGElement, p: Point): string | undefined {
   if (!TASK.test(idOf(group))) return undefined;
   if (group.hasAttribute('data-ms')) return '';
   const svg = group.ownerSVGElement;
-  const b = boxOf(group);
+  const b = seenBox(group);
   return Math.abs(p.x - (b.x + b.w)) <= EDGE_PX * (svg ? svgUnit(svg) : 1) ? 'end' : '';
 }
 
@@ -116,6 +117,8 @@ function showSlot(svg: SVGSVGElement, layout: readonly SectionBand[], slot: RowS
 function moveDrag(svg: SVGSVGElement, press: PartPress, day: number): PartDrag {
   const lift = new Lift(svg, [press.group]);
   const layout = ganttLayout(svg);
+  // A bar that its look takes elsewhere still changes rows from the one that it has.
+  const { toStored } = placeIn(press.group);
   let days = 0;
   let slot: RowSlot | undefined;
   let blocked: string | undefined;
@@ -125,7 +128,7 @@ function moveDrag(svg: SVGSVGElement, press: PartPress, day: number): PartDrag {
       const t = travel(press, p, day, planMove);
       days = t.days;
       lift.shift(t.shift * day, p.y - press.p0.y);
-      ({ slot, blocked } = slotFor(layout, press.path, p.y));
+      ({ slot, blocked } = slotFor(layout, press.path, toStored(p).y));
       showSlot(svg, layout, slot);
     },
     finish() {
@@ -154,15 +157,16 @@ function moveDrag(svg: SVGSVGElement, press: PartPress, day: number): PartDrag {
 
 /** Rubber band from the link handle; dropping on another task's row toggles «depends on the pressed task». */
 function linkDrag(svg: SVGSVGElement, press: PartPress): PartDrag {
-  const b = boxOf(press.group);
+  const b = seenBox(press.group);
   const from = { x: b.x + b.w + LINK_GAP_PX * svgUnit(svg), y: b.y + b.h / 2 };
   const layout = ganttLayout(svg);
   let target: string | undefined;
   return {
     move(p) {
       drawWire(svg, from, p);
-      const row = rowAt(layout, p.y);
-      target = row && row.path !== press.path ? row.path : undefined;
+      const over = partAt(svg, p, (path) => TASK.test(path));
+      const path = over ? idOf(over) : rowAt(layout, p.y)?.path;
+      target = path === press.path ? undefined : path;
       drawTarget(svg, target);
     },
     finish() {
@@ -177,7 +181,7 @@ const PCT_GAP_PX = 6;
 
 /** The progress handle slides along the bar in steps of 5 %. */
 function progressDrag(svg: SVGSVGElement, press: PartPress): PartDrag {
-  const b = boxOf(press.group);
+  const b = seenBox(press.group);
   const handle = layer(svg, 'sel').querySelector('.g-prog');
   const cx0 = handle?.getAttribute('cx') ?? '';
   let pct: number | undefined;
@@ -214,7 +218,7 @@ function decorate(svg: SVGSVGElement, l: SVGGElement, ids: readonly string[]): v
   const path = ids.length === 1 ? ids[0] : undefined;
   const g = path !== undefined && TASK.test(path) ? groupOf(svg, 'oak-node', path) : null;
   if (!g || path === undefined) return;
-  const b = boxOf(g);
+  const b = seenBox(g);
   const right = b.x + b.w;
   grip(l, path, 'link', { cx: right, cy: b.y + b.h / 2, style: `cx:calc(${right}px + var(--u) * ${LINK_GAP_PX}px)` }, canvasTexts().parts.ganttLink);
   if (g.hasAttribute('data-ms')) return;

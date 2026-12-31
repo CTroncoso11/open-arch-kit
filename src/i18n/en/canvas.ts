@@ -86,6 +86,10 @@ export const canvasEn: typeof canvasEs = {
     handle: 'Turn',
     hint: 'Turn: drag (15° steps; Shift: free) · Double click: back to 0°',
   },
+  shift: {
+    handle: 'Move anywhere',
+    hint: 'Move anywhere: drag (Alt: no snapping) · Double click: back to its place',
+  },
   nextMenu: {
     title: 'What comes next?',
     after: (own: string | undefined, likely: string | undefined, count: number, of: number) => `After “${own}”, “${likely}” comes next here in ${count} of ${of} ${of === 1 ? 'case' : 'cases'}.`,

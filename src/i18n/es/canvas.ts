@@ -86,6 +86,10 @@ export const canvasEs = {
     handle: 'Girar',
     hint: 'Girar: arrastra (de 15° en 15°; Shift: libre) · Doble clic: vuelve a 0°',
   },
+  shift: {
+    handle: 'Mover a cualquier lugar',
+    hint: 'Mover a cualquier lugar: arrastra (Alt: sin ajuste) · Doble clic: vuelve a su lugar',
+  },
   nextMenu: {
     title: '¿Qué sigue?',
     after: (own: string | undefined, likely: string | undefined, count: number, of: number) => `Después de «${own}», aquí sigue «${likely}» en ${count} de ${counted(of, 'caso', 'casos')}.`,

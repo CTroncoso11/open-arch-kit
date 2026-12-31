@@ -1,6 +1,7 @@
 import type { Point } from 'oak-format/engine/model/model.js';
-import { boxOf, groups, idOf, inBox } from '../dom';
+import { groups, idOf, inBox } from '../dom';
 import { layer } from '../overlay';
+import { seenBox } from '../turn';
 
 export interface Lifted {
   el: SVGGElement;
@@ -40,12 +41,12 @@ export class Lift {
   }
 }
 
-/** Smallest part group under `p` whose path passes `accept`. */
+/** Smallest part group seen under `p` whose path passes `accept`. */
 export function partAt(svg: SVGSVGElement, p: Point, accept: (path: string) => boolean): SVGGElement | undefined {
   let best: SVGGElement | undefined;
   let area = Infinity;
   for (const g of groups(svg, 'oak-node')) {
-    const b = boxOf(g);
+    const b = seenBox(g);
     if (inBox(p, b) && b.w * b.h < area && accept(idOf(g))) {
       best = g;
       area = b.w * b.h;

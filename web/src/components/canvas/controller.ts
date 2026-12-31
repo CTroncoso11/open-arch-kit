@@ -20,6 +20,7 @@ import { diagramToScreen } from './coords';
 import { echoDone, echoing } from './echo';
 import { closestIn, idOf, readBoxes, toSvgPoint, visualSvg, type PointerAt } from './dom';
 import { traitsOf } from './kinds';
+import { moveDoubleClick } from './move-handle';
 import { turnDoubleClick } from './rotate-handle';
 import { finishGesture, moveGesture, paintSelection, partClick, partDoubleClick, planFor, restoreGesture, startGesture, type Gesture, type Plan } from './gestures';
 import { drawnFrom, placeEdges, placeOf } from './drawn-edges';
@@ -723,7 +724,7 @@ export class CanvasController implements CanvasHandle {
   private doubleClick(e: PointerAt): boolean {
     sayDoublePress();
     const svg = this.svg();
-    return !!svg && !diagramLocked(useDoc.getState()) && (turnDoubleClick(svg, e.target) || overlayDoubleClick(svg, e) || partDoubleClick(svg, e) || labelDoubleClick(svg, e));
+    return !!svg && !diagramLocked(useDoc.getState()) && (turnDoubleClick(svg, e.target) || moveDoubleClick(svg, e.target) || overlayDoubleClick(svg, e) || partDoubleClick(svg, e) || labelDoubleClick(svg, e));
   }
 
   /** A pinch or long press took over the finger: a running drag goes back, and no click follows. */

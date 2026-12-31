@@ -138,6 +138,21 @@ describe('gantt handles', () => {
     expect(layer(svg, 'sel').querySelector('.g-link')).toBeNull();
   });
 
+  it('go with a bar that its look takes elsewhere, which keeps its row', () => {
+    openPartDoc(PLAN, 'gantt');
+    const svg = drawing();
+    const path = 'sections.0.tasks.0';
+    const bar = groupOf(svg, 'oak-node', path);
+    if (bar) bar.innerHTML = `<g class="oak-dress" transform="translate(40 60)">${bar.innerHTML}</g>`;
+    paintSelection(svg, { kind: 'node', ids: [path] });
+    const [link, prog] = ['.g-link', '.g-prog'].map((handle) => layer(svg, 'sel').querySelector(handle));
+    expect([link?.getAttribute('cx'), link?.getAttribute('cy')]).toEqual(['210', '97']);
+    expect([prog?.getAttribute('cx'), prog?.getAttribute('cy')]).toEqual(['140', '104']);
+    const drag = ganttGesture.start(svg, { ...press(svg, path, ''), p0: { x: 160, y: 97 } });
+    drag?.move({ x: 160, y: 97 }, false);
+    expect(drag?.finish()).toBe(false);
+  });
+
   it('drawing a link adds the dependency, drawing it again removes it, and a cycle is refused', () => {
     openPartDoc(PLAN, 'gantt');
     const svg = drawing();

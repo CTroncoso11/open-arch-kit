@@ -98,7 +98,8 @@ describe.each(DIAGRAM_TYPES)('the hand in a diagram of type %s', (type) => {
       const id = idOf(el);
       useSelection.getState().select({ kind: 'node', ids: [id] });
       paintSelection(svg, useSelection.getState().selection);
-      if (!svg.querySelector('.trn')) missing.add('turn');
+      if (!svg.querySelector('.trn:not(.mvh)')) missing.add('turn');
+      if (!isGraph && !svg.querySelector('.mvh')) missing.add('go');
       if (!svg.querySelector('.rsz')) missing.add('size');
       const spec = labelSpec(doc, isGraph ? { kind: 'node', id } : { kind: 'part', path: id });
       if (!labelDoubleClick(svg, { target: el, clientX: 0, clientY: 0 })) lost.push(id);

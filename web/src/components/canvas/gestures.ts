@@ -18,6 +18,7 @@ import { marqueeDrag } from './marquee';
 import { drawNextGhost, openNextMenu } from './next-menu';
 import { drawNodeResizeGrips } from './node-resize';
 import { clearLayer, clearTransient, drawDrop, drawSelection, layer } from './overlay';
+import { drawMoveHandle, movePlan } from './move-handle';
 import { drawTurnHandle, turnPlan } from './rotate-handle';
 import { gapTo, seenBox } from './turn';
 import { gestureOf } from './parts';
@@ -115,6 +116,7 @@ export function paintSelection(svg: SVGSVGElement, sel: Selection): void {
   drawRouteHandles(svg, layer(svg, 'sel'), sel);
   drawEdgeHandles(svg, layer(svg, 'sel'), sel);
   drawTurnHandle(svg, layer(svg, 'sel'), sel);
+  drawMoveHandle(svg, layer(svg, 'sel'), sel);
   const decorate = gestureOf(svg)?.decorate;
   if (decorate && sel.kind === 'node') decorate(svg, layer(svg, 'sel'), sel.ids);
 }
@@ -152,7 +154,7 @@ const boxPlan = (e: PointerLike, p: Point): Plan | undefined =>
 export function planFor(svg: SVGSVGElement, e: PointerLike): Plan | undefined {
   const p = toSvgPoint(svg, e.clientX, e.clientY);
   if (!p) return undefined;
-  const turn = turnPlan(e.target, p, paintSelection);
+  const turn = turnPlan(e.target, p, paintSelection) ?? movePlan(e.target, p, paintSelection);
   if (turn) return { mode: 'custom', begin: turn };
   const plus = plusAt(e.target);
   if (plus) return { mode: 'connect', from: plus.id, p0: p };

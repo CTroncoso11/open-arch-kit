@@ -7,6 +7,7 @@ import { boxOf, groups, idOf } from '../dom';
 import { labelTexts, pieceTexts } from '../inplace';
 import { drawInsert } from '../overlay';
 import { editParts } from '../part-actions';
+import { placeIn } from '../turn';
 import { Lift, slotAmong } from './drag';
 import type { PartDrag, PartGesture, PartPress } from './types';
 
@@ -114,12 +115,14 @@ export const sequenceGesture: PartGesture = {
     const top = Math.min(...boxes.map((b) => b.y));
     const bottom = bottomOf(svg, boxes);
     const life = svg.querySelector<SVGGElement>(`g.sq-life[data-life="${press.path}"]`);
+    // A head that its look takes elsewhere still changes columns from the one that it has.
+    const { toStored } = placeIn(press.group);
     const lift = new Lift(svg, life ? [press.group, life] : [press.group]);
     let slot: number | undefined;
     return {
       move(p) {
         lift.shift(p.x - press.p0.x, 0);
-        const at = slotAmong(centres, p.x);
+        const at = slotAmong(centres, toStored(p).x);
         slot = at === from || at === from + 1 ? undefined : at;
         const x = slot === undefined ? undefined : insertX(boxes, slot);
         drawInsert(svg, x === undefined ? undefined : { x1: x, y1: top, x2: x, y2: bottom });

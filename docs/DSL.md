@@ -558,7 +558,7 @@ Con `format 5`, los 13 tipos de diagrama se visten por completo: la página, las
 | `figure` | la silueta: `rect`, `pill`, `ellipse`, `cut`, `hexagon`, `slant`, `tag`, `ticket` o `diamond`. No cambia qué es la caja |
 | `glow`, `glowColor` | un brillo de `0` a `40` píxeles; sin color, el del borde o la línea |
 | `scale`, `rotate` | el tamaño con que se dibuja, de `0.25` a `4`, y el giro en grados |
-| `shiftX`, `shiftY` | cuánto se corre, de `-400` a `400` píxeles. Las conexiones siguen a una caja corrida, girada o agrandada así |
+| `shiftX`, `shiftY` | cuánto se corre, de `-4000` a `4000` píxeles. Las conexiones siguen a una caja corrida, girada o agrandada así |
 | `subColor`, `iconColor`, `iconFill`, `titleFill` | los textos secundarios, el icono, su recuadro y el fondo del título de una zona |
 | `titleCase`, `titlePlace` | el título de una zona: `upper` (en mayúsculas) o `plain` (como lo escribes), y `inside` (adentro), `border` (sobre el borde) o `above` (encima) |
 

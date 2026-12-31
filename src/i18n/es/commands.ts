@@ -277,7 +277,7 @@ export const commandsEs = {
   },
   layout: {
     noPositions: (type: string, allowed: string) => `${type} no guarda posiciones (sí: ${allowed}); las formas libres y los comentarios sí se mueven.`,
-    notMovable: (ref: string) => `"${ref}" no se puede mover (solo nodos, zonas, formas libres y comentarios).`,
+    notMovable: (ref: string) => `"${ref}" no se puede mover (solo nodos, zonas, piezas, formas libres y comentarios).`,
     zoneWithoutBoxes: (id: string) => `"${id}" es una zona con contenido y no hay cajas del lienzo para moverla: mueve sus nodos.`,
     moved: (what: string) => `mueve ${what}`,
     notNode: (ref: string) => `"${ref}" no es un nodo.`,

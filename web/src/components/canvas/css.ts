@@ -75,7 +75,7 @@ export const FRAME_CSS =
   '.oak-ov .trn{pointer-events:all;cursor:grab}.oak-ov .trn-k{transform:scale(var(--u))}.oak-ov .trn-hit{fill:transparent;stroke:none}' +
   '.oak-ov .trn-dot{fill:var(--oak-paper);stroke:var(--oak-brand-dark);stroke-width:1.5px}.oak-ov .trn path{fill:none;stroke:var(--oak-brand-dark);stroke-width:1.6px;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}' +
   '.oak-ov .trn:hover .trn-dot{fill:var(--oak-brand-dark)}.oak-ov .trn:hover path{stroke:var(--oak-paper)}' +
-  '.oak-ov .turn-box{fill:none;stroke:var(--oak-brand);stroke-width:calc(var(--u)*1.5px)}.oak-ov .turn-knob{r:calc(var(--u)*9px);fill:var(--oak-brand-dark);stroke:var(--oak-paper);stroke-width:calc(var(--u)*2px)}' +
+  '.oak-ov .mvh{cursor:move}.oak-ov .turn-box{fill:none;stroke:var(--oak-brand);stroke-width:calc(var(--u)*1.5px)}.oak-ov .turn-knob{r:calc(var(--u)*9px);fill:var(--oak-brand-dark);stroke:var(--oak-paper);stroke-width:calc(var(--u)*2px)}' +
   `.oak-ov .turn-tag{font:700 calc(var(--u)*13px) ${FONT};fill:var(--oak-navy);text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:var(--oak-paper);stroke-width:calc(var(--u)*4px);stroke-linejoin:round}` +
   '.oak-ov .join-dot{r:calc(var(--u)*3px);fill:var(--oak-paper);stroke:var(--oak-steel);stroke-width:calc(var(--u)*1.25px)}' +
   '.oak-ov .aim-box{fill:color-mix(in srgb,var(--oak-lime) 28%,transparent);stroke:var(--oak-brand);stroke-width:calc(var(--u)*2.5px)}.oak-ov .aim-no{fill:color-mix(in srgb,var(--oak-steel) 18%,transparent);stroke:var(--oak-steel);stroke-dasharray:calc(var(--u)*5px) calc(var(--u)*4px)}' +
