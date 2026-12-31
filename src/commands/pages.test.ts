@@ -51,11 +51,24 @@ describe('page commands', () => {
     expect(ids(doc)).toEqual(['tres', 'p2']);
   });
 
-  it('refuses plain documents, unknown pages and deleting the last page', () => {
-    expect(run(FLOW, 'page_add', { name: 'x', diagram: FLOW }).refused).toBe('El documento no tiene páginas.');
+  it('any document takes a second page: what it had is the first one', () => {
+    const styled: JsonObject = { ...FLOW, title: 'Orders', format: 2, styles: { node: { fill: '#ffffff' } } };
+    const doc = changed(run(styled, 'page_add', { name: 'Two', diagram: { ...FLOW, format: 3 } }));
+    const { format: _format, ...diagram } = styled;
+    expect(doc).toEqual({ type: 'pages', title: 'Orders', format: 3, pages: [{ id: 'page-1', name: 'Página 1', diagram }, { id: 'two', name: 'Two', diagram: FLOW }] });
+  });
+
+  it('renames the only page, and an edit that changes nothing leaves the document as it was', () => {
+    expect(pagesOf(changed(run(FLOW, 'page_rename', { id: 'page-1', name: 'Main' })))[0]?.name).toBe('Main');
+    expect(run(FLOW, 'page_rename', { id: 'page-1', name: 'Página 1' }).doc).toBeUndefined();
+    expect(run(FLOW, 'page_move', { id: 'page-1', to: 0 }).doc).toBeUndefined();
+  });
+
+  it('refuses unknown pages and deleting the last page', () => {
     expect(run(PAGES, 'page_rename', { id: 'zz', name: 'x' }).refused).toBe('No existe la página "zz" (p1, p2).');
     const one: JsonObject = { type: 'pages', pages: [{ id: 'p1', name: 'Uno', diagram: FLOW }] };
-    expect(run(one, 'page_delete', { id: 'p1' }).refused).toBe('Un documento de páginas necesita al menos una página.');
+    for (const [doc, id] of [[one, 'p1'], [FLOW, 'page-1']] as const) expect(run(doc, 'page_delete', { id }).refused).toBe('Un documento necesita al menos una página.');
+    expect(run(FLOW, 'page_rename', { id: 'zz', name: 'x' }).refused).toBe('No existe la página "zz" (page-1).');
     expect(run(PAGES, 'page_move', { id: 'p1', to: 0 }).doc).toBeUndefined();
   });
 

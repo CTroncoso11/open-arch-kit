@@ -38,7 +38,7 @@ import {
 } from '../../../src/cloud-api.ts';
 import type { JsonObject } from 'oak-format/engine/model/model.js';
 import { parseJson } from './client';
-import { FileKindSchema, type EditableFormat, type FileKind } from './schemas';
+import { FileKindSchema, type EditableFormat } from './schemas';
 import { panelTexts } from 'oak-format/engine/i18n/panel.js';
 
 export { DocRoleSchema, InviteSchema, MemberSchema, TEAM_ROLES, TeamRoleSchema, TeamSchema, UserKindSchema, VersionSchema };
@@ -96,11 +96,6 @@ export type CreatedToken = z.infer<typeof CreatedTokenSchema>;
 
 export const CLOUD_EXPORTS = ['json', 'oak', 'svg'] as const;
 export type CloudExport = (typeof CLOUD_EXPORTS)[number];
-
-const JSON_ONLY: readonly CloudExport[] = ['json'];
-
-/** What the server writes for a document of `kind`: multi-page documents have no .oak or .svg form. */
-export const cloudExportsFor = (kind: FileKind | undefined): readonly CloudExport[] => (kind === 'pages' ? JSON_ONLY : CLOUD_EXPORTS);
 
 export interface NewDoc {
   title: string;

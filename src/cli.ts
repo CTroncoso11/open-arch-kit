@@ -22,7 +22,7 @@ const HELP = `open-arch-kit
                           walkthrough (la cámara sigue los pasos) o pulse (todas las conexiones laten)
                           --scenario <id>: en los formatos animados se ve ese caso (scenario) en lugar de la animación
                           html también se mueve; svg, png, webp y pdf quedan quietos, con todo a la vista
-                          un documento de páginas (type "pages") da un svg/png/webp por página
+                          un documento con varias páginas (type "pages") da un svg/png/webp por página
                           (<nombre>-<página>), un html con pestañas y un pdf de varias páginas
   convert <archivo> --to json|oak|mermaid|sql [--dialect postgres|mysql|mariadb|sqlite|sqlserver] [--out archivo]
                           convierte entre formatos

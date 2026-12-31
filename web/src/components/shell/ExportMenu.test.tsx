@@ -783,20 +783,10 @@ describe('ExportMenu en modo colaborativo', () => {
     expect(apiCalls(calls)).toEqual([]);
   });
 
-  it.each([
-    ['pages', ['Descargar .json', 'Descargar PNG', 'Descargar WebP', 'Descargar PDF']],
-  ] as const)('un documento %s solo ofrece .json de los archivos del servidor', async (kind, buttons) => {
-    useWorkspace.setState({ files: [liveFile('d 1.json', kind, 'json')], current: 'd 1.json' });
-    const { panel } = await openCloudMenu();
-    expect(downloadButtons()).toEqual(buttons);
-    expect(panel.getByText(/solo en \.json/)).toBeTruthy();
-  });
-
-  it('usa el tipo vivo del documento, no el de la lista', async () => {
-    useCloud.setState({ current: { id: 'd 1', title: 'Pedidos', format: 'json', kind: 'flow', updatedAt: '2026-12-17T10:00:00Z', expiresAt: null, role: 'owner' } });
+  it('a document with several pages has every download too', async () => {
     useWorkspace.setState({ files: [liveFile('d 1.json', 'pages', 'json')], current: 'd 1.json' });
     await openCloudMenu();
-    expect(downloadButtons()).toEqual(['Descargar .json', 'Descargar PNG', 'Descargar WebP', 'Descargar PDF']);
+    expect(downloadButtons()).toEqual(expect.arrayContaining(['Descargar .json', 'Descargar .oak', 'Descargar .svg', 'Descargar PNG', 'Descargar WebP', 'Descargar PDF']));
   });
 
   it('dibuja PNG en el navegador, muestra el progreso y lo guarda con el título', async () => {

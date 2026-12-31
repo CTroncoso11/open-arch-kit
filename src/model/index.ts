@@ -12,6 +12,7 @@ export * from 'oak-format/engine/model/shapes.js';
 export * from 'oak-format/engine/model/ties.js';
 export * from './fields.js';
 export * from 'oak-format/engine/model/pages.js';
+export * from './one-page.js';
 export * from 'oak-format/engine/model/comments.js';
 export * from './animation.js';
 export * from './diff.js';

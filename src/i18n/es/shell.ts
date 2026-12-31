@@ -156,7 +156,7 @@ export const shellEs = {
     wireframe: 'Wireframe',
     sankey: 'Sankey',
     topic: 'Tema de eventos',
-    pages: 'Documento con páginas',
+    pages: 'Documento',
     type: 'Tipo',
   },
   formats: {
@@ -230,7 +230,6 @@ export const shellEs = {
     exporting: (what: string) => `Exportando ${what}…`,
     exportingLabel: (what: string) => `Exportando ${what}`,
     cloudHint: 'Descarga la versión actual del diagrama, con los cambios de todos.',
-    jsonOnly: 'Los documentos de varias páginas se descargan solo en .json.',
     download: (what: string) => `Descargar ${what}`,
     scale: 'Escala',
     background: 'Fondo',
@@ -428,7 +427,7 @@ export const shellEs = {
       'Gana lo escrito en la pieza; después, el estilo que está más abajo.',
     ],
     freeShapes: 'Formas libres y comentarios (cualquier tipo)',
-    pagesDocument: 'Documento con páginas',
+    pagesDocument: 'Varias páginas',
     data: 'Datos, tabla viva y acciones nuevas',
     dataTips: [
       'format 3 va en la primera línea: sin él, las palabras nuevas vuelven a ser cajas.',

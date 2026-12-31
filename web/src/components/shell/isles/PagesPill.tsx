@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { isPagesDoc, pagesOf } from 'oak-format/engine/model/pages.js';
+import { pagesOf } from 'oak-format/engine/model/pages.js';
 import { useDoc, useFileDoc } from '../../../store/doc';
 import { usePreview } from '../../../store/preview';
 import { useUi, type Device } from '../../../store/ui';
 import { Isle } from '../../ui/Isle';
 import { describeMeta } from '../kinds';
 import { PageTabs } from '../pages/PageTabs';
+import { asPages } from '../../../../../src/model/one-page.ts';
 import { islesTexts } from '../../../../../src/i18n/isles.ts';
 import { usePlayer } from '../../canvas/player/store';
 import { PILL_ON_PHONE, pillBottom, usePillLayout } from './places';
@@ -45,11 +46,11 @@ export function PagesPill() {
   const viewport = useUi((s) => s.viewport);
   const page = useDoc((s) => s.page);
   const { device, mobile, raised, roomLeft, roomRight } = layout;
-  const hasPages = doc !== undefined && isPagesDoc(doc);
+  const hasPages = doc !== undefined;
   const hasCount = device === 'desktop' && hasMeta;
   if (!hasPages && !hasCount) return null;
 
-  const pageNames = hasPages ? pagesOf(doc).map((p) => p.name).join() : '';
+  const pageNames = hasPages ? pagesOf(asPages(doc)).map((p) => p.name).join() : '';
   const room = `100% - ${roomLeft + roomRight}px`;
   const maxWidth = raised ? `calc(${room} - ${ZOOM_ROOM[device]}px)` : `calc((${room}) / 2 - ${isPlaying ? HALF_PLAYER : HALF_DOCK[device]}px)`;
   return (

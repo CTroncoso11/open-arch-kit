@@ -9,7 +9,6 @@ export const commandsEs = {
     noneMasculine: 'ninguno',
     nothing: 'nada',
     noElement: (id: string) => `No existe el elemento "${id}".`,
-    noPages: 'El documento no tiene páginas.',
     noPage: (id: string, pages: string) => `No existe la página "${id}" (${pages}).`,
     notApplicable: (allowed: string) => `no aplica a este diagrama (sí: ${allowed}).`,
     deleteRoot: 'delete: no se puede borrar la raíz.',
@@ -403,10 +402,11 @@ export const commandsEs = {
     moved: (names: string, count: number, oneStep: boolean, where: string, z: string) => `${names} ${count > 1 ? 'quedan ' : oneStep ? '' : 'queda '}${where} (z ${z})`,
   },
   pages: {
+    firstName: 'Página 1',
     addedPage: (id: string) => `agrega la página ${id}`,
     renamedPage: (id: string, name: string) => `renombra la página ${id} a «${name}»`,
     movedPage: (id: string, to: number) => `mueve la página ${id} a la posición ${to}`,
-    keepOne: 'Un documento de páginas necesita al menos una página.',
+    keepOne: 'Un documento necesita al menos una página.',
     removedPage: (id: string) => `borra la página ${id}`,
   },
   parts: {

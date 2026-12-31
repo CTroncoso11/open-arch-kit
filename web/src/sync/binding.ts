@@ -25,6 +25,7 @@ import { collabTexts } from '../../../src/i18n/collab.ts';
 import { guardFields } from './keep-fields';
 import { guardForeign } from './keep-foreign';
 import { guardMoves, keepDeleted, type DeleteSet } from './keep-moves';
+import { afterPageStep, inPlaceOf, isPaged, pagesSeen, recentEdits } from './page-list';
 import { dropReturnedCells, repairLists, rowLengths } from './repair-lists';
 import { clashesIn, dropDanglingRefs, idsByDiagram, renameRepeatedIds } from './repeated-ids';
 import { useTextCursors } from './text-cursor-store';
@@ -108,6 +109,7 @@ export function bindDoc(ydoc: Y.Doc, { file, access, online }: BindOptions): () 
   const moves = guardMoves(ydoc, root);
   const fields = guardFields(ydoc);
   const steps = guardSteps(ydoc, history);
+  const recent = recentEdits(online);
   /** The edits made in one go that are in the shared document: the store counts them, and each one is its own undo step. */
   let stepsSent = useDoc.getState().steps;
   /** The last text parsed, with its diagram: typing parses each text once. */
@@ -228,6 +230,17 @@ export function bindDoc(ydoc: Y.Doc, { file, access, online }: BindOptions): () 
     keepFormat();
   };
 
+  /** Someone put the diagram in a list of pages, or took it out, without seeing the last edits of this tab: they are made again where it is now. */
+  const followPages = (): void => {
+    if (!shown || access === 'view' || root.size === 0 || (shown.type === 'pages') === isPaged(root)) return;
+    const first = recent.first();
+    recent.clear();
+    const from = first && inPlaceOf(isPaged(root), first);
+    const seen = first && (access === 'comment' ? withCommentsOf(first, shown) : shown);
+    const to = seen && inPlaceOf(isPaged(root), seen);
+    if (from && to) ydoc.transact(() => sync.applyChanges(root, from, to), RESTORE_ORIGIN);
+  };
+
   /** Remembers the pages that `edited` leaves out, before they go. */
   const notePages = (from: JsonObject, edited: JsonObject): void => {
     if (!Array.isArray(from.pages) || !Array.isArray(edited.pages) || edited.pages.length >= from.pages.length) return;
@@ -298,6 +311,7 @@ export function bindDoc(ydoc: Y.Doc, { file, access, online }: BindOptions): () 
 
   /** `byOthers`: the change came from someone else, so a field it removes from under the user's keys is reported. */
   const show = (byOthers = true): void => {
+    followPages();
     repairMerge();
     clearTimeout(timer);
     timer = undefined;
@@ -327,6 +341,7 @@ export function bindDoc(ydoc: Y.Doc, { file, access, online }: BindOptions): () 
     const stale = modelAt > textAt;
     let written: { text: string; doc: JsonObject } | undefined;
     restoreLost();
+    recent.note(base);
     ydoc.transact(() => {
       write?.();
       sync.applyChanges(root, base, next);
@@ -460,7 +475,7 @@ export function bindDoc(ydoc: Y.Doc, { file, access, online }: BindOptions): () 
     const { steps: made } = useDoc.getState();
     if (made !== stepsSent || isTyped(history.undoStack.at(-1))) history.stopCapturing();
     stepsSent = made;
-    const from = base ?? shown;
+    let from = base ?? shown;
     const since = base ? heldAt : shownAt;
     base = undefined;
     if (access === 'view') return;
@@ -472,7 +487,15 @@ export function bindDoc(ydoc: Y.Doc, { file, access, online }: BindOptions): () 
       shownAt = remote;
       return;
     }
-    const doc = access === 'comment' ? withCommentsOf(from, edited) : edited;
+    let doc = access === 'comment' ? withCommentsOf(from, edited) : edited;
+    recent.note(from);
+    // The list of pages came or went while this edit was made, and the canvas has not shown it yet.
+    if (root.size > 0 && (from.type === 'pages') !== isPaged(root)) {
+      followPages();
+      const [was, is] = [inPlaceOf(isPaged(root), from), inPlaceOf(isPaged(root), doc)];
+      if (!was || !is) return show();
+      [from, doc] = [was, is];
+    }
     restoreLost();
     const code = access === 'edit' ? readSource() : undefined;
     const typed = code === undefined ? undefined : parse(code);
@@ -543,6 +566,7 @@ export function bindDoc(ydoc: Y.Doc, { file, access, online }: BindOptions): () 
     const cells = rowLengths(root);
     const hadFormat = root.has('format');
     const code = readSource();
+    const before = access === 'edit' ? pagesSeen(root, sync.readDoc(ydoc)) : undefined;
     const start = clock();
     reverted = undefined;
     removed = Y.createDeleteSet();
@@ -552,6 +576,11 @@ export function bindDoc(ydoc: Y.Doc, { file, access, online }: BindOptions): () 
     foreign.restore(others, start);
     if (reverted) fields.restore(reverted, removed);
     dropReturnedCells(ydoc, root, cells, start);
+    if (before && done) {
+      const now = sync.readDoc(ydoc);
+      const wanted = afterPageStep(before, now, done.insertions);
+      if (wanted) ydoc.transact(() => sync.applyChanges(root, now, wanted), RESTORE_ORIGIN);
+    }
     if (hadFormat && !root.has('format')) lowered = true;
     if (done && seenBy(reverted) !== remote) wholeText = true;
     if (made) joinSteps([made], from);

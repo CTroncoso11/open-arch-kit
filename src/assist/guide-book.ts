@@ -129,7 +129,7 @@ const HEADINGS: Readonly<Record<DocFormat, Partial<Record<ChapterId, readonly st
     'data-actions': ['Las acciones nuevas', '`on tap`: tocar una pieza'],
     'data-cases': ['`scenario`: casos con su resultado esperado'],
     [FOUR_CHAPTER]: ['7e. Reutilizar y compartir (format 4)', 'Luz y desenfoque', 'Paquetes de estilos (`package`)'],
-    pages: ['8. Documentos de varias páginas'],
+    pages: ['8. Páginas'],
     canonical: ['9. Forma canónica y leyes de ida y vuelta'],
   },
   json: {
@@ -160,7 +160,7 @@ const HEADINGS: Readonly<Record<DocFormat, Partial<Record<ChapterId, readonly st
     motion: ['Movimiento de las conexiones (`motion`, `speed`, `travel`)', 'Animación (`animate`, `motions`, `packets`, `icons`)'],
     data: ['Datos, cuerpos y vistas (format 3)'],
     [FOUR_CHAPTER]: ['Reutilizar y compartir (format 4)'],
-    pages: ['Documento de varias páginas (`type: "pages"`)'],
+    pages: ['Páginas (`type: "pages"`)'],
     formats: ['Texto, Mermaid, D2 y Structurizr', 'Estilos en Mermaid'],
     tech: ['Tecnologías (`tech`) e íconos'],
     'code-map': ['Mapa del código y drift', 'Revisar el dibujo (`lint`)'],

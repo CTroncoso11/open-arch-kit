@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 import { FileKindSchema } from '../../../api/schemas';
-import { activePage, isPagesDoc, pagesOf, type PageInfo } from 'oak-format/engine/model/pages.js';
+import { activePage, pagesOf, type PageInfo } from 'oak-format/engine/model/pages.js';
 import { runUi } from '../../../commands/run';
-import { useDoc, useFileDoc } from '../../../store/doc';
+import { diagramLocked, useDoc, useFileDoc } from '../../../store/doc';
 import { useLayout } from '../../../store/ui';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
@@ -14,6 +14,7 @@ import { blurOnKeys, INPUT } from '../../ui/TextInput';
 import { KIND_LABEL } from '../kinds';
 import { AddPageDialog } from './AddPageDialog';
 import { OpenPageFile } from './PageFileNote';
+import { asPages } from '../../../../../src/model/one-page.ts';
 import { shellTexts } from '../../../../../src/i18n/shell.ts';
 
 const PAGE_MIME = 'application/x-oak-page';
@@ -172,17 +173,18 @@ function FilePageNote({ page }: { page: PageInfo }) {
   );
 }
 
-/** Tabs of a pages document: switch, add, rename (double-click), delete (with confirmation) and reorder (drag). */
+/** The pages of the document, one or more: switch, add, rename (double-click), delete (with confirmation) and reorder (drag). */
 export function PageTabs() {
   const doc = useFileDoc();
   const current = useDoc((s) => s.page);
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<PageInfo | undefined>(undefined);
-  const isPaged = doc !== undefined && isPagesDoc(doc);
-  const active = isPaged ? activePage(doc, current) : undefined;
+  const isLocked = useDoc(diagramLocked);
+  const file = doc && asPages(doc);
+  const active = file && activePage(file, current);
   const { list, mark } = useMark(active?.id);
-  if (!isPaged) return null;
-  const pages = pagesOf(doc);
+  if (!file) return null;
+  const pages = pagesOf(file);
   const t = shellTexts().pages;
   return (
     <nav aria-label={t.label} className="flex max-w-full min-w-0 items-center gap-0.5">
@@ -191,12 +193,14 @@ export function PageTabs() {
           <span aria-hidden style={mark} className="pointer-events-none absolute inset-y-0 rounded-xl bg-ink/6 transition-[left,width] duration-500 ease-grow after:absolute after:inset-x-3 after:bottom-1 after:h-0.5 after:rounded-full after:bg-ember" />
         )}
         {pages.map((p) => (
-          <Tab key={p.id} page={p} active={p.id === active?.id} onDelete={pages.length > 1 ? () => setDeleting(p) : undefined} />
+          <Tab key={p.id} page={p} active={p.id === active?.id} onDelete={pages.length > 1 && !isLocked ? () => setDeleting(p) : undefined} />
         ))}
       </div>
-      <button type="button" aria-label={t.add} data-tip={t.add} onClick={() => setAdding(true)} className={controlClass('isle', false, 'text-muted')}>
-        <Glyph name="add" />
-      </button>
+      {!isLocked && (
+        <button type="button" aria-label={t.add} data-tip={t.add} onClick={() => setAdding(true)} className={controlClass('isle', false, 'text-muted')}>
+          <Glyph name="add" />
+        </button>
+      )}
       {active?.file !== undefined && <FilePageNote page={active} />}
       <AddPageDialog open={adding} onClose={() => setAdding(false)} />
       <ConfirmDelete page={deleting} onClose={() => setDeleting(undefined)} />

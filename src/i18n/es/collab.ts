@@ -370,7 +370,6 @@ export const collabEs = {
   },
   newDoc: {
     badTemplate: (title: string) => `La plantilla «${title}» no es válida`,
-    badType: 'Ese tipo no se puede crear aquí',
   },
   login: {
     label: 'Entrar',

@@ -32,7 +32,7 @@ import { usePreview } from '../../store/preview';
 import { usePopup, type Popup } from '../../store/popup';
 import { useUi } from '../../store/ui';
 import { useCurrentFile } from '../../store/workspace';
-import { cloudExportsFor, type CloudExport } from '../../api/cloud';
+import { CLOUD_EXPORTS, type CloudExport } from '../../api/cloud';
 import { errorText } from '../../api/errors';
 import { MOTION_LABELS } from '../canvas/player/presets';
 import { useCloud, useCollab } from '../cloud/state';
@@ -306,9 +306,6 @@ interface BusyJob {
  */
 function CloudExportMenu({ returnFocus }: ExportMenuProps) {
   const doc = useCloud((s) => s.current);
-  const liveKind = useCurrentFile()?.kind;
-  const kind = liveKind ?? doc?.kind;
-  const formats = cloudExportsFor(kind);
   const { hasCases, scenario, select, animated } = useCaseChoice();
   const moving = animated || hasCases;
   const drawn: readonly DrawnExport[] = [...DRAWN_FORMATS, ...(moving ? ANIMATED_FORMATS : [])];
@@ -360,10 +357,9 @@ function CloudExportMenu({ returnFocus }: ExportMenuProps) {
   return (
     <ExportPanel popup={popup} disabled={!doc} returnFocus={returnFocus}>
       <p className="m-0 text-[11px] text-muted">{TEXTS.cloudHint}</p>
-      {formats.length === 1 && <p className="m-0 text-[11px] text-muted">{TEXTS.jsonOnly}</p>}
       <div className="grid grid-cols-1 gap-1.5">
         {doc &&
-          formats.map((format) => (
+          CLOUD_EXPORTS.map((format) => (
             <Button key={format} disabled={busy !== undefined} className="w-full min-w-0" onClick={() => run(CLOUD_EXPORT_LABEL[format], () => downloadCloudExport(doc.title, format))}>
               {TEXTS.download(CLOUD_EXPORT_LABEL[format])}
             </Button>

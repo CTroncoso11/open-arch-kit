@@ -461,10 +461,11 @@ with `OAK_TOOLS=all` each one is also a tool:
   `move_action`, `indent_action` and `remove_action`.
 - `motion_define` makes, changes, renames and removes the animations of the file; `packet_define` does it with its packets
   and its own icons. `level` and `force` work as in `style_rule`.
-- `page_add`, `page_rename`, `page_move` and `page_delete` manage the pages of a pages document.
+- `page_add`, `page_rename`, `page_move` and `page_delete` manage the pages of any document. In a document with one page,
+  `page_add` keeps what it has as the first one.
 - `replace` swaps the whole document in file mode (for example to restore a version).
 - A connection is named `"from->to"` (or by its JSON path, like `edges.2`).
-- In a pages document, `page` picks the page (default: the one open in the panel).
+- In a document with several pages, `page` picks the page (default: the one open in the panel).
 
 The panel shows each change at once as one undo step, with a note that says what the
 agent changed and an **Undo** button. If the panel was opened by another process (the CLI or another

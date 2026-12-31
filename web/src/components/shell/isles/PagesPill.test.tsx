@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { JsonObject } from 'oak-format/engine/model/model.js';
 import type { PreviewMeta } from '../../../api/schemas';
+import { useDoc } from '../../../store/doc';
 import { usePreview } from '../../../store/preview';
 import { useUi } from '../../../store/ui';
 import { setupDom } from '../../../test/setup-dom';
@@ -22,20 +23,23 @@ const at = (width: number): void => {
 beforeEach(() => usePreview.setState({ meta: META }));
 
 describe('PagesPill', () => {
-  it('a diagram without pages shows only the count on a desktop', () => {
-    at(1440);
-    openPartDoc(FLOW, 'flow');
-    render(<PagesPill />);
-    expect(screen.getByRole('group', { name: 'Páginas' }).textContent).toBe(COUNT);
-    expect(screen.getByText(COUNT).getAttribute('data-tip')).toContain('800×600 px');
-    expect(screen.queryByRole('tablist')).toBeNull();
-  });
-
-  it.each([820, 390])('a diagram without pages has no pill at %i px', (width) => {
+  it.each([1440, 820, 390])('a diagram shows its only page and the way to add another one at %i px', (width) => {
     at(width);
     openPartDoc(FLOW, 'flow');
-    const { container } = render(<PagesPill />);
-    expect(container.firstChild).toBeNull();
+    render(<PagesPill />);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Página 1']);
+    expect(screen.getByRole('button', { name: 'Agregar página' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Eliminar/ })).toBeNull();
+  });
+
+  it('who cannot change the document sees its pages, without the button to add one', () => {
+    at(1440);
+    openPartDoc(FLOW, 'flow');
+    useDoc.setState({ access: 'view' });
+    render(<PagesPill />);
+    expect(screen.getByRole('tab', { name: 'Página 1' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Agregar página' })).toBeNull();
+    useDoc.setState({ access: 'edit' });
   });
 
   it.each([

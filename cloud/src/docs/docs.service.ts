@@ -42,7 +42,7 @@ interface ExportFile {
   body: string;
 }
 
-/** The .oak text of a diagram; 409 for what has no .oak form (pages). */
+/** The .oak text of a diagram; 409 for what has no .oak form. */
 function oakOf(content: JsonObject): string {
   try {
     return toOak(content);

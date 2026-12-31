@@ -13,7 +13,6 @@ export const commandsEn: typeof commandsEs = {
     noneMasculine: 'none',
     nothing: 'nothing',
     noElement: (id: string) => `There is no element "${id}".`,
-    noPages: 'The document has no pages.',
     noPage: (id: string, pages: string) => `There is no page "${id}" (${pages}).`,
     notApplicable: (allowed: string) => `does not apply to this diagram (it does to: ${allowed}).`,
     deleteRoot: 'delete: the root cannot be deleted.',
@@ -408,10 +407,11 @@ export const commandsEn: typeof commandsEs = {
     moved: (names: string, _count: number, _oneStep: boolean, where: string, z: string) => `moves ${names} ${where} (z ${z})`,
   },
   pages: {
+    firstName: 'Page 1',
     addedPage: (id: string) => `adds page ${id}`,
     renamedPage: (id: string, name: string) => `renames page ${id} to “${name}”`,
     movedPage: (id: string, to: number) => `moves page ${id} to position ${to}`,
-    keepOne: 'A pages document needs at least one page.',
+    keepOne: 'A document needs at least one page.',
     removedPage: (id: string) => `deletes page ${id}`,
   },
   parts: {

@@ -6,6 +6,7 @@ import type { JsonObject } from 'oak-format/engine/model/model.js';
 import { pagesOf } from 'oak-format/engine/model/pages.js';
 import { panelDataUrl, resetPanelDataCache } from '../../../api/client';
 import { currentDoc, currentFileDoc, useDoc } from '../../../store/doc';
+import { codecFor, loadCodecs } from '../../../spec/codec';
 import { useWorkspace } from '../../../store/workspace';
 import { EMPTY_VOCAB, json, liveFile, setupDom, stubFetch, type FetchCall } from '../../../test/setup-dom';
 import { PageTabs } from './PageTabs';
@@ -47,6 +48,24 @@ describe('PageTabs', () => {
     await userEvent.click(tab('Tres'));
     expect(currentDoc()).toBeUndefined();
     expect(screen.getByRole('button', { name: 'Abrir archivo' })).toBeTruthy();
+  });
+
+  it.each(['docs/one.json', 'docs/one.oak'])('adds a page to a diagram that has only one (%s), and undo takes it away', async (file) => {
+    await loadCodecs();
+    const user = userEvent.setup();
+    const text = codecFor(file).serialize(FLOW) ?? '';
+    useDoc.setState({ file, text, page: undefined });
+    render(<PageTabs />);
+    await user.click(screen.getByRole('button', { name: 'Agregar página' }));
+    expect(screen.getByLabelText('Nombre').getAttribute('placeholder')).toBe('Página 2');
+    await user.click(screen.getByRole('radio', { name: 'Gantt' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Agregar página' }));
+    await waitFor(() => expect(names()).toEqual(['Página 1', 'Página 2']));
+    expect(currentDoc()?.type).toBe('gantt');
+    await user.click(tab('Página 1'));
+    expect(currentDoc()).toEqual(FLOW);
+    useDoc.getState().undo();
+    expect(useDoc.getState().text).toBe(text);
   });
 
   it('edits on the canvas change only the active page, and undo works across pages', async () => {

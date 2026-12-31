@@ -45,7 +45,7 @@ export async function docOfText(text: string): Promise<NewDoc> {
   const [wrong] = errors.length > 0 ? errors : issues.length > 0 ? diagnose(new ZodError(issues)) : [];
   if (wrong || !value || !isObject(content)) throw new BadTextError(t.newInvalid(wrong?.line ?? 1, wrong?.message ?? ''));
   const kind = FileKindSchema.parse(content.type);
-  return { title: cleanTitle(value.title ?? '') || shellTexts().starters[kind], format: kind === 'pages' ? 'json' : 'oak', content };
+  return { title: cleanTitle(value.title ?? '') || shellTexts().starters[kind], format: 'oak', content };
 }
 
 /** Makes the diagram of the text and opens it. It is of the person, never of the team whose list was on screen: anybody can write a link. */

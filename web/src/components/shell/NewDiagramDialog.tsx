@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import type { StarterType } from '../../api/schemas';
+import type { DiagramType } from '../../api/schemas';
 import type { Template } from '../../api/templates';
 import { useUi } from '../../store/ui';
 import { useAction } from '../cloud/useAction';
@@ -22,18 +22,16 @@ const SOURCES: readonly (readonly [Source, string])[] = [
   ['template', TEXTS.fromTemplate],
 ];
 
-interface NewDiagramDialogProps<T extends StarterType> {
+interface NewDiagramDialogProps {
   open: boolean;
   onClose: () => void;
-  create: CreateDiagram<T>;
-  /** The types on offer; every one when it is left out. */
-  only?: (kind: StarterType) => kind is T;
+  create: CreateDiagram;
   /** The type Enter creates from the name field. */
-  first: T;
+  first: DiagramType;
 }
 
 /** «Nuevo diagrama»: picking a type or a template creates the diagram and opens it; the name is optional. */
-export function NewDiagramDialog<T extends StarterType>({ open, onClose, create, only, first }: NewDiagramDialogProps<T>) {
+export function NewDiagramDialog({ open, onClose, create, first }: NewDiagramDialogProps) {
   const [name, setName] = useState('');
   const [source, setSource] = useState<Source>('blank');
   const format = useUi((s) => s.newFormat);
@@ -52,7 +50,7 @@ export function NewDiagramDialog<T extends StarterType>({ open, onClose, create,
       close();
     });
   };
-  const blank = (type: T): void => make(() => create({ name: name.trim() || UNNAMED, type, format }));
+  const blank = (type: DiagramType): void => make(() => create({ name: name.trim() || UNNAMED, type, format }));
   const fromTemplate = (template: Template): void => make(() => create({ name: name.trim() || template.title, template }));
 
   const submit = (e: FormEvent<HTMLFormElement>): void => {
@@ -91,7 +89,7 @@ export function NewDiagramDialog<T extends StarterType>({ open, onClose, create,
           </div>
         ) : (
           <>
-            <KindButtons id="newtype" label={TEXTS.pickType} busy={busy} onPick={blank} only={only} />
+            <KindButtons id="newtype" label={TEXTS.pickType} busy={busy} onPick={blank} />
             <FormatToggle value={format} onChange={useUi.getState().setNewFormat} />
           </>
         )}

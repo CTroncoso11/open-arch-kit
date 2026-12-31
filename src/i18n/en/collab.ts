@@ -370,7 +370,6 @@ export const collabEn: typeof collabEs = {
   },
   newDoc: {
     badTemplate: (title) => `The template “${title}” is not valid`,
-    badType: 'That type cannot be created here',
   },
   login: {
     label: 'Sign in',

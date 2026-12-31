@@ -1,14 +1,14 @@
 import { errorText } from '../../api/errors';
-import type { EditableFormat, StarterType } from '../../api/schemas';
+import type { EditableFormat, DiagramType } from '../../api/schemas';
 import type { Template } from '../../api/templates';
 import { useUi } from '../../store/ui';
 import { useAction } from '../cloud/useAction';
 import { shellTexts } from '../../../../src/i18n/shell.ts';
 
 /** What a new diagram starts from, with the name it asks for (a repeated one gets a number). */
-export type NewDiagram<T extends StarterType = StarterType> = { name: string } & ({ type: T; format: EditableFormat } | { template: Template });
+export type NewDiagram = { name: string } & ({ type: DiagramType; format: EditableFormat } | { template: Template });
 
-export type CreateDiagram<T extends StarterType = StarterType> = (diagram: NewDiagram<T>) => Promise<void>;
+export type CreateDiagram = (diagram: NewDiagram) => Promise<void>;
 
 /** The name of a diagram nobody named, in the language of the panel. */
 export const UNNAMED = shellTexts().common.newDiagram;

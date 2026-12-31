@@ -195,8 +195,8 @@ describe('docOfText', () => {
     expect(title).toBe('x'.repeat(199));
   });
 
-  it('keeps a file with pages as JSON, the only form it has on the server', async () => {
-    expect(await docOfText('pages "Tienda"\n\npage inicio "Inicio"\n  flow\n  a -> b')).toMatchObject({ title: 'Tienda', format: 'json', content: { type: 'pages' } });
+  it('keeps a file with several pages as .oak, like any other', async () => {
+    expect(await docOfText('pages "Tienda"\n\npage inicio "Inicio"\n  flow\n  a -> b')).toMatchObject({ title: 'Tienda', format: 'oak', content: { type: 'pages' } });
   });
 
   it('refuses a text that reads but cannot be drawn', async () => {

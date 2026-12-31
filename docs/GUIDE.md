@@ -775,9 +775,11 @@ Catálogo completo: tool `list_tech` (filtro opcional). Grupos:
 - **Logos de marca**: `"si:<slug>"` de [simpleicons.org](https://simpleicons.org) (3.400+; el proyecto es CC0, pero algunos logos tienen licencia propia: ver `notices/icons/si.md`). Busca con `list_icons` + `query`. AWS y Azure no tienen logos por producto en Simple Icons: el catálogo usa el ícono local de la función y el proveedor va en el estereotipo.
 - `"iconColor": "theme"` (default): todo en el azul del informe. `"iconColor": "brand"`: logos en su color oficial (ojo: algunos son rojos o amarillos; la regla "rojo solo para riesgos" deja de cumplirse).
 
-## Documento de varias páginas (`type: "pages"`)
+## Páginas (`type: "pages"`)
 
-Varios diagramas en un archivo, uno por página. El panel los muestra como pestañas.
+Todo documento tiene una o más páginas, en la web y en local. Uno con una sola página se escribe como su diagrama, sin nada más. Con dos o más, el archivo lleva la lista `pages`. El editor las muestra como pestañas.
+
+- **Agregar una página**: el botón `+` junto a las pestañas, o el comando `page_add`. Sirve en cualquier documento: lo que ya tenía queda como la primera página (`page-1`), y se dibuja igual.
 
 ```json
 {
@@ -795,7 +797,7 @@ Varios diagramas en un archivo, uno por página. El panel los muestra como pesta
 - `render paginas.json` escribe `paginas-<id>.svg` / `.png` por página, **un** `paginas.html` con una pestaña por página y **un** `paginas.pdf` con una página por diagrama (cada una de su tamaño).
 - `format`, `colors`, `styles`, `motions`, `packets` e `icons` en la raíz valen para todas las páginas en línea (ver **Estilos y colores con nombre**). Con `"format": 3`, `datasets` y `bodies` también.
 - En `.oak`: `pages "Título"` y cada `page id "Nombre"` con su diagrama indentado debajo (ver `docs/DSL.md`).
-- Mermaid no admite varias páginas: exporta cada diagrama por separado.
+- Mermaid y SQL no admiten varias páginas: el editor convierte la que está a la vista.
 
 ## Mapa del código y drift
 
@@ -826,7 +828,7 @@ El editor y el agente usan el mismo código: cada comando es uno del editor, as�
 - Animaciones, paquetes e iconos propios: `motion_define` (`action`: `set` con `name`, `durationMs` y `frames`; `rename`; `remove`) y `packet_define` (`set_packet` con `name` y `packet`, donde `null` quita un campo; `rename_packet`, `remove_packet`; `set_icon` con `name` y `svg`; `rename_icon`, `remove_icon`). `level` y `force` funcionan como en `style_rule`: borrar algo en uso se niega y dice dónde, y renombrar cambia sus usos.
 - Portapapeles: `paste` pega nodos copiados en el editor en `x`, `y`.
 - Comentarios: `start_thread`, `reply_comment`, `resolve_thread`.
-- Páginas: `page_add`, `page_rename`, `page_move`, `page_delete`.
+- Páginas, en cualquier documento: `page_add`, `page_rename`, `page_move`, `page_delete`.
 - Documento: `replace` reemplaza el documento completo en modo archivo.
 - Además de comandos, `canvas_edit` tiene operaciones de bajo nivel (`set`, `add`, `delete`, `move`, `replace`). Un comando va así: `{ "op": "command", "name": "align", "args": { ... }, "page": "p1" }` para correr cualquier comando dentro de la misma lista de operaciones.
 

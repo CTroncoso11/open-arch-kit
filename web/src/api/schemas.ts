@@ -87,8 +87,6 @@ export interface ExportOptions {
 export const AgentViewEventSchema = z.object({ file: z.string(), ids: z.array(z.string()).default([]) });
 export type AgentViewEvent = z.infer<typeof AgentViewEventSchema>;
 
-export type StarterType = FileKind;
-
 export const StarterSchema = z.custom<JsonObject>(isObject, panelTexts().api.invalidStarter);
 
 export const ConvertTargetSchema = z.enum(['json', 'oak', 'mermaid']);

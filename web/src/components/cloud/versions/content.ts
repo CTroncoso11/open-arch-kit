@@ -6,7 +6,9 @@ import { countLabel, diffDocs, diffSummary, isChanged, isDiffable, withDefinitio
 import { resolveLook } from 'oak-format/engine/model/look/resolve.js';
 import { uiLang } from 'oak-format/engine/i18n/lang.js';
 import { isObject, type JsonObject } from 'oak-format/engine/model/model.js';
+import { isPagesDoc } from 'oak-format/engine/model/pages.js';
 import { graphKind } from 'oak-format/engine/model/ops.js';
+import { asPages } from '../../../../../src/model/one-page.ts';
 import { collabTexts } from '../../../../../src/i18n/collab.ts';
 import { KIND_LABEL } from '../../shell/kinds';
 
@@ -48,7 +50,10 @@ function keysOf(list: unknown): string[] {
  * What changed from the version to `current`, the document as it is now: «1 agregado · 2 borrados» for diagrams the
  * canvas can compare (the same counts as Comparar), «+2 nodos, −1 conexión» for the rest.
  */
-export function changesSince(version: JsonObject, current: JsonObject): string {
+export function changesSince(before: JsonObject, now: JsonObject): string {
+  // A document with one page is its diagram alone: beside one with a list, it has its page too.
+  const isPaged = isPagesDoc(before) || isPagesDoc(now);
+  const [version, current] = isPaged ? [asPages(before), asPages(now)] : [before, now];
   if (isDiffable(current) && graphKind(version) === graphKind(current)) {
     const diff = withDefinitions(diffDocs(resolveLook(version), resolveLook(current)), version, current);
     return isChanged(diff) ? t.since(diffSummary(diff)) : t.unchanged;

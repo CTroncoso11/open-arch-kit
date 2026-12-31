@@ -1551,9 +1551,9 @@ api -> db
 
 Un documento de páginas escribe todo esto en la raíz, para todas, o en una página, para ella.
 
-## 8. Documentos de varias páginas
+## 8. Páginas
 
-Un archivo con varios diagramas, uno por página (el panel los muestra como pestañas; `render` escribe un SVG/PNG por página, un HTML con pestañas y un PDF de varias páginas).
+Todo documento puede tener varias páginas. Uno con una sola se escribe como su diagrama; con dos o más, el archivo lleva un diagrama por página (el panel los muestra como pestañas; `render` escribe un SVG/PNG por página, un HTML con pestañas y un PDF de varias páginas).
 
 - Primera línea: `pages "Título"` (el título es opcional).
 - Cada página: `page id "Nombre"` y **su diagrama indentado debajo** (línea de tipo, directivas y cuerpo, igual que un `.oak` normal, con 2 espacios más).

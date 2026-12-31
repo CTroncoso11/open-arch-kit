@@ -15,14 +15,12 @@ const NameSchema = z.string().trim().min(1, { error: () => cloudTexts().body.nam
 const isDiagram = (content: JsonObject): boolean => (DIAGRAM_TYPES as readonly Json[]).includes(content.type ?? null);
 const isPages = (content: JsonObject): boolean => content.type === 'pages' && Array.isArray(content.pages);
 
-/** A new document: a diagram or a pages document; only diagrams can be kept as .oak. */
+/** A new document: a diagram, or several in pages. */
 export const CreateDocBody = z
   .object({ title: Title, format: z.enum(DOC_FORMATS, { error: () => cloudTexts().body.docFormat }), content: JsonObjectSchema, teamId: z.string().min(1).optional() })
-  .superRefine(({ format, content }, ctx) => {
+  .superRefine(({ content }, ctx) => {
     if (!isDiagram(content) && !isPages(content)) {
       ctx.addIssue({ code: 'custom', path: ['content'], message: cloudTexts().body.contentKind(DIAGRAM_TYPES.join(', ')) });
-    } else if (format === 'oak' && !isDiagram(content)) {
-      ctx.addIssue({ code: 'custom', path: ['format'], message: cloudTexts().body.pagesJsonOnly });
     }
   });
 export const RenameDocBody = z.object({ title: Title });

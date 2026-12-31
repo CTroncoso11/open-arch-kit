@@ -184,7 +184,7 @@ describe('api.create', () => {
 
   it.each([{ path: 1 }, { file: 'x' }, null, 'x'])('throws ApiError 500 on body %j', async (body) => {
     mockFetch(() => json(body));
-    const err = await caught(api.create('x', 'pages', 'json'));
+    const err = await caught(api.create('x', 'flow', 'json'));
     expect(err.status).toBe(500);
     expect(err.message).toBe('Respuesta inválida de /api/new');
   });

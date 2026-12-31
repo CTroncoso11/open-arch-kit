@@ -320,11 +320,12 @@ describe('Spanish errors', () => {
 });
 
 describe('documents and exports', () => {
-  it('a new document must be a diagram or pages, and only diagrams are kept as .oak', async () => {
+  it('a new document must be a diagram or pages, in any format', async () => {
     app = await startApp({ mode: 'cloud' });
     const c = await guest(app.url, 'Ana');
-    const pagesAsOak = await c.send('POST', '/api/cloud/docs', { title: 'x', format: 'oak', content: { type: 'pages', pages: [] } });
-    expect([pagesAsOak.status, await pagesAsOak.json()]).toEqual([400, { error: 'format: Los documentos de páginas solo existen en JSON.' }]);
+    const paged = { type: 'pages', pages: [{ id: 'one', name: 'One', diagram: { type: 'flow', nodes: [{ id: 'a' }], edges: [] } }] };
+    const pagesAsOak = await c.send('POST', '/api/cloud/docs', { title: 'x', format: 'oak', content: paged });
+    expect(pagesAsOak.status).toBe(201);
     expect(await c.status('POST', '/api/cloud/docs', { title: 'x', format: 'json', content: {} })).toBe(400);
     expect(await c.status('POST', '/api/cloud/docs', { title: 'x', format: 'json', content: { slides: [] } })).toBe(400);
     const sneaky = await c.json<{ id: string }>('POST', '/api/cloud/docs', { title: 'x', format: 'json', content: JSON.parse('{"type":"flow","nodes":[],"__proto__":{"slides":[]}}') }, 201);

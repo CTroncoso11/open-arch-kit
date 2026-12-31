@@ -24,7 +24,7 @@ beforeEach(() => {
   previewMock.mockRejectedValue(new ApiError(422, 'x'));
 });
 
-const TYPE_LABELS = ['Flujo', 'Arquitectura', 'Secuencia', 'Entidad-relación', 'Clases', 'Estados', 'Gantt', 'Mapa mental', 'Git', 'Gráfico', 'Wireframe', 'Sankey', 'Tema de eventos', 'Documento con páginas'];
+const TYPE_LABELS = ['Flujo', 'Arquitectura', 'Secuencia', 'Entidad-relación', 'Clases', 'Estados', 'Gantt', 'Mapa mental', 'Git', 'Gráfico', 'Wireframe', 'Sankey', 'Tema de eventos'];
 
 function server(created: string): FetchCall[] {
   return stubFetch(({ url, method }) => {
@@ -50,7 +50,7 @@ const speak = (language: string): void => void vi.spyOn(navigator, 'language', '
 afterEach(() => vi.restoreAllMocks());
 
 describe('NewFileDialog', () => {
-  it('ofrece los 14 tipos como botones, sin botón «Crear»', () => {
+  it('ofrece los 13 tipos como botones, sin botón «Crear»', () => {
     server('x.json');
     const { types } = renderDialog();
     expect(types.getAllByRole('button').map((b) => b.textContent)).toEqual(TYPE_LABELS);

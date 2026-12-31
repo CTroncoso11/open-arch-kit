@@ -155,7 +155,7 @@ export const shellEn: typeof shellEs = {
     wireframe: 'Wireframe',
     sankey: 'Sankey',
     topic: 'Event topic',
-    pages: 'Document with pages',
+    pages: 'Document',
     type: 'Type',
   },
   formats: {
@@ -229,7 +229,6 @@ export const shellEn: typeof shellEs = {
     exporting: (what) => `Exporting ${what}…`,
     exportingLabel: (what) => `Exporting ${what}`,
     cloudHint: 'Download the current version of the diagram, with everyone’s changes.',
-    jsonOnly: 'Documents with several pages can only be downloaded as .json.',
     download: (what) => `Download ${what}`,
     scale: 'Scale',
     background: 'Background',
@@ -427,7 +426,7 @@ export const shellEn: typeof shellEs = {
       'What the element says itself wins; then, the style that is further down.',
     ],
     freeShapes: 'Free shapes and comments (any type)',
-    pagesDocument: 'Document with pages',
+    pagesDocument: 'Several pages',
     data: 'Data, live table and new actions',
     dataTips: [
       'format 3 goes on the first line: without it, the new words are boxes again.',

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cloud, CLOUD_EXPORTS, cloudExportsFor, CloudError, DOCS_CHANGED, EVENTS_RETRY_MS, linkUrl } from './cloud';
+import { cloud, CloudError, DOCS_CHANGED, EVENTS_RETRY_MS, linkUrl } from './cloud';
 
 const respond = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
@@ -52,13 +52,6 @@ describe('cloud client', () => {
 
   it('builds share URLs', () => {
     expect(linkUrl({ token: 't1', role: 'view', url: 'https://x/#/s/t1' })).toBe('https://x/#/s/t1');
-  });
-});
-
-describe('cloudExportsFor', () => {
-  it('offers only JSON for multi-page documents, every format for one diagram', () => {
-    expect(cloudExportsFor('pages')).toEqual(['json']);
-    expect(cloudExportsFor('flow')).toEqual(CLOUD_EXPORTS);
   });
 });
 

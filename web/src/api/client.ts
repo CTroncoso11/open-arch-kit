@@ -34,7 +34,6 @@ import {
   type PanelReport,
   type PresenceBody,
   type PresenceEvent,
-  type StarterType,
   type Vocab,
 } from './schemas';
 import { panelTexts } from 'oak-format/engine/i18n/panel.js';
@@ -187,7 +186,7 @@ export const api = {
   /** The starter spec of a diagram type (what «Nuevo» writes), to add as a page. */
   starter: (type: DiagramType): Promise<JsonObject> => panelJson(`starters/${uiLang()}/${type}.json`, StarterSchema),
 
-  async create(name: string, type: StarterType, format: EditableFormat): Promise<string> {
+  async create(name: string, type: DiagramType, format: EditableFormat): Promise<string> {
     const res = await fetch('/api/new', jsonBody('POST', { name, type, format }));
     if (!res.ok) throw await failure(res);
     const body: unknown = await res.json();

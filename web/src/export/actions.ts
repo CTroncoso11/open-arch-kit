@@ -2,6 +2,8 @@ import type { SqlDialect } from '../../../src/convert/to-sql/dialects.ts';
 import type { MotionPreset } from '../api/client';
 import type { ExportFormat } from '../api/schemas';
 import { drawing } from '../drawing/index';
+import { pageAlone } from '../../../src/model/one-page.ts';
+import { isPagesDoc } from 'oak-format/engine/model/pages.js';
 import { showLosses } from '../components/shell/convert';
 import { errorText } from '../api/errors';
 import { stripExtension } from '../spec/codec';
@@ -165,6 +167,13 @@ interface ConversionDelivery {
   done: string;
 }
 
+/** What a format without pages takes: the open text, or its page on screen when it has several. */
+function shownSource(file: string, text: string, page: string | undefined): { file: string; text: string } {
+  const doc = currentFileDoc();
+  const alone = doc && isPagesDoc(doc) ? pageAlone(doc, page) : undefined;
+  return alone ? { file: `${stripExtension(file)}.json`, text: JSON.stringify(alone) } : { file, text };
+}
+
 /** Converts the open text in the drawing worker; `deliver` gets the converted source. */
 async function convertAndDeliver({ target, dialect, label, deliver, done }: ConversionDelivery): Promise<void> {
   const { file, text } = useDoc.getState();
@@ -172,7 +181,8 @@ async function convertAndDeliver({ target, dialect, label, deliver, done }: Conv
   if (!file) return;
   const page = shownPage();
   try {
-    const out = await drawing.convert(text, target, file, dialect);
+    const source = shownSource(file, text, page);
+    const out = await drawing.convert(source.text, target, source.file, dialect);
     await deliver(out.text, file, page);
     notify(out.losses.length > 0 ? panelTexts().export.withWarnings(done, out.losses.length) : done);
     showLosses(panelTexts().export.lossy(label), out.losses);

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../../../api/client';
-import { DIAGRAM_TYPES, type DiagramType, type StarterType } from '../../../api/schemas';
+import type { DiagramType } from '../../../api/schemas';
 import { pagesOf } from 'oak-format/engine/model/pages.js';
 import { runUi } from '../../../commands/run';
 import { currentFileDoc, useDoc } from '../../../store/doc';
@@ -9,10 +9,9 @@ import { Dialog } from '../../ui/Dialog';
 import { Field } from '../../ui/Field';
 import { INPUT } from '../../ui/TextInput';
 import { KindPicker } from '../KindPicker';
+import { asPages } from '../../../../../src/model/one-page.ts';
 import { errorText } from '../../../api/errors';
 import { shellTexts } from '../../../../../src/i18n/shell.ts';
-
-const isDiagramType = (kind: StarterType): kind is DiagramType => DIAGRAM_TYPES.some((t) => t === kind);
 
 /** New page from the starter of a diagram type (the same one «Nuevo» writes), as one undo step. */
 export function AddPageDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -22,7 +21,7 @@ export function AddPageDialog({ open, onClose }: { open: boolean; onClose: () =>
   const [busy, setBusy] = useState(false);
   const count = (() => {
     const doc = currentFileDoc();
-    return doc ? pagesOf(doc).length : 0;
+    return doc ? pagesOf(asPages(doc)).length : 0;
   })();
   const t = shellTexts().pages;
   const fallback = t.fallbackName(count + 1);
@@ -59,7 +58,7 @@ export function AddPageDialog({ open, onClose }: { open: boolean; onClose: () =>
         <Field label={t.name} htmlFor="pagename">
           <input id="pagename" autoFocus autoComplete="off" placeholder={fallback} value={name} onChange={(e) => setName(e.target.value)} className={INPUT} />
         </Field>
-        <KindPicker id="pagetype" value={type} onChange={setType} only={isDiagramType} />
+        <KindPicker id="pagetype" value={type} onChange={setType} />
         <p role="alert" className="col-span-2 min-h-4 text-xs text-risk">
           {error}
         </p>
