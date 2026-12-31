@@ -44,7 +44,7 @@ interface Harness {
   starts: number;
 }
 
-function make(options: { autoReady?: boolean; startWorker?: (workers: FakeWorker[]) => Worker; lang?: Lang; dataBase?: string; fileRefs?: () => FileRefs } = {}): Harness {
+function make(options: { autoReady?: boolean; startWorker?: (workers: FakeWorker[]) => Worker; lang?: Lang; dataBase?: string; fileRefs?: () => FileRefs; freesOnAbort?: true } = {}): Harness {
   const workers: FakeWorker[] = [];
   let starts = 0;
   const drawing = createDrawing({
@@ -59,6 +59,7 @@ function make(options: { autoReady?: boolean; startWorker?: (workers: FakeWorker
     lang: options.lang ?? 'es',
     dataBase: options.dataBase ?? '/data/hash',
     fileRefs: options.fileRefs ?? (() => 'refuse'),
+    ...(options.freesOnAbort ? { freesOnAbort: true } : {}),
   });
   return {
     drawing,
@@ -153,6 +154,35 @@ describe('createDrawing', () => {
 
     expect((await firstFailure) as { name?: string }).toMatchObject({ name: 'AbortError' });
     await expect(second).resolves.toEqual(drawn());
+  });
+
+  it.each([
+    ['a live drawing', 'the document', 'live', 'canvas'],
+    ['the document', 'a live drawing', 'canvas', 'live'],
+  ] as const)('does not drop %s that waits when %s is asked for, and draws them in order', async (_first, _second, one, two) => {
+    const h = make({ autoReady: false });
+    const first = h.drawing.preview('a.json', '{"v":1}', 'one', undefined, one);
+    const second = h.drawing.preview('a.json', '{"v":2}', 'one', undefined, two);
+    const worker = h.workers[0];
+    if (!worker) throw new Error('No worker');
+    worker.receive({ type: 'ready' });
+    worker.receive(previewDone(jobs(worker)[0]?.id ?? 0, '<svg>1</svg>'));
+    worker.receive(previewDone(jobs(worker)[1]?.id ?? 0, '<svg>2</svg>'));
+    await expect(first).resolves.toMatchObject({ html: '<svg>1</svg>' });
+    await expect(second).resolves.toMatchObject({ html: '<svg>2</svg>' });
+  });
+
+  it('replaces a waiting live drawing with the newer one', async () => {
+    const h = make({ autoReady: false });
+    const old = rejected(h.drawing.preview('a.json', '{"v":1}', 'one', undefined, 'live'));
+    const last = h.drawing.preview('a.json', '{"v":2}', 'one', undefined, 'live');
+    const worker = h.workers[0];
+    if (!worker) throw new Error('No worker');
+    worker.receive({ type: 'ready' });
+    expect(await old).toMatchObject({ name: 'AbortError' });
+    expect(jobs(worker)[0]?.job).toMatchObject({ text: '{"v":2}' });
+    worker.receive(previewDone(jobs(worker)[0]?.id ?? 0));
+    await expect(last).resolves.toEqual(drawn());
   });
 
   it('does not replace a canvas job for another page', async () => {
@@ -611,5 +641,74 @@ describe('createDrawing', () => {
     const errors = [{ line: 2, col: 1, endCol: 2, message: 'nodo duplicado', path: 'nodes.0.id', fixes: [] }];
     worker.receive({ type: 'done', id: job.id, result: { kind: 'validate', errors } });
     await expect(pending).resolves.toEqual(errors);
+  });
+});
+
+describe('a worker that nobody else waits for', () => {
+  const WHAT = { text: '{}', format: 'json' as const };
+  const kinds = (worker: FakeWorker | undefined): string[] => (worker ? jobs(worker).map(({ job }) => job.kind) : []);
+
+  it('goes away with a fix that was given up on, and the next review starts at once in another one', async () => {
+    vi.useFakeTimers();
+    const h = make({ freesOnAbort: true });
+    const controller = new AbortController();
+    const fix = rejected(h.drawing.fix(WHAT, controller.signal));
+    controller.abort();
+    expect(await fix).toMatchObject({ name: 'AbortError' });
+    void h.drawing.review(WHAT);
+    expect(kinds(h.workers[0])).toEqual(['fix']);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(h.workers[0]?.terminated).toBe(true);
+    expect(kinds(h.workers[1])).toEqual(['review']);
+  });
+
+  it('stays warm when a review that was given up on ends soon, and goes away when it does not', async () => {
+    vi.useFakeTimers();
+    const h = make({ freesOnAbort: true });
+    const giveUp = async (): Promise<void> => {
+      const controller = new AbortController();
+      const review = rejected(h.drawing.review(WHAT, controller.signal));
+      controller.abort();
+      await review;
+    };
+    await giveUp();
+    const [first] = h.workers;
+    await vi.advanceTimersByTimeAsync(200);
+    first?.receive({ type: 'failed', id: 1, failure: { status: 500, error: 'late' } });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(first?.terminated).toBe(false);
+    await giveUp();
+    await vi.advanceTimersByTimeAsync(299);
+    expect(first?.terminated).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(first?.terminated).toBe(true);
+    expect(h.starts).toBe(2);
+  });
+
+  it('does not throw away the layout engine that is on its way', async () => {
+    vi.useFakeTimers();
+    const h = make({ freesOnAbort: true });
+    const controller = new AbortController();
+    const review = rejected(h.drawing.review(WHAT, controller.signal));
+    const [worker] = h.workers;
+    worker?.receive({ type: 'engine', loading: true });
+    controller.abort();
+    await review;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(worker?.terminated).toBe(false);
+    worker?.receive({ type: 'engine', loading: false });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(worker?.terminated).toBe(true);
+  });
+
+  it('is only for who asks for it: the worker of the canvas goes on', async () => {
+    vi.useFakeTimers();
+    const h = make();
+    const controller = new AbortController();
+    const preview = rejected(h.drawing.preview('a.json', '{}', undefined, controller.signal));
+    controller.abort();
+    await preview;
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(h.workers[0]?.terminated).toBe(false);
   });
 });

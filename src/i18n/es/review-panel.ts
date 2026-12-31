@@ -18,6 +18,9 @@ export const reviewEs = {
   drawing: 'todo el dibujo',
   severity: { critical: 'Crítico', high: 'Alto', medium: 'Medio', info: 'Consejo' },
   worst: { critical: 'crítico', high: 'alto', medium: 'medio', info: 'un consejo' },
+  /** Shows the findings that are not in the list yet. */
+  more: (n: number) => `Ver ${n} más`,
+  moreOf: (n: number, severity: string) => `Ver ${n} más de ${severity}`,
   fix: 'Arreglar',
   fixOf: (message: string) => `Arreglar: ${message}`,
   fixAll: 'Arreglar todo',
@@ -39,6 +42,7 @@ export const reviewEs = {
       'no-way': 'No se encontró un cambio que lo mejore.',
       'not-supported': 'Esto hay que cambiarlo a mano.',
       budget: 'La búsqueda llegó a su límite.',
+      time: 'Se acabó el tiempo antes de encontrar un arreglo.',
     },
     relay: 'Que Oak trace esta línea otra vez',
     relayOf: (names: string) => `Que Oak trace otra vez ${names}`,

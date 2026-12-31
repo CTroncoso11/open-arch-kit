@@ -44,10 +44,15 @@ export interface DrawingDeps {
   lang: Lang;
   dataBase: string;
   fileRefs: () => FileRefs;
+  /** Nobody else waits for this worker, so a job that is given up on takes its worker with it and the next one finds another. */
+  freesOnAbort?: true;
 }
 
+/** `canvas`: the document. `live`: what a drag would leave. `thumbnail`: a small image. */
+type PreviewUse = 'canvas' | 'live' | 'thumbnail';
+
 export interface Drawing {
-  preview(file: string, text: string, page?: string, signal?: AbortSignal, use?: 'canvas' | 'thumbnail'): Promise<SourcePreview>;
+  preview(file: string, text: string, page?: string, signal?: AbortSignal, use?: PreviewUse): Promise<SourcePreview>;
   convert(text: string, to: ConvertTarget | 'sql', file?: string, dialect?: SqlDialect): Promise<ConvertResult>;
   sheet(request: Omit<Extract<Job, { kind: 'sheet' }>, 'kind' | 'fileRefs'>, signal?: AbortSignal): Promise<Extract<JobResult, { kind: 'sheet' }>>;
   validate(text: string, format: DocFormat, signal?: AbortSignal): Promise<Problem[]>;
@@ -65,6 +70,8 @@ const THUMBNAIL_PRIORITY = 1;
 const JOB_TIMEOUT_MS = 30_000;
 /** A fix draws the diagram many times. */
 const FIX_TIMEOUT_MS = 90_000;
+/** A look at a usual drawing ends before this, and then its worker stays warm for the next one. Whoever aborts it by typing asks again later than this. */
+const ABORTED_REVIEW_MS = 300;
 
 interface Entry {
   job: Job;
@@ -82,6 +89,8 @@ interface Running {
   entry: Entry;
   id: number;
   timer: ReturnType<typeof setTimeout> | undefined;
+  /** The layout engine is on its way: it is not time of the job, and to stop now would download it again. */
+  isLoading: boolean;
   onAbort: () => void;
 }
 
@@ -101,7 +110,8 @@ function drawingError(reason: DrawingErrorReason): DrawingError {
   }
 }
 
-const canvasKey = (file: string, page: string | undefined): string => `canvas\u0000${file}\u0000${page ?? ''}`;
+/** The document and what a drag shows never take the place of each other: who asked for one would not know that it has to ask again. */
+const previewKey = (use: 'canvas' | 'live', file: string, page: string | undefined): string => `${use}\u0000${file}\u0000${page ?? ''}`;
 
 /** Client of the drawing worker: one job at a time, ordered by priority, with a time limit and one retry after a crash. */
 export function createDrawing(deps: DrawingDeps): Drawing {
@@ -163,8 +173,15 @@ export function createDrawing(deps: DrawingDeps): Drawing {
     return true;
   }
 
+  function limitOf({ job, aborted }: Entry): number {
+    const isFix = job.kind === 'fix';
+    if (aborted && deps.freesOnAbort) return isFix ? 0 : ABORTED_REVIEW_MS;
+    return isFix ? FIX_TIMEOUT_MS : JOB_TIMEOUT_MS;
+  }
+
   function startTimer(current: Running): void {
-    current.timer = setTimeout(() => onTimeout(current), current.entry.job.kind === 'fix' ? FIX_TIMEOUT_MS : JOB_TIMEOUT_MS);
+    clearTimeout(current.timer);
+    current.timer = setTimeout(() => onTimeout(current), limitOf(current.entry));
   }
 
   function dispatch(entry: Entry): void {
@@ -174,10 +191,12 @@ export function createDrawing(deps: DrawingDeps): Drawing {
       entry,
       id,
       timer: undefined,
+      isLoading: false,
       onAbort: () => {
         if (running !== current || current.entry.aborted) return;
         current.entry.aborted = true;
         current.entry.reject(abortError());
+        if (deps.freesOnAbort && !current.isLoading) startTimer(current);
       },
     };
     running = current;
@@ -292,6 +311,7 @@ export function createDrawing(deps: DrawingDeps): Drawing {
     const current = running;
     if (message.type === 'engine') {
       clearTimeout(current.timer);
+      current.isLoading = message.loading;
       if (!message.loading) startTimer(current);
       return;
     }
@@ -346,7 +366,7 @@ export function createDrawing(deps: DrawingDeps): Drawing {
     async preview(file, text, page, signal, use = 'canvas') {
       const job: Job = { kind: 'preview', file, text, ...(page ? { page } : {}), ...(use === 'thumbnail' ? { still: true } : {}), fileRefs: deps.fileRefs() };
       const priority = use === 'thumbnail' ? THUMBNAIL_PRIORITY : CANVAS_PRIORITY;
-      const key = use === 'thumbnail' ? undefined : canvasKey(file, page);
+      const key = use === 'thumbnail' ? undefined : previewKey(use, file, page);
       const result = await request(job, priority, key, signal);
       if (result.kind !== 'preview') throw new Error('Unexpected drawing result');
       const { html, meta, problems, isPartial } = result;

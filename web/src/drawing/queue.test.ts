@@ -100,4 +100,13 @@ describe('JobQueue', () => {
     expect(queue.size).toBe(1);
     expect(queue.take()).toBe('new');
   });
+
+  it.each([['live', 'canvas'], ['canvas', 'live']])('keeps a waiting %s job when a %s one of the same file comes, in the order they came', (one, two) => {
+    const queue = new JobQueue<string>();
+    const onDropped = vi.fn();
+    queue.add({ value: one, priority: 3, key: `${one} a.oak`, onDropped });
+    queue.add({ value: two, priority: 3, key: `${two} a.oak`, onDropped });
+    expect([queue.take(), queue.take()]).toEqual([one, two]);
+    expect(onDropped).not.toHaveBeenCalled();
+  });
 });

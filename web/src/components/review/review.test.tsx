@@ -190,6 +190,28 @@ describe('the panel of the review', () => {
     expect(button(/^Mensaje node/).getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('shows a part of a long list, and the rest when a person asks for it', async () => {
+    worker.review.mockResolvedValue(report(Array.from({ length: 250 }, (_, i) => finding(`f${i}`))));
+    await open();
+    const rows = (): number => screen.getAllByRole('listitem').length;
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Medio (250)');
+    expect(rows()).toBe(100);
+    await userEvent.click(button('Ver 100 más de Medio'));
+    expect(rows()).toBe(200);
+    expect(document.activeElement).toBe(button(/^Mensaje f100/));
+    await userEvent.click(button('Ver 50 más de Medio'));
+    expect(rows()).toBe(250);
+    expect(screen.queryByRole('button', { name: /^Ver / })).toBeNull();
+  });
+
+  it('keeps in sight the finding that was chosen, wherever it is in the list', async () => {
+    worker.review.mockResolvedValue(report(Array.from({ length: 250 }, (_, i) => finding(`f${i}`))));
+    await open();
+    act(() => useReview.getState().setFocus('f240'));
+    expect(button(/^Mensaje f240/).getAttribute('aria-pressed')).toBe('true');
+    expect(button('Ver 100 más de Medio')).toBeTruthy();
+  });
+
   it('the marks go away when the text changes and when the panel closes', async () => {
     await open();
     expect(marks()).toHaveLength(3);
@@ -242,6 +264,14 @@ describe('a fix', () => {
     act(() => useDoc.setState({ text: FIXED }));
     expect(useReview.getState().proposal).toBeUndefined();
     stop();
+  });
+
+  it('says that the time ran out', async () => {
+    worker.fix.mockResolvedValue(fixed({ left: [{ key: 'node', reason: 'time' }] }));
+    await open();
+    await userEvent.click(button('Arreglar todo'));
+    expect(await screen.findByText('Se acabó el tiempo antes de encontrar un arreglo.')).toBeTruthy();
+    expect(screen.getByText('Queda 1 sin arreglar:')).toBeTruthy();
   });
 
   it('is looked for again when the diagram changed meanwhile', async () => {

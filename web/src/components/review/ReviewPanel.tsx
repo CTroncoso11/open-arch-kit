@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ruleInfo } from 'oak-format/engine/visual-lint/policy.js';
 import type { Finding, Report, Severity } from 'oak-format/engine/visual-lint/types.js';
 import { reviewTexts } from '../../../../src/i18n/review-panel.ts';
@@ -52,25 +52,51 @@ function Row({ finding }: { finding: Finding }) {
   );
 }
 
-function Groups({ findings }: { findings: readonly Finding[] }) {
+/** How many findings of a kind are shown at a time: a large drawing can have thousands. */
+const ROWS = 100;
+
+function Group({ severity, findings }: { severity: Severity; findings: readonly Finding[] }) {
+  const [most, setMost] = useState(ROWS);
+  const list = useRef<HTMLUListElement>(null);
+  const focus = useReview((s) => s.focus);
+  const proposed = useReview((s) => s.proposal?.key);
   const t = reviewTexts();
+  const name = t.severity[severity];
+  // The one that was chosen and the one with a proposal stay in sight, wherever they are.
+  const rows = findings.filter(({ key }, i) => i < most || key === focus || key === proposed);
+  const next = Math.min(ROWS, findings.length - rows.length);
+
+  // The button moves down or goes away: the keyboard goes on from the first new one.
+  useEffect(() => {
+    if (most > ROWS) list.current?.children[most - ROWS]?.querySelector('button')?.focus();
+  }, [most]);
+
+  return (
+    <section aria-label={name}>
+      <h3 className="flex items-center gap-2 px-3.5 pt-3 pb-1 text-[11px] font-bold text-muted">
+        <span aria-hidden className={`size-2.5 rounded-full ${DOTS[severity]}`} />
+        {name} ({findings.length})
+      </h3>
+      <ul ref={list}>
+        {rows.map((finding) => (
+          <Row key={finding.key} finding={finding} />
+        ))}
+      </ul>
+      {next > 0 && (
+        <div className="px-3.5 pt-2">
+          <Button aria-label={t.moreOf(next, name)} onClick={() => setMost(most + ROWS)}>
+            {t.more(next)}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Groups({ findings }: { findings: readonly Finding[] }) {
   return SEVERITIES.map((severity) => {
     const own = findings.filter((f) => f.severity === severity);
-    if (own.length === 0) return null;
-    const name = t.severity[severity];
-    return (
-      <section key={severity} aria-label={name}>
-        <h3 className="flex items-center gap-2 px-3.5 pt-3 pb-1 text-[11px] font-bold text-muted">
-          <span aria-hidden className={`size-2.5 rounded-full ${DOTS[severity]}`} />
-          {name} ({own.length})
-        </h3>
-        <ul>
-          {own.map((finding) => (
-            <Row key={finding.key} finding={finding} />
-          ))}
-        </ul>
-      </section>
-    );
+    return own.length > 0 && <Group key={severity} severity={severity} findings={own} />;
   });
 }
 

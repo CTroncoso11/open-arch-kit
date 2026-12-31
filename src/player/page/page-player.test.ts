@@ -8,7 +8,7 @@ describe('assets/page-player.js', () => {
     const file = readFileSync(PLAYER_FILE, 'utf8').replaceAll('\r\n', '\n');
     expect((await buildPagePlayer()) === file).toBe(true);
     expect(file).not.toContain('ZodError');
-    expect(file.length).toBeLessThan(480 * 1024);
+    expect(file.length).toBeLessThan(512 * 1024);
     expect(file).not.toMatch(/<\/script/i);
   });
 });

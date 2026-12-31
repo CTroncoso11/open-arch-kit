@@ -6,7 +6,7 @@ import type { Analysis, Problem } from 'oak-format/engine/analysis/types.js';
 import { failureOf, HttpError } from 'oak-format/engine/failure.js';
 import { panelTexts } from 'oak-format/engine/i18n/panel.js';
 import { frameLoop } from 'oak-format/engine/motion-encode/loop.js';
-import { applyMotion, motionTimeline, timelineDurationMs, type MotionOptions, type Timeline } from 'oak-format/engine/motion/index.js';
+import { applyMotion, playedMotion, timelineDurationMs, type MotionOptions, type Timeline } from 'oak-format/engine/motion/index.js';
 import { motionOptionsOf, scenePlayOf } from 'oak-format/engine/motion/options.js';
 import type { PlayedTimeline } from 'oak-format/engine/motion/types.js';
 import { diagramPageHtml } from 'oak-format/engine/page.js';
@@ -47,6 +47,8 @@ type ReviewJob = Extract<Job, { kind: 'review' | 'fix' }>;
 type SourceResult = { spec: DiagramSpec; rendered: RenderedDiagram; name: string };
 
 const MAX_PASSES = 5;
+/** How long a person waits for a fix: after this, the best one found until then. */
+const FIX_LIMIT_MS = 8_000;
 const FRAME_FORMATS: ReadonlySet<ExportFormat> = new Set(['gif', 'webp-animated', 'webm', 'mp4']);
 const ANIMATED_FORMATS: ReadonlySet<ExportFormat> = new Set(['svg-animated', ...FRAME_FORMATS]);
 
@@ -140,7 +142,7 @@ async function reviewOf(job: ReviewJob, icons: IconQueue | undefined): Promise<J
   // The look asked for the icons: without them the many drawings of the search would be for nothing.
   if ((icons?.pending().length ?? 0) > 0) throw new PendingIconError(format);
   const { fixDiagram } = await import('oak-format/engine/visual-lint/fixes.js');
-  return { kind: 'fix', fix: await fixDiagram(text, { ...where, ...(job.findings ? { findings: job.findings } : {}), preserveManualRoutes: job.withManual !== true }) };
+  return { kind: 'fix', fix: await fixDiagram(text, { ...where, ...(job.findings ? { findings: job.findings } : {}), preserveManualRoutes: job.withManual !== true, limitMs: FIX_LIMIT_MS, first: report }) };
 }
 
 function lookOf(job: SheetJob): Look {
@@ -167,11 +169,12 @@ function sheetResult(job: SheetJob, source: SourceResult): JobResult {
     diagramPageHtml(source.spec, { ...source.rendered, svg: movingSvg }),
     frames && !preset ? { ...look, animated: true } : look,
   );
-  const svg = animated
-    ? standaloneSvg(applyMotion(source.rendered.svg, motion(true)), { ...look, animated: !preset })
+  const played = animated ? playedMotion(source.rendered.svg, motion(true)) : undefined;
+  const svg = played
+    ? standaloneSvg(played.svg, { ...look, animated: !preset })
     : standaloneSvg(source.rendered.svg, look);
   const loopMs = timelineDurationMs(source.rendered.svg, motion(false));
-  const timeline = animated ? motionTimeline(source.rendered.svg, motion(true)) : undefined;
+  const timeline = played?.timeline;
   const brief = frames && scene ? briefThings(buildScene(source.rendered.svg, scene, preset), scene, frameLoop(loopMs, { scene: true }).fps) : [];
   return {
     kind: 'sheet',

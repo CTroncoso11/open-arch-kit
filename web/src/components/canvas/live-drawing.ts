@@ -100,7 +100,7 @@ export class LiveDrawing {
     try {
       const text = textNow();
       if (text === undefined) return false;
-      const { html, isPartial } = await drawing.preview(file, text, page, this.abort.signal);
+      const { html, isPartial } = await drawing.preview(file, text, page, this.abort.signal, 'live');
       if (isPartial || this.abort.signal.aborted) return false;
       const next = visualSvg(new DOMParser().parseFromString(html, 'text/html'));
       if (!next) return false;

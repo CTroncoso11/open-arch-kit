@@ -19,7 +19,6 @@ import type { DrawLang } from 'oak-format/engine/model/kinds.js';
 import type { IconShard } from 'oak-format/engine/model/icons/shards.js';
 import type { Platform, ThemeFiles } from 'oak-format/engine/platform/types.js';
 import { setAmbientLang } from 'oak-format/engine/words.js';
-import { browserElk } from './elk-engine';
 import { fetchOk } from './fetch-ok';
 import { iconStore, type IconStore } from 'oak-format/engine/icon-reader.js';
 
@@ -189,7 +188,8 @@ export const platform: BrowserPlatform = {
   get icons() {
     return liveIcons;
   },
-  elk: browserElk,
+  // The page only draws in its workers, so what runs the engine stays out of the code that it loads.
+  elk: async (graph) => (await import('./elk-engine')).browserElk(graph),
   lang: {
     run<T>(lang: DrawLang, draw: () => T): T {
       if (busy) throw new Error('The drawing language is already in use.');

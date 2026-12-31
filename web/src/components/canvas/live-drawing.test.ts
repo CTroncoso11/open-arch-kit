@@ -68,6 +68,8 @@ describe('the drawing that follows a drag', () => {
     // The panel also asks for the drawing of the open document.
     expect(preview.mock.calls.map(([, text]) => text).filter((text) => /^\d+$/.test(text))).toEqual(['110', '130']);
     expect(drawn).toHaveBeenCalledTimes(2);
+    // With the turn of the document, one would take the place of the other.
+    expect(preview.mock.calls.filter(([, text]) => /^\d+$/.test(text)).map((call) => call[4])).toEqual(['live', 'live']);
     live.restore();
     expect(widthOf(svg)).toBe('100');
   });
