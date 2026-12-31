@@ -48,6 +48,31 @@ describe('versions', () => {
     expect(await c.json('GET', `${path}/${last[0]?.id}`)).toEqual({ content: { ...FLOW, title: 'v1' } });
   });
 
+  it('keeps a change that comes while the document leaves the memory', async () => {
+    app = await startApp({ mode: 'local' });
+    const { id } = await withDoc('local');
+    const { rooms } = app;
+    const rename = (title: string): Promise<void> => rooms.mutate(id, 'u', (doc) => yjsSync.setDoc(doc, { ...FLOW, title }));
+    const room = await rooms.open(id);
+    const finish = room.finish.bind(room);
+    let leave = (): void => undefined;
+    const held = new Promise<void>((resolve) => (leave = resolve));
+    let isLeaving = false;
+    room.finish = async () => {
+      await finish();
+      isLeaving = true;
+      await held;
+    };
+    await rename('first');
+    await until(() => isLeaving);
+    const second = rename('second');
+    leave();
+    await second;
+    expect((await rooms.read(id)).content.title).toBe('second');
+    await until(() => rooms.openRooms === 0);
+    expect((await rooms.read(id)).content.title).toBe('second');
+  });
+
   it('cleanup keeps manual versions and the newest automatic ones, then one automatic version per day', async () => {
     app = await startApp({ mode: 'local' });
     const { id } = await withDoc('local');

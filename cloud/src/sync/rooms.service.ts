@@ -49,6 +49,8 @@ export class RoomsService {
   private readonly loading = new Map<string, Promise<Room>>();
   private readonly live = new Map<string, Room>();
   private readonly unloads = new Map<string, NodeJS.Timeout>();
+  /** Changes under way in each document: its room stays in memory until they are stored. */
+  private readonly changing = new Map<string, number>();
   private readonly logger = new Logger('sync');
   private closed = false;
   private changes = 0;
@@ -132,19 +134,27 @@ export class RoomsService {
 
   /** Changes the live document as `userId`; peers get the change and it is stored like any other update. 404 once the document is gone. */
   async mutate(docId: string, userId: string, change: (doc: Y.Doc) => void): Promise<void> {
-    const room = await this.open(docId);
-    if (room.discarded || !(await this.store.exists(docId))) {
-      await this.evict(docId);
-      throw new NotFoundException(cloudTexts().docs.gone);
-    }
-    room.actor = userId;
+    this.changing.set(docId, (this.changing.get(docId) ?? 0) + 1);
+    let room: Room | undefined;
     try {
-      change(room.doc);
+      room = await this.open(docId);
+      if (room.discarded || !(await this.store.exists(docId))) {
+        await this.evict(docId);
+        throw new NotFoundException(cloudTexts().docs.gone);
+      }
+      room.actor = userId;
+      try {
+        change(room.doc);
+      } finally {
+        room.actor = null;
+      }
+      await room.flush();
     } finally {
-      room.actor = null;
+      const left = (this.changing.get(docId) ?? 1) - 1;
+      if (left > 0) this.changing.set(docId, left);
+      else this.changing.delete(docId);
+      if (room) this.release(room);
     }
-    await room.flush();
-    this.release(room);
   }
 
   async read(docId: string): Promise<DocState> {
@@ -217,9 +227,10 @@ export class RoomsService {
   }
 
   private async unload(room: Room): Promise<void> {
-    if (room.peers.size > 0) return;
+    const isUsed = (): boolean => room.peers.size > 0 || this.changing.has(room.id);
+    if (isUsed()) return;
     await room.finish();
-    if (room.peers.size > 0 || room.discarded || this.unloads.has(room.id)) return;
+    if (isUsed() || room.discarded || this.unloads.has(room.id)) return;
     if (this.live.get(room.id) !== room) return;
     this.loading.delete(room.id);
     this.live.delete(room.id);
