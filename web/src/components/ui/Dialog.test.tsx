@@ -79,4 +79,15 @@ describe('Dialog', () => {
     fireEvent(screen.getByLabelText('Archivo'), new Event('cancel', { bubbles: true }));
     expect(onEscape).not.toHaveBeenCalled();
   });
+
+  it('takes the pointer inside a bar that lets the clicks go through', () => {
+    render(
+      <div className="pointer-events-none">
+        <Dialog open onClose={() => undefined} labelledBy="ttl">
+          <h2 id="ttl">Title</h2>
+        </Dialog>
+      </div>,
+    );
+    expect(document.querySelector('dialog')?.className).toContain('pointer-events-auto');
+  });
 });

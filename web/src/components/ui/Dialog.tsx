@@ -17,7 +17,8 @@ const TEXT_FIELD =
 /**
  * Native modal <dialog> driven by `open`; Esc and the close event both call onClose. On open, focus goes to the element
  * marked `data-autofocus`, else to the first text field (React's autoFocus runs before showModal and is lost), else to
- * what the browser picks.
+ * what the browser picks. It takes the pointer by itself: the bars it can live in let the clicks go through to the canvas,
+ * and a modal with no pointer leaves the whole page stuck.
  */
 export function Dialog({ open, onClose, labelledBy, className = 'w-[340px]', onEscape, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -41,7 +42,7 @@ export function Dialog({ open, onClose, labelledBy, className = 'w-[340px]', onE
         // A file field also sends `cancel` when its window closes without a choice.
         if (e.target === e.currentTarget && onEscape?.()) e.preventDefault();
       }}
-      className={`m-auto rounded-lg border bg-white border-line p-0 text-ink shadow-[0_20px_50px_rgba(30,26,22,.25)] backdrop:bg-navy/35 ${className}`}
+      className={`pointer-events-auto m-auto rounded-lg border bg-white border-line p-0 text-ink shadow-[0_20px_50px_rgba(30,26,22,.25)] backdrop:bg-navy/35 ${className}`}
     >
       {children}
     </dialog>
