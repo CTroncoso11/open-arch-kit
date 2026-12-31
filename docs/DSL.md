@@ -828,7 +828,7 @@ Un `send` termina cuando llega el **último** paquete: `delay + (count - 1) × e
 
 Transiciones de `with`: `fade`, `grow` (crece desde el centro), `draw` (se dibuja la línea; solo conexiones) y `slide-left`, `slide-right`, `slide-up`, `slide-down` (se mueve 24 píxeles hacia ese lado mientras aparece o se va). Solo las cajas y las formas libres crecen o se mueven: en una conexión, una flecha libre, una zona, un carril o un namespace, `grow` y las `slide-…` se ven como `fade`.
 
-- **Cómo empieza una pieza.** Lo decide su primera acción: si es `show`, empieza oculta. En la imagen quieta se ve siempre todo.
+- **Cómo empieza una pieza.** Lo decide su primera acción: si es `show`, empieza oculta. Una conexión que ningún `show` ni `hide` nombra acompaña a sus dos cajas: se dibuja con la última que aparece, o con el primer `send` que la recorre, y se va con la primera que se oculta. Si un `set` cambia su `opacity`, queda en tus manos. En la imagen quieta se ve siempre todo.
 - **Qué conexión.** `a -> b` es la primera del archivo en ese sentido; si no hay, la primera al revés, y el paquete la recorre al revés. Un `send` no usa flechas libres; en `play`, `set`, `show` y `hide` una flecha libre se nombra por su id.
 - **Qué pieza.** Un id se busca primero entre las cajas, después entre las zonas, los carriles y los namespaces, y al final entre las formas libres.
 - Un `send` de varios tramos reparte su tiempo según el largo de cada uno, y no se ve mientras cruza la caja del medio.
