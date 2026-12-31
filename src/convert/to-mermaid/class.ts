@@ -1,7 +1,7 @@
 import type { ClassItem, ClassRelation, ClassRelationKind, ClassSpec } from 'oak-format/engine/types.js';
 import type { Losses } from '../shared.js';
 import type { MermaidLook } from './class-defs.js';
-import { MermaidIds, baseLosses, frontMatter, indent, paintLoss, quote, statusLoss } from './common.js';
+import { MermaidIds, baseLosses, frontMatter, indent, paintLoss, quote, statusLoss, joinLines, plain } from './common.js';
 import { convertTexts } from '../../i18n/convert.js';
 
 /** Same ends as the renderer: the parent of a generalisation is `to`; the whole of a composition or aggregation is `from`. */
@@ -20,12 +20,14 @@ const ARROWS: Record<ClassRelationKind, { arrow: string; reversed: boolean }> = 
 };
 
 const card = (c: string | undefined): string => (c ? ` ${quote(c)}` : '');
-const member = (m: string): string => m.replace(/\r?\n/g, ' ').replace(/<([^<>]*)>/g, '~$1~');
+/** A brace would close the class before its time. */
+const noBraces = (s: string): string => s.replace(/\{/g, '(').replace(/\}/g, ')');
+const member = (m: string): string => noBraces(m).replace(/\r?\n/g, ' ').replace(/<([^<>]*)>/g, '~$1~');
 
 function relationLine(r: ClassRelation, ids: MermaidIds): string {
   const { arrow, reversed } = ARROWS[r.kind];
   const [left, leftCard, rightCard, right] = reversed ? [r.to, r.toCard, r.fromCard, r.from] : [r.from, r.fromCard, r.toCard, r.to];
-  const label = r.label ? ` : ${r.label.replace(/\r?\n/g, ' ')}` : '';
+  const label = r.label ? ` : ${plain(r.label.replace(/\r?\n/g, ' '))}` : '';
   return `${ids.get(left)}${card(leftCard)} ${arrow}${card(rightCard)} ${ids.get(right)}${label}`;
 }
 
@@ -39,7 +41,7 @@ export function classToMermaid(spec: ClassSpec, losses: Losses, look: MermaidLoo
     paintLoss(c, losses, look.mode);
     const id = ids.get(c.id);
     const alias = c.label !== undefined && c.label !== id ? `[${quote(c.label)}]` : '';
-    const body = [...(c.stereotype ? [`<<${c.stereotype}>>`] : []), ...c.attributes.map(member), ...c.methods.map(member)];
+    const body = [...(c.stereotype ? [`<<${noBraces(c.stereotype).replace(/[<>]/g, '')}>>`] : []), ...c.attributes.map(member), ...c.methods.map(member)];
     if (body.length === 0) {
       out.push(`${indent(depth)}class ${id}${alias}`);
       return;
@@ -66,5 +68,5 @@ export function classToMermaid(spec: ClassSpec, losses: Losses, look: MermaidLoo
   for (const r of spec.relations) out.push(`${indent(1)}${relationLine(r, ids)}`);
   out.push(...look.lines(ids, losses).map((line) => `${indent(1)}${line}`));
   ids.report(losses);
-  return out.join('\n');
+  return joinLines(out);
 }

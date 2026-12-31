@@ -1,7 +1,7 @@
 import type { StateNode, StateSpec, Transition } from 'oak-format/engine/types.js';
 import { type Losses, oneLine } from '../shared.js';
 import type { MermaidLook } from './class-defs.js';
-import { MermaidIds, baseLosses, edgeStyleLosses, frontMatter, indent, paintLoss, quote, statusLoss } from './common.js';
+import { MermaidIds, baseLosses, edgeStyleLosses, frontMatter, indent, paintLoss, quote, statusLoss, joinLines, plain } from './common.js';
 import { convertTexts } from '../../i18n/convert.js';
 
 
@@ -50,7 +50,7 @@ export function stateToMermaid(spec: StateSpec, losses: Losses, look: MermaidLoo
   const transitions = (scope: string | undefined, depth: number): void => {
     for (const t of byScope.get(scope) ?? []) {
       if (t.kind !== 'flow') losses.add(convertTexts().toState.transitionKind(t.kind));
-      out.push(`${indent(depth)}${ref(t.from)} --> ${ref(t.to)}${t.label ? ` : ${oneLine(t.label)}` : ''}`);
+      out.push(`${indent(depth)}${ref(t.from)} --> ${ref(t.to)}${t.label ? ` : ${plain(oneLine(t.label))}` : ''}`);
     }
   };
 
@@ -75,15 +75,15 @@ export function stateToMermaid(spec: StateSpec, losses: Losses, look: MermaidLoo
         if (s.kind === 'history') losses.add(convertTexts().toState.history);
         out.push(labelled && s.label !== undefined ? `${pad}state ${quote(s.label)} as ${id}` : `${pad}${id}`);
       }
-      if (s.entry !== undefined) out.push(`${pad}${id} : entry / ${oneLine(s.entry)}`);
-      if (s.exit !== undefined) out.push(`${pad}${id} : exit / ${oneLine(s.exit)}`);
-      if (s.do !== undefined) out.push(`${pad}${id} : do / ${oneLine(s.do)}`);
-      if (s.note !== undefined) out.push(`${pad}note right of ${id} : ${oneLine(s.note)}`);
+      if (s.entry !== undefined) out.push(`${pad}${id} : entry / ${plain(oneLine(s.entry))}`);
+      if (s.exit !== undefined) out.push(`${pad}${id} : exit / ${plain(oneLine(s.exit))}`);
+      if (s.do !== undefined) out.push(`${pad}${id} : do / ${plain(oneLine(s.do))}`);
+      if (s.note !== undefined) out.push(`${pad}note right of ${id} : ${plain(oneLine(s.note))}`);
     }
   };
   states(spec.states, 1);
   transitions(undefined, 1);
   out.push(...look.lines(ids, losses).map((line) => `${indent(1)}${line}`));
   ids.report(losses);
-  return out.join('\n');
+  return joinLines(out);
 }

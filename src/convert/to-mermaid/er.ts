@@ -2,7 +2,7 @@ import type { Cardinality, ErColumn, ErSpec } from 'oak-format/engine/types.js';
 import { tablesOnly } from '../er-objects.js';
 import type { Losses } from '../shared.js';
 import type { MermaidLook } from './class-defs.js';
-import { MermaidIds, baseLosses, frontMatter, indent, paintLoss, quote, statusLoss } from './common.js';
+import { MermaidIds, baseLosses, frontMatter, indent, paintLoss, quote, statusLoss, joinLines } from './common.js';
 import { convertTexts } from '../../i18n/convert.js';
 
 const LEFT: Record<Cardinality, string> = { one: '||', 'zero-one': '|o', many: '}|', 'zero-many': '}o', none: '||' };
@@ -14,7 +14,7 @@ function column(c: ErColumn, losses: Losses): string {
     type = 'string';
     losses.add(convertTexts().toEr.columnType);
   }
-  type = type.replace(/\s+/g, '_');
+  type = type.replace(/[{}";]/g, '').replace(/\s+/g, '_') || 'string';
   let name = c.name.trim();
   if (!/^[A-Za-z_*][\w-]*$/.test(name)) {
     name = name.replace(/[^\w-]+/g, '_');
@@ -53,5 +53,5 @@ export function erToMermaid(diagram: ErSpec, losses: Losses, look: MermaidLook):
   }
   out.push(...look.lines(ids, losses).map((line) => `${indent(1)}${line}`));
   ids.report(losses);
-  return out.join('\n');
+  return joinLines(out);
 }

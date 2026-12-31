@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DiagramSpecSchema, type DiagramSpec, type DiagramSpecInput } from 'oak-format/engine/types.js';
+import { importMermaid } from '../mermaid/index.js';
 import { exportMermaid } from './index.js';
 
 const SPECS = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'fixtures', 'specs');
@@ -557,5 +558,62 @@ describe('manual edge paths', () => {
   it('stay silent for an empty via list', () => {
     const flow = parse({ type: 'flow', nodes: [{ id: 'a' }, { id: 'b' }], edges: [{ from: 'a', to: 'b', via: [] }] });
     expect(exportMermaid(flow).losses).not.toContain(LOSS);
+  });
+});
+
+describe('text that tries to be an instruction', () => {
+  const LINK = 'click a href "javascript:alert(1)"';
+  const BREAKS = ['\n', '\r', '\r\n', '\u2028'];
+  /** Puts the text in every free field of the document that takes it. */
+  const poisoned = (value: unknown, text: string, accept: (next: unknown) => boolean): unknown => {
+    let doc = structuredClone(value);
+    const paths: (string | number)[][] = [];
+    const walk = (at: unknown, path: (string | number)[]): void => {
+      if (typeof at === 'string') paths.push(path);
+      else if (Array.isArray(at)) at.forEach((item, i) => walk(item, [...path, i]));
+      else if (typeof at === 'object' && at !== null) for (const [key, item] of Object.entries(at)) walk(item, [...path, key]);
+    };
+    walk(doc, []);
+    const put = (at: unknown, [key, ...rest]: (string | number)[]): unknown => {
+      if (key === undefined) return `${String(at)}${text}`;
+      if (Array.isArray(at)) return at.map((item: unknown, i) => (i === key ? put(item, rest) : item));
+      return Object.fromEntries(Object.entries(at as object).map(([k, item]) => [k, k === key ? put(item, rest) : (item as unknown)]));
+    };
+    for (const path of paths) {
+      const next = put(doc, path);
+      if (accept(next)) doc = next;
+    }
+    return doc;
+  };
+  const files = readdirSync(SPECS).filter((f) => f.endsWith('.json'));
+
+  it.each(files.flatMap((file) => BREAKS.map((br) => [file, br] as const)))('%s: a break %j does not start a line', (file, br) => {
+    const raw: unknown = JSON.parse(readFileSync(join(SPECS, file), 'utf8'));
+    const doc = poisoned(raw, `${br}${LINK}`, (next) => DiagramSpecSchema.safeParse(next).success);
+    expect(JSON.stringify(doc)).toContain('alert(1)');
+    const { text } = exportMermaid(DiagramSpecSchema.parse(doc));
+    expect(text.split(/[\r\n\u2028\u2029]/).filter((line) => /^\s*click\b/.test(line))).toEqual([]);
+  });
+
+  it.each(files)('%s: a directive does not pass', (file) => {
+    const raw: unknown = JSON.parse(readFileSync(join(SPECS, file), 'utf8'));
+    const doc = poisoned(raw, ' %%{init: {"theme":"x"}}%% %%%{init: {}}%%', (next) => DiagramSpecSchema.safeParse(next).success);
+    expect(exportMermaid(DiagramSpecSchema.parse(doc)).text).not.toMatch(/%%\{(?!init: \{ 'gitGraph')/);
+  });
+
+  it('a class is not closed by the text of its members or its stereotype', () => {
+    const { text } = exportMermaid(parse({ type: 'class', classes: [{ id: 'A', stereotype: `x>> } ${LINK}`, methods: [`+x() } ${LINK}`] }], relations: [] }));
+    expect(text.match(/\}/g)).toHaveLength(1);
+  });
+
+  it('a table is not closed by the type of a column', () => {
+    const { text } = exportMermaid(parse({ type: 'er', entities: [{ id: 'A', columns: [{ name: 'id', type: 'int } B {' }] }], relations: [] }));
+    expect(text.match(/\}/g)).toHaveLength(1);
+  });
+
+  it('a `;` stays in the message and comes back when the text is read', () => {
+    const { text } = exportMermaid(parse({ type: 'sequence', participants: [{ id: 'a', label: 'A' }], steps: [{ from: 'a', to: 'a', label: 'save; link a: x' }] }));
+    expect(text).toContain('save#59; link a');
+    expect(JSON.stringify(importMermaid(text))).toContain('save; link a: x');
   });
 });

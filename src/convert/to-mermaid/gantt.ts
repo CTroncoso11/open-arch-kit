@@ -2,7 +2,7 @@ import { calendarOf, isoDay, lagDays, resolveTasks, type Calendar, type Resolved
 import { criticalIds } from 'oak-format/engine/render/gantt-critical.js';
 import type { GanttSpec, GanttTask } from 'oak-format/engine/types.js';
 import type { Losses } from '../shared.js';
-import { MermaidIds, baseLosses, indent } from './common.js';
+import { MermaidIds, baseLosses, indent, joinLines } from './common.js';
 import { convertTexts } from '../../i18n/convert.js';
 
 /** The first day Mermaid should draw a task on when a lag delays it: Mermaid's `after` has no gap. */
@@ -66,5 +66,5 @@ export function ganttToMermaid(spec: GanttSpec, losses: Losses): string {
     for (const t of section.tasks) out.push(`${indent(2)}${taskLine(t, ids, losses, critical.has(t.id), laggedStart(resolved.get(t.id), cal))}`);
   }
   ids.report(losses);
-  return out.join('\n');
+  return joinLines(out);
 }

@@ -629,6 +629,58 @@ describe('toSql explicit relation keys', () => {
 });
 
 describe('toSql types, names and refusals', () => {
+  const typed = (type: string): ErSpec => er({ type: 'er', entities: [{ id: 'orders', columns: [{ name: 'id', type, key: 'pk' }] }] });
+
+  it.each(SQL_DIALECTS.flatMap((dialect) =>
+    [
+      'int); DROP TABLE users; --',
+      'int\n); DROP TABLE users; --',
+      "enum('a\\'); DROP TABLE users; --')",
+      "enum('a'); DROP TABLE users; --')",
+      '`x); DROP TABLE users; --`',
+      '"x); DROP TABLE users; --"',
+      '[x); DROP TABLE users; --]',
+      'int, extra int',
+      'int /* hidden */',
+      '$$x$$',
+    ].map((type) => [dialect, type] as const),
+  ))('in %s does not write the type %j, and says so', (dialect, type) => {
+    const { text, losses } = toSql(typed(type), dialect);
+    expect(text).not.toMatch(/DROP|hidden|extra|\$\$/);
+    expect(losses.some((loss) => loss.includes('no es válido'))).toBe(true);
+  });
+
+  it.each([
+    'double precision',
+    'numeric(5,-2)',
+    'timestamp(6) without time zone',
+    'int unsigned',
+    'decimal(10, 2) unsigned zerofill',
+    'nvarchar(max)',
+    "enum('new','it''s paid; done')",
+    'geometry(Point, 4326)',
+    'numeric(10,2)[]',
+    'text[][]',
+    'public.order_status',
+    '"Order Status"',
+    'sales."Order Status"[]',
+    '[dbo].[Money]',
+    'varchar(80) character set utf8mb4',
+    'año',
+  ])('writes the type %j as it is', (type) => {
+    const { text, losses } = toSql(typed(type), 'postgres');
+    expect(text).toContain(`"id" ${type} NOT NULL`);
+    expect(losses).toEqual([]);
+  });
+
+  it('answers at once to a very long type that is not valid', () => {
+    for (const type of [`${'a '.repeat(20_000)}!`, `a(${"'',".repeat(20_000)}!`, `a(${'b '.repeat(20_000)}!`]) {
+      const start = performance.now();
+      toSql(typed(type), 'postgres');
+      expect(performance.now() - start).toBeLessThan(1000);
+    }
+  });
+
   it.each([
     ['postgres', 'TEXT'],
     ['mysql', 'VARCHAR(255)'],

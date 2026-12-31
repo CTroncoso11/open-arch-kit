@@ -322,6 +322,7 @@ export const convertEs = {
     table: 'tabla',
     column: 'columna',
     untypedColumn: (column: string, type: string) => `Columna "${column}" sin tipo: se usó ${type}.`,
+    invalidType: (column: string, type: string, used: string) => `El tipo "${type}" de la columna "${column}" no es válido; se usó ${used}.`,
     invalidTable: (name: string, used: string) => `El nombre de tabla "${name}" no es válido; se usó "${used}".`,
     repeatedTable: (name: string, used: string) => `La tabla "${name}" está repetida; se usó "${used}".`,
     invalidColumn: (column: string, table: string, used: string) => `El nombre de columna "${column}" en "${table}" no es válido; se usó "${used}".`,

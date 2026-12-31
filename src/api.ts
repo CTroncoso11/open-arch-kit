@@ -6,6 +6,7 @@ import { applyMotion, timelineDurationMs, type MotionOptions } from 'oak-format/
 import { motionOptionsOf, pageMotionOf, scenePlayOf } from 'oak-format/engine/motion/options.js';
 import { frameLoop, type FrameLoop, type ScenePlay } from 'oak-format/engine/motion-encode/loop.js';
 import { diagramPageHtml, pagesHtml } from 'oak-format/engine/page.js';
+import { exportTexts } from './i18n/export.js';
 import { playTexts } from 'oak-format/engine/i18n/play.js';
 import { asCase } from 'oak-format/engine/player/programs.js';
 import { playerBar, withPlayer, type PagePlace } from './player/page/embed.js';
@@ -169,7 +170,13 @@ async function writeDiagram(
   return { files, ...(png ? { png } : {}), width: rendered.width, height: rendered.height, warnings: rendered.warnings ?? [] };
 }
 
+/** The name of the files stays inside of the output folder: only `outDir` chooses where they go. */
+function needsFileName(name: string): void {
+  if (name.trim() === '' || /[/\\\u0000-\u001f]/.test(name)) throw new Error(exportTexts().badName(name));
+}
+
 export async function exportDiagram(input: unknown, outDir: string, name: string, formats: readonly RenderFormat[], options: ExportOptions = {}): Promise<DiagramExport> {
+  needsFileName(name);
   const spec = parseDiagram(input);
   needsCase(options.scenario, [spec]);
   const rendered = await renderDiagram(spec);
@@ -193,6 +200,7 @@ export async function exportPages(
   formats: readonly RenderFormat[],
   options: ExportOptions = {},
 ): Promise<PagesExport> {
+  needsFileName(name);
   const doc = parsePages(input);
   const rendered = await renderPages(doc, baseDir);
   needsCase(options.scenario, rendered.map((p) => p.spec));

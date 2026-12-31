@@ -1,6 +1,6 @@
 import type { ChartSpec } from 'oak-format/engine/types.js';
 import type { Losses } from '../shared.js';
-import { baseLosses, indent, statusLoss, str } from './common.js';
+import { baseLosses, indent, statusLoss, str, joinLines } from './common.js';
 import { convertEn } from '../../i18n/en/convert.js';
 import { convertEs } from '../../i18n/es/convert.js';
 import { convertTexts } from '../../i18n/convert.js';
@@ -22,7 +22,7 @@ function pie(spec: ChartSpec, losses: Losses): string {
     const value = series?.values[i];
     if (value !== undefined) out.push(`${indent(1)}${str(cat)} : ${num(value)}`);
   });
-  return out.join('\n');
+  return joinLines(out);
 }
 
 function xy(spec: ChartSpec, losses: Losses): string {
@@ -41,7 +41,7 @@ function xy(spec: ChartSpec, losses: Losses): string {
     statusLoss(s.status, losses);
     out.push(`${indent(1)}${mark} [${s.values.map(num).join(', ')}]`);
   }
-  return out.join('\n');
+  return joinLines(out);
 }
 
 const NOT_IN_MERMAID: ReadonlySet<ChartSpec['kind']> = new Set(['combo', 'scatter', 'radar', 'funnel', 'heatmap']);

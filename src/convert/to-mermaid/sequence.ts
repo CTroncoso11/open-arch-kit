@@ -1,6 +1,6 @@
 import type { MessageKind, Participant, SeqBlock, SeqMessage, SeqStep, SequenceSpec } from 'oak-format/engine/types.js';
 import type { Losses } from '../shared.js';
-import { MermaidIds, baseLosses, indent, statusLoss } from './common.js';
+import { MermaidIds, baseLosses, indent, statusLoss, joinLines, plain } from './common.js';
 import { convertTexts } from '../../i18n/convert.js';
 
 const ARROW: Record<MessageKind, string> = { sync: '->>', async: '-)', reply: '-->>', create: '->>', destroy: '->>' };
@@ -9,7 +9,7 @@ const ELSE_WORD: Partial<Record<SeqBlock['block'], string>> = { alt: 'else', par
 const isBlock = (s: SeqStep): s is SeqBlock => 'block' in s;
 const isMessage = (s: SeqStep): s is SeqMessage => 'from' in s;
 
-const text = (s: string | undefined): string => (s ?? '').replace(/\r?\n/g, '<br/>');
+const text = (s: string | undefined): string => plain(s ?? '').replace(/\r?\n/g, '<br/>');
 
 function createdLater(steps: SeqStep[]): Set<string> {
   const seen = new Set<string>();
@@ -43,7 +43,7 @@ export function sequenceToMermaid(spec: SequenceSpec, losses: Losses): string {
     return `${p.kind === 'actor' ? 'actor' : 'participant'} ${id}${p.label === id ? '' : ` as ${text(p.label)}`}`;
   };
   const out = ['sequenceDiagram'];
-  if (spec.title !== undefined) out.push(`${indent(1)}title ${spec.title}`);
+  if (spec.title !== undefined) out.push(`${indent(1)}title ${plain(spec.title)}`);
   if (spec.autonumber) out.push(`${indent(1)}autonumber`);
   for (const p of spec.participants) if (!later.has(p.id)) out.push(`${indent(1)}${declare(p)}`);
   const first = spec.participants[0]?.id ?? '';
@@ -88,5 +88,5 @@ export function sequenceToMermaid(spec: SequenceSpec, losses: Losses): string {
   };
   steps(spec.steps, 1);
   ids.report(losses);
-  return out.join('\n');
+  return joinLines(out);
 }

@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
+import { exportTexts } from './i18n/export.js';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
 import { encodeGif as encodeGifFrames, type Rgba } from './motion-encode/gif.js';
 import type { ScenePlay } from 'oak-format/engine/motion-encode/loop.js';
@@ -31,6 +32,9 @@ function unfilter(line: Uint8Array, prev: Uint8Array, bpp: number, filter: numbe
 }
 
 /** Decodes the 8-bit RGB/RGBA, non-interlaced PNGs that headless Chrome writes. */
+/** More points than any drawing that Oak captures. */
+const MAX_PNG_PIXELS = 100_000_000;
+
 export function decodePng(png: Buffer): Rgba {
   if (!png.subarray(0, 8).equals(PNG_SIGNATURE)) throw new Error(serverTexts().export.notPng);
   let width = 0;
@@ -51,8 +55,11 @@ export function decodePng(png: Buffer): Rgba {
     else if (type === 'IEND') break;
     off += 12 + length;
   }
-  const raw = inflateSync(Buffer.concat(idat));
   const stride = width * channels;
+  const size = (stride + 1) * height;
+  if (size === 0 || width * height > MAX_PNG_PIXELS) throw new Error(exportTexts().largePng);
+  const raw = inflateSync(Buffer.concat(idat), { maxOutputLength: size });
+  if (raw.length < size) throw new Error(exportTexts().largePng);
   const out = new Uint8Array(width * height * 4);
   let prev = new Uint8Array(stride);
   for (let y = 0; y < height; y++) {

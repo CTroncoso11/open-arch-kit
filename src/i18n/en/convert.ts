@@ -324,6 +324,7 @@ export const convertEn: typeof convertEs = {
     table: 'table',
     column: 'column',
     untypedColumn: (column: string, type: string) => `Column "${column}" has no type: ${type} was used.`,
+    invalidType: (column: string, type: string, used: string) => `The type "${type}" of the column "${column}" is not valid; ${used} was used.`,
     invalidTable: (name: string, used: string) => `The table name "${name}" is not valid; "${used}" was used.`,
     repeatedTable: (name: string, used: string) => `The table "${name}" is repeated; "${used}" was used.`,
     invalidColumn: (column: string, table: string, used: string) => `The column name "${column}" in "${table}" is not valid; "${used}" was used.`,

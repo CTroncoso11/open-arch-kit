@@ -1,12 +1,13 @@
 import type { GitGraphSpec } from 'oak-format/engine/types.js';
 import type { Losses } from '../shared.js';
-import { baseLosses, frontMatter, indent, str } from './common.js';
+import { baseLosses, frontMatter, indent, str, joinLines } from './common.js';
 
 
 export function gitgraphToMermaid(spec: GitGraphSpec, losses: Losses): string {
   baseLosses(spec, losses, true);
   const out: string[] = [...frontMatter(spec.title)];
-  if (spec.mainBranch !== 'main') out.push(`%%{init: { 'gitGraph': { 'mainBranchName': '${spec.mainBranch}' } } }%%`);
+  const directive = spec.mainBranch === 'main' ? undefined : `%%{init: { 'gitGraph': { 'mainBranchName': '${spec.mainBranch}' } } }%%`;
+  if (directive !== undefined) out.push(directive);
   out.push(spec.direction === 'down' ? 'gitGraph TB:' : 'gitGraph');
   for (const a of spec.actions) {
     const opts = (pairs: [string, string | undefined][]): string =>
@@ -27,5 +28,5 @@ export function gitgraphToMermaid(spec: GitGraphSpec, losses: Losses): string {
         break;
     }
   }
-  return out.join('\n');
+  return joinLines(out, directive);
 }

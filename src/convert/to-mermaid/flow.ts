@@ -1,7 +1,7 @@
 import type { Direction, FlowNode, FlowSpec } from 'oak-format/engine/types.js';
 import type { Losses } from '../shared.js';
 import type { MermaidLook } from './class-defs.js';
-import { MermaidIds, baseLosses, frontMatter, indent, paintLoss, quote, statusLoss } from './common.js';
+import { MermaidIds, baseLosses, frontMatter, indent, paintLoss, quote, statusLoss, joinLines } from './common.js';
 import { flowchartLinks } from './links.js';
 import { convertTexts } from '../../i18n/convert.js';
 
@@ -23,7 +23,7 @@ export function writeFlowchart(title: string | undefined, direction: Direction |
   };
   for (const g of groups) writeGroup(g, 1);
   out.push(...edges.map((e) => `${indent(1)}${e}`));
-  return out.join('\n');
+  return joinLines(out);
 }
 
 function nodeDef(n: FlowNode, id: string): string {

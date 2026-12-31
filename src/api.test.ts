@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
-import { exportDiagram, OUT_FORMATS, readSpecInput, resolveFrom } from './api.js';
+import { exportDiagram, exportPages, OUT_FORMATS, readSpecInput, resolveFrom } from './api.js';
 import { convertTo } from './convert-to.js';
 import { formatError, nameFrom, slug } from 'oak-format/engine/names.js';
 import { closeBrowser } from './browser.js';
@@ -182,5 +182,29 @@ describe('readSpecInput and exportDiagram', () => {
     const out = await exportDiagram(FLOW, dir.path, 'flujo', ['png']);
     expect(out.png?.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
     expect(existsSync(out.files.png ?? '')).toBe(true);
+  });
+});
+
+describe('the name of the exported files', () => {
+  it.each(['../escaped', '../../escaped', 'folder/name', '..\\escaped', '/tmp/escaped', '', ' ', 'a\u0000b'])('refuses %j and writes nothing', async (name) => {
+    const dir = tempDir('oak-name-');
+    try {
+      const out = join(dir.path, 'a', 'out');
+      await expect(exportDiagram(FLOW, out, name, ['svg'])).rejects.toThrow('nombre de archivo');
+      await expect(exportPages({ type: 'pages', pages: [{ id: 'one', name: 'One', diagram: FLOW }] }, dir.path, out, name, ['svg'])).rejects.toThrow('nombre de archivo');
+      expect(existsSync(join(dir.path, 'a'))).toBe(false);
+    } finally {
+      dir.remove();
+    }
+  });
+
+  it('takes a name with dots and spaces', async () => {
+    const dir = tempDir('oak-name-');
+    try {
+      const { files } = await exportDiagram(FLOW, dir.path, 'orders v1..2', ['svg']);
+      expect(files.svg).toBe(join(dir.path, 'orders v1..2.svg'));
+    } finally {
+      dir.remove();
+    }
   });
 });

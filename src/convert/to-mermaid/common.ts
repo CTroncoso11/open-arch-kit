@@ -33,7 +33,7 @@ export class MermaidIds {
   }
 
   get(id: string): string {
-    return this.map.get(id) ?? id;
+    return this.map.get(id) ?? id.replace(/[^A-Za-z0-9_]/g, '_');
   }
 
   /** Every name of the text. */
@@ -49,6 +49,16 @@ export class MermaidIds {
 export function quote(text: string): string {
   return `"${text.replace(/"/g, '#quot;').replace(/\r?\n/g, '<br/>')}"`;
 }
+
+/** Text that goes without quotes: a `;` would end its statement and start another one. */
+export const plain = (text: string): string => text.replace(/;/g, '#59;');
+
+/** One line of the text: what comes from a document cannot start a line of its own, nor a `%%{init}%%` that configures the viewer. */
+const oneOutputLine = (line: string): string => line.replace(/[\r\n\u0085\u2028\u2029]+/g, ' ').replace(/%(?=%+\{)/g, '% ');
+
+/** The text of a diagram, where each item is one line whatever the document says. `directive` is the only one of ours. */
+export const joinLines = (lines: readonly string[], directive?: string): string =>
+  lines.map((line) => (line === directive ? line : oneOutputLine(line))).join('\n');
 
 export function frontMatter(title: string | undefined): string[] {
   if (title === undefined) return [];

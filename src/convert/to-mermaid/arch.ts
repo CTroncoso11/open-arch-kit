@@ -1,7 +1,7 @@
 import type { ArchNode, ArchSpec, ArchZone } from 'oak-format/engine/types.js';
 import type { Losses } from '../shared.js';
 import { type MermaidLook, hasBoxStyle, hasLinkStyle } from './class-defs.js';
-import { MermaidIds, type LookMode, baseLosses, edgeStyleLosses, frontMatter, indent, paintLoss, quote, statusLoss } from './common.js';
+import { MermaidIds, type LookMode, baseLosses, edgeStyleLosses, frontMatter, indent, paintLoss, quote, statusLoss, joinLines } from './common.js';
 import { writeFlowchart, type FlowchartGroup } from './flow.js';
 import { flowchartLinks } from './links.js';
 import { convertTexts } from '../../i18n/convert.js';
@@ -101,7 +101,7 @@ function asBeta(spec: ArchSpec, losses: Losses, look: MermaidLook): string {
     out.push(`${indent(1)}${ids.get(e.from)}:${out1} ${arrow} ${in1}:${ids.get(e.to)}`);
   }
   ids.report(losses);
-  return out.join('\n');
+  return joinLines(out);
 }
 
 /** architecture-beta has no styles: what the boxes say goes in a flowchart, and what the connections say too in a file with styles. */

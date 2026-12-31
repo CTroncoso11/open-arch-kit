@@ -169,6 +169,12 @@ function uniqueName(base: string, used: Set<string>): string {
   return candidate;
 }
 
+/** The parts of a type: a word or a name in quotes, then the values between brackets. No part can hold a quote mark, a `;` or a comment. */
+const WORD = '[\\p{L}\\p{N}_]+';
+const NAME = `(?:${WORD}|"${WORD}(?: ${WORD})*"|\`${WORD}(?: ${WORD})*\`|\\[${WORD}(?: ${WORD})*\\])`;
+const VALUE = `(?:'(?:[^'\\\\]|'')*'|-?\\d+|${WORD}(?: +${WORD})*)`;
+const COLUMN_TYPE = new RegExp(`^${NAME}(?:(?: +|\\.)${NAME})*(?: *\\( *${VALUE}(?: *, *${VALUE})* *\\)(?: +${WORD})*)?(?: *\\[\\d*\\])*$`, 'u');
+
 function mapColumnType(col: ColumnDef, table: TableDef, dialect: SqlDialect, losses: SqlLosses): string {
   if (col.type === undefined) {
     const fallback = DEFAULTS[dialect];
@@ -182,7 +188,11 @@ function mapColumnType(col: ColumnDef, table: TableDef, dialect: SqlDialect, los
     const mapped = tableAliases[alias];
     if (mapped !== undefined) return mapped;
   }
-  return col.type;
+  const written = col.type.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim();
+  if (COLUMN_TYPE.test(written)) return written;
+  const fallback = DEFAULTS[dialect];
+  losses.add(convertTexts().toSql.invalidType(`${table.name}.${col.name}`, written.slice(0, 60), fallback));
+  return fallback;
 }
 
 function baseColumn(col: ErColumn, name: string): ColumnDef {

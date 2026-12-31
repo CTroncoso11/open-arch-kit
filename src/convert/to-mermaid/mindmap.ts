@@ -1,6 +1,6 @@
 import type { MindNode, MindmapSpec } from 'oak-format/engine/types.js';
 import type { Losses } from '../shared.js';
-import { baseLosses, frontMatter, indent, statusLoss } from './common.js';
+import { baseLosses, frontMatter, indent, statusLoss, joinLines } from './common.js';
 import { convertTexts } from '../../i18n/convert.js';
 
 export function mindmapToMermaid(spec: MindmapSpec, losses: Losses): string {
@@ -19,5 +19,5 @@ export function mindmapToMermaid(spec: MindmapSpec, losses: Losses): string {
     for (const child of n.children) write(child, depth + 1);
   };
   write(spec.root, 1);
-  return out.join('\n');
+  return joinLines(out);
 }
