@@ -1,4 +1,5 @@
 import { convertGrowthTexts } from '../../i18n/convert-growth.js';
+import { oneLine } from '../shared.js';
 
 /** The deepest models have about ten: a workspace, its model, groups, a system, a container and a component. */
 const MAX_DEPTH = 50;
@@ -25,6 +26,8 @@ const STRING = /"(?:[^"\\\n]+|\\[^\n])*/y;
  * An arrow with a name starts at the first dash of a row, so the other dashes do not look for one.
  */
 const WORD = /->|--[\w.-]{1,200}->|(?:[^\s{}"\\-]+|\\(?!\n)|-(?!>|(?<!--)-[\w.-]{1,200}->))+/y;
+/** The mark around a text of several lines. */
+const BLOCK = '"""';
 const LINE_REST = /[^\n]*/y;
 
 /** Where the match of a sticky pattern that starts at `from` ends; `from` itself when there is none. */
@@ -39,6 +42,8 @@ const unescape = (raw: string): string => (raw.includes('\\') ? raw.replace(/\\(
 export function readStatements(source: string): StStatement[] {
   const text = source.replace(/\r\n?/g, '\n');
   const root: StStatement[] = [];
+  /** Past it, a text of several lines would look for its end in vain. */
+  const lastBlock = text.lastIndexOf(BLOCK);
   /** The lists around the block that is read now. */
   const outer: StStatement[][] = [];
   let siblings = root;
@@ -75,7 +80,11 @@ export function readStatements(source: string): StStatement[] {
         current = { tokens: [], children: [], hasBlock: false, line };
         siblings.push(current);
       }
-      if (c === '"') {
+      if (at + BLOCK.length <= lastBlock && text.startsWith(BLOCK, at)) {
+        const end = text.indexOf(BLOCK, at + BLOCK.length);
+        current.tokens.push({ kind: 'string', value: oneLine(text.slice(at + BLOCK.length, end)) });
+        at = end + BLOCK.length;
+      } else if (c === '"') {
         const end = endOf(STRING, text, at);
         current.tokens.push({ kind: 'string', value: unescape(text.slice(at + 1, end)) });
         at = text[end] === '"' ? end + 1 : end;

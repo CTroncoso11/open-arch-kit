@@ -12,7 +12,8 @@ import type {
 } from './catalog.js';
 import type { CatalogFilter, DetailContext, QueryFn } from './reader.js';
 import { flagValue, numberAt, sameNameIgnoringCase, textAt, type QueryRow } from './rows.js';
-import { parenPairs, tokensOf, usesInSql, type KnownObject, type SqlToken } from './uses.js';
+import { onlyNotNull } from './not-null-filter.js';
+import { parenPairs, tokensOf, usesFinder, type KnownObject, type SqlToken } from './uses.js';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
 
 const SCHEMA = 'main';
@@ -174,6 +175,13 @@ export async function loadSqliteCatalog(query: QueryFn, filter: CatalogFilter): 
     .filter((table) => !wanted || wanted.some((name) => sameNameIgnoringCase(name, table.name)))
     .sort((a, b) => a.name.localeCompare(b.name));
 
+  const partial = [...indexRows.values()].flat().some((row) => flagValue(row.is_unique) && flagValue(row.partial));
+  const statements = partial ? await query(SCHEMA_SQL) : [];
+  const conditionOf = (index: string): string | undefined => {
+    const sql = textAt(statements.find((row) => textAt(row, ['type']) === 'index' && textAt(row, ['name']) === index) ?? {}, ['sql']);
+    return sql === undefined ? undefined : indexDeclaration(sql).where;
+  };
+
   for (const table of catalog.tables) {
     for (const rows of groupBy(foreignKeyRows.get(table.name) ?? [], (row) => textAt(row, ['id']) ?? '').values()) {
       table.foreignKeys.push(foreignKeyOf(rows, all));
@@ -182,9 +190,13 @@ export async function loadSqliteCatalog(query: QueryFn, filter: CatalogFilter): 
     for (const [name, rows] of groupBy(indexRows.get(table.name) ?? [], (row) => textAt(row, ['index_name']) ?? '')) {
       const [first] = rows;
       const origin = textAt(first ?? {}, ['origin']);
-      if (!first || origin === 'pk' || !flagValue(first.is_unique) || flagValue(first.partial)) continue;
+      if (!first || origin === 'pk' || !flagValue(first.is_unique)) continue;
       const columns = rows.map((row) => keyColumn(row, rowid));
       if (!columns.every((column) => column !== undefined)) continue;
+      if (flagValue(first.partial)) {
+        if (onlyNotNull(conditionOf(name) ?? '', columns, sameNameIgnoringCase)) (table.uniquesWhenSet ??= []).push(columns);
+        continue;
+      }
       // The name of the index behind a constraint is made up by SQLite.
       table.uniques.push({ ...(origin === 'c' && { name }), columns });
     }
@@ -414,6 +426,7 @@ export async function sqliteDetails(context: DetailContext): Promise<void> {
   if (views.length === 0) return;
   const columnRows = byTableName(await context.read('views', VIEW_COLUMNS_SQL));
   const known: KnownObject[] = [...tableSql.keys(), ...views.map((view) => view.name)].map((name) => ({ schema: SCHEMA, name, kind: 'table' }));
+  const find = usesFinder(known, { brackets: true });
   for (const { name, sql } of views) {
     // A view whose tables are gone has no columns; asking for them alone says why.
     const rows = columnRows.get(name) ?? (await context.read('views', oneViewColumnsSql(name)));
@@ -421,7 +434,7 @@ export async function sqliteDetails(context: DetailContext): Promise<void> {
       schema: SCHEMA,
       name,
       columns: rows.map(columnOf),
-      uses: usesInSql(viewBody(sql), known, { defaultSchema: SCHEMA, brackets: true }),
+      uses: find(viewBody(sql), { defaultSchema: SCHEMA }),
     };
     catalog.views?.push(view);
   }

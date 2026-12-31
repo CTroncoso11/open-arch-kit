@@ -1,8 +1,11 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, describe, expect, it } from 'vitest';
+import { speakIn } from './i18n/request-lang.js';
 import { introspectDatabase, type DbSource } from './db-introspect.js';
 import type { Catalog, CatalogTable, CatalogView } from './discover/db/catalog.js';
 
@@ -147,9 +150,11 @@ describe('SQLite keys and relations', () => {
       CREATE TABLE by_c (c TEXT NOT NULL REFERENCES u (c));
       CREATE UNIQUE INDEX one_c ON by_c (c);
       CREATE TABLE by_d (d TEXT NOT NULL REFERENCES u (c));
-      CREATE UNIQUE INDEX some_d ON by_d (d) WHERE d <> ''`);
+      CREATE UNIQUE INDEX some_d ON by_d (d) WHERE d <> '';
+      CREATE TABLE by_e (e TEXT REFERENCES u (c));
+      CREATE UNIQUE INDEX set_e ON by_e (e) WHERE e IS NOT NULL`);
     expect(table(result.catalog, 'u').uniques).toEqual([{ name: 'plain_c', columns: ['c'] }, { name: 'uq_ab', columns: ['b', 'a'] }, { columns: ['f'] }]);
-    expect(relations(result)).toEqual(['u(c) one-zero-many by_d(d)', 'u(c) one-zero-one by_c(c)']);
+    expect(relations(result)).toEqual(['u(c) one-zero-many by_d(d)', 'u(c) one-zero-one by_c(c)', 'u(c) zero-one-zero-one by_e(e)']);
   });
 
   it('gives each of two foreign keys over the same column its own name', async () => {
@@ -319,5 +324,42 @@ describe('SQLite names and files', () => {
     const { catalog, warnings } = await introspectDatabase({ sqlitePath: path, full: true });
     expect(tableNames(catalog)).toEqual(['pending']);
     expect(warnings).toEqual([]);
+  });
+
+  it('waits for a program that writes for a moment', async () => {
+    const path = fileWith('CREATE TABLE t (id INTEGER PRIMARY KEY)');
+    const script = `const db = new (require('node:sqlite').DatabaseSync)(process.argv[1]); db.exec('BEGIN EXCLUSIVE'); console.log('locked'); setTimeout(() => { db.exec('COMMIT'); db.close(); }, 400);`;
+    const writer = spawn(process.execPath, ['-e', script, path], { stdio: ['ignore', 'pipe', 'ignore'] });
+    const ended = once(writer, 'exit');
+    await once(writer.stdout, 'data');
+    expect(tableNames((await introspectDatabase({ sqlitePath: path })).catalog)).toEqual(['t']);
+    await ended;
+  });
+
+  it.each([
+    ['file:', '?connection_limit=1'],
+    ['sqlite://', '?mode=ro'],
+    ['sqlite:', ''],
+  ])('takes a %s URL with the query "%s" that other programs read', async (scheme, query) => {
+    const path = fileWith('CREATE TABLE t (id INTEGER PRIMARY KEY)');
+    expect(tableNames((await introspectDatabase({ url: `${scheme}${path}${query}` })).catalog)).toEqual(['t']);
+  });
+
+  it('names the file it cannot read', async () => {
+    const path = join(folder, 'missing.db');
+    await expect(introspectDatabase({ sqlitePath: path })).rejects.toThrow(`${path}: unable to open database file`);
+  });
+
+  it.skipIf(process.getuid?.() === 0)('says what to do with a WAL file in a folder it may not write', async () => {
+    const closed = join(folder, 'closed');
+    mkdirSync(closed);
+    const path = join(closed, 'wal.db');
+    copyFileSync(fileWith('PRAGMA journal_mode = WAL; CREATE TABLE t (id INTEGER PRIMARY KEY)'), path);
+    chmodSync(closed, 0o555);
+    try {
+      await expect(speakIn('en', () => introspectDatabase({ sqlitePath: path }))).rejects.toThrow(/wal\.db: attempt to write a readonly database\. The database uses WAL/);
+    } finally {
+      chmodSync(closed, 0o755);
+    }
   });
 });

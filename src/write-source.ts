@@ -1,7 +1,7 @@
 import { toJson, type JsonValue } from './canvas-ops.js';
 import { toOak } from 'oak-format/engine/dsl/index.js';
 import { patchJson } from './json-patch.js';
-import { formatOf, type SourceFormat } from './source.js';
+import { formatOf, type SourceFormat } from './source-formats.js';
 import type { DocFormat } from './sync/json-yjs.js';
 
 /** Text for spec data in an editable format; JSON keeps the untouched lines of `previous`. */

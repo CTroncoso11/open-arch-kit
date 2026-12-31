@@ -1,7 +1,6 @@
 import { convertTexts } from '../../i18n/convert.js';
 
-const OPS = ['<->', '->', '<-', '--'] as const;
-export type D2Op = (typeof OPS)[number];
+export type D2Op = '<->' | '->' | '<-' | '--';
 
 export interface D2Name {
   text: string;
@@ -14,11 +13,15 @@ export interface D2Statement {
   paths: D2Name[][];
   ops: D2Op[];
   value?: string;
+  /** The mark around the value, which is text then and never a word of D2. */
+  quote?: string;
   /** The value was a `|md … |` block string. */
   blockString?: boolean;
   block?: D2Statement[];
   /** The line speaks of a connection that exists, `(a -> b)[0]…`: its only name is the line as written. */
   reference?: boolean;
+  /** `...${name}`, the fields of a variable put here. */
+  spread?: boolean;
 }
 
 interface D2Source {
@@ -34,11 +37,16 @@ const BLANKS = /(?:[^\S\n]+|\\\n)*/y;
 /** What may stand between two statements. A block comment that is not closed runs to the end. */
 const GAP = /(?:[\s;]+|\\\n|#[^\n]*|"""[^]*?(?:"""|$))*/y;
 /** A single `-` or `<` is part of a name; the pairs that make an arrow are not. */
-const BARE_NAME = /[^\n;:.{}#<-]*(?:(?:-(?![->])|<(?!-)|(?<=\\)\n)[^\n;:.{}#<-]*)*/y;
-/** In a value, `#` starts a comment only after a space. */
-const BARE_VALUE = /[^\n;{}#]*(?:(?:(?<!\s)#|(?<=\\)\n)[^\n;{}#]*)*/y;
+const BARE_NAME = /[^\n;:.{}#<-]*(?:(?:-(?![->])|<(?!-)|(?<=\\)[\n#])[^\n;:.{}#<-]*)*/y;
+/** In a value, `#` starts a comment only after a space, and `${name}` is part of the text. */
+const BARE_VALUE = /[^\n;{}#]*(?:(?:(?<!\s)#|(?<=\\)\n|(?<=\$)\{[^{}\n]*\})[^\n;{}#]*)*/y;
 const ARRAY = /\[?[^\]]*\]?/y;
 const PIPES = /\|*/y;
+/** What a block string adds to its pipes, so its text can have pipes too: |` … `|. */
+const FENCE_MARKS = /[^\s|\p{L}\p{N}_]*/uy;
+/** An arrow may have as many dashes as its writer wants. */
+const ARROW = /(?:<?-+>?)?/y;
+const SPREAD = /(?:\.\.\.\$\{[^{}\n]*\})?/y;
 const LANGUAGE = /[^\s|]*/y;
 const REFERENCE = /[^\n;:{}]*/y;
 const DOUBLE_QUOTED = /[^"\\\n]*(?:\\[^]?[^"\\\n]*)*/y;
@@ -73,9 +81,14 @@ export function readD2(text: string): D2Source {
   };
 
   const arrow = (): D2Op | undefined => {
-    const op = OPS.find((o) => text.startsWith(o, pos));
-    if (op) pos += op.length;
-    return op;
+    const start = pos;
+    const found = take(ARROW);
+    if (found.length < 2) {
+      pos = start;
+      return undefined;
+    }
+    const left = found.startsWith('<');
+    return found.endsWith('>') ? (left ? '<->' : '->') : left ? '<-' : '--';
   };
 
   const lineHere = (): number => {
@@ -101,7 +114,7 @@ export function readD2(text: string): D2Source {
     do {
       take(BLANKS);
       const start = quoted();
-      const rest = joinLines(take(BARE_NAME)).trimEnd();
+      const rest = joinLines(take(BARE_NAME)).replaceAll('\\#', '#').trimEnd();
       names.push({ text: start === undefined ? rest : start + rest, quoted: start !== undefined });
       take(BLANKS);
     } while (accept('.'));
@@ -109,8 +122,23 @@ export function readD2(text: string): D2Source {
     return names.length === 1 && first?.text === '' && !first.quoted ? [] : names;
   };
 
+  /** Fences that are nowhere in the rest of the text. */
+  const absent = new Set<string>();
+  const isAhead = (fence: string): boolean => {
+    if (!absent.has(fence) && !text.includes(fence, pos)) absent.add(fence);
+    return !absent.has(fence);
+  };
+
   const blockString = (): string => {
-    const fence = take(PIPES);
+    const pipes = take(PIPES);
+    const afterPipes = pos;
+    const marks = take(FENCE_MARKS);
+    let fence = marks + pipes;
+    if (marks !== '' && !isAhead(fence)) {
+      // Not a fence but the start of the text, as in `|# Title|`.
+      fence = pipes;
+      pos = afterPipes;
+    }
     take(LANGUAGE);
     const end = text.indexOf(fence, pos);
     const body = text.slice(pos, end === -1 ? undefined : end);
@@ -118,7 +146,7 @@ export function readD2(text: string): D2Source {
     return body;
   };
 
-  const value = (): Pick<D2Statement, 'value' | 'blockString'> => {
+  const value = (): Pick<D2Statement, 'value' | 'quote' | 'blockString'> => {
     take(BLANKS);
     switch (text[pos]) {
       case '|':
@@ -127,8 +155,13 @@ export function readD2(text: string): D2Source {
         return { value: take(ARRAY) };
       case '#':
         return { value: '' };
+      case '"':
+      case "'": {
+        const quote = text[pos];
+        return { value: quoted() ?? '', ...(quote !== undefined && { quote }) };
+      }
       default:
-        return { value: quoted() ?? joinLines(take(BARE_VALUE)).trimEnd().replaceAll('\\n', '\n') };
+        return { value: joinLines(take(BARE_VALUE)).trimEnd().replaceAll('\\n', '\n') };
     }
   };
 
@@ -148,6 +181,8 @@ export function readD2(text: string): D2Source {
   };
 
   const statement = (depth: number): D2Statement => {
+    const spread = take(SPREAD);
+    if (spread !== '') return { paths: [[{ text: spread, quoted: false }]], ops: [], spread: true };
     const paths = [path()];
     const ops: D2Op[] = [];
     for (let op = arrow(); op; op = arrow()) {

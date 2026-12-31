@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { introspectDatabase, type DbSource } from './db-introspect.js';
 import type { Catalog, CatalogColumn, CatalogRoutine, CatalogTable } from './discover/db/catalog.js';
+import { convertTexts } from './i18n/convert.js';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
 import { START_ENGINE, type Engine } from './test-utils/engines.js';
 
@@ -502,7 +503,7 @@ describe('a user with few permissions on a real SQL Server', () => {
     // The condition of the filtered index is hidden, so nothing says it holds for every row.
     expect(found(catalog.tables, 'seen').indexes).toEqual([{ name: 'ux_live', unique: false, parts: [{ column: 'n' }] }]);
     expect(found(catalog.tables, 'seen').foreignKeys).toEqual([]);
-    const hidden = (['checks', 'columns', 'foreignKeys', 'indexes', 'views'] as const).map((part) => serverTexts().database.partUnread(part, 'VIEW DEFINITION'));
-    expect([...warnings].sort()).toEqual(hidden.sort());
+    const hidden = (['checks', 'columns', 'indexes', 'views'] as const).map((part) => serverTexts().database.partUnread(part, 'VIEW DEFINITION'));
+    expect([...warnings].sort()).toEqual([...hidden, convertTexts().database.hiddenTarget('dbo.seen', 'fk_unseen')].sort());
   });
 });

@@ -12,6 +12,7 @@ import {
   type DriftReport,
 } from './discover/index.js';
 import type { DrawLang } from 'oak-format/engine/model/kinds.js';
+import { convertTexts } from './i18n/convert.js';
 import { isJsonObject } from './json-value.js';
 import { canRead, readDiagram } from 'oak-format/engine/read-diagram.js';
 import { readSource } from './read-source.js';
@@ -29,6 +30,8 @@ interface MapResult {
 interface DriftResult {
   report: DriftReport;
   summary: string;
+  /** What the summary says of a reading that was cut short. */
+  warnings: string[];
   /** Set when the diagram was rewritten to match the code. */
   updated?: string;
 }
@@ -59,13 +62,18 @@ function readArchDiagram(path: string): ArchInput {
   return src.data;
 }
 
-/** Compares a committed architecture diagram with the code; with `write`, updates the diagram to match. */
+/**
+ * Compares a committed architecture diagram with the code; with `write`, updates the diagram to match. When the limit of
+ * files cut the reading, what was not read looks gone, so nothing is written.
+ */
 export async function checkDrift(dir: string, diagramPath: string, opts: DiscoverOptions & { write?: boolean } = {}): Promise<DriftResult> {
   const diagram = readArchDiagram(diagramPath);
   const discovery = await discover(dir, opts);
   const report = driftReport(diagram, discovery);
-  const summary = formatDrift(report);
-  if (!opts.write || report.clean) return { report, summary };
+  const texts = convertTexts().scan;
+  const cut = discovery.truncated ? [texts.cut(discovery.scanned), ...(opts.write && !report.clean ? [texts.notWritten(diagramPath)] : [])] : [];
+  const summary = [formatDrift(report), ...cut].join('\n');
+  if (!opts.write || report.clean || discovery.truncated) return { report, summary, warnings: cut };
   writeFileSync(diagramPath, specText(applyDrift(diagram, discovery), diagramPath), 'utf8');
-  return { report, summary, updated: diagramPath };
+  return { report, summary, warnings: cut, updated: diagramPath };
 }

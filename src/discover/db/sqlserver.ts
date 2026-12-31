@@ -10,7 +10,7 @@ import type {
 import type { DetailPart } from 'oak-format/engine/discover/db/detail-part.js';
 import type { DetailContext, ServerReader } from './reader.js';
 import { flagValue, findField, numberAt, sameNameIgnoringCase, tableKey, textAt, type QueryRow } from './rows.js';
-import { parenPairs, tokensOf, usesInSql, type KnownObject, type SqlToken } from './uses.js';
+import { parenPairs, tokensOf, usesFinder, type KnownObject, type SqlToken } from './uses.js';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
 
 /** Leaves out what ships with the server and what its tools add, such as the diagram support of Management Studio. */
@@ -90,13 +90,14 @@ WHERE kc.type = 'PK'
   AND t.is_ms_shipped = 0
 ORDER BY s.name, t.name, ic.key_ordinal`;
 
-/** Unique constraints and unique indexes that hold for every row: a filtered or disabled one does not. */
+/** Unique constraints and unique indexes in use, with the condition of a filtered one when this user may see it. */
 const SQLSERVER_UNIQUES = `
 SELECT s.name AS schema_name,
        t.name AS table_name,
        i.name AS constraint_name,
        ${columnName('c')} AS column_name,
-       ic.key_ordinal AS position
+       ic.key_ordinal AS position,
+       i.filter_definition AS filter_definition
 FROM sys.tables t
 JOIN sys.schemas s ON s.schema_id = t.schema_id
 JOIN sys.indexes i ON i.object_id = t.object_id
@@ -106,7 +107,7 @@ JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
 WHERE (kc.type = 'UQ' OR kc.object_id IS NULL)
   AND i.is_unique = 1
   AND i.is_primary_key = 0
-  AND i.has_filter = 0
+  AND (i.has_filter = 0 OR i.filter_definition IS NOT NULL)
   AND i.is_disabled = 0
   AND i.is_hypothetical = 0
   AND ic.key_ordinal > 0
@@ -115,6 +116,7 @@ WHERE (kc.type = 'UQ' OR kc.object_id IS NULL)
   AND t.is_ms_shipped = 0
 ORDER BY s.name, t.name, i.name, ic.key_ordinal`;
 
+/** The names of the target are empty when this user may not see that table. */
 const SQLSERVER_FOREIGN_KEYS = `
 SELECT s.name AS schema_name,
        t.name AS table_name,
@@ -129,9 +131,9 @@ JOIN sys.tables t ON t.object_id = fk.parent_object_id
 JOIN sys.schemas s ON s.schema_id = t.schema_id
 JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id
 JOIN sys.columns c ON c.object_id = fkc.parent_object_id AND c.column_id = fkc.parent_column_id
-JOIN sys.tables rt ON rt.object_id = fk.referenced_object_id
-JOIN sys.schemas rs ON rs.schema_id = rt.schema_id
-JOIN sys.columns rc ON rc.object_id = fkc.referenced_object_id AND rc.column_id = fkc.referenced_column_id
+LEFT JOIN sys.tables rt ON rt.object_id = fk.referenced_object_id
+LEFT JOIN sys.schemas rs ON rs.schema_id = rt.schema_id
+LEFT JOIN sys.columns rc ON rc.object_id = fkc.referenced_object_id AND rc.column_id = fkc.referenced_column_id
 WHERE t.is_ms_shipped = 0
 ORDER BY s.name, t.name, fk.name, fkc.constraint_column_id`;
 
@@ -558,11 +560,12 @@ async function readUses(
   const known = [...names.values()].map(({ written, target }) => ({ ...written, kind: target.kind }));
   const [current] = await context.read('routines', DETAIL_DATABASE);
   const database = current && textAt(current, ['database_name']);
+  const find = usesFinder(known, { brackets: true, ...(database !== undefined && { database }) });
 
   for (const { object, definition } of modulesRead) {
     if (definition === undefined || !context.wantsSchema(object.schema)) continue;
     // An unqualified name is looked up in the schema of the module first, then in dbo.
-    const uses = usesInSql(afterName(definition), known, { defaultSchema: [object.schema, 'dbo'], brackets: true, database });
+    const uses = find(afterName(definition), { defaultSchema: [object.schema, 'dbo'] });
     const resolved = new Map(
       uses.flatMap((use) => {
         const target = names.get(tableKey(use.schema, use.name))?.target;
@@ -615,8 +618,6 @@ async function readForeignKeyActions(context: DetailContext): Promise<void> {
     const constraint = textAt(row, ['constraint_name']);
     const table = context.table(schema, name);
     const foreignKey = table?.foreignKeys.find((entry) => entry.name === constraint);
-    // A key to a table this user may not see is left out of the loading without a word.
-    if (table && !foreignKey && textAt(row, ['target_name']) === undefined) warn(context, 'foreignKeys', PERMISSION);
     if (!foreignKey) continue;
     const onDelete = ACTIONS[numberAt(row, ['on_delete']) ?? 0];
     const onUpdate = ACTIONS[numberAt(row, ['on_update']) ?? 0];
@@ -671,12 +672,13 @@ const SYSTEM_SCHEMAS = new Set(['sys', 'information_schema']);
 
 export const SQLSERVER_READER: ServerReader = {
   defaultSchema: 'dbo',
-  queries: {
+  currentSchema: 'SELECT SCHEMA_NAME() AS db',
+  queries: () => ({
     columns: SQLSERVER_COLUMNS,
     primaryKeys: SQLSERVER_PRIMARY_KEYS,
     uniques: SQLSERVER_UNIQUES,
     foreignKeys: SQLSERVER_FOREIGN_KEYS,
-  },
+  }),
   typeOf: sqlServerType,
   sameName: sameNameIgnoringCase,
   isSystemSchema: (schema) => SYSTEM_SCHEMAS.has(schema.toLowerCase()),

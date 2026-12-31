@@ -2,7 +2,7 @@ import type { EdgeLine, EdgeWeight } from 'oak-format/engine/specs/common.js';
 import type { FlowNodeKind } from 'oak-format/engine/types.js';
 import type { Imported } from '../index.js';
 import { cssHex } from 'oak-format/engine/model/css-colors.js';
-import { IdPool, Losses, oneLine, toId, type EdgeInput, type FlowInput, type FlowNodeInput } from '../shared.js';
+import { IdPool, Losses, oneLine, pick, toId, type EdgeInput, type FlowInput, type FlowNodeInput } from '../shared.js';
 import { ExcalidrawDocumentSchema, ExcalidrawElementSchema, type ExcalidrawElement } from './schema.js';
 import { convertTexts } from '../../i18n/convert.js';
 import { normalizeAngle } from 'oak-format/engine/geometry-rotation.js';
@@ -25,7 +25,7 @@ const DROPPED: Readonly<Record<string, 'freedraw' | 'image' | 'frame' | 'embed'>
 
 const MARGIN = 20;
 
-const outlineOf = (e: ExcalidrawElement | undefined): Outline | undefined => (e ? OUTLINES[e.type] : undefined);
+const outlineOf = (e: ExcalidrawElement | undefined): Outline | undefined => (e ? pick(OUTLINES, e.type) : undefined);
 /** Excalidraw turns clockwise around the centre, in radians. */
 const angleOf = (e: ExcalidrawElement): number => normalizeAngle((e.angle * 180) / Math.PI);
 const textOf = (e: ExcalidrawElement): string => (e.originalText ?? e.text ?? '').trim();
@@ -163,7 +163,7 @@ class Importer {
 
   private place(e: ExcalidrawElement): void {
     if (this.nodeIds.has(e.id)) return;
-    const dropped = DROPPED[e.type];
+    const dropped = pick(DROPPED, e.type);
     if (dropped) return this.losses.add(convertTexts().excalidraw[dropped]);
     const outline = outlineOf(e);
     if (outline) return this.addShape(e, { kind: outline, x: e.x, y: e.y, text: this.label(e.id) });

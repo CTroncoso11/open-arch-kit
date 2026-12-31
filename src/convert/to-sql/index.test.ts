@@ -1,3 +1,4 @@
+import { DatabaseSync } from 'node:sqlite';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -593,8 +594,15 @@ describe('toSql explicit relation keys', () => {
       ],
     });
     const { text, losses } = toSql(spec, dialect);
-    const qualified = (schema: string, table: string): string => `${q(schema, dialect)}.${q(table, dialect)}`;
-    expect(losses).toEqual([]);
+    const qualified = (schema: string, table: string): string => (dialect === 'sqlite' ? q(`${schema}_${table}`, dialect) : `${q(schema, dialect)}.${q(table, dialect)}`);
+    expect(losses).toEqual(
+      dialect === 'postgres'
+        ? []
+        : dialect === 'sqlite'
+          ? ['clientes', 'pedidos'].map((table) => `SQLite no tiene esquemas: "ventas.${table}" quedó como "ventas_${table}".`)
+          : ['Antes de ejecutar este SQL crea los esquemas que faltan: ventas.'],
+    );
+    expect(text.includes('CREATE SCHEMA IF NOT EXISTS "ventas";')).toBe(dialect === 'postgres');
     expect(text).toContain(`CREATE TABLE ${qualified('ventas', 'clientes')} (`);
     expect(text).toContain(`CREATE TABLE ${qualified('ventas', 'pedidos')} (`);
     expect(text).toContain(`CONSTRAINT ${q('pk_clientes', dialect)} PRIMARY KEY (${q('id', dialect)})`);
@@ -654,22 +662,43 @@ describe('toSql types, names and refusals', () => {
     'double precision',
     'numeric(5,-2)',
     'timestamp(6) without time zone',
-    'int unsigned',
-    'decimal(10, 2) unsigned zerofill',
-    'nvarchar(max)',
-    "enum('new','it''s paid; done')",
-    'geometry(Point, 4326)',
     'numeric(10,2)[]',
     'text[][]',
     'public.order_status',
     '"Order Status"',
     'sales."Order Status"[]',
     '[dbo].[Money]',
-    'varchar(80) character set utf8mb4',
-    'año',
   ])('writes the type %j as it is', (type) => {
     const { text, losses } = toSql(typed(type), 'postgres');
     expect(text).toContain(`"id" ${type} NOT NULL`);
+    expect(losses).toEqual([]);
+  });
+
+  it.each([
+    'int unsigned',
+    'decimal(10, 2) unsigned zerofill',
+    'nvarchar(max)',
+    "enum('new','it''s paid; done')",
+    'geometry(Point, 4326)',
+    'varchar(80) character set utf8mb4',
+    'citext',
+    'año',
+  ])('writes the type %j as it is, and says that the engine does not bring it', (type) => {
+    const { text, losses } = toSql(typed(type), 'postgres');
+    expect(text).toContain(`"id" ${type} NOT NULL`);
+    expect(losses).toEqual([expect.stringContaining('no es un tipo que traiga PostgreSQL')]);
+  });
+
+  it.each([
+    ['postgres', ['TEXT', 'VARCHAR(40)', 'NUMERIC', 'varchar', 'TIMESTAMP', 'timestamp with time zone']],
+    ['mysql', ['VARCHAR(255)', 'VARCHAR(40)', 'DECIMAL(38,10)', 'VARCHAR(255)', 'DATETIME', 'DATETIME']],
+    ['mariadb', ['VARCHAR(255)', 'VARCHAR(40)', 'DECIMAL(38,10)', 'VARCHAR(255)', 'DATETIME', 'DATETIME']],
+    ['sqlite', ['TEXT', 'VARCHAR(40)', 'NUMERIC', 'varchar', 'TEXT', 'timestamp with time zone']],
+    ['sqlserver', ['NVARCHAR(255)', 'NVARCHAR(40)', 'DECIMAL(38,10)', 'VARCHAR(255)', 'DATETIME2', 'DATETIMEOFFSET']],
+  ] as const)('writes the words that diagrams use for types as types of %s', (dialect, expected) => {
+    const types = ['string', 'string(40)', 'number', 'varchar', 'datetime', 'timestamp with time zone'];
+    const { text, losses } = toSql(er({ type: 'er', entities: [{ id: 'T', columns: types.map((type, i) => ({ name: `c${i}`, type })) }] }), dialect);
+    expected.forEach((type, i) => expect(text).toContain(`${q(`c${i}`, dialect)} ${type} NOT NULL`));
     expect(losses).toEqual([]);
   });
 
@@ -869,5 +898,100 @@ describe.skipIf(sqliteBinary === undefined)('toSql SQLite execution', () => {
         db.close(() => (err ? reject(err) : resolve()));
       });
     });
+  });
+});
+
+describe('toSql that the engine accepts', () => {
+  const run = (text: string): DatabaseSync => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(text);
+    return db;
+  };
+  const employees = (nullable?: boolean): ErSpec =>
+    er({
+      type: 'er',
+      entities: [{ id: 'emp', columns: [{ name: 'id', type: 'int', key: 'pk' }, { name: 'manager_id', type: 'int', ...(nullable !== undefined && { nullable }) }] }],
+      relations: [{ from: 'emp', to: 'emp', fromCard: 'zero-one', toCard: 'zero-many', fromColumns: ['id'], toColumns: ['manager_id'] }],
+    });
+
+  it('lets a child go without a parent that is optional, unless its column says no', () => {
+    const db = run(toSql(employees(), 'sqlite').text);
+    db.exec('INSERT INTO emp (id) VALUES (1)');
+    db.close();
+    expect(toSql(employees(false), 'sqlite').text).toContain('"manager_id" int NOT NULL');
+  });
+
+  it.each([['zero-one', false], ['one', true]] as const)('writes the key it adds for a parent that is %s', (fromCard, isNotNull) => {
+    const spec = er({
+      type: 'er',
+      entities: ['a', 'b'].map((id) => ({ id, columns: [{ name: 'id', type: 'int', key: 'pk' }] })),
+      relations: [{ from: 'a', to: 'b', fromCard, toCard: 'zero-many' }],
+    });
+    expect(/"a_id" int NOT NULL/.test(toSql(spec, 'postgres').text)).toBe(isNotNull);
+  });
+
+  it('puts the tables of a schema in SQLite without repeating a name', () => {
+    const table = (id: string) => ({ id, columns: [{ name: 'id', type: 'int', key: 'pk' as const }] });
+    const spec = er({
+      type: 'er',
+      entities: [table('sales.orders'), table('sales_orders'), table('main.items')],
+      relations: [{ from: 'sales.orders', to: 'main.items', fromCard: 'one', toCard: 'zero-many' }],
+    });
+    const db = run(toSql(spec, 'sqlite').text);
+    expect(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map((row) => row.name)).toEqual(['items', 'sales_orders', 'sales_orders_2']);
+    db.close();
+  });
+
+  it.each([['mysql', 64], ['mariadb', 64], ['sqlserver', 128]] as const)('cuts the names of constraints in %s at %i letters', (dialect, max) => {
+    const column = { name: 'c'.repeat(60), type: 'int' };
+    const spec = er({ type: 'er', entities: [{ id: 't'.repeat(60), columns: [{ ...column, key: 'pk' }, { ...column, name: 'd'.repeat(60), key: 'uk' }, { ...column, name: `${'d'.repeat(59)}e`, key: 'uk' }] }] });
+    const names = [...toSql(spec, dialect).text.matchAll(/CONSTRAINT [`[]([^`\]]+)/g)].map((found) => found[1] ?? '');
+    expect(names).toHaveLength(3);
+    expect(new Set(names).size).toBe(3);
+    for (const name of names) expect(name.length).toBeLessThanOrEqual(max);
+  });
+
+  it.each([['mysql', 'VARCHAR(255)', 'TEXT'], ['sqlserver', 'NVARCHAR(255)', 'NVARCHAR(MAX)']] as const)('gives a length to a text of a key in %s, on both of its ends', (dialect, bounded, free) => {
+    const spec = er({
+      type: 'er',
+      entities: [
+        { id: 'a', columns: [{ name: 'code', type: 'text', key: 'pk' }, { name: 'note', type: 'text' }] },
+        { id: 'b', columns: [{ name: 'a_code', type: 'text', key: 'fk' }] },
+      ],
+    });
+    const { text, losses } = toSql(spec, dialect);
+    for (const [name, type] of [['code', bounded], ['a_code', bounded], ['note', free]] as const) expect(text).toContain(`${q(name, dialect)} ${type} NOT NULL`);
+    expect(losses.filter((loss) => loss.includes('clave'))).toHaveLength(2);
+  });
+
+  it('makes unique the columns that a foreign key points to', () => {
+    const spec = er({
+      type: 'er',
+      entities: [{ id: 'users', columns: [{ name: 'id', type: 'int' }] }, { id: 'orders', columns: [{ name: 'user_id', type: 'int' }] }],
+      relations: [{ from: 'users', to: 'orders', fromCard: 'one', toCard: 'zero-many', fromColumns: ['id'], toColumns: ['user_id'] }],
+    });
+    const { text, losses } = toSql(spec, 'postgres');
+    expect(text).toContain('CONSTRAINT "uq_users_id" UNIQUE ("id")');
+    expect(losses).toEqual([expect.stringContaining('users (id)')]);
+  });
+
+  it('tells the new name of each table of SQLite, also for the schema of its own', () => {
+    const table = (id: string) => ({ id, columns: [{ name: 'id', type: 'int', key: 'pk' as const }] });
+    const { text, losses } = toSql(er({ type: 'er', entities: [table('x.y'), table('x_y'), table('main.x_y'), table('main.free')] }), 'sqlite');
+    expect([...text.matchAll(/CREATE TABLE "(\w+)"/g)].map((found) => found[1])).toEqual(['x_y_2', 'x_y', 'x_y_3', 'free']);
+    expect(losses).toEqual([expect.stringMatching(/"x\.y".*"x_y_2"/), expect.stringMatching(/"main\.x_y".*"x_y_3"/)]);
+  });
+
+  it.each([
+    ['postgres', '"sales"."users"', '"sales"."users_2"', 'CREATE SCHEMA IF NOT EXISTS "sales";'],
+    ['mysql', '`sales`.`users`', '`sales`.`users_2`', undefined],
+    ['mariadb', '`sales`.`users`', '`sales`.`users_2`', undefined],
+    ['sqlserver', '[db].[sales].[users]', '[old].[sales].[users]', undefined],
+  ] as const)('writes names of three parts as %s takes them', (dialect, first, second, schema) => {
+    const table = (id: string) => ({ id, columns: [{ name: 'id', type: 'int', key: 'pk' as const }] });
+    const { text, losses } = toSql(er({ type: 'er', entities: [table('db.sales.users'), table('old.sales.users')], relations: [] }), dialect);
+    expect([...text.matchAll(/CREATE TABLE (\S+)/g)].map((found) => found[1])).toEqual([first, second]);
+    expect(text.match(/CREATE SCHEMA .*/g) ?? []).toEqual(schema === undefined ? [] : [schema]);
+    expect(losses.filter((loss) => loss.includes('"db.sales.users"'))).toHaveLength(dialect === 'sqlserver' ? 0 : 1);
   });
 });

@@ -114,6 +114,29 @@ export function readSource(text: string, losses: Losses): MermaidSource {
   };
 }
 
+/** The statements of a line, which may have several. A `;` that closes a code such as `#59;`, or in quotes, ends nothing. */
+export function statementsOf(line: string, isStatement: (text: string) => boolean): string[] {
+  if (!line.includes(';')) return [line];
+  const pieces: string[] = [];
+  let start = 0;
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === '"') quoted = !quoted;
+    if (line[i] !== ';' || quoted || /[#&]#?\w{1,31}$/.test(line.slice(Math.max(0, i - 32), i))) continue;
+    pieces.push(line.slice(start, i));
+    start = i + 1;
+  }
+  pieces.push(line.slice(start));
+  const out: string[] = [];
+  for (const piece of pieces) {
+    const before = out.at(-1);
+    // What does not start a statement was only text with a `;` in it.
+    if (before === undefined || piece.trim() === '' || isStatement(piece.trim())) out.push(piece);
+    else out[out.length - 1] = `${before};${piece}`;
+  }
+  return out;
+}
+
 const NAMED: Record<string, string> = { quot: '"', amp: '&', lt: '<', gt: '>', nbsp: ' ', apos: "'", num: '#', semi: ';' };
 
 const LAST_CODE_POINT = 0x10ffff;

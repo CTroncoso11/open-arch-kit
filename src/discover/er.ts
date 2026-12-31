@@ -8,6 +8,7 @@ import { readPrismaModel } from './parse/er-prisma.js';
 import { readSqlModel } from './parse/er-sql.js';
 import { isSchemaFile, listRepoFiles, readRepo, readTextFile } from './walk.js';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
+import { convertTexts } from '../i18n/convert.js';
 import type { ErInput } from '../convert/shared.js';
 import type { ColumnInput, EntityInput, RelationInput } from '../convert/mermaid/er.js';
 
@@ -16,6 +17,8 @@ export type { DataModelSource, RawModel } from './parse/er-model.js';
 export interface ErDiagram {
   source: DataModelSource;
   spec: ErInput;
+  /** What the drawing leaves out. */
+  warnings?: string[];
 }
 
 interface ErOptions {
@@ -189,8 +192,18 @@ export function erDiagram(model: RawModel, opts: ErOptions = {}): ErDiagram {
       };
     })
     .sort((a, b) => byText(a.id, b.id));
+  const repeated = new Set(model.repeated);
+  model.entities.forEach((e, i, all) => {
+    if (all.findIndex((x) => x.name === e.name) !== i) repeated.add(e.name);
+  });
+  const texts = convertTexts().database;
+  const warnings = [
+    ...(repeated.size > 0 ? [texts.repeatedModels([...repeated].join(', '))] : []),
+    ...(model.unclear ? [texts.unclearKeys(model.unclear.join(', '))] : []),
+  ];
   return {
     source: model.source,
+    ...(warnings.length > 0 && { warnings }),
     spec: {
       type: 'er',
       title: serverTexts().discover.dataTitle(opts.name ?? 'repo'),

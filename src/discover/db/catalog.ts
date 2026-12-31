@@ -121,6 +121,8 @@ export interface CatalogTable {
   name: string;
   columns: CatalogColumn[];
   uniques: CatalogUnique[];
+  /** Columns that are unique in the rows that have them all: for the lines, not a promise about every row. */
+  uniquesWhenSet?: string[][];
   foreignKeys: CatalogForeignKey[];
   indexes?: CatalogIndex[];
   checks?: CatalogCheck[];
@@ -189,8 +191,8 @@ function uniqueColumnSet(table: CatalogTable, fkColumns: readonly string[]): boo
   if (fkSet.size === 0) return false;
   const pk = pkColumns(table).map((column) => column.name);
   if (pk.length > 0 && pk.every((column) => fkSet.has(column))) return true;
-  return uniquesOf(table).some((unique) => {
-    const columns = [...new Set(unique.columns)];
+  return [...uniquesOf(table).map((unique) => unique.columns), ...(table.uniquesWhenSet ?? [])].some((unique) => {
+    const columns = [...new Set(unique)];
     return columns.length > 0 && columns.every((column) => fkSet.has(column));
   });
 }

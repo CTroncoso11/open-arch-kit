@@ -7,9 +7,11 @@ type ActionInput = GitGraphInput['actions'][number];
 
 const TYPES: Record<string, CommitKind> = { NORMAL: 'normal', HIGHLIGHT: 'highlight', REVERSE: 'reverse' };
 
+const ATTRIBUTE = /(?<!\w)(\w+)\s*:\s*("([^"]*)"|'([^']*)'|\S+)/g;
+
 function attrs(s: string): Map<string, string> {
   const out = new Map<string, string>();
-  for (const m of s.matchAll(/(?<!\w)(\w+)\s*:\s*("([^"]*)"|'([^']*)'|\S+)/g)) {
+  for (const m of s.matchAll(ATTRIBUTE)) {
     const k = m[1];
     if (k) out.set(k, m[3] ?? m[4] ?? m[2] ?? '');
   }
@@ -42,7 +44,9 @@ export function importGitGraph(src: MermaidSource, losses: Losses): GitGraphInpu
       if (id !== undefined) action.id = commitId(id);
       const tag = a.get('tag');
       if (tag !== undefined) action.tag = tag;
-      const msg = a.get('msg');
+      // `commit "text"` is the short form of `msg`.
+      const alone = /"([^"]*)"|'([^']*)'/.exec(rest.replace(ATTRIBUTE, ' '));
+      const msg = a.get('msg') ?? alone?.[1] ?? alone?.[2];
       if (msg !== undefined) action.message = msg;
       const type = pick(TYPES, (a.get('type') ?? 'NORMAL').toUpperCase());
       if (type && type !== 'normal') action.kind = type;

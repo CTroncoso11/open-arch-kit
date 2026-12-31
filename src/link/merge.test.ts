@@ -279,3 +279,29 @@ describe('merge (data model)', () => {
     expect(merge({ type: 'class', classes: [] }, { kind: 'er', spec: await erOf(v1) }).type).toBe('er');
   });
 });
+
+describe('merge after a reading that was cut short', () => {
+  it('keeps the parts, links and technologies the reading did not reach', async () => {
+    const full = generatedSpec({ kind: 'arch', discovery: await discoverFiles(repo) });
+    const cut = { ...(await discoverFiles(withoutWeb)), truncated: true };
+    const merged = merge(full, { kind: 'arch', discovery: cut });
+    expect(nodesOf(merged).map((n) => n.id).sort()).toEqual(nodesOf(full).map((n) => n.id).sort());
+    expect(nodesOf(merged).filter((n) => n.status === 'risk')).toEqual([]);
+    expect(merged.edges).toHaveLength(Array.isArray(full.edges) ? full.edges.length : 0);
+  });
+
+  it('keeps members, columns and relations', () => {
+    const classes = asJson({ type: 'class', classes: [{ id: 'A', attributes: ['x: int', 'y: int'] }, { id: 'B' }], relations: [{ from: 'A', to: 'B', kind: 'inheritance' }] });
+    const cutClasses: ClassInput = { type: 'class', classes: [{ id: 'A', attributes: ['x: int', 'z: int'] }, { id: 'B' }], relations: [] };
+    const merged = merge(classes, { kind: 'classes', spec: cutClasses, cut: true });
+    expect(merged).toMatchObject({ classes: [{ id: 'A', attributes: ['x: int', 'z: int', 'y: int'] }, { id: 'B' }], relations: [{ from: 'A', to: 'B', kind: 'inheritance' }] });
+
+    const er = asJson({
+      type: 'er',
+      entities: [{ id: 'a', columns: [{ name: 'id', key: 'pk' }, { name: 'b_id' }] }, { id: 'b', columns: [{ name: 'id' }] }],
+      relations: [{ from: 'b', to: 'a', fromCard: 'one', toCard: 'many' }],
+    });
+    const cutEr: ErInput = { type: 'er', entities: [{ id: 'a', columns: [{ name: 'id', key: 'pk' }] }, { id: 'b', columns: [{ name: 'id' }] }], relations: [] };
+    expect(merge(er, { kind: 'er', spec: cutEr, cut: true })).toEqual(er);
+  });
+});

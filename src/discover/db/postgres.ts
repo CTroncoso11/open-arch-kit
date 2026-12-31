@@ -11,7 +11,7 @@ import type {
 } from './catalog.js';
 import type { DetailContext, ServerReader } from './reader.js';
 import { flagValue, tableKey, textAt, textValue, type QueryRow } from './rows.js';
-import { usesInSql, type KnownObject } from './uses.js';
+import { usesFinder, type KnownObject, type UsesFinder } from './uses.js';
 
 const userSchema = (namespace: string): string => `${namespace}.nspname <> 'information_schema' AND ${namespace}.nspname !~ '^pg_'`;
 
@@ -91,20 +91,21 @@ JOIN pg_catalog.pg_namespace rn ON rn.oid = rc.relnamespace
 JOIN pg_catalog.pg_attribute ra ON ra.attrelid = rc.oid AND ra.attnum = k.refattnum`,
 );
 
-/** Unique constraints and plain unique indexes: a partial or expression index does not make its columns unique. */
+/** Unique constraints and unique indexes, with the condition of a partial one: with an expression, the columns are not unique. */
 const POSTGRES_UNIQUES = `
 SELECT n.nspname AS schema_name,
        c.relname AS table_name,
        i.relname AS constraint_name,
        a.attname AS column_name,
-       k.ord AS position
+       k.ord AS position,
+       pg_catalog.pg_get_expr(x.indpred, x.indrelid) AS filter_definition
 FROM pg_catalog.pg_index x
 JOIN pg_catalog.pg_class c ON c.oid = x.indrelid
 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 JOIN pg_catalog.pg_class i ON i.oid = x.indexrelid
 CROSS JOIN LATERAL generate_series(1, x.indnkeyatts) AS k(ord)
 JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attnum = x.indkey[k.ord - 1]
-WHERE x.indisunique AND NOT x.indisprimary AND x.indisvalid AND x.indpred IS NULL AND x.indexprs IS NULL
+WHERE x.indisunique AND NOT x.indisprimary AND x.indisvalid AND x.indexprs IS NULL
   AND ${userSchema('n')}
 ORDER BY n.nspname, c.relname, i.relname, k.ord`;
 
@@ -421,7 +422,7 @@ async function readViewUses(context: DetailContext, views: ReadonlyMap<string, C
   }
 }
 
-/** Removes the string literals that `usesInSql` cannot tell apart from code: dollar-quoted and escape strings. */
+/** Removes the string literals that `usesFinder` cannot tell apart from code: dollar-quoted and escape strings. */
 const STRINGS_AND_SKIPPED = /(--[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"]|"")*")|\b[eE]'(?:\\[\s\S]|''|[^'\\])*'|'(?:''|[^'])*'|(\$(?:[\p{L}_][\p{L}\p{N}_]*)?\$)[\s\S]*?\2/gu;
 
 /** The part of a routine that does things, ready to be searched for names. */
@@ -441,25 +442,20 @@ function searchPathOf(row: QueryRow, standardBody: boolean, defaultSchema: strin
     .filter((schema) => schema !== '' && schema !== '$user');
 }
 
-function usesOfRoutine(row: QueryRow, known: readonly KnownObject[], defaultSchema: string): CatalogUse[] {
+function usesOfRoutine(row: QueryRow, finders: readonly UsesFinder[], defaultSchema: string): CatalogUse[] {
   const language = text(row, 'language');
   if (language !== 'sql' && language !== 'plpgsql') return [];
   const standardBody = flagValue(row.standard_body);
   const sql = searchable(text(row, 'body'), standardBody);
-  const options = { defaultSchema: searchPathOf(row, standardBody, defaultSchema), caseSensitive: true, plpgsql: language === 'plpgsql' };
-  // Apart, so a table and a routine with the same name do not hide each other.
-  return (['table', 'routine'] as const).flatMap((kind) =>
-    usesInSql(
-      sql,
-      known.filter((object) => object.kind === kind),
-      options,
-    ),
-  );
+  const options = { defaultSchema: searchPathOf(row, standardBody, defaultSchema), plpgsql: language === 'plpgsql' };
+  return finders.flatMap((find) => find(sql, options));
 }
 
 async function readRoutines(context: DetailContext, known: KnownObject[]): Promise<CatalogRoutine[]> {
   const rows = await context.read('routines', ROUTINES_SQL);
   for (const row of rows) known.push({ ...objectOf(row, 'routine_name'), kind: 'routine' });
+  // Apart, so a table and a routine with the same name do not hide each other.
+  const finders = (['table', 'routine'] as const).map((kind) => usesFinder(known.filter((object) => object.kind === kind), { caseSensitive: true }));
   return rows
     .filter((row) => context.wantsSchema(text(row, 'schema_name')))
     .map((row) => {
@@ -481,7 +477,7 @@ async function readRoutines(context: DetailContext, known: KnownObject[]): Promi
         parameters,
         ...(kind === 'function' && returns !== undefined && { returns }),
         ...(returnsColumns.length > 0 && { returnsColumns }),
-        uses: usesOfRoutine(row, known, context.catalog.defaultSchema),
+        uses: usesOfRoutine(row, finders, context.catalog.defaultSchema),
         ...commentOf(row),
       };
     });
@@ -502,12 +498,13 @@ async function postgresDetails(context: DetailContext): Promise<void> {
 
 export const POSTGRES_READER: ServerReader = {
   defaultSchema: 'public',
-  queries: {
+  currentSchema: 'SELECT current_schema() AS db',
+  queries: () => ({
     columns: POSTGRES_COLUMNS,
     primaryKeys: POSTGRES_PRIMARY_KEYS,
     uniques: POSTGRES_UNIQUES,
     foreignKeys: POSTGRES_FOREIGN_KEYS,
-  },
+  }),
   typeOf: (row) => text(row, 'column_type'),
   sameName: (a, b) => a === b,
   isSystemSchema: (schema) => schema === 'information_schema' || schema.startsWith('pg_'),

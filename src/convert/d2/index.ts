@@ -13,6 +13,7 @@ import {
   type ArchInput,
   type ArchNodeInput,
   type ArchZoneInput,
+  type ClassInput,
   type EdgeInput,
   type ErInput,
   type FlowInput,
@@ -22,6 +23,7 @@ import {
 } from '../shared.js';
 import { D2Model, keyOf, type D2Shape } from './model.js';
 import { readD2 } from './reader.js';
+import { withVars } from './vars.js';
 import { convertTexts } from '../../i18n/convert.js';
 import type { StepInput } from '../mermaid/sequence.js';
 
@@ -33,14 +35,19 @@ interface Row {
   name: string;
   type?: string;
   key?: ColumnKey;
+  /** All that its constraints say, of which a column can only show one. */
+  keys: readonly ColumnKey[];
 }
+
+/** The shapes whose children are the lines inside of them. */
+const LISTS: ReadonlySet<string> = new Set(['sql_table', 'class']);
 
 const SHAPE_ICONS: Readonly<Record<string, LocalIcon>> = {
   cylinder: 'db', stored_data: 'db', sql_table: 'db', queue: 'queue', person: 'user', 'c4-person': 'user',
   cloud: 'cloud', page: 'file', document: 'file', package: 'layers', hexagon: 'gear',
 };
 const BOX_SHAPES = new Set(['rectangle', 'square']);
-const ARCH_SHAPES = new Set(['cylinder', 'stored_data', 'sql_table', 'queue', 'person', 'c4-person', 'cloud']);
+const ARCH_SHAPES = new Set(['cylinder', 'stored_data', 'sql_table', 'queue', 'person', 'c4-person', 'cloud', 'class']);
 
 /** The words of `constraint` that make a key; the short ones are common in hand-written files. */
 const KEY_WORDS: Readonly<Record<string, ColumnKey>> = { primary_key: 'pk', pk: 'pk', foreign_key: 'fk', fk: 'fk', unique: 'uk', unq: 'uk', uk: 'uk' };
@@ -51,12 +58,12 @@ export function importD2(text: string): Imported {
   const { statements, problems } = readD2(text.replace(/\r\n?/g, '\n'));
   for (const problem of problems) losses.add(problem);
   const model = new D2Model(losses);
-  model.read(statements);
+  model.read(withVars(statements, losses));
   model.extractTitle();
   if (model.shapes.size === 0) throw new Error(convertTexts().d2.noShapes);
   const rows = foldTables(model, losses);
   const ctx: Ctx = { model, ids: assignIds(model), rows, losses };
-  const spec = model.sequence ? toSequence(ctx) : isEr(model) ? toEr(ctx) : isFlow(model) ? toFlow(ctx) : toArch(ctx);
+  const spec = model.sequence ? toSequence(ctx) : isAll(model, 'sql_table') ? toEr(ctx) : isAll(model, 'class') ? toClass(ctx) : isFlow(model) ? toFlow(ctx) : toArch(ctx);
   if (model.title) spec.title = model.title;
   return { data: spec, losses: losses.list() };
 }
@@ -86,41 +93,44 @@ function assignIds(model: D2Model): Map<D2Shape, string> {
   return ids;
 }
 
-function keyOfRow(constraints: readonly string[]): ColumnKey | undefined {
-  for (const word of constraints) {
-    const key = pick(KEY_WORDS, word.toLowerCase());
-    if (key) return key;
-  }
-  return undefined;
+const keysOf = (column: D2Shape): ColumnKey[] => [...new Set(column.constraints.flatMap((word) => pick(KEY_WORDS, word.toLowerCase()) ?? []))];
+
+function shownKey(column: D2Shape, keys: readonly ColumnKey[], losses: Losses): ColumnKey | undefined {
+  const [key] = keys;
+  if (key && keys.length > 1) losses.add(convertTexts().er.severalKeys(column.name, keys.join(', ').toUpperCase(), key.toUpperCase()));
+  return key;
 }
 
-/** Children of `sql_table` shapes are rows, not shapes; connections to a row join its table. */
+/** Children of `sql_table` and `class` shapes are lines, not shapes; connections to a line join its shape. */
 function foldTables(model: D2Model, losses: Losses): Map<D2Shape, Row[]> {
   const rows = new Map<D2Shape, Row[]>();
   for (const table of model.shapes) {
-    if (table.shape !== 'sql_table') continue;
+    if (!LISTS.has(table.shape ?? '')) continue;
     const columns = [...table.children.values()];
     rows.set(table, columns.map((c): Row => {
-      const key = keyOfRow(c.constraints);
-      return { name: c.name, ...(c.label ? { type: c.label } : {}), ...(key ? { key } : {}) };
+      const keys = keysOf(c);
+      const key = shownKey(c, keys, losses);
+      return { name: c.name, ...(c.label ? { type: c.label } : {}), ...(key ? { key } : {}), keys };
     }));
     for (const c of columns) model.remove(c);
   }
   if (rows.size === 0) return rows;
-  const tableOf = (end: D2Shape): D2Shape => {
-    for (let up = end.parent; up; up = up.parent) if (up.shape === 'sql_table') return up;
-    return end;
+  const tableOf = (end: D2Shape): { table: D2Shape; column?: string } => {
+    for (let at = end; at.parent; at = at.parent) if (rows.has(at.parent)) return { table: at.parent, column: at.name };
+    return { table: end };
   };
   for (const e of model.edges) {
     const from = tableOf(e.from);
     const to = tableOf(e.to);
-    if (from === e.from && to === e.to) continue;
-    e.from = from;
-    e.to = to;
-    losses.add(convertTexts().d2.tableColumnEdges);
+    e.from = from.table;
+    e.to = to.table;
+    if (from.column !== undefined) e.fromColumn = from.column;
+    if (to.column !== undefined) e.toColumn = to.column;
   }
   return rows;
 }
+
+const lineOf = ({ name, type }: Row): string => (type ? `${name}: ${type}` : name);
 
 const isNested = (shape: D2Shape): boolean => shape.parent?.parent !== undefined;
 
@@ -130,9 +140,9 @@ function rootOf(shape: D2Shape): D2Shape {
   return root;
 }
 
-function isEr(model: D2Model): boolean {
-  const roots = model.roots;
-  return roots.length > 0 && roots.every((r) => r.shape === 'sql_table');
+function isAll(model: D2Model, shape: string): boolean {
+  const { roots } = model;
+  return roots.length > 0 && roots.every((r) => r.shape === shape);
 }
 
 function isFlow(model: D2Model): boolean {
@@ -155,10 +165,12 @@ function direction(ctx: Ctx): 'right' | 'down' | undefined {
 }
 
 function edgeInputs(ctx: Ctx): EdgeInput[] {
-  return ctx.model.edges.map((e) => {
+  return [...ctx.model.edges].map((e) => {
     const reversed = e.op === '<-';
     const kind: EdgeKind = e.op === '<->' ? 'both' : e.op === '--' ? 'plain' : e.dashed ? 'ret' : 'flow';
     const edge: EdgeInput = { from: idOf(ctx, reversed ? e.to : e.from), to: idOf(ctx, reversed ? e.from : e.to), kind };
+    if (e.dashed && (kind === 'both' || kind === 'plain')) edge.line = 'dashed';
+    if (e.fromColumn !== undefined || e.toColumn !== undefined) ctx.losses.add(convertTexts().d2.tableColumnEdges);
     if (e.label) edge.label = e.label;
     return edge;
   });
@@ -178,9 +190,9 @@ export function techFromIconUrl(url: string): string | undefined {
 
 function leafNode(ctx: Ctx, n: D2Shape, id: string): ArchNodeInput {
   const title = ctx.model.displayName(n);
-  const shapeIcon = n.shape ? SHAPE_ICONS[n.shape] : undefined;
+  const shapeIcon = pick(SHAPE_ICONS, n.shape ?? '');
   const rows = ctx.rows.get(n);
-  const node = archNode(id, title, { ...(shapeIcon ? { icon: shapeIcon } : {}), ...(rows && rows.length > 0 ? { lines: rows.map((r) => (r.type ? `${r.name}: ${r.type}` : r.name)) } : {}) });
+  const node = archNode(id, title, { ...(shapeIcon ? { icon: shapeIcon } : {}), ...(rows && rows.length > 0 ? { lines: rows.map(lineOf) } : {}) });
   if (n.shape === 'sql_table') ctx.losses.add(convertTexts().d2.sqlTables);
   else if (n.shape && !shapeIcon && !BOX_SHAPES.has(n.shape)) ctx.losses.add(convertTexts().d2.shapeAsBox(n.shape));
   if (n.iconUrl) {
@@ -272,6 +284,19 @@ function toFlow(ctx: Ctx): FlowInput {
   return spec;
 }
 
+/** A connection between two columns goes from a foreign key to the key it holds, unless its columns say the opposite. */
+function keyCards(from: readonly Row[], to: readonly Row[], fromColumn: string, toColumn: string): { fromCard: 'one' | 'zero-one' | 'zero-many'; toCard: 'one' | 'zero-one' | 'zero-many' } {
+  const end = (rows: readonly Row[], column: string): { isForeign: boolean; isUnique: boolean } => {
+    const keys = rows.find((row) => row.name === column)?.keys ?? [];
+    const isWholePk = keys.includes('pk') && rows.filter((row) => row.keys.includes('pk')).length === 1;
+    return { isForeign: keys.includes('fk'), isUnique: isWholePk || keys.includes('uk') };
+  };
+  const [left, right] = [end(from, fromColumn), end(to, toColumn)];
+  const isHeldByTo = left.isForeign === right.isForeign ? left.isUnique && !right.isUnique : right.isForeign;
+  const held = (isHeldByTo ? right : left).isUnique ? 'zero-one' : 'zero-many';
+  return isHeldByTo ? { fromCard: 'one', toCard: held } : { fromCard: held, toCard: 'one' };
+}
+
 function toEr(ctx: Ctx): ErInput {
   const { model } = ctx;
   const entities = model.roots.map((n) => {
@@ -280,13 +305,41 @@ function toEr(ctx: Ctx): ErInput {
     const columns = (ctx.rows.get(n) ?? []).map((r) => ({ name: r.name, ...(r.type ? { type: r.type } : {}), ...(r.key ? { key: r.key } : {}) }));
     return { id, ...(label !== id ? { label } : {}), columns };
   });
-  const relations: NonNullable<ErInput['relations']> = [];
-  for (const e of edgeInputs(ctx)) {
-    if (e.from === e.to) continue;
-    relations.push({ from: e.from, to: e.to, ...(e.label ? { label: e.label } : {}) });
-  }
-  if (relations.length > 0) ctx.losses.add(convertTexts().d2.noCardinality);
-  return { type: 'er', entities, relations };
+  const relations = [...model.edges].map((e): NonNullable<ErInput['relations']>[number] => {
+    const [from, to, fromColumn, toColumn] = e.op === '<-' ? [e.to, e.from, e.toColumn, e.fromColumn] : [e.from, e.to, e.fromColumn, e.toColumn];
+    const hasColumns = fromColumn !== undefined && toColumn !== undefined;
+    if (!hasColumns && (fromColumn !== undefined || toColumn !== undefined)) ctx.losses.add(convertTexts().d2.tableColumnEdges);
+    if (e.dashed) ctx.losses.add(convertTexts().d2.styles);
+    return {
+      from: idOf(ctx, from),
+      to: idOf(ctx, to),
+      ...(e.label ? { label: e.label } : {}),
+      ...(hasColumns ? { ...keyCards(ctx.rows.get(from) ?? [], ctx.rows.get(to) ?? [], fromColumn, toColumn), fromColumns: [fromColumn], toColumns: [toColumn] } : {}),
+    };
+  });
+  if (relations.some(({ fromCard, toCard }) => fromCard !== 'zero-one' && toCard !== 'zero-one')) ctx.losses.add(convertTexts().d2.noCardinality);
+  const dir = direction(ctx);
+  return { type: 'er', entities, relations, ...(dir && { direction: dir }) };
+}
+
+function toClass(ctx: Ctx): ClassInput {
+  const { model } = ctx;
+  const classes = model.roots.map((n) => {
+    const id = idOf(ctx, n);
+    const label = model.displayName(n);
+    const members = (ctx.rows.get(n) ?? []).map(lineOf);
+    const attributes = members.filter((member) => !member.includes('('));
+    const methods = members.filter((member) => member.includes('('));
+    return { id, ...(label !== id ? { label } : {}), ...(attributes.length > 0 ? { attributes } : {}), ...(methods.length > 0 ? { methods } : {}) };
+  });
+  const relations = [...model.edges].map((e): NonNullable<ClassInput['relations']>[number] => {
+    const [from, to] = e.op === '<-' ? [e.to, e.from] : [e.from, e.to];
+    if (e.op === '<->') ctx.losses.add(convertTexts().d2.classBothWays);
+    if (e.fromColumn !== undefined || e.toColumn !== undefined) ctx.losses.add(convertTexts().d2.memberEdges);
+    return { from: idOf(ctx, from), to: idOf(ctx, to), ...(e.dashed ? { kind: 'dependency' } : {}), ...(e.label ? { label: e.label } : {}) };
+  });
+  const dir = direction(ctx);
+  return { type: 'class', classes, relations, ...(dir && { direction: dir }) };
 }
 
 function toSequence(ctx: Ctx): SequenceInput {
@@ -296,6 +349,7 @@ function toSequence(ctx: Ctx): SequenceInput {
     const label = model.displayName(n);
     return { id, ...(label !== id ? { label } : {}), kind: pick(PARTICIPANT_KINDS, n.shape ?? '') ?? 'participant' };
   });
+  if (model.direction) losses.add(convertTexts().d2.sequenceDirection);
   const lifeline = (n: D2Shape): string => idOf(ctx, rootOf(n));
   const steps: { order: number; step: StepInput }[] = [];
   const named = new Set<D2Shape>();

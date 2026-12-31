@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lookOf } from './cli-options.js';
+import { lookOf, scanOf } from './cli-options.js';
 import { MOTION_PRESETS } from 'oak-format/engine/model/kinds.js';
 import { formatError } from 'oak-format/engine/names.js';
 
@@ -24,5 +24,15 @@ describe('--motion', () => {
       said = formatError(err);
     }
     expect(said).toContain(`Movimiento desconocido: wobble. Usa ${MOTION_PRESETS.join(', ')}.`);
+  });
+});
+
+describe('--max-files', () => {
+  it('takes only whole numbers greater than zero', () => {
+    expect(scanOf({ 'max-files': '9000' })).toEqual({ maxFiles: 9000 });
+    expect(scanOf({})).toEqual({});
+    for (const value of ['abc', '0', '-5', '1.5', '', ' ', '1e3', '0x10', 'Infinity', '99999999999999999999']) {
+      expect(() => scanOf({ 'max-files': value }), value).toThrow('--max-files');
+    }
   });
 });

@@ -1,6 +1,7 @@
 import { basename, extname } from 'node:path';
 import { SQL_DIALECT_LABELS, type SqlDialect } from '../convert/to-sql/dialects.js';
-import { maskUrl, type DbSource, safeDecode } from '../db-introspect.js';
+import type { DbSource } from '../db-introspect.js';
+import { maskPath, maskUrl, parseConnection, sqlitePathFrom } from './db/connection-url.js';
 import type {
   Catalog,
   CatalogColumn,
@@ -26,21 +27,6 @@ interface DbIntrospectionResult {
   warnings: string[];
   /** Read only when the details were asked for. */
   catalog?: Catalog;
-}
-
-function stripSqliteScheme(value: string): string {
-  const trimmed = value.trim();
-  if (/^sqlite:/i.test(trimmed)) {
-    let rest = trimmed.replace(/^sqlite:(\/\/)?/i, '');
-    if (/^\/[A-Za-z]:\//.test(rest)) rest = rest.slice(1);
-    return safeDecode(rest);
-  }
-  if (/^file:/i.test(trimmed)) {
-    let rest = trimmed.replace(/^file:(\/\/)?/i, '');
-    if (/^\/[A-Za-z]:\//.test(rest)) rest = rest.slice(1);
-    return safeDecode(rest);
-  }
-  return trimmed;
 }
 
 function rawSource(src: DbSource): string | undefined {
@@ -69,30 +55,20 @@ export function databaseName(src: DbSource): string {
   const raw = rawSource(src)?.trim();
   if (raw === undefined || raw === '') return serverTexts().discover.databaseName;
   if (isSqliteSource(src, raw)) {
-    const name = nameFromPath(stripSqliteScheme(raw));
+    const name = nameFromPath(maskPath(sqlitePathFrom(raw)));
     return name === '' ? serverTexts().discover.databaseName : name;
   }
-  try {
-    const url = new URL(raw);
-    const last = url.pathname.split('/').filter((part) => part.length > 0).at(-1);
-    if (last !== undefined) {
-      const name = safeDecode(last);
-      if (name !== '') return name;
-    }
-    const host = url.hostname.split('.')[0] ?? '';
-    return host === '' ? serverTexts().discover.databaseName : host;
-  } catch {
-    if (/^[A-Za-z][A-Za-z0-9+.-]*:\/\//.test(raw)) return serverTexts().discover.databaseName;
-    const name = nameFromPath(raw);
-    return name === '' ? serverTexts().discover.databaseName : name;
-  }
+  const parts = parseConnection(raw, true);
+  if (!parts) return serverTexts().discover.databaseName;
+  const last = parts.database.split('/').filter((part) => part.length > 0).at(-1);
+  return last ?? (parts.host.split('.')[0] || serverTexts().discover.databaseName);
 }
 
 /** The source as it may be printed: the URL always masked, or the SQLite path. */
 export function sourceLabel(src: DbSource): string {
   const raw = rawSource(src)?.trim();
   if (raw === undefined || raw === '') return serverTexts().discover.sourceName;
-  if (isSqliteSource(src, raw)) return `sqlite:${stripSqliteScheme(raw)}`;
+  if (isSqliteSource(src, raw)) return `sqlite:${maskPath(sqlitePathFrom(raw))}`;
   return maskUrl(raw);
 }
 

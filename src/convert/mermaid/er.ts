@@ -8,16 +8,21 @@ export type EntityInput = ErInput['entities'][number];
 export type ColumnInput = NonNullable<EntityInput['columns']>[number];
 export type RelationInput = NonNullable<ErInput['relations']>[number];
 
-const NAME = String.raw`("[^"]+"|[\w-]{1,${NAME_MAX}})`;
-const SYMBOLIC = new RegExp(String.raw`^${NAME}\s*([|}o][|o{}])(--|\.\.)([|o{}][|o{])\s*${NAME}\s*(?::\s*(.*))?$`);
+const LETTERS = String.raw`[\p{L}\p{N}\p{M}_-]`;
+const NAME = String.raw`("[^"]+"|${LETTERS}{1,${NAME_MAX}})`;
+const SYMBOLIC = new RegExp(String.raw`^${NAME}\s*([|}o][|o{}])(--|\.\.)([|o{}][|o{])\s*${NAME}\s*(?::\s*(.*))?$`, 'u');
 const WORDS = String.raw`(only one|zero or one|one or zero|one or more|one or many|many\(1\)|1\+|zero or more|zero or many|many\(0\)|0\+|1)`;
-const VERBAL = new RegExp(String.raw`^${NAME}\s+${WORDS}\s+(to|optionally to)\s+${WORDS}\s+${NAME}\s*(?::\s*(.*))?$`, 'i');
-const LONE = new RegExp(String.raw`^${NAME}(?:\s*\[\s*("[^"]*"|[^\]]*)\s*\])?$`);
-const ENTITY_OPEN = new RegExp(String.raw`^${NAME}\s*(?:\[\s*("[^"]*"|[^\]]*)\s*\])?\s*\{\s*(\})?\s*$`);
+const VERBAL = new RegExp(String.raw`^${NAME}\s+${WORDS}\s+(to|optionally to)\s+${WORDS}\s+${NAME}\s*(?::\s*(.*))?$`, 'iu');
+const LONE = new RegExp(String.raw`^${NAME}(?:\s*\[\s*("[^"]*"|[^\]]*)\s*\])?$`, 'u');
+const ENTITY_OPEN = new RegExp(String.raw`^${NAME}\s*(?:\[\s*("[^"]*"|[^\]]*)\s*\])?\s*\{\s*(?:([^{}]*?)\s*(\}))?\s*$`, 'u');
+/** The words, the notes and the marks between columns of an entity that is written in one line. */
+const INLINE = /"[^"]*"?|[,;]|(?:\([^()"]*\)|[^\s,;"(]+|\()+/g;
+const isKey = (word: string | undefined): boolean => /^(?:PK|FK|UK)$/i.test(word ?? '');
+const isWord = (token: string | undefined): token is string => token !== undefined && !/^[",;]/.test(token);
 const ATTRIBUTE = /^(\S+)\s+(\S+)((?:\s+(?:PK|FK|UK)\s*,?)*)\s*(?:"([^"]*)")?\s*$/i;
 
 /** An entity with its alias and its `:::name,name`; the quoted texts are taken whole, so what is inside of them stays. */
-const STYLED = new RegExp(String.raw`("[^"]*"|[\w-]+)(\s*\[\s*(?:"[^"]*"|[^\]]{0,${NAME_MAX}})\s*\])?(${CLASS_REF}(?:\s*,\s*[\w-]+)*)?`, 'g');
+const STYLED = new RegExp(String.raw`("[^"]*"|${LETTERS}+)(\s*\[\s*(?:"[^"]*"|[^\]]{0,${NAME_MAX}})\s*\])?(${CLASS_REF}(?:\s*,\s*[\w-]+)*)?`, 'gu');
 
 const WORD_CARD: Record<string, Cardinality> = {
   'only one': 'one', '1': 'one',
@@ -56,6 +61,45 @@ export function importEr(src: MermaidSource, losses: Losses): ErInput {
     return e;
   };
 
+  const attribute = (to: { columns: ColumnInput[] }, line: string): void => {
+    const a = ATTRIBUTE.exec(line);
+    if (a) column(to, a[1] ?? '', a[2] ?? '', a[3] ?? '', a[4]);
+    else losses.add(convertTexts().er.unknownAttribute(line));
+  };
+
+  /** `type name PK, FK "note"`, one after the other, with or without a `,` or a `;` between them. */
+  const inlineAttributes = (to: { columns: ColumnInput[] }, body: string): void => {
+    const tokens = body.match(INLINE) ?? [];
+    let i = 0;
+    while (i < tokens.length) {
+      const type = tokens[i++] ?? '';
+      if (type === ',' || type === ';') continue;
+      const name = tokens[i];
+      if (!isWord(type) || !isWord(name)) {
+        losses.add(convertTexts().er.unknownAttribute(type));
+        continue;
+      }
+      i++;
+      const keys: string[] = [];
+      while (isKey(tokens[i])) {
+        keys.push(tokens[i] ?? '');
+        i += tokens[i + 1] === ',' ? 2 : 1;
+      }
+      const note = tokens[i]?.startsWith('"') ? tokens[i++]?.replaceAll('"', '') : undefined;
+      column(to, type, name, keys.join(','), note);
+    }
+  };
+
+  const column = (to: { columns: ColumnInput[] }, type: string, name: string, keyWords: string, note?: string): void => {
+    const col: ColumnInput = { name, type: type.replace(/~([^~]*)~/g, '<$1>') };
+    const keys = keyWords.toLowerCase().split(/[\s,]+/).filter((k): k is ColumnKey => k === 'pk' || k === 'fk' || k === 'uk');
+    const key = KEY_ORDER.find((k) => keys.includes(k));
+    if (key) col.key = key;
+    if (keys.length > 1) losses.add(convertTexts().er.severalKeys(col.name, keys.join(', ').toUpperCase(), (key ?? '').toUpperCase()));
+    if (note) col.note = decodeText(note);
+    to.columns.push(col);
+  };
+
   let open: (EntityInput & { columns: ColumnInput[] }) | undefined;
   const withoutClasses = (line: string): string =>
     line.replace(STYLED, (_whole, raw: string, alias?: string, classes?: string) => {
@@ -70,18 +114,7 @@ export function importEr(src: MermaidSource, losses: Losses): ErInput {
         open = undefined;
         continue;
       }
-      const a = ATTRIBUTE.exec(line);
-      if (!a) {
-        losses.add(convertTexts().er.unknownAttribute(line));
-        continue;
-      }
-      const col: ColumnInput = { name: a[2] ?? '', type: (a[1] ?? '').replace(/~([^~]*)~/g, '<$1>') };
-      const keys = (a[3] ?? '').toLowerCase().split(/[\s,]+/).filter((k): k is ColumnKey => k === 'pk' || k === 'fk' || k === 'uk');
-      const key = KEY_ORDER.find((k) => keys.includes(k));
-      if (key) col.key = key;
-      if (keys.length > 1) losses.add(convertTexts().er.severalKeys(col.name, keys.join(', ').toUpperCase(), (key ?? '').toUpperCase()));
-      if (a[4]) col.note = a[4];
-      open.columns.push(col);
+      attribute(open, line);
       continue;
     }
     const sym = SYMBOLIC.exec(line);
@@ -116,7 +149,8 @@ export function importEr(src: MermaidSource, losses: Losses): ErInput {
     if (ent) {
       const e = entity(ent[1] ?? '');
       if (ent[2] !== undefined && ent[2].trim() !== '') e.label = oneLine(decodeText(unquote(ent[2])));
-      if (!ent[3]) open = e;
+      inlineAttributes(e, ent[3] ?? '');
+      if (!ent[4]) open = e;
       continue;
     }
     if (/^direction\s/.test(line)) {

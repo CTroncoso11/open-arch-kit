@@ -187,3 +187,7 @@ describe('Excalidraw → flow', () => {
     expect(loadSource('{"type":"excalidraw","elements":[]}', 'excalidraw').errors[0]?.message).toBe('El archivo Excalidraw no tiene figuras para importar.');
   });
 });
+
+it('takes no word of the language for a kind of element', () => {
+  expect(() => importExcalidraw(scene([box('a', 'constructor', 0, 0), box('b', 'rectangle', 200, 0), label('l', 'b', 'Box')]))).not.toThrow();
+});

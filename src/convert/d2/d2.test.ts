@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { DiagramSpecSchema, type ArchSpec, type ArchZone, type DiagramSpec } from 'oak-format/engine/types.js';
+import { detect } from '../detect.js';
+import { toSql } from '../to-sql/index.js';
 import { importD2, techFromIconUrl } from './index.js';
 import { structureProblems } from './invariants.js';
 
@@ -91,7 +94,6 @@ describe('D2 → architecture', () => {
     ]);
     expect(losses).toEqual(
       expect.arrayContaining([
-        'D2: las variables (vars) no se reemplazan. Escribe los valores directamente.',
         'D2: de cada texto en Markdown o código se conservó solo la primera línea.',
         'D2: los estilos (style.*) no se importan.',
         'D2: las puntas de flecha propias no se conservan.',
@@ -187,7 +189,8 @@ describe('D2 → flow, er and sequence', () => {
       ['users', 'orders', 'realiza'],
       ['orders', 'users', undefined],
     ]);
-    expect(losses).toContain('D2: una conexión hacia una columna ahora llega a la tabla completa.');
+    expect(spec.relations[1]?.toColumns).toEqual(['id']);
+    expect(losses).not.toContain('D2: una conexión hacia una columna ahora llega a la tabla completa.');
   });
 
   it('reads sequence_diagram roots as sequence specs', () => {
@@ -269,7 +272,104 @@ describe('D2 text', () => {
   });
 });
 
+describe('D2 texts that were read as boxes', () => {
+  it('puts the value of each variable, also inside another one, and keeps those that nobody defined', () => {
+    const { spec, losses } = load(`
+vars: {
+  name: Orders
+  env: {short: prd}
+  full: "\${name} (\${env.short})"
+}
+api: \${full} API {shape: \${form}}
+raw: '\${name}'
+db: \${missing}
+api -> db: \${NAME}
+vars.form: cylinder
+`);
+    const a = arch(spec);
+    expect(a.zones).toEqual([]);
+    expect(a.nodes.map((n) => [n.id, n.title, n.icon])).toEqual([['api', 'Orders (prd) API', 'db'], ['raw', '${name}', undefined], ['db', '${missing}', undefined]]);
+    expect(a.edges).toEqual([{ from: 'api', to: 'db', label: 'Orders', kind: 'flow' }]);
+    expect(losses).toEqual(['D2: la variable "missing" se usa pero no está definida, así que su texto quedó como estaba.']);
+  });
+
+  it('stops variables that use themselves or that grow without end', () => {
+    expect(arch(load('vars: {a: x${b}; b: y${a}}\nn: ${a}').spec).nodes[0]?.title).toBe('xy${a}');
+    const bomb = Array.from({ length: 40 }, (_, i) => `v${i + 1}: \${v${i}}\${v${i}}`).join('; ');
+    expect(() => importD2(`vars: {v0: ${'long'.repeat(20)}; ${bomb}}\nn: \${v40}`)).toThrow();
+  });
+
+  it('says that the fields of a spread and the setup of D2 stay out', () => {
+    const { spec, losses } = load('vars: {d2-config: {theme-id: 4}; base: {x: 1}}\na: {\n  ...${base}\n}');
+    expect(arch(spec).nodes.map((n) => n.id)).toEqual(['a']);
+    expect(losses).toEqual(['D2: el diagrama no admite la propiedad "d2-config"; se ignoró.', 'D2: un grupo de variables puesto con ... no se copia. Escribe sus campos directamente.']);
+  });
+
+  it('reads code with pipes when the fence has another mark, and a title after a single pipe', () => {
+    const text = 'x: |`ts\nif (a || b) { run() }\nconst c = 1 | 2\n`|\ny: |# Title|\nx -> y';
+    expect(arch(load(text).spec).nodes.map((n) => n.title)).toEqual(['if (a || b) { run() }', 'Title']);
+    expect(detect(text)).toBe('d2');
+  });
+
+  it.each([['-->', 'flow', 'a', 'b'], ['<--', 'flow', 'b', 'a'], ['<---->', 'both', 'a', 'b'], ['----', 'plain', 'a', 'b']])('reads the long arrow %s', (op, kind, from, to) => {
+    const a = arch(load(`a ${op} b`).spec);
+    expect(a.nodes.map((n) => n.id)).toEqual(['a', 'b']);
+    expect(a.edges).toEqual([{ from, to, kind }]);
+  });
+});
+
+describe('D2 classes and tables', () => {
+  const MEMBERS = 'shape: class\n  +id: int\n  \\#name: string\n  "find(id: int)": User\n  save()';
+
+  it('turns a drawing of classes into a class diagram', () => {
+    const { spec, losses } = load(`direction: right\nUser: {\n  ${MEMBERS}\n}\nAdmin.shape: class\nAdmin -> User: is\nUser.+id -- Admin: {style.stroke-dash: 3}`);
+    if (spec.type !== 'class') throw new Error(spec.type);
+    expect(spec.classes).toEqual([{ id: 'User', attributes: ['+id: int', '#name: string'], methods: ['find(id: int): User', 'save()'] }, { id: 'Admin', attributes: [], methods: [] }]);
+    expect(spec.relations).toEqual([{ from: 'Admin', to: 'User', kind: 'association', label: 'is' }, { from: 'User', to: 'Admin', kind: 'dependency' }]);
+    expect(spec.direction).toBe('right');
+    expect(losses).toEqual(['D2: una conexión hacia un miembro ahora llega a la clase completa.']);
+  });
+
+  it('writes the members of a class among other boxes inside its box', () => {
+    const a = arch(load(`User: {\n  ${MEMBERS}\n}\napi -> User`).spec);
+    expect(a.zones).toEqual([]);
+    expect(a.nodes.find((n) => n.id === 'User')?.lines).toEqual(['+id: int', '#name: string', 'find(id: int): User', 'save()']);
+  });
+
+  it('keeps a table that refers to itself, with its columns', () => {
+    const { spec, losses } = load('direction: down\nemp: {\n  shape: sql_table\n  id: int {constraint: [primary_key; unique]}\n  boss: int\n}\nemp.boss -> emp.id');
+    if (spec.type !== 'er') throw new Error(spec.type);
+    expect(spec.direction).toBe('down');
+    expect(spec.relations).toEqual([expect.objectContaining({ from: 'emp', to: 'emp', fromCard: 'zero-many', toCard: 'one', fromColumns: ['boss'], toColumns: ['id'] })]);
+    expect(losses).toEqual(['Columna id: varias claves (PK, UK); se conservó PK.', 'D2 no define cardinalidad, así que cada relación quedó como uno a muchos. Revísalas.']);
+    expect(toSql(spec, 'sqlite').text).toContain('FOREIGN KEY ("boss") REFERENCES "emp" ("id")');
+  });
+});
+
 describe('D2 shapes and connections', () => {
+  it('takes away a shape that becomes null, with its connections', () => {
+    const { spec, losses } = load('a -> c.d -> b\na -> b\nc: null\nb: "null"\nnever: null');
+    expect(arch(spec)).toMatchObject({ zones: [], nodes: [{ id: 'a' }, { id: 'b', title: 'null' }], edges: [{ from: 'a', to: 'b' }] });
+    expect(losses).toEqual([]);
+  });
+
+  it('keeps the dash of links with two arrows or none', () => {
+    const edges = arch(load('a <-> b: {style.stroke-dash: 3}\na -- b: {style.stroke-dash: 3}').spec).edges;
+    expect(edges.map((e) => [e.kind, e.line])).toEqual([['both', 'dashed'], ['plain', 'dashed']]);
+  });
+
+  it('takes no word of the language for a shape', () => {
+    expect(arch(load('a: {shape: constructor}').spec).nodes[0]?.icon).toBeUndefined();
+  });
+
+  it('sends the messages before a group to the participants that it names', () => {
+    const { spec, losses } = load('shape: sequence_diagram\ndirection: right\ng.x -> a: first\ng: {\n  a -> b: second\n}');
+    if (spec.type !== 'sequence') throw new Error(spec.type);
+    expect(spec.participants.map((p) => p.id).sort()).toEqual(['a', 'b', 'x']);
+    expect(spec.steps).toMatchObject([{ from: 'x', to: 'a', label: 'first' }, { from: 'a', to: 'b', label: 'second' }]);
+    expect(losses).toEqual(['D2: los mensajes agrupados en la secuencia quedaron sueltos, sin el grupo.', 'D2: una secuencia siempre va de arriba hacia abajo, así que se ignoró su dirección.']);
+  });
+
   it('takes quoted keywords, wildcards and underscores as names', () => {
     const a = arch(load('"shape" -> \'*\'\ng: {\n  "_": Down\n}').spec);
     expect(a.nodes.map((n) => n.title)).toEqual(['shape', '*']);
@@ -293,7 +393,7 @@ describe('D2 shapes and connections', () => {
   });
 
   it('does not take the place of a label for the label, nor null for a text', () => {
-    const { spec, losses } = load('a: Text\na.label.near: top-left\na.label: Other\na: null');
+    const { spec, losses } = load('a: Text\na.label.near: top-left\na.label: Other\na.icon: null\na.label: null');
     expect(arch(spec).nodes.map((n) => n.title)).toEqual(['Other']);
     expect(losses).toEqual(['D2: la propiedad "label.near" de una forma no se importa.']);
   });
@@ -324,7 +424,9 @@ describe('D2 shapes and connections', () => {
     if (spec.type !== 'er') throw new Error(spec.type);
     expect(spec.entities.map((e) => [e.id, e.columns])).toEqual([['a', [{ name: 'x' }]], ['b', [{ name: 'y' }]]]);
     expect(spec.relations.map((r) => [r.from, r.to])).toEqual([['a', 'b']]);
-    expect(losses).toContain('D2: una conexión hacia una columna ahora llega a la tabla completa.');
+    expect(spec.relations[0]).toMatchObject({ fromColumns: ['x'], toColumns: ['y'] });
+    expect(losses).not.toContain('D2: una conexión hacia una columna ahora llega a la tabla completa.');
+    expect(load('a.x -> b\na.shape: sql_table\nb.shape: sql_table').losses).toContain('D2: una conexión hacia una columna ahora llega a la tabla completa.');
   });
 
   it('sends the messages of a span to its participant, one way only', () => {
@@ -341,5 +443,47 @@ describe('D2 shapes and connections', () => {
       'D2: las activaciones (spans) no se conservan; sus mensajes van directo al participante. (2 veces)',
       'D2: un mensaje con flecha en ambos sentidos quedó con un solo sentido.',
     ]);
+  });
+
+  const twoTables = (users: string, orders: string, edge: string) => {
+    const { spec } = load(`users: {shape: sql_table; ${users}}\norders: {shape: sql_table; ${orders}}\n${edge}`);
+    if (spec.type !== 'er') throw new Error(spec.type);
+    const db = new DatabaseSync(':memory:');
+    db.exec(toSql(spec, 'sqlite').text);
+    const row = db.prepare("SELECT m.name AS child, k.\"table\" AS parent, k.\"from\" AS held, k.\"to\" AS target FROM sqlite_master m, pragma_foreign_key_list(m.name) k").all();
+    // A key to a column that is not unique only fails when it is used.
+    db.exec('PRAGMA foreign_keys = ON; DELETE FROM users; DELETE FROM orders');
+    db.close();
+    return { keys: row.map((k) => `${String(k.child)}.${String(k.held)} -> ${String(k.parent)}.${String(k.target)}`), relation: spec.relations[0] };
+  };
+  const PK = '{constraint: primary_key}';
+  const FK = '{constraint: foreign_key}';
+  const UQ = '{constraint: unique}';
+
+  it.each([
+    ['a table without keys', 'id: int; name: text', `id: int; user_id: int ${FK}`, 'orders.user_id -> users.id', 'orders.user_id -> users.id', false],
+    ['no words at all', 'id: int', 'user_id: int', 'orders.user_id -> users.id', 'orders.user_id -> users.id', false],
+    ['a unique column', `id: int ${PK}; code: int ${UQ}`, `id: int ${PK}; user_code: int`, 'orders.user_code -> users.code', 'orders.user_code -> users.code', false],
+    ['two primary keys', `id: int ${PK}`, `id: int ${PK}`, 'orders.id -> users.id', 'orders.id -> users.id', true],
+    ['a primary key that is also foreign', `id: int ${PK}`, 'id: int {constraint: [primary_key; foreign_key]}', 'users.id -> orders.id', 'orders.id -> users.id', true],
+    ['a foreign key that is unique', `id: int ${PK}`, 'user_id: int {constraint: [foreign_key; unique]}', 'orders.user_id -> users.id', 'orders.user_id -> users.id', true],
+    ['an arrow drawn from the key', `id: int ${PK}`, `id: int ${PK}; user_id: int ${FK}`, 'users.id -> orders.user_id', 'orders.user_id -> users.id', false],
+    ['an arrow drawn backwards', 'id: int', 'user_id: int', 'users.id <- orders.user_id', 'orders.user_id -> users.id', false],
+    ['one column of a key of two', `id: int ${PK}`, `user_id: int ${PK}; line: int ${PK}`, 'orders.user_id -> users.id', 'orders.user_id -> users.id', false],
+  ])('gives the foreign key to its own table: %s', (_name, users, orders, edge, expected, isOneToOne) => {
+    const { keys, relation } = twoTables(users, orders, edge);
+    expect(keys).toEqual([expected]);
+    expect([relation?.fromCard, relation?.toCard].includes('zero-one')).toBe(isOneToOne);
+  });
+
+  it.each([
+    ['block strings that look like a fence', 'a: |!'.repeat(40_000)],
+    ['block strings with a mark', 'a:|#x|\n'.repeat(30_000)],
+    ['shapes that go away', 'x->y\n'.repeat(20_000) + 'a->x\na:null\n'.repeat(8_000)],
+    ['groups of a sequence', `shape: sequence_diagram\n${'a->b\n'.repeat(20_000)}${Array.from({ length: 5000 }, (_, i) => `a->g${i}.b\ng${i}: {a->b}\n`).join('')}`],
+  ])('answers at once to many %s', (_name, text) => {
+    const start = performance.now();
+    importD2(text);
+    expect(performance.now() - start).toBeLessThan(2500);
   });
 });

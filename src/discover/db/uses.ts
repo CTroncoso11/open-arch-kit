@@ -209,13 +209,16 @@ function cteShadows(tokens: readonly SqlToken[], word: (i: number) => string, pa
   return shadows;
 }
 
+/** Finds the uses of one text; what it is asked with may change from one text to the next. */
+export type UsesFinder = (sql: string, options: Pick<UsesOptions, 'defaultSchema' | 'plpgsql'>) => CatalogUse[];
+
 /**
  * The known tables and routines that the text of a view or a routine names. It is a reading of the words, for engines
- * that do not keep these links in their catalog: SQL built at run time stays unseen.
+ * that do not keep these links in their catalog: SQL built at run time stays unseen. The names are indexed once, as a
+ * database has thousands of them and thousands of texts.
  */
-export function usesInSql(sql: string, known: readonly KnownObject[], options: UsesOptions): CatalogUse[] {
-  const { defaultSchema, caseSensitive = false, mysql = false, plpgsql = false, brackets = false, database } = options;
-  const searchPath = typeof defaultSchema === 'string' ? [defaultSchema] : defaultSchema;
+export function usesFinder(known: readonly KnownObject[], options: Omit<UsesOptions, 'defaultSchema' | 'plpgsql'> = {}): UsesFinder {
+  const { caseSensitive = false, mysql = false, brackets = false, database } = options;
   const fold = (name: string, quoted = false): string => (caseSensitive && (quoted || mysql) ? name : name.toLowerCase());
   const keyOf = (schema: string, name: string): string => `${schema}\u0000${name}`;
   const byName = new Map<string, KnownObject>();
@@ -224,184 +227,189 @@ export function usesInSql(sql: string, known: readonly KnownObject[], options: U
     byName.set(keyOf(fold(object.schema, true), fold(object.name, true)), object);
     if (database !== undefined) asWritten.set(keyOf(fold(object.schema, true), object.name), object);
   }
-  const objectIn = (schemas: readonly string[], name: SqlToken): KnownObject | undefined => {
-    for (const schema of schemas) {
-      const object = asWritten.get(keyOf(schema, name.text)) ?? byName.get(keyOf(schema, fold(name.text, name.kind === 'quoted')));
-      if (object) return object;
-    }
-    return undefined;
-  };
-
-  const tokens = tokensOf(sql, { mysql, brackets });
-  const pairs = parenPairs(tokens);
-  const word = (i: number): string => {
-    const token = tokens[i];
-    return token && (token.kind === 'word' || token.kind === 'symbol') ? token.text.toLowerCase() : '';
-  };
-  const nameAt = (i: number): SqlToken | undefined => {
-    const token = tokens[i];
-    return token && (token.kind === 'word' || token.kind === 'quoted') ? token : undefined;
-  };
-  const shadows = new Map<string, Shadow[]>();
-  for (const shadow of cteShadows(tokens, word, pairs)) {
-    const same = shadows.get(shadow.name);
-    if (same) same.push(shadow);
-    else shadows.set(shadow.name, [shadow]);
-  }
-  const found = new Map<string, CatalogUse>();
-  const tablesAt: { at: number; object: KnownObject }[] = [];
-  const add = (object: KnownObject, access: UseAccess): void => {
-    const key = `${keyOf(object.schema, object.name)}\u0000${access}`;
-    if (!found.has(key)) found.set(key, { schema: object.schema, name: object.name, access });
-  };
-
-  const isVerb = (i: number): boolean => !NOT_A_VERB_AFTER.has(word(i - 1));
-  /** The word that says what happens to the name at `i`, past the options written between them. */
-  const verbBefore = (i: number): number => {
-    let j = i - 1;
-    for (;;) {
-      if (MODIFIERS.has(word(j))) j--;
-      else if (word(j - 1) === 'or') j -= 2;
-      else if (word(j) === ')' && word((pairs.get(j) ?? 0) - 1) === 'top') j = (pairs.get(j) ?? 0) - 2;
-      else return j;
-    }
-  };
-  const writes = (i: number, clause: UseAccess | undefined): boolean => {
-    const j = verbBefore(i);
-    const verb = word(j);
-    if (verb === 'into') return !(mysql || plpgsql) || INSERTS.has(word(j - 1));
-    if (verb === 'from') return word(j - 1) === 'delete';
-    if (verb === 'update' || verb === 'delete' || verb === 'insert' || verb === 'replace') return isVerb(j);
-    if (verb === 'table') return word(j - 1) === 'truncate';
-    return verb === 'merge' || verb === 'truncate' || (verb === ',' && clause === 'write');
-  };
-  /** Names, maybe aliases, that the UPDATE or DELETE at `i` changes. */
-  const targetsOf = (i: number): Set<string> => {
-    const targets = new Set<string>();
-    let k = i + 1;
-    for (;;) {
-      if (MODIFIERS.has(word(k)) || word(k) === 'from') k++;
-      else if (word(k) === 'or') k += 2;
-      else if (word(k) === 'top') k = (pairs.get(k + 1) ?? tokens.length) + 1;
-      else break;
-    }
-    for (let name = nameAt(k); name; name = nameAt(k)) {
-      if (word(k + 1) !== '.' || word(k + 2) === '*') targets.add(name.text.toLowerCase());
-      while (word(k + 1) === '.') k += 2;
-      if (word(k + 1) !== ',') break;
-      k += 2;
-    }
-    return targets;
-  };
-  /** The tables or aliases that qualify what the SET of the UPDATE at `i` assigns. */
-  const assignedBy = (i: number): Set<string> => {
-    const assigned = new Set<string>();
-    const past = (k: number): number => (word(k) === '(' ? (pairs.get(k) ?? tokens.length) + 1 : k + 1);
-    let k = i + 1;
-    while (k < tokens.length && word(k) !== 'set' && word(k) !== ';') k = past(k);
-    while (word(k) === 'set' || word(k) === ',') {
-      let column = k + 1;
-      while (word(column + 1) === '.') column += 2;
-      const table = column > k + 1 ? nameAt(column - 2) : undefined;
-      if (table) assigned.add(table.text.toLowerCase());
-      k = column + 1;
-      while (k < tokens.length && !ENDS_VALUE.has(word(k))) k = past(k);
-    }
-    return assigned;
-  };
-  const aliasAfter = (end: number): string | undefined => {
-    const at = word(end + 1) === 'as' ? end + 2 : end + 1;
-    return NOT_AN_ALIAS.has(word(at)) ? undefined : nameAt(at)?.text.toLowerCase();
-  };
-
-  let frame: Frame = {};
-  const outer: Frame[] = [];
-  let targets = new Set<string>();
-  let targetDepth = 0;
-  /** The SET of a MySQL UPDATE says what changes, so the verb alone does not. */
-  let bySet = false;
-  let fetching = false;
-  let ignoredFrom = -1;
-  for (let i = 0; i < tokens.length; i++) {
-    const token = tokens[i];
-    if (!token || token.kind === 'string') continue;
-    const plain = word(i);
-    const previous = word(i - 1);
-    if (plain === '(') {
-      const list = OPENS_LIST.has(previous) || (frame.clause === 'read' && (previous === ',' || previous === '('));
-      outer.push(frame);
-      frame = { ...(list && { clause: 'read' as const }), noReads: FROM_FUNCTIONS.has(previous) };
-      continue;
-    }
-    if (plain === ')') {
-      frame = outer.pop() ?? {};
-      continue;
-    }
-
-    let end = i;
-    const parts: (SqlToken | undefined)[] = [token];
-    while (word(end + 1) === '.') {
-      // T-SQL leaves the schema out of `database..name`.
-      const omitted = database !== undefined && word(end + 2) === '.';
-      const next = omitted ? undefined : tokens[end + 2];
-      if (!omitted && !next) break;
-      parts.push(next);
-      end += omitted ? 1 : 2;
-    }
-    const name = parts.at(-1) ?? token;
-    const owner = parts.at(-2);
-    const from = parts.at(-3);
-    const elsewhere = database !== undefined && (parts.length > 3 || (from !== undefined && from.text.toLowerCase() !== database.toLowerCase()));
-    const cte = parts.length > 1 ? undefined : shadows.get(name.text.toLowerCase())?.find((shadow) => i >= shadow.from && i <= shadow.to);
-    const schemas = owner ? [fold(owner.text, owner.kind === 'quoted')] : searchPath.map((schema) => fold(schema, true));
-    const object = cte || elsewhere ? undefined : objectIn(schemas, name);
-    const through = database === undefined ? undefined : cte;
-
-    let access: UseAccess | undefined;
-    if (object?.kind === 'routine') {
-      // After INTO, the parenthesis opens the columns of a table named like the routine.
-      // `=` calls only in `EXEC @result = name`; elsewhere it gives a variable the column of that name.
-      const executed = !mysql && (EXECUTES.has(previous) || (previous === '=' && EXECUTES.has(word(i - 3))));
-      const applied = word(end + 1) === '(' && previous !== 'into' && !object.procedure && !(mysql && writes(i, frame.clause));
-      if (executed || previous === 'call' || applied) access = 'call';
-    } else if ((object || through) && !(fetching && (previous === 'into' || previous === 'from'))) {
-      const inList = (previous === ',' || previous === '(') && frame.clause === 'read';
-      const updated = bySet && word(verbBefore(i)) === 'update';
-      if (!updated && writes(i, frame.clause)) access = 'write';
-      else if (!ASSIGNS.has(word(end + 1)) && (updated || (READS.has(word(verbBefore(i))) && verbBefore(i) !== ignoredFrom) || inList)) {
-        const alias = aliasAfter(end) ?? name.text.toLowerCase();
-        access = targetDepth === outer.length && targets.has(alias) ? 'write' : 'read';
+  return (sql, { defaultSchema, plpgsql = false }) => {
+    const searchPath = typeof defaultSchema === 'string' ? [defaultSchema] : defaultSchema;
+    const objectIn = (schemas: readonly string[], name: SqlToken): KnownObject | undefined => {
+      for (const schema of schemas) {
+        const object = asWritten.get(keyOf(schema, name.text)) ?? byName.get(keyOf(schema, fold(name.text, name.kind === 'quoted')));
+        if (object) return object;
       }
+      return undefined;
+    };
+
+    const tokens = tokensOf(sql, { mysql, brackets });
+    const pairs = parenPairs(tokens);
+    const word = (i: number): string => {
+      const token = tokens[i];
+      return token && (token.kind === 'word' || token.kind === 'symbol') ? token.text.toLowerCase() : '';
+    };
+    const nameAt = (i: number): SqlToken | undefined => {
+      const token = tokens[i];
+      return token && (token.kind === 'word' || token.kind === 'quoted') ? token : undefined;
+    };
+    const shadows = new Map<string, Shadow[]>();
+    for (const shadow of cteShadows(tokens, word, pairs)) {
+      const same = shadows.get(shadow.name);
+      if (same) same.push(shadow);
+      else shadows.set(shadow.name, [shadow]);
     }
-    if (object && access) {
-      add(object, access);
-      if (object.kind === 'table') tablesAt.push({ at: i, object });
+    const found = new Map<string, CatalogUse>();
+    const tablesAt: { at: number; object: KnownObject }[] = [];
+    const add = (object: KnownObject, access: UseAccess): void => {
+      const key = `${keyOf(object.schema, object.name)}\u0000${access}`;
+      if (!found.has(key)) found.set(key, { schema: object.schema, name: object.name, access });
+    };
+
+    const isVerb = (i: number): boolean => !NOT_A_VERB_AFTER.has(word(i - 1));
+    /** The word that says what happens to the name at `i`, past the options written between them. */
+    const verbBefore = (i: number): number => {
+      let j = i - 1;
+      for (;;) {
+        if (MODIFIERS.has(word(j))) j--;
+        else if (word(j - 1) === 'or') j -= 2;
+        else if (word(j) === ')' && word((pairs.get(j) ?? 0) - 1) === 'top') j = (pairs.get(j) ?? 0) - 2;
+        else return j;
+      }
+    };
+    const writes = (i: number, clause: UseAccess | undefined): boolean => {
+      const j = verbBefore(i);
+      const verb = word(j);
+      if (verb === 'into') return !(mysql || plpgsql) || INSERTS.has(word(j - 1));
+      if (verb === 'from') return word(j - 1) === 'delete';
+      if (verb === 'update' || verb === 'delete' || verb === 'insert' || verb === 'replace') return isVerb(j);
+      if (verb === 'table') return word(j - 1) === 'truncate';
+      return verb === 'merge' || verb === 'truncate' || (verb === ',' && clause === 'write');
+    };
+    /** Names, maybe aliases, that the UPDATE or DELETE at `i` changes. */
+    const targetsOf = (i: number): Set<string> => {
+      const targets = new Set<string>();
+      let k = i + 1;
+      for (;;) {
+        if (MODIFIERS.has(word(k)) || word(k) === 'from') k++;
+        else if (word(k) === 'or') k += 2;
+        else if (word(k) === 'top') k = (pairs.get(k + 1) ?? tokens.length) + 1;
+        else break;
+      }
+      for (let name = nameAt(k); name; name = nameAt(k)) {
+        if (word(k + 1) !== '.' || word(k + 2) === '*') targets.add(name.text.toLowerCase());
+        while (word(k + 1) === '.') k += 2;
+        if (word(k + 1) !== ',') break;
+        k += 2;
+      }
+      return targets;
+    };
+    /** The tables or aliases that qualify what the SET of the UPDATE at `i` assigns. */
+    const assignedBy = (i: number): Set<string> => {
+      const assigned = new Set<string>();
+      const past = (k: number): number => (word(k) === '(' ? (pairs.get(k) ?? tokens.length) + 1 : k + 1);
+      let k = i + 1;
+      while (k < tokens.length && word(k) !== 'set' && word(k) !== ';') k = past(k);
+      while (word(k) === 'set' || word(k) === ',') {
+        let column = k + 1;
+        while (word(column + 1) === '.') column += 2;
+        const table = column > k + 1 ? nameAt(column - 2) : undefined;
+        if (table) assigned.add(table.text.toLowerCase());
+        k = column + 1;
+        while (k < tokens.length && !ENDS_VALUE.has(word(k))) k = past(k);
+      }
+      return assigned;
+    };
+    const aliasAfter = (end: number): string | undefined => {
+      const at = word(end + 1) === 'as' ? end + 2 : end + 1;
+      return NOT_AN_ALIAS.has(word(at)) ? undefined : nameAt(at)?.text.toLowerCase();
+    };
+
+    let frame: Frame = {};
+    const outer: Frame[] = [];
+    let targets = new Set<string>();
+    let targetDepth = 0;
+    /** The SET of a MySQL UPDATE says what changes, so the verb alone does not. */
+    let bySet = false;
+    let fetching = false;
+    let ignoredFrom = -1;
+    for (let i = 0; i < tokens.length; i++) {
+      const token = tokens[i];
+      if (!token || token.kind === 'string') continue;
+      const plain = word(i);
+      const previous = word(i - 1);
+      if (plain === '(') {
+        const list = OPENS_LIST.has(previous) || (frame.clause === 'read' && (previous === ',' || previous === '('));
+        outer.push(frame);
+        frame = { ...(list && { clause: 'read' as const }), noReads: FROM_FUNCTIONS.has(previous) };
+        continue;
+      }
+      if (plain === ')') {
+        frame = outer.pop() ?? {};
+        continue;
+      }
+
+      let end = i;
+      const parts: (SqlToken | undefined)[] = [token];
+      while (word(end + 1) === '.') {
+        // T-SQL leaves the schema out of `database..name`.
+        const omitted = database !== undefined && word(end + 2) === '.';
+        const next = omitted ? undefined : tokens[end + 2];
+        if (!omitted && !next) break;
+        parts.push(next);
+        end += omitted ? 1 : 2;
+      }
+      const name = parts.at(-1) ?? token;
+      const owner = parts.at(-2);
+      const from = parts.at(-3);
+      const elsewhere = database !== undefined && (parts.length > 3 || (from !== undefined && from.text.toLowerCase() !== database.toLowerCase()));
+      const cte = parts.length > 1 ? undefined : shadows.get(name.text.toLowerCase())?.find((shadow) => i >= shadow.from && i <= shadow.to);
+      const schemas = owner ? [fold(owner.text, owner.kind === 'quoted')] : searchPath.map((schema) => fold(schema, true));
+      const object = cte || elsewhere ? undefined : objectIn(schemas, name);
+      const through = database === undefined ? undefined : cte;
+
+      let access: UseAccess | undefined;
+      if (object?.kind === 'routine') {
+        // After INTO, the parenthesis opens the columns of a table named like the routine.
+        // `=` calls only in `EXEC @result = name`; elsewhere it gives a variable the column of that name.
+        const executed = !mysql && (EXECUTES.has(previous) || (previous === '=' && EXECUTES.has(word(i - 3))));
+        const applied = word(end + 1) === '(' && previous !== 'into' && !object.procedure && !(mysql && writes(i, frame.clause));
+        if (executed || previous === 'call' || applied) access = 'call';
+      } else if ((object || through) && !(fetching && (previous === 'into' || previous === 'from'))) {
+        const inList = (previous === ',' || previous === '(') && frame.clause === 'read';
+        const updated = bySet && word(verbBefore(i)) === 'update';
+        if (!updated && writes(i, frame.clause)) access = 'write';
+        else if (!ASSIGNS.has(word(end + 1)) && (updated || (READS.has(word(verbBefore(i))) && verbBefore(i) !== ignoredFrom) || inList)) {
+          const alias = aliasAfter(end) ?? name.text.toLowerCase();
+          access = targetDepth === outer.length && targets.has(alias) ? 'write' : 'read';
+        }
+      }
+      if (object && access) {
+        add(object, access);
+        if (object.kind === 'table') tablesAt.push({ at: i, object });
+        i = end;
+        continue;
+      }
+      // A change through a CTE lands on its table; with several, the words do not say on which.
+      if (through && access === 'write') {
+        const inside = new Set(tablesAt.filter(({ at }) => at > through.body && at < through.close).map((entry) => entry.object));
+        const [only] = inside;
+        if (only && inside.size === 1) add(only, 'write');
+      }
+
+      if ((plain === 'update' || plain === 'delete') && isVerb(i)) {
+        const assigned = mysql && plain === 'update' ? assignedBy(i) : new Set<string>();
+        bySet = assigned.size > 0;
+        targets = bySet ? assigned : targetsOf(i);
+        targetDepth = outer.length;
+      } else if (plain === 'insert' || plain === ';') targets = new Set();
+
+      if (plain === 'fetch') fetching = true;
+      else if (FETCH_ENDS.has(plain)) fetching = false;
+
+      const notARead = plain === 'from' && (frame.noReads || fetching || (previous === 'distinct' && ['is', 'not'].includes(word(i - 2))));
+      if (notARead) ignoredFrom = i;
+      else if (READS.has(plain) || (mysql && plain === 'update' && isVerb(i))) frame.clause = 'read';
+      else if (plain === 'truncate') frame.clause = 'write';
+      else if (CLEARS.has(plain)) delete frame.clause;
       i = end;
-      continue;
     }
-    // A change through a CTE lands on its table; with several, the words do not say on which.
-    if (through && access === 'write') {
-      const inside = new Set(tablesAt.filter(({ at }) => at > through.body && at < through.close).map((entry) => entry.object));
-      const [only] = inside;
-      if (only && inside.size === 1) add(only, 'write');
-    }
-
-    if ((plain === 'update' || plain === 'delete') && isVerb(i)) {
-      const assigned = mysql && plain === 'update' ? assignedBy(i) : new Set<string>();
-      bySet = assigned.size > 0;
-      targets = bySet ? assigned : targetsOf(i);
-      targetDepth = outer.length;
-    } else if (plain === 'insert' || plain === ';') targets = new Set();
-
-    if (plain === 'fetch') fetching = true;
-    else if (FETCH_ENDS.has(plain)) fetching = false;
-
-    const notARead = plain === 'from' && (frame.noReads || fetching || (previous === 'distinct' && ['is', 'not'].includes(word(i - 2))));
-    if (notARead) ignoredFrom = i;
-    else if (READS.has(plain) || (mysql && plain === 'update' && isVerb(i))) frame.clause = 'read';
-    else if (plain === 'truncate') frame.clause = 'write';
-    else if (CLEARS.has(plain)) delete frame.clause;
-    i = end;
-  }
-  return [...found.values()];
+    return [...found.values()];
+  };
 }
+
+export const usesInSql = (sql: string, known: readonly KnownObject[], options: UsesOptions): CatalogUse[] => usesFinder(known, options)(sql, options);

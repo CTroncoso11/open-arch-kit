@@ -88,13 +88,17 @@ function linkBetween(d: Discovery, from: string, to: string): DiscoveredLink | u
   return d.links.find((l) => match(l, from, to)) ?? d.links.find((l) => match(l, to, from));
 }
 
-/** The diagram updated to match the code. Hand-made nodes, titles, zones, styles and positions of kept nodes stay as they were. */
+/**
+ * The diagram updated to match the code. Hand-made nodes, titles, zones, styles and positions of kept nodes stay as they
+ * were. When not all the code was read (`d.truncated`), it only adds: what it did not see may still be there.
+ */
 export const applyDrift = (raw: ArchInput, d: Discovery): ArchInput => drawIn(raw.lang, () => withDrift(raw, d));
 
 function withDrift(raw: ArchInput, d: Discovery): ArchInput {
   readDiagram(raw);
   const out = structuredClone(raw);
-  const report = computeDrift(out, d);
+  const all = computeDrift(out, d);
+  const report = d.truncated ? { ...all, gone: [], goneLinks: [], changed: all.changed.filter((c) => c.code !== undefined) } : all;
   const goneSources = new Set(report.gone.map((g) => g.source));
   const techBySource = new Map(report.changed.map((c) => [c.source, c.code]));
   const partBySource = new Map(d.parts.map((p) => [p.source, p]));

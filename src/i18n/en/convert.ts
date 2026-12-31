@@ -1,6 +1,21 @@
 import type { convertEs } from '../es/convert.js';
 
 export const convertEn: typeof convertEs = {
+  database: {
+    unsafeUrl: 'The connection URL cannot be read without a risk of showing the password, so nothing was contacted. Write it as engine://user:password@server:port/database. If the password has @ : / ? # % or ;, write their codes: @ is %40, / is %2F, # is %23.',
+    brokenDriver: (name: string, reason: string) => `The ${name} driver is installed, but it could not be loaded: ${reason}`,
+    walFolder: 'The database uses WAL, and its folder does not let SQLite write the helper files that it needs to read it. Copy the file, with the one that ends in -wal if there is one, to a folder where you can write, and read the copy.',
+    hiddenTarget: (table: string, key: string) => `The foreign key ${key} of ${table} is not drawn: this user may not see the table it points to.`,
+    noTables: (schemas: string) => `No table fits what was asked for. These schemas have tables: ${schemas}. Ask for one of them by its name.`,
+    unclearKeys: (keys: string) => `Several tables have the name that these foreign keys point to, so they are not drawn: ${keys}. Write the schema in the foreign key.`,
+    repeatedModels: (names: string) => `Several models have the same name in the same place, so only one of each is drawn: ${names}.`,
+  },
+  scan: {
+    maxFiles: (value: string) => `--max-files must be a whole number greater than zero, not "${value}".`,
+    cut: (files: number) => `Warning: only ${files} files were read, so parts of the code were not looked at. What is listed as gone may exist. Use a higher limit (--max-files or maxFiles).`,
+    notWritten: (path: string) => `${path} was not written: after a reading that was cut short, parts that do exist would be deleted.`,
+    linkCut: (files: number) => `Warning: the repository has many files and only ${files} were read. New things are added, but nothing is removed or marked as gone.`,
+  },
   common: {
     erObjects: (names: string) => `Views and routines are not tables and were left out: ${names}.`,
     repeated: (message: string, count: number) => `${message} (${count} times)`,
@@ -45,7 +60,11 @@ export const convertEn: typeof convertEs = {
     unknownClass: (name: string) => `D2: the class "${name}" is used but not defined, so it changes nothing.`,
     containerDirection: 'D2: a container cannot have its own direction; it was ignored.',
     property: (key: string) => `D2: the property "${key}" of a shape is not imported.`,
-    variables: 'D2: variables (vars) are not replaced. Write the values directly.',
+    variables: 'D2: a group of variables put with ... is not copied. Write its fields directly.',
+    unknownVariable: (name: string) => `D2: the variable "${name}" is used but not defined, so its text stayed as it was.`,
+    memberEdges: 'D2: a connection to a member now reaches the whole class.',
+    classBothWays: 'D2: a relation between classes with an arrow both ways kept only one.',
+    sequenceDirection: 'D2: a sequence always goes from top to bottom, so its direction was ignored.',
     layers: (key: string) => `D2: only the main diagram is imported; the content of "${key}" was left out.`,
     diagramProperty: (key: string) => `D2: the diagram does not take the property "${key}"; it was ignored.`,
     nestedSequence: (name: string) => `D2: "${name}" is a sequence inside another diagram, so it became a group.`,
@@ -102,6 +121,7 @@ export const convertEn: typeof convertEs = {
     bottomToTop: 'The BT direction (bottom to top) is drawn top to bottom.',
   },
   architecture: {
+    groupCycle: (inner: string, outer: string) => `The group "${inner}" is inside "${outer}" and also contains it; it was taken out of it.`,
     groupEdges: 'Connections from the edge of a group ({group}) are drawn from the service.',
     sides: 'Connection sides (L, R, T, B) were ignored; the layout is automatic.',
     unknownIcon: (icon: string) => `Icon "${icon}" has no match; it was skipped.`,
@@ -319,6 +339,12 @@ export const convertEn: typeof convertEs = {
     history: 'Mermaid does not support history states; they were exported as normal states.',
   },
   toSql: {
+    foreignType: (column: string, type: string, dialect: string) => `${column}: "${type}" is not a type that ${dialect} brings. It was written as it is; if you did not create it in the database, change it.`,
+    keyLength: (column: string, type: string, bounded: string) => `${column} is part of a key, where ${type} is not allowed, so it became ${bounded}. Change the length if you need more.`,
+    uniqueTarget: (columns: string) => `A foreign key points to ${columns}, which was not a key, so it became unique.`,
+    longName: (table: string, name: string, dialect: string) => `${dialect} does not take the name of the database in a table: "${table}" became "${name}".`,
+    flatSchema: (table: string, name: string) => `SQLite has no schemas: "${table}" became "${name}".`,
+    missingSchemas: (names: string) => `Before you run this SQL, create the schemas that are missing: ${names}.`,
     onlyEr: 'Only entity-relationship (er) diagrams can be converted to SQL.',
     header: 'Generated by Oak',
     table: 'table',

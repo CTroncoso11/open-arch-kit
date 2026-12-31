@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Catalog } from './db/catalog.js';
 import type { ErDiagram } from './er.js';
 import { speakIn } from '../i18n/request-lang.js';
-import { REPORT_LIMIT, catalogReport, introspectionSummary, sourceLabel } from './describe-db.js';
+import { REPORT_LIMIT, catalogReport, databaseName, introspectionSummary, sourceLabel } from './describe-db.js';
 
 const catalog: Catalog = {
   dialect: 'postgres',
@@ -190,5 +190,34 @@ describe('introspectionSummary', () => {
   it('names a missing source in the language of the reader', () => {
     expect(speakIn('en', () => sourceLabel({}))).toBe('database');
     expect(speakIn('es', () => sourceLabel({}))).toBe('base de datos');
+  });
+});
+
+describe('the name of a SQLite file', () => {
+  it.each([
+    ['data/token=abc.db', 'token=abc', 'sqlite:data/token=abc.db'],
+    ['./secrets of 2026/token=abc.db', 'token=abc', 'sqlite:./secrets of 2026/token=abc.db'],
+    ['sqlite:///data/token=abc.db', 'token=abc', 'sqlite:/data/token=abc.db'],
+    ['C:\\data\\pass=1.db', undefined, 'sqlite:C:\\data\\pass=1.db'],
+  ])('stays as it is: %s', (path, name, label) => {
+    for (const source of [{ sqlitePath: path }, { url: path, dialect: 'sqlite' }] as const) {
+      expect(sourceLabel(source)).toBe(label);
+      if (name !== undefined) expect(databaseName(source)).toBe(name);
+    }
+  });
+
+  it.each([
+    'data/shop.db?password=TopSecret9',
+    'data/a=1?password=TopSecret9',
+    'data/a=b;password=TopSecret9',
+    'dbhost/shop user=ana password=TopSecret9',
+    'password=TopSecret9',
+    'ana:TopSecret9@dbhost/shop',
+    'postgres://dbhost/token=TopSecret9',
+    'postgres://ana:TopSecret9@dbhost/shop',
+  ])('still hides a password: %s', (path) => {
+    for (const source of [{ sqlitePath: path }, { url: path, dialect: 'sqlite' }] as const) {
+      expect(`${sourceLabel(source)} ${databaseName(source)}`).not.toMatch(/topsecret9/i);
+    }
   });
 });

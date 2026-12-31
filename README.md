@@ -615,7 +615,8 @@ node dist/cli.js discover-db --url-env DATABASE_URL --out docs/db-er.oak     # o
 node dist/cli.js discover-db --sqlite data/tienda.db --out docs/db-er.json
 ```
 
-`--schema` (repeatable), `--tables a,b` and `--dialect` filter the catalog. `--full` (off by
+`--schema` (repeatable), `--tables a,b` and `--dialect` filter the catalog. `--timeout <seconds>` is how
+long to wait for the database in all (15 by default): raise it for one that is large or slow. `--full` (off by
 default) also reads indexes, views, stored procedures and functions, checks, triggers and column
 details, and prints them as a text report on stderr (stdout stays only the diagram). The report is
 capped at about 40,000 characters and says how much it left out. Bodies of views, routines and
@@ -624,7 +625,7 @@ the masked source, the table/relation count and any warnings, and names the diag
 database. Each foreign key becomes its own relation with its columns in `fromColumns` /
 `toColumns` (many-to-many and column-less relations stay one per pair); if the referenced columns
 cannot be named, the relation stays unbound. The MCP tool `discover_database` does the same with
-`urlEnv`, `sqlitePath`, `dialect`, `schemas`, `tables`, `full` (returns the report before the
+`urlEnv`, `sqlitePath`, `dialect`, `schemas`, `tables`, `timeoutSeconds`, `full` (returns the report before the
 diagram) and optional `outPath` (`.oak` or `.json`). The local panel's
 web import dialog (checkbox *Also draw indexes, views and stored procedures*) uses the local-only `POST /api/discover-db` route, which the cloud server does
 not expose. PostgreSQL,

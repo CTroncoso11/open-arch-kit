@@ -213,3 +213,22 @@ describe('Structurizr → architecture', () => {
     expect(() => importStructurizr('workspace {\n model {\n }\n}')).toThrow('Structurizr: el modelo no tiene elementos.');
   });
 });
+
+describe('Structurizr texts', () => {
+  it('reads a text of several lines whole, with its braces and quotes, and goes on after it', () => {
+    const { spec, losses } = load('workspace {\n  model {\n    a = softwareSystem "Shop" {\n      description """\n        Sells "things"\n        and { counts them\n      """\n    }\n    b = softwareSystem "Bank" """\n    a -> b "pays"\n  }\n}\n');
+    expect(spec.nodes.map((n) => [n.title, n.lines])).toEqual([['Shop', ['Sells "things" and { counts them']], ['Bank', []]]);
+    expect(spec.edges).toHaveLength(1);
+    expect(losses).toEqual([]);
+  });
+
+  it('counts the lines of such a text', () => {
+    expect(readStatements('a """x\ny\nz"""\nb').map((s) => s.line)).toEqual([1, 4]);
+  });
+
+  it('takes no word of the language for a tag, a view or a kind of element', () => {
+    const { spec, losses } = load('workspace {\n  model {\n    a = softwareSystem "Shop" "" "constructor"\n    constructor x\n  }\n  views {\n    constructor x\n  }\n}\n');
+    expect(spec.nodes[0]?.icon).toBeUndefined();
+    expect(losses.join()).not.toContain('native code');
+  });
+});

@@ -1,6 +1,6 @@
 import type { MessageKind, ParticipantKind, SeqBlockKind } from 'oak-format/engine/types.js';
 import { IdPool, type Losses, pick, type SequenceInput, unquote } from '../shared.js';
-import { baseFields, decodeText, type MermaidSource, oneLine } from './text.js';
+import { baseFields, decodeText, type MermaidSource, oneLine, statementsOf } from './text.js';
 import { convertTexts } from '../../i18n/convert.js';
 
 export type StepInput = SequenceInput['steps'][number];
@@ -92,6 +92,9 @@ function declared(text: string): { name: string; data: string; alias: string } {
   return as ? { name: text.slice(0, as.index), data: '', alias: text.slice(as.index + as[0].length) } : { name: text, data: '', alias: '' };
 }
 
+const STATEMENT = /^(?:(?:create\s+)?(?:participant|actor)\s|destroy\s|note\s+(?:left of|right of|over)\s|(?:de)?activate\s|(?:loop|alt|opt|par|critical|break|rect|box)\s|(?:end|autonumber)$)/i;
+const isStatement = (text: string): boolean => STATEMENT.test(text) || messageOf(text) !== undefined;
+
 export function importSequence(src: MermaidSource, losses: Losses): SequenceInput {
   const pool = new IdPool();
   const participants = new Map<string, ParticipantInput>();
@@ -120,7 +123,7 @@ export function importSequence(src: MermaidSource, losses: Losses): SequenceInpu
     current().steps.push(step);
   };
 
-  for (const { text: rawLine } of src.lines) {
+  for (const rawLine of src.lines.flatMap(({ text }) => statementsOf(text, isStatement))) {
     const line = rawLine.trim();
     if (!line) continue;
     const lower = line.toLowerCase();
@@ -159,7 +162,10 @@ export function importSequence(src: MermaidSource, losses: Losses): SequenceInpu
     if (note) {
       const sideWord = note[1]?.toLowerCase();
       const side = sideWord === 'left of' ? 'left' : sideWord === 'right of' ? 'right' : 'over';
-      const over = (note[2] ?? '').split(',').map((p) => participant(p)).slice(0, 2);
+      const named = new Set((note[2] ?? '').split(',').map((p) => participant(p)));
+      const inOrder = named.size > 2 ? [...participants.keys()].filter((id) => named.has(id)) : [...named];
+      // A note has two ends: those in the middle are under it anyway.
+      const over = [inOrder[0], inOrder.length > 1 ? inOrder.at(-1) : undefined].filter((id) => id !== undefined);
       push({ note: oneLine(decodeText(note[3] ?? '')), over, side });
       continue;
     }

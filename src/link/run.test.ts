@@ -6,6 +6,7 @@ import { parseDiagram } from 'oak-format/engine/render/index.js';
 import { OutsideFailure } from '../effects.js';
 import { linkUsage, parseLinkArgs } from './args.js';
 import { MemorySink } from './memory-sink.js';
+import { GONE_MARK, RELATION_GONE_MARK } from './merge.js';
 import { runLink } from './run.js';
 
 const SERVER = 'http://localhost:4999';
@@ -279,6 +280,38 @@ describe('runLink', () => {
   });
 });
 
+describe('runLink over more files than it reads', () => {
+  it('adds what is new and takes nothing away', async () => {
+    await put('schema.sql', 'CREATE TABLE item (id int PRIMARY KEY);');
+    await put('src/web/page.ts', "import { User } from '../users/user.js';\nexport class Page {}\n");
+    const sink = new MemorySink();
+    await runLink({ repo, to: SERVER, sink, log: quiet });
+    const before = new Map([...sink.docs].map(([id, doc]) => [id, structuredClone(doc)]));
+
+    // These come first, so what was in the diagram is what the limit leaves out.
+    await mkdir(join(repo, 'aaa'));
+    await Promise.all(Array.from({ length: 4000 }, (_, i) => writeFile(join(repo, 'aaa', `f${i}.ts`), i === 0 ? 'export class Fresh {}\n' : '')));
+    await rm(join(repo, 'schema.sql'));
+    const said: string[] = [];
+    const { summary, obsolete } = await runLink({ repo, to: SERVER, sink, log: (line) => said.push(line) });
+
+    expect(obsolete).toEqual([]);
+    expect(summary).toContain('se leyeron solo 4000');
+    expect(said.join()).toContain('se leyeron solo 4000');
+    for (const [id, doc] of before) {
+      const now = sink.docs.get(id);
+      expect(now?.title).toBe(doc.title);
+      const [was, is] = [JSON.stringify(doc.content), JSON.stringify(now?.content)];
+      for (const word of [GONE_MARK, RELATION_GONE_MARK, '"risk"']) expect(is).not.toContain(word);
+      for (const [, name] of was.matchAll(/"id":"([^"]+)"/g)) expect(is).toContain(`"id":"${name}"`);
+      for (const [, member] of was.matchAll(/"(\w+: [^"]+)"/g)) expect(is).toContain(member);
+      const links = (text: string): number => [...text.matchAll(/"from":/g)].length;
+      expect(links(is)).toBeGreaterThanOrEqual(links(was));
+    }
+    expect(JSON.stringify(sink.docs.get('doc-2')?.content)).toContain('Fresh');
+  });
+});
+
 describe('parseLinkArgs', () => {
   it('reads options with defaults from the environment', () => {
     expect(parseLinkArgs(['./repo', '--watch', '--only', 'arch', '--name', 'Bot'], {})).toEqual({
@@ -289,6 +322,8 @@ describe('parseLinkArgs', () => {
       name: 'Bot',
     });
     expect(parseLinkArgs(['r', '--only', 'er'], {})).toMatchObject({ only: 'er' });
+    expect(parseLinkArgs(['r', '--max-files', '20'], {})).toMatchObject({ maxFiles: 20 });
+    expect(() => parseLinkArgs(['r', '--max-files', '0'], {})).toThrow(/--max-files/);
     expect(parseLinkArgs(['r', '--propose'], {})).toMatchObject({ propose: true });
     expect(parseLinkArgs(['r', '--watch', '--apply'], {})).toMatchObject({ watch: true, propose: false });
     expect(parseLinkArgs(['r'], { OAK_SERVER_URL: 'https://oak.example.com', OAK_TOKEN: 't1' })).toEqual({ repo: 'r', to: 'https://oak.example.com', token: 't1', watch: false });

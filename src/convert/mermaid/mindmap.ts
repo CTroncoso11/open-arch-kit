@@ -28,11 +28,28 @@ const indentOf = (s: string): number => {
   return n;
 };
 
+/** The lines, with those of a text in "`…`" as one. */
+function withWholeTexts(lines: readonly string[]): string[] {
+  const out: string[] = [];
+  const last = lines.reduce((found, line, i) => (line.includes('`"') ? i : found), -1);
+  for (let i = 0; i < lines.length; i++) {
+    let whole = lines[i] ?? '';
+    const opens = whole.lastIndexOf('"`');
+    if (opens !== -1 && !whole.includes('`"', opens + 2)) while (i < last) {
+      const next = lines[++i] ?? '';
+      whole += `\n${next.trim()}`;
+      if (next.includes('`"')) break;
+    }
+    out.push(whole);
+  }
+  return out;
+}
+
 export function importMindmap(src: MermaidSource, losses: Losses): MindmapInput {
   let root: Node | undefined;
   const stack: { indent: number; node: Node }[] = [];
 
-  for (const { text } of src.lines) {
+  for (const text of withWholeTexts(src.lines.map((line) => line.text))) {
     if (!text.trim()) continue;
     const indent = indentOf(text);
     let body = text.trim();

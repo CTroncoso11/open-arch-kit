@@ -38,6 +38,25 @@ function byParent(items: Iterable<Item>): Map<string | undefined, Item[]> {
   return inside;
 }
 
+/** Groups that are inside each other have no place in the drawing: the last link of the circle goes, and all of them stay. */
+function openCycles(groups: ReadonlyMap<string, Item>, losses: Losses): void {
+  const placed = new Set<Item>();
+  for (const group of groups.values()) {
+    const path = new Set<Item>();
+    let inner = group;
+    for (let at: Item | undefined = group; at && !placed.has(at); at = groups.get(at.parent ?? '')) {
+      if (path.has(at)) {
+        losses.add(convertTexts().architecture.groupCycle(inner.raw, at.raw));
+        delete inner.parent;
+        break;
+      }
+      path.add(at);
+      inner = at;
+    }
+    for (const each of path) placed.add(each);
+  }
+}
+
 export function importArchitecture(src: MermaidSource, losses: Losses): ArchInput {
   const groups = new Map<string, Item>();
   const services = new Map<string, Item>();
@@ -108,6 +127,7 @@ export function importArchitecture(src: MermaidSource, losses: Losses): ArchInpu
       delete s.parent;
     }
   }
+  openCycles(groups, losses);
   const servicesIn = byParent(services.values());
   const groupsIn = byParent(groups.values());
   const zone = (g: Item): ArchZoneInput => {

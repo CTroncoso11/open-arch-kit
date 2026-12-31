@@ -748,3 +748,78 @@ describe('Mermaid front-matter and errors', () => {
     expect(() => importDiagram('   \n%% solo comentario', 'mermaid')).toThrow(/vacío/);
   });
 });
+
+describe('what Mermaid reads and was lost', () => {
+  it('keeps groups that are inside each other, and says which one came out', () => {
+    const { spec, losses } = load('architecture-beta\n  group a(cloud)[A] in b\n  group b(cloud)[B] in a\n  group c(cloud)[C] in c\n  service s(server)[S] in a\n  service t(server)[T] in c\n  s:R --> L:t\n');
+    const { zones, edges } = as(spec, 'architecture');
+    expect(zones).toMatchObject([{ id: 'b', zones: [{ id: 'a', nodes: [{ id: 's' }] }] }, { id: 'c', nodes: [{ id: 't' }] }]);
+    expect(edges).toHaveLength(1);
+    expect(losses.filter((loss) => loss.includes('a la vez lo contiene'))).toHaveLength(2);
+  });
+
+  it('reads several messages of a line, and leaves the text that only has a semicolon', () => {
+    const { spec, losses } = load('sequenceDiagram\n  participant A; participant B\n  A->>B: hi; B->>A: yo;\n  A->>B: wait; then go\n  A->>B: one#59; two &amp; "x; A->>B"\n');
+    expect(as(spec, 'sequence').steps).toMatchObject([{ label: 'hi' }, { from: 'B', to: 'A', label: 'yo' }, { label: 'wait; then go' }, { label: 'one; two & "x; A->>B"' }]);
+    expect(losses).toEqual([]);
+  });
+
+  it('puts a note over all the participants it names', () => {
+    const { spec } = load('sequenceDiagram\n  participant A\n  participant B\n  participant C\n  Note over A,C,B: all\n');
+    expect(as(spec, 'sequence').steps).toMatchObject([{ note: 'all', over: ['A', 'C'] }]);
+  });
+
+  it('reads class names in any letters or in backticks, and classes of one line', () => {
+    const { spec, losses } = load('classDiagram\n  class Categoría {\n    +name: string\n  }\n  class `My Class` { +x int }\n  Categoría <|-- `My Class` : is\n  `My Class` : +save()\n  <<service>> Categoría\n');
+    const { classes, relations } = as(spec, 'class');
+    expect(classes).toMatchObject([
+      { id: 'Categoria', label: 'Categoría', stereotype: 'service', attributes: ['+name: string'] },
+      { id: 'My_Class', label: 'My Class', attributes: ['+x int'], methods: ['+save()'] },
+    ]);
+    expect(relations).toMatchObject([{ from: 'My_Class', to: 'Categoria', kind: 'inheritance', label: 'is' }]);
+    expect(losses).toEqual([]);
+  });
+
+  it('reads entities in any letters, their notes with codes, and those of one line', () => {
+    const { spec, losses } = load('erDiagram\n  Categoría ||--o{ p : has\n  Categoría {\n    int id PK "the #quot;key#quot;"\n  }\n  p { string n PK "its name" int m }\n');
+    expect(as(spec, 'er').entities).toMatchObject([
+      { id: 'Categoria', label: 'Categoría', columns: [{ name: 'id', key: 'pk', note: 'the "key"' }] },
+      { id: 'p', columns: [{ name: 'n', type: 'string', key: 'pk', note: 'its name' }, { name: 'm', type: 'int' }] },
+    ]);
+    expect(losses).toEqual([]);
+  });
+
+  it('keeps a text of several lines in one topic of a mindmap', () => {
+    const { spec } = load('mindmap\n  root\n    a["`first **line**\n    second line`"]\n    b["`never closed\n    c\n');
+    expect(as(spec, 'mindmap').root.children.map((child) => child.label)).toEqual(['first line second line', expect.stringContaining('never closed'), 'c']);
+  });
+
+  it('reads the message of a commit written alone', () => {
+    const { spec } = load('gitGraph\n  commit "first"\n  commit id: "x" "second" tag: "v1"\n  commit id: "y"\n');
+    expect(as(spec, 'gitgraph').actions).toEqual([{ do: 'commit', message: 'first', kind: 'normal' }, { do: 'commit', id: 'x', message: 'second', tag: 'v1', kind: 'normal' }, { do: 'commit', id: 'y', kind: 'normal' }]);
+  });
+
+  it.each<[string, [string, string, string?, string?][], string[]]>([
+    ['string id PK,FK, string name "x"', [['id', 'string', 'pk'], ['name', 'string', undefined, 'x']], ['PK, FK']],
+    ['string id PK; string name;', [['id', 'string', 'pk'], ['name', 'string']], []],
+    ['string id, decimal(10,2) total UK "a; b, c" int n', [['id', 'string'], ['total', 'decimal(10,2)', 'uk', 'a; b, c'], ['n', 'int']], []],
+    ['string', [], ['"string"']],
+    ['string id PK string', [['id', 'string', 'pk']], ['"string"']],
+    ['"note" string id', [['id', 'string']], ['"note"']],
+  ])('reads the columns of an entity of one line: %s', (body, columns, told) => {
+    const { spec, losses } = load(`erDiagram\n  A { ${body} }\n`);
+    expect(as(spec, 'er').entities[0]?.columns.map((c) => [c.name, c.type, c.key, c.note])).toEqual(columns.map(([name, type, key, note]) => [name, type, key, note]));
+    expect(losses).toEqual(told.map((text) => expect.stringContaining(text)));
+  });
+
+  it.each([
+    ['a long word', `A {${'x'.repeat(100_000)}}`],
+    ['open brackets', `A {${'(x'.repeat(50_000)}}`],
+    ['open quotes', `A {${'x "'.repeat(33_333)}}`],
+    ['blanks', `A {${'\u00a0\t '.repeat(33_333)}x{`],
+  ])('answers at once to an entity of one line with %s', (_name, line) => {
+    const start = performance.now();
+    importDiagram(`erDiagram\n${line}\nB { int id }`, 'mermaid');
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+});

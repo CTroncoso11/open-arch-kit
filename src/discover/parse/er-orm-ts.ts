@@ -1,9 +1,10 @@
 import type { Node } from 'web-tree-sitter';
 import { isProductionSource } from '../walk.js';
+import { posix } from 'node:path';
 import { toPosix } from '../model.js';
 import { typeName } from './class-model.js';
 import { withMatches } from './engine.js';
-import { ensureColumns, type DataModelSource, type ModelReader, type RawColumn, type RawEntity, type RawRelation } from './er-model.js';
+import { distinctNames, ensureColumns, sharedFolders, type DataModelSource, type ModelReader, type RawColumn, type RawEntity, type RawRelation } from './er-model.js';
 
 type OrmSource = Extract<DataModelSource, 'typeorm' | 'mikro-orm' | 'sequelize'>;
 
@@ -31,6 +32,8 @@ interface OrmClass {
   file: string;
   source: OrmSource;
   base?: string;
+  /** Path of the file each name is imported from, without its extension, for files of the same repository. */
+  imports: ReadonlyMap<string, string>;
   entity: boolean;
   properties: OrmProperty[];
 }
@@ -96,7 +99,40 @@ function propertyOf(node: Node): OrmProperty | undefined {
   return { name, ...(annotation !== undefined && { type: unwrapType(annotation) }), optional: node.children.some((c) => c.type === '?'), decorators };
 }
 
-function classOf(node: Node, file: string, source: OrmSource): OrmClass | undefined {
+/** From one `import` to the next, so a file is only read once whatever it holds. */
+function importIn(piece: string): { whole: string; list: string; from: string } | undefined {
+  const open = /^[^{'";]*/.exec(piece)?.[0].length ?? 0;
+  const close = piece[open] === '{' ? piece.indexOf('}', open) : -1;
+  const before = piece.slice(0, open).trim();
+  const from = /^\s*from\s*['"](\.[^'"]*)['"]/.exec(close < 0 ? `from${piece.slice(open)}` : piece.slice(close + 1))?.[1];
+  if (from === undefined || (close < 0 && !/\sfrom$/.test(before))) return undefined;
+  const whole = /^(?:type\s+(?!,))?([\w$]+)(?:\s*,|\s+from$|$)/.exec(before)?.[1] ?? '';
+  return { whole, list: close < 0 ? '' : piece.slice(open + 1, close), from };
+}
+
+function importsOf(path: string, text: string): Map<string, string> {
+  const imports = new Map<string, string>();
+  for (const piece of text.split(/\bimport\b/).slice(1)) {
+    const found = importIn(piece);
+    if (!found) continue;
+    const file = posix.join(posix.dirname(path), found.from).replace(/\.[cm]?[jt]sx?$/, '');
+    for (const name of [found.whole, ...found.list.split(',').map((item) => /^\s*(?:type\s+(?!as\s))?([\w$]+)/.exec(item)?.[1])]) if (name) imports.set(name, file);
+  }
+  return imports;
+}
+
+/** The class that `from` calls `name`: its own file, the one it imports, then the nearest. */
+function classNamed(name: string, from: OrmClass, classes: readonly OrmClass[]): OrmClass | undefined {
+  const same = classes.filter((c) => c.name === name);
+  const file = from.imports.get(name);
+  return (
+    same.find((c) => c.file === from.file) ??
+    same.find((c) => file !== undefined && c.file.replace(/\.[cm]?tsx?$/, '') === file) ??
+    [...same].sort((a, b) => sharedFolders(b.file, from.file) - sharedFolders(a.file, from.file))[0]
+  );
+}
+
+function classOf(node: Node, file: string, source: OrmSource, imports: ReadonlyMap<string, string>): OrmClass | undefined {
   const name = node.childForFieldName('name')?.text;
   if (name === undefined) return undefined;
   const own = [...decoratorsOf(node), ...(node.parent?.type === 'export_statement' ? decoratorsOf(node.parent) : [])];
@@ -108,6 +144,7 @@ function classOf(node: Node, file: string, source: OrmSource): OrmClass | undefi
     name,
     file,
     source,
+    imports,
     ...(base && { base: typeName(base) }),
     entity: entity !== undefined && entity.options.get('abstract') !== 'true',
     properties,
@@ -117,8 +154,9 @@ function classOf(node: Node, file: string, source: OrmSource): OrmClass | undefi
 async function readFileClasses(path: string, text: string): Promise<OrmClass[]> {
   const source = SOURCES.find(([re]) => re.test(text))?.[1];
   if (!source) return [];
+  const imports = importsOf(path, text);
   const grammar = path.endsWith('.tsx') ? 'tsx' : 'typescript';
-  const found = await withMatches(grammar, text, QUERY, (matches) => matches.flatMap((m) => (m.captures[0] ? (classOf(m.captures[0].node, path, source) ?? []) : [])));
+  const found = await withMatches(grammar, text, QUERY, (matches) => matches.flatMap((m) => (m.captures[0] ? (classOf(m.captures[0].node, path, source, imports) ?? []) : [])));
   return found ?? [];
 }
 
@@ -149,10 +187,10 @@ function columnOf(p: OrmProperty, source: OrmSource): RawColumn {
 }
 
 /** The class's own properties after those of its parents (`extends BaseEntity`). */
-function propertiesOf(c: OrmClass, byName: Map<string, OrmClass>, seen = new Set<string>()): OrmProperty[] {
-  const parent = c.base !== undefined && !seen.has(c.base) ? byName.get(c.base) : undefined;
-  seen.add(c.name);
-  return [...(parent ? propertiesOf(parent, byName, seen) : []), ...c.properties];
+function propertiesOf(c: OrmClass, classes: readonly OrmClass[], seen = new Set<OrmClass>()): OrmProperty[] {
+  const parent = c.base !== undefined ? classNamed(c.base, c, classes) : undefined;
+  seen.add(c);
+  return [...(parent && !seen.has(parent) ? propertiesOf(parent, classes, seen) : []), ...c.properties];
 }
 
 function targetOf(p: OrmProperty, d: Decorator): string | undefined {
@@ -170,40 +208,48 @@ function joinColumn(p: OrmProperty, d: Decorator): string | undefined {
   return named(p, 'JoinColumn')?.options.get('name') ?? d.options.get('joinColumn') ?? d.options.get('fieldName') ?? d.options.get('foreignKey') ?? (d.name === 'BelongsTo' ? d.args[0] : undefined);
 }
 
+/** The name of the entity that a class calls `name`, or undefined when it is not one of the code. */
+type EntityNamed = (name: string, from: OrmClass) => string | undefined;
+
 /** sequelize-typescript `@ForeignKey(() => User) @Column userId`. */
-function foreignKeys(c: OrmClass, entity: RawEntity, props: OrmProperty[], entities: Set<string>): RawRelation[] {
+function foreignKeys(c: OrmClass, entity: RawEntity, props: OrmProperty[], entityNamed: EntityNamed): RawRelation[] {
   return props.flatMap((p): RawRelation[] => {
-    const to = named(p, 'ForeignKey')?.target;
-    if (to === undefined || !entities.has(to)) return [];
-    return [{ from: c.name, to, kind: 'many-to-one', columns: [p.name], optional: entity.columns.find((x) => x.name === p.name)?.nullable === true, label: p.name }];
+    const target = named(p, 'ForeignKey')?.target;
+    const to = target === undefined ? undefined : entityNamed(target, c);
+    if (to === undefined) return [];
+    return [{ from: entity.name, to, kind: 'many-to-one', columns: [p.name], optional: entity.columns.find((x) => x.name === p.name)?.nullable === true, label: p.name }];
   });
 }
 
-function relationsOf(c: OrmClass, entity: RawEntity, props: OrmProperty[], entities: Set<string>): RawRelation[] {
-  const out = foreignKeys(c, entity, props, entities);
+function relationsOf(c: OrmClass, entity: RawEntity, props: OrmProperty[], entityNamed: EntityNamed): RawRelation[] {
+  const out = foreignKeys(c, entity, props, entityNamed);
   for (const p of props) {
     const d = p.decorators.find((x) => TO_ONE.has(x.name) || MANY.has(x.name) || x.name === 'OneToOne');
-    const to = d ? targetOf(p, d) : undefined;
-    if (!d || to === undefined || !entities.has(to)) continue;
+    const target = d ? targetOf(p, d) : undefined;
+    if (!d || target === undefined) continue;
+    const to = entityNamed(target, c);
     if (MANY.has(d.name)) {
-      out.push({ from: c.name, to, kind: 'many-to-many', columns: [], optional: true, label: p.name });
+      if (to !== undefined) out.push({ from: entity.name, to, kind: 'many-to-many', columns: [], optional: true, label: p.name });
       continue;
     }
-    if (!ownsKey(p, d, c.source) || (d.name === 'BelongsTo' && out.some((r) => r.to === to && r.kind === 'many-to-one'))) continue;
+    if (!ownsKey(p, d, c.source) || (d.name === 'BelongsTo' && (to === undefined || out.some((r) => r.to === to && r.kind === 'many-to-one')))) continue;
     const name = joinColumn(p, d) ?? p.name;
     const optional = c.source === 'typeorm' ? d.options.get('nullable') !== 'false' : isNullable(p, c.source, false);
-    ensureColumns(entity, [{ name, type: to, ...(optional && { nullable: true }) }]);
-    out.push({ from: c.name, to, kind: d.name === 'OneToOne' ? 'one-to-one' : 'many-to-one', columns: [name], optional, label: p.name });
+    // The column is real also when the entity it points to is in a package.
+    ensureColumns(entity, [{ name, type: target, ...(optional && { nullable: true }) }]);
+    if (to !== undefined) out.push({ from: entity.name, to, kind: d.name === 'OneToOne' ? 'one-to-one' : 'many-to-one', columns: [name], optional, label: p.name });
   }
   return out;
 }
 
 /** `@HasOne(() => Profile)` on a parent makes the `Profile` key to it one-to-one. */
-function applyHasOne(classes: OrmClass[], relations: RawRelation[]): void {
+function applyHasOne(classes: OrmClass[], relations: RawRelation[], entityNamed: EntityNamed): void {
   for (const c of classes) {
     for (const p of c.properties) {
-      const target = named(p, 'HasOne')?.target;
-      for (const r of relations) if (r.from === target && r.to === c.name && r.kind === 'many-to-one') r.kind = 'one-to-one';
+      const written = named(p, 'HasOne')?.target;
+      const target = written === undefined ? undefined : entityNamed(written, c);
+      const own = entityNamed(c.name, c);
+      for (const r of relations) if (r.from === target && r.to === own && r.kind === 'many-to-one') r.kind = 'one-to-one';
     }
   }
 }
@@ -224,15 +270,19 @@ export const readOrmModel: ModelReader = async (files) => {
   const entityClasses = classes.filter((c) => c.entity);
   const source = mostUsed(entityClasses.map((c) => c.source));
   if (!source) return undefined;
-  const byName = new Map(classes.map((c) => [c.name, c]));
-  const names = new Set(entityClasses.map((c) => c.name));
+  const labels = distinctNames(entityClasses);
+  const names = new Map(entityClasses.map((c, i) => [c, labels[i] ?? c.name]));
+  const entityNamed: EntityNamed = (name, from) => {
+    const found = classNamed(name, from, entityClasses);
+    return found && names.get(found);
+  };
   const relations: RawRelation[] = [];
   const entities = entityClasses.map((c): RawEntity => {
-    const props = propertiesOf(c, byName);
-    const entity: RawEntity = { name: c.name, file: c.file, columns: props.filter((p) => has(p, COLUMN)).map((p) => columnOf(p, c.source)) };
-    relations.push(...relationsOf(c, entity, props, names));
+    const props = propertiesOf(c, classes);
+    const entity: RawEntity = { name: names.get(c) ?? c.name, file: c.file, columns: props.filter((p) => has(p, COLUMN)).map((p) => columnOf(p, c.source)) };
+    relations.push(...relationsOf(c, entity, props, entityNamed));
     return entity;
   });
-  applyHasOne(entityClasses, relations);
+  applyHasOne(entityClasses, relations, entityNamed);
   return { source, entities, relations };
 };

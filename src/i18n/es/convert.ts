@@ -1,4 +1,19 @@
 export const convertEs = {
+  database: {
+    unsafeUrl: 'La URL de conexión no se puede leer sin riesgo de mostrar la contraseña, así que no se conectó a nada. Escríbela como motor://usuario:contraseña@servidor:puerto/base. Si la contraseña tiene @ : / ? # % o ;, escríbelos con su código: @ es %40, / es %2F, # es %23.',
+    brokenDriver: (name: string, reason: string) => `El driver ${name} está instalado, pero no se pudo cargar: ${reason}`,
+    walFolder: 'La base usa WAL y su carpeta no deja escribir los archivos de apoyo que SQLite necesita para leerla. Copia el archivo, junto con el que termina en -wal si existe, a una carpeta donde puedas escribir, y lee la copia.',
+    hiddenTarget: (table: string, key: string) => `La clave foránea ${key} de ${table} no se dibuja: este usuario no puede ver la tabla a la que apunta.`,
+    noTables: (schemas: string) => `Ninguna tabla corresponde a lo pedido. Estos esquemas tienen tablas: ${schemas}. Pide uno de ellos por su nombre.`,
+    unclearKeys: (keys: string) => `Hay varias tablas con el nombre al que apuntan estas claves foráneas, así que no se dibujan: ${keys}. Escribe el esquema en la clave foránea.`,
+    repeatedModels: (names: string) => `Hay varios modelos con el mismo nombre en el mismo lugar, así que solo se dibuja uno de cada uno: ${names}.`,
+  },
+  scan: {
+    maxFiles: (value: string) => `--max-files debe ser un número entero mayor que cero, no "${value}".`,
+    cut: (files: number) => `Aviso: se leyeron solo ${files} archivos, así que faltan partes del código por mirar. Lo que aparece como perdido puede existir. Usa un límite mayor (--max-files o maxFiles).`,
+    notWritten: (path: string) => `No se escribió ${path}: con una lectura cortada se borrarían partes que sí existen.`,
+    linkCut: (files: number) => `Aviso: el repositorio tiene muchos archivos y se leyeron solo ${files}. Se agrega lo nuevo, pero nada se quita ni se marca como perdido.`,
+  },
   common: {
     erObjects: (names: string) => `Las vistas y rutinas no son tablas y quedaron fuera: ${names}.`,
     repeated: (message: string, count: number) => `${message} (${count} veces)`,
@@ -43,7 +58,11 @@ export const convertEs = {
     unknownClass: (name: string) => `D2: la clase "${name}" se usa pero no está definida, así que no cambia nada.`,
     containerDirection: 'D2: un contenedor no puede tener dirección propia; se ignoró.',
     property: (key: string) => `D2: la propiedad "${key}" de una forma no se importa.`,
-    variables: 'D2: las variables (vars) no se reemplazan. Escribe los valores directamente.',
+    variables: 'D2: un grupo de variables puesto con ... no se copia. Escribe sus campos directamente.',
+    unknownVariable: (name: string) => `D2: la variable "${name}" se usa pero no está definida, así que su texto quedó como estaba.`,
+    memberEdges: 'D2: una conexión hacia un miembro ahora llega a la clase completa.',
+    classBothWays: 'D2: una relación entre clases con flecha en ambos sentidos quedó con uno solo.',
+    sequenceDirection: 'D2: una secuencia siempre va de arriba hacia abajo, así que se ignoró su dirección.',
     layers: (key: string) => `D2: solo se importa el diagrama principal; el contenido de "${key}" quedó fuera.`,
     diagramProperty: (key: string) => `D2: el diagrama no admite la propiedad "${key}"; se ignoró.`,
     nestedSequence: (name: string) => `D2: "${name}" es una secuencia dentro de otro diagrama, así que quedó como un grupo.`,
@@ -100,6 +119,7 @@ export const convertEs = {
     bottomToTop: 'La dirección BT (abajo hacia arriba) se dibuja de arriba hacia abajo.',
   },
   architecture: {
+    groupCycle: (inner: string, outer: string) => `El grupo "${inner}" está dentro de "${outer}" y a la vez lo contiene; se dejó fuera de él.`,
     groupEdges: 'Las conexiones desde el borde de un grupo ({group}) se dibujan desde el servicio.',
     sides: 'Se ignoraron los lados de conexión (L, R, T, B); el diseño es automático.',
     unknownIcon: (icon: string) => `Ícono "${icon}" sin equivalente; se omitió.`,
@@ -317,6 +337,12 @@ export const convertEs = {
     history: 'Mermaid no admite estados de historia; se exportaron como estados normales.',
   },
   toSql: {
+    foreignType: (column: string, type: string, dialect: string) => `${column}: "${type}" no es un tipo que traiga ${dialect}. Se escribió igual; si no lo creaste tú en la base, cámbialo.`,
+    keyLength: (column: string, type: string, bounded: string) => `${column} es parte de una clave y ahí no se admite ${type}, así que quedó como ${bounded}. Cambia el largo si necesitas más.`,
+    uniqueTarget: (columns: string) => `Una clave foránea apunta a ${columns}, que no era clave, así que quedó como única.`,
+    longName: (table: string, name: string, dialect: string) => `${dialect} no acepta el nombre de la base en una tabla: "${table}" quedó como "${name}".`,
+    flatSchema: (table: string, name: string) => `SQLite no tiene esquemas: "${table}" quedó como "${name}".`,
+    missingSchemas: (names: string) => `Antes de ejecutar este SQL crea los esquemas que faltan: ${names}.`,
     onlyEr: 'Solo los diagramas entidad-relación (er) se pueden convertir a SQL.',
     header: 'Generado por Oak',
     table: 'tabla',

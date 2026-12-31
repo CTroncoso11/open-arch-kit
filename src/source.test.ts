@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseDiagram } from 'oak-format/engine/render/index.js';
+import { convertSource } from './draw-source.js';
 import { readSource } from './read-source.js';
 import { formatOf, loadSource, SOURCE_EXTENSIONS, SourceError, sourceFormat, type SourceFormat } from './source.js';
 import { tempDir, type TempDir } from 'oak-format/engine/test-utils.js';
@@ -244,5 +245,29 @@ describe('readSource', () => {
 
   it('throws when the file does not exist', () => {
     expect(() => readSource(`${dir.path}/no-existe.json`)).toThrow(/ENOENT/);
+  });
+});
+
+describe('an import that the engine would not draw', () => {
+  it.each<[string, string, SourceFormat, number, string]>([
+    ['a date that does not exist', 'gantt\n  dateFormat YYYY-MM-DD\n  section Work\n  First :a, 2024-13-45, 3d\n', 'mermaid', 4, '2024-13-45'],
+    ['a branch that does not exist', 'gitGraph\n  commit\n  checkout nope\n', 'mermaid', 3, 'nope'],
+    ['a repeated task', 'gantt\n  First :a, 2024-01-05, 1d\n  Second :a, 2024-01-06, 1d\n', 'mermaid', 2, '"a"'],
+  ])('is not saved as good with %s', (_name, text, from, line, word) => {
+    const loaded = loadSource(text, from);
+    expect(loaded.errors).toEqual([expect.objectContaining({ line, message: expect.stringContaining(word) })]);
+    for (const to of ['json', 'oak', 'mermaid'] as const) expect(() => convertSource({ text, from, to }), to).toThrow(word);
+  });
+
+  it('still warns, and goes on, about what it only cannot carry over', () => {
+    const { errors, losses } = loadSource('flowchart LR\n  A --> B\n  click A "http://x"\n  what is this\n', 'mermaid');
+    expect(errors).toEqual([]);
+    expect(losses.length).toBeGreaterThan(0);
+  });
+
+  it('leaves the files of the person as they are', () => {
+    const text = '{ "type": "flow", "nodes": [{ "id": "a" }], "edges": [{ "from": "a", "to": "gone" }] }';
+    expect(loadSource(text, 'json').errors).toEqual([]);
+    expect(convertSource({ text, from: 'json', to: 'oak' }).text).toContain('gone');
   });
 });

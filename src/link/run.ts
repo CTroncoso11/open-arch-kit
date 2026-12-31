@@ -14,6 +14,7 @@ import { erDiagramOfFiles, readSchemaFiles } from '../discover/er.js';
 import { discoverFiles, readRepo } from '../discover/index.js';
 import { isRecord } from '../discover/model.js';
 import { attempt, isTransient, messageOf, outsideFailure, type OutsideFailure } from '../effects.js';
+import { convertTexts } from '../i18n/convert.js';
 import { HttpSink } from './http-sink.js';
 import { generatedSpec, isUnreadable, merge, type Generated } from './merge.js';
 import { changeCount, PROPOSAL_KEY, proposalOf, sourceJson, type ProposalSource } from './proposal.js';
@@ -51,6 +52,8 @@ export interface LinkOptions {
   only?: LinkKind;
   /** Above this many classes there is one class document per module (default of the class extractor). */
   maxClasses?: number;
+  /** How many files of the repository to read at most (default of `readRepo`). */
+  maxFiles?: number;
   /** Name shown to the other participants; default "Conector · <repo>". */
   name?: string;
   sink?: DocSink;
@@ -138,12 +141,20 @@ async function headState(repo: string): Promise<string> {
 
 const wants = (only: LinkKind | undefined, kind: LinkKind): boolean => only === undefined || only === kind;
 
-async function targetsOf(repo: string, name: string, { only, maxClasses }: LinkOptions, log: (line: string) => void): Promise<Target[]> {
-  const read = await readRepo(repo);
-  if (read.truncated) log('Aviso: el repositorio tiene muchos archivos; se leyó solo una parte.');
+interface Found {
+  targets: Target[];
+  /** Set when not all the code was read: what is missing may still exist. */
+  warning?: string;
+}
+
+async function targetsOf(repo: string, name: string, { only, maxClasses, maxFiles }: LinkOptions, log: (line: string) => void): Promise<Found> {
+  const read = await readRepo(repo, maxFiles === undefined ? {} : { maxFiles });
+  const cut = read.truncated;
+  const warning = cut ? convertTexts().scan.linkCut(read.files.length) : undefined;
+  if (warning !== undefined) log(warning);
   const targets: Target[] = [];
   if (wants(only, 'arch')) {
-    const discovery = await discoverFiles(read.files, { name });
+    const discovery = { ...(await discoverFiles(read.files, { name })), truncated: cut };
     targets.push({ key: 'arch', title: `${name} · Arquitectura`, generated: { kind: 'arch', discovery } });
   }
   if (wants(only, 'classes')) {
@@ -153,16 +164,17 @@ async function targetsOf(repo: string, name: string, { only, maxClasses }: LinkO
       targets.push({
         key: d.module === undefined ? 'classes' : `classes:${d.module}`,
         title: d.module === undefined ? `${name} · Clases` : `${name} · Clases · ${d.module}`,
-        generated: { kind: 'classes', spec: d.spec },
+        generated: { kind: 'classes', spec: d.spec, cut },
       });
     }
   }
   if (wants(only, 'er')) {
     const er = await erDiagramOfFiles([...read.files, ...(await readSchemaFiles(repo))], { name });
-    if (er) targets.push({ key: 'er', title: `${name} · Datos`, generated: { kind: 'er', spec: er.spec } });
+    for (const line of er?.warnings ?? []) log(line);
+    if (er) targets.push({ key: 'er', title: `${name} · Datos`, generated: { kind: 'er', spec: er.spec, cut } });
     else if (only === 'er') log('No se encontró un modelo de datos (Prisma, TypeORM, MikroORM, Sequelize, Django o SQL).');
   }
-  return targets;
+  return { targets, ...(warning !== undefined && { warning }) };
 }
 
 /** Ids remembered in link.json, then a document with the same title, then a new one. */
@@ -224,7 +236,7 @@ async function proposeTo(sink: DocSink, id: string, mergeInto: (current: JsonObj
 }
 
 async function linkOnce(repo: string, name: string, opts: LinkOptions, sink: DocSink, log: (line: string) => void): Promise<Omit<LinkResult, 'runs'>> {
-  const [targets, commit, links, remote] = await Promise.all([targetsOf(repo, name, opts, log), gitCommit(repo), loadLinks(repo), sink.list()]);
+  const [{ targets, warning }, commit, links, remote] = await Promise.all([targetsOf(repo, name, opts, log), gitCommit(repo), loadLinks(repo), sink.list()]);
   const remembered = { ...links.servers[opts.to] };
   const remember = (): Promise<void> => saveLinks(repo, { version: 1, servers: { ...links.servers, [opts.to]: remembered } });
   const source: ProposalSource = { repo: name, ...(commit !== undefined && { commit }), at: new Date().toISOString() };
@@ -250,10 +262,10 @@ async function linkOnce(repo: string, name: string, opts: LinkOptions, sink: Doc
     docs.push(doc);
     log(docLine(doc));
   }
-  const obsolete = await markObsolete(sink, targets, remembered, remote, opts.only);
+  const obsolete = warning === undefined ? await markObsolete(sink, targets, remembered, remote, opts.only) : [];
   for (const doc of obsolete) log(obsoleteLine(doc));
   await remember();
-  const summary = [`${name}${commit !== undefined ? ` @ ${commit.slice(0, 7)}` : ''} → ${opts.to}`, ...docs.map(docLine), ...obsolete.map(obsoleteLine)].join('\n');
+  const summary = [`${name}${commit !== undefined ? ` @ ${commit.slice(0, 7)}` : ''} → ${opts.to}`, ...docs.map(docLine), ...obsolete.map(obsoleteLine), ...(warning === undefined ? [] : [warning])].join('\n');
   return { repo: name, ...(commit !== undefined && { commit }), docs, obsolete, summary };
 }
 

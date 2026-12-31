@@ -2,43 +2,41 @@ import { inOwnLang } from 'oak-format/engine/i18n/own-lang.js';
 import { ZodError } from 'zod';
 import { detectFormat, importDiagram, type ImportFormat } from './convert/index.js';
 import { FIRST_LINE, loadEditable, messageOf, textDiagnostic, tooDeep, tooDeepSource, withoutBom, type LoadedSource } from 'oak-format/engine/editable-source.js';
-import { extname } from 'oak-format/engine/names.js';
+import { stoppersIn } from 'oak-format/engine/analysis/issues.js';
 import { jsonPath, pathText } from 'oak-format/engine/path-text.js';
 import type { Diagnostic } from 'oak-format/engine/source-map.js';
+import { SOURCE_EXTENSIONS, formatOf, type SourceFormat } from './source-formats.js';
 
+export { SOURCE_EXTENSIONS, formatOf, type SourceFormat };
 export type { LoadedSource };
-
-/** Every text format a diagram file can be written in. JSON and .oak are editable; the rest are imported on read. */
-export type SourceFormat = 'json' | 'oak' | ImportFormat;
-
-export const SOURCE_EXTENSIONS: Readonly<Record<string, SourceFormat>> = {
-  '.json': 'json',
-  '.oak': 'oak',
-  '.mmd': 'mermaid',
-  '.mermaid': 'mermaid',
-  '.d2': 'd2',
-  '.dsl': 'structurizr',
-  '.excalidraw': 'excalidraw',
-};
-
-export function formatOf(path: string): SourceFormat | undefined {
-  if (/\.excalidraw\.json$/i.test(path)) return 'excalidraw';
-  return SOURCE_EXTENSIONS[extname(path).toLowerCase()];
-}
 
 /** First keywords that only the .oak language uses (Mermaid also starts with "mindmap" and "gantt"). */
 const OAK_ONLY = new Set(['flow', 'architecture', 'sequence', 'er', 'class', 'state', 'gitgraph', 'chart', 'wireframe', 'sankey', 'topic', 'pages']);
+
+/**
+ * What the engine would not draw of an import. Nobody wrote this data, so whoever reads it has to know before it is saved:
+ * a file that says the same but does not open is worse than an error.
+ */
+function refusedIn(data: unknown, text: string): Diagnostic[] {
+  return stoppersIn(data).map(({ path, message }) => {
+    const wrong = path.reduce<unknown>((at, key) => (typeof at === 'object' && at !== null ? Reflect.get(at, key) : undefined), data);
+    // The word itself says the line better than the message, which can name others.
+    const word = typeof wrong === 'string' ? textDiagnostic(text, `"${wrong}"`) : undefined;
+    const place = word && (word.line > 1 || word.col > 1) ? word : textDiagnostic(text, message);
+    return { ...place, message, path: pathText(jsonPath(path)) };
+  });
+}
 
 function loadImported(text: string, from: ImportFormat): LoadedSource {
   const deep = from === 'excalidraw' ? tooDeep(text) : undefined;
   if (deep) return tooDeepSource(deep);
   try {
     const imported = importDiagram(text, from);
-    const r = { ...imported, data: inOwnLang(imported.data) };
+    const data = inOwnLang(imported.data);
     return {
-      data: r.data,
-      errors: [],
-      losses: r.losses,
+      data,
+      errors: refusedIn(data, text),
+      losses: imported.losses,
       diagnose: (err) =>
         err instanceof ZodError
           ? err.issues.map((i) => ({ ...FIRST_LINE, message: i.message, path: pathText(jsonPath(i.path)) }))

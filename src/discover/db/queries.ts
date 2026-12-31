@@ -27,12 +27,15 @@ interface LoadOptions {
 }
 
 export async function loadCatalog(dialect: SqlDialect, query: QueryFn, filter: CatalogFilter = {}, options: LoadOptions = {}): Promise<Catalog> {
-  const catalog = dialect === 'sqlite' ? await loadSqliteCatalog(query, filter) : await loadServerCatalog(dialect, READERS[dialect], query, filter);
+  const { catalog, schemas } =
+    dialect === 'sqlite'
+      ? { catalog: await loadSqliteCatalog(query, filter), schemas: filter.schemas ?? [] }
+      : await loadServerCatalog(dialect, READERS[dialect], query, filter);
   if (!options.details) return catalog;
 
   const byKey = new Map(catalog.tables.map((table) => [tableKey(table.schema, table.name), table]));
   const sameName = dialect === 'sqlite' ? sameNameIgnoringCase : READERS[dialect].sameName;
-  const schemas = filter.schemas && filter.schemas.length > 0 ? filter.schemas : [catalog.defaultSchema];
+  const wanted = schemas.length > 0 ? schemas : [catalog.defaultSchema];
   catalog.views = [];
   catalog.routines = [];
   const warnings = (catalog.warnings ??= []);
@@ -40,7 +43,8 @@ export async function loadCatalog(dialect: SqlDialect, query: QueryFn, filter: C
     dialect,
     catalog,
     table: (schema, name) => byKey.get(tableKey(schema, name)),
-    wantsSchema: (schema) => schemas.some((wanted) => sameName(wanted, schema)),
+    schemas: wanted,
+    wantsSchema: (schema) => wanted.some((name) => sameName(name, schema)),
     read: async (what, sql) => {
       try {
         return await query(sql);

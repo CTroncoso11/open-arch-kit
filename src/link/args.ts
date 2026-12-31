@@ -1,11 +1,12 @@
 import { parseCliArgs } from '../cli-args.js';
+import { maxFilesOf } from '../cli-options.js';
 import { LINK_KINDS, type LinkKind, type LinkOptions } from './run.js';
 
 export const DEFAULT_SERVER = 'http://localhost:4900';
 
-export type LinkArgs = Pick<LinkOptions, 'repo' | 'to' | 'token' | 'watch' | 'propose' | 'only' | 'name'>;
+export type LinkArgs = Pick<LinkOptions, 'repo' | 'to' | 'token' | 'watch' | 'propose' | 'only' | 'maxFiles' | 'name'>;
 
-export const linkUsage = `Uso: open-arch-kit link <repo> [--to ${DEFAULT_SERVER}] [--token T] [--watch] [--propose | --apply] [--only arch|classes|er] [--name "Conector"]
+export const linkUsage = `Uso: open-arch-kit link <repo> [--to ${DEFAULT_SERVER}] [--token T] [--watch] [--propose | --apply] [--only arch|classes|er] [--max-files n] [--name "Conector"]
 
 Mapea el repositorio y crea o actualiza sus diagramas en el servidor colaborativo:
 "<repo> · Arquitectura", "<repo> · Clases" (uno por módulo si es grande) y "<repo> · Datos"
@@ -19,6 +20,7 @@ Conserva lo hecho a mano (posiciones, estilos, títulos, notas); lo que ya no es
                    (por defecto con --watch)
   --apply          aplica los cambios directo, también con --watch
   --only KIND      solo "arch" (arquitectura), "classes" (clases) o "er" (datos)
+  --max-files N    cuántos archivos leer como máximo; si no alcanza, avisa y no marca nada como perdido
   --name TEXTO     nombre que ven los demás en la sala (por defecto "Conector · <repo>")`;
 
 const isKind = (text: string): text is LinkKind => LINK_KINDS.some((k) => k === text);
@@ -43,6 +45,7 @@ export function parseLinkArgs(argv: string[], env: NodeJS.ProcessEnv = process.e
       propose: { type: 'boolean' },
       apply: { type: 'boolean' },
       only: { type: 'string' },
+      'max-files': { type: 'string' },
       name: { type: 'string' },
     },
   }, linkUsage);
@@ -63,6 +66,7 @@ export function parseLinkArgs(argv: string[], env: NodeJS.ProcessEnv = process.e
     ...(propose !== undefined && { propose }),
     ...(token !== undefined && { token }),
     ...(only !== undefined && { only }),
+    ...(values['max-files'] !== undefined && { maxFiles: maxFilesOf(values['max-files']) }),
     ...(values.name !== undefined && { name: values.name }),
   };
 }

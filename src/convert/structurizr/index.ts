@@ -5,6 +5,7 @@ import {
   guessTech,
   IdPool,
   Losses,
+  pick,
   redirectContainerEnds,
   toId,
   type ArchInput,
@@ -92,7 +93,7 @@ function idFor(b: Build, el: StElement): string {
 function iconFor(el: StElement): LocalIcon | undefined {
   if (el.kind === 'person') return 'user';
   for (const tag of el.tags) {
-    const icon = TAG_ICONS[tag.toLowerCase()];
+    const icon = pick(TAG_ICONS, tag.toLowerCase());
     if (icon) return icon;
   }
   return undefined;

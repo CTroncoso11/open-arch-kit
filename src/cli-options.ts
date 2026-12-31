@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { RENDER_FORMATS, type RenderFormat } from './api.js';
 import { SQL_DIALECTS, SqlDialectSchema, type SqlDialect } from './convert/to-sql/dialects.js';
-import type { ExportOptions } from './export-options.js';
+import { RENDER_FORMATS, type ExportOptions, type RenderFormat } from './export-options.js';
 import type { DbSource } from './db-introspect.js';
 import type { DiscoverOptions } from './discover/index.js';
+import { convertTexts } from './i18n/convert.js';
 import { DRAW_LANGS, type DrawLang } from 'oak-format/engine/model/kinds.js';
 import { MOTION_PRESETS } from 'oak-format/engine/motion/index.js';
 import { EXPORT_BACKGROUNDS, EXPORT_THEMES } from 'oak-format/engine/theme.js';
@@ -53,9 +53,16 @@ export const lookOf = (values: CommandValues): ExportOptions =>
 
 export const langOf = (values: CommandValues): DrawLang | undefined => z.enum(DRAW_LANGS).optional().parse(values.lang);
 
+/** A wrong number would read no file at all, and a diagram updated from that loses everything. */
+export function maxFilesOf(value: string): number {
+  const files = Number(value);
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(files) || files < 1) throw new Error(convertTexts().scan.maxFiles(value));
+  return files;
+}
+
 export const scanOf = (values: CommandValues): DiscoverOptions => ({
   ...(values.depth ? { depth: DepthSchema.parse(values.depth) } : {}),
-  ...(values['max-files'] ? { maxFiles: Number(values['max-files']) } : {}),
+  ...(values['max-files'] !== undefined && { maxFiles: maxFilesOf(values['max-files']) }),
 });
 
 function sqlDialectOf(value: string | undefined): SqlDialect | undefined {

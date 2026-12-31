@@ -116,6 +116,70 @@ describe('introspectDatabase when the database fails', () => {
   });
 });
 
+/**
+ * One server session that a pooler lends to one client after another, with the rules of PostgreSQL that matter here:
+ * a SET outlives the client, a message with several statements stops at the first that fails, and a transaction with a
+ * failure refuses all but its end.
+ */
+class SharedSession {
+  readonly messages: string[] = [];
+  readOnly = false;
+  transaction: 'none' | 'open' | 'failed' = 'none';
+  constructor(private readonly refuses: (sql: string) => boolean = () => false) {}
+
+  async query(message: string): Promise<unknown> {
+    this.messages.push(message);
+    const results = message.split(/;(?=BEGIN|ROLLBACK|COMMIT|\n|\s*(?:SELECT|WITH)\b)|\n;/).map((sql) => this.run(sql.trim()));
+    return results.length === 1 ? results[0] : results;
+  }
+
+  private run(sql: string): { rows: [] } {
+    if (/^(?:ROLLBACK|COMMIT)/.test(sql)) this.transaction = 'none';
+    else if (this.transaction === 'failed') throw coded('25P02', 'current transaction is aborted');
+    else if (/^BEGIN/.test(sql)) this.transaction = 'open';
+    else if (/^SET (?!LOCAL)/.test(sql)) this.readOnly = true;
+    else if (this.refuses(sql)) {
+      if (this.transaction === 'open') this.transaction = 'failed';
+      throw coded('42501', 'permission denied');
+    }
+    return { rows: [] };
+  }
+}
+
+describe('PostgreSQL behind a pooler that shares sessions', () => {
+  const lend = (session: SharedSession) => async (): Promise<unknown> => ({
+    Client: class {
+      connect = async (): Promise<void> => undefined;
+      query = (sql: string): Promise<unknown> => session.query(sql);
+      end = async (): Promise<void> => undefined;
+    },
+  });
+
+  it('leaves the session as it was, also when a part cannot be read', async () => {
+    const session = new SharedSession((sql) => sql.includes('pg_trigger'));
+    const { warnings } = await readEnglish({ url: URL_PG, full: true }, { loadModule: lend(session) });
+    expect(warnings).toEqual([expect.stringContaining('permission denied')]);
+    expect(session).toMatchObject({ readOnly: false, transaction: 'none' });
+  });
+
+  it('reads nothing outside a read-only transaction, and none lasts longer than its message', async () => {
+    const session = new SharedSession();
+    await readEnglish({ url: URL_PG, full: true }, { loadModule: lend(session) });
+    expect(session.messages.length).toBeGreaterThan(5);
+    for (const message of session.messages) expect(message).toMatch(/^BEGIN TRANSACTION READ ONLY;[^]*;ROLLBACK$/);
+  });
+});
+
+describe('a driver that does not load', () => {
+  it('is only missing when it is the package itself that is not there', async () => {
+    const said = (loadModule: () => Promise<unknown>): Promise<string> => readEnglish({ url: URL_PG }, { loadModule }).then(() => '', String);
+    const missing = (name: string): Error => coded('ERR_MODULE_NOT_FOUND', `Cannot find package '${name}' imported from /app/index.js`);
+    expect(await said(() => Promise.reject(missing('pg')))).toContain('install pg');
+    expect(await said(() => Promise.reject(missing('pg-types')))).toContain("could not be loaded: Cannot find package 'pg-types'");
+    expect(await said(() => Promise.reject(new SyntaxError('Unexpected token')))).toContain('The pg driver is installed, but it could not be loaded: Unexpected token');
+  });
+});
+
 describe('the password of MySQL', () => {
   /** The security settings the driver receives for `url`. */
   async function settings(url: string): Promise<Record<string, unknown>> {

@@ -1,5 +1,5 @@
 import { Steps } from '../growth.js';
-import type { Losses } from '../shared.js';
+import { type Losses, pick } from '../shared.js';
 import type { StStatement, StToken } from './syntax.js';
 import { convertTexts } from '../../i18n/convert.js';
 
@@ -133,7 +133,7 @@ export class StModel {
   private readViews(statements: readonly StStatement[]): void {
     for (const s of statements) {
       const word = s.tokens[0]?.value.toLowerCase() ?? '';
-      const view = VIEW_NAMES[word];
+      const view = pick(VIEW_NAMES, word);
       if (view) this.views.add(view);
     }
   }
@@ -155,7 +155,7 @@ export class StModel {
       const assigned = tokens[1]?.value === '=' ? tokens[0]?.value : undefined;
       const rest = assigned !== undefined ? tokens.slice(2) : tokens;
       const keyword = rest[0]?.value ?? '';
-      const kind = KEYWORDS[keyword.toLowerCase()] ?? this.archetypes.get(keyword.toLowerCase())?.base;
+      const kind = pick(KEYWORDS, keyword.toLowerCase()) ?? this.archetypes.get(keyword.toLowerCase())?.base;
       if (kind) {
         this.element(s, kind, keyword, assigned, rest.slice(1), parent, scope);
         continue;
@@ -198,7 +198,7 @@ export class StModel {
         continue;
       }
       const parentArchetype = this.archetypes.get(baseWord.toLowerCase());
-      const base = KEYWORDS[baseWord.toLowerCase()] ?? parentArchetype?.base;
+      const base = pick(KEYWORDS, baseWord.toLowerCase()) ?? parentArchetype?.base;
       if (!base) continue;
       const tech = technology ?? parentArchetype?.technology;
       this.archetypes.set(name, { base, ...(tech ? { technology: tech } : {}), tags: [...this.taken(parentArchetype?.tags), ...tags] });

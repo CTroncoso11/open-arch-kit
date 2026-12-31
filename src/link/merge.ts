@@ -8,7 +8,10 @@ import type { ArchInput, ErInput, ClassInput } from '../convert/shared.js';
 import type { NamespaceInput } from '../convert/mermaid/class.js';
 
 /** What the connector produced from the code. */
-export type Generated = { kind: 'arch'; discovery: Discovery } | { kind: 'classes'; spec: ClassInput } | { kind: 'er'; spec: ErInput };
+export type Generated = { kind: 'arch'; discovery: Discovery } | ({ kind: 'classes'; spec: ClassInput } | { kind: 'er'; spec: ErInput }) & {
+  /** Not all the code was read, so what is missing here may still exist. */
+  cut?: boolean;
+};
 
 /** Written on boxes, classes and entities the code no longer has; they are kept so nothing done by hand is lost. */
 export const GONE_MARK = 'ya no está en el código';
@@ -55,13 +58,13 @@ export const isUnreadable = (current: JsonObject, { kind }: Generated): boolean 
  * `current` updated with what the code has now. Positions, styles, titles, notes and any key the generator does not
  * write are kept; new boxes, classes and links are added; what disappeared from the code stays, marked with
  * `status: 'risk'` and GONE_MARK. A document that is empty or of another type is replaced by the generated diagram,
- * and one that `isUnreadable` stays as it is.
+ * and one that `isUnreadable` stays as it is. After a reading that was cut short nothing is removed nor marked.
  */
 export function merge(current: JsonObject, generated: Generated): JsonObject {
   if (isUnreadable(current, generated)) return current;
   if (generated.kind === 'arch') return isArch(current) ? asJson(mergeArch(current, generated.discovery)) : generatedSpec(generated);
-  if (generated.kind === 'er') return isEr(current) ? asJson(mergeEr(current, generated.spec)) : generatedSpec(generated);
-  return isClass(current) ? asJson(mergeClasses(current, generated.spec)) : generatedSpec(generated);
+  if (generated.kind === 'er') return isEr(current) ? asJson(mergeEr(current, generated.spec, generated.cut)) : generatedSpec(generated);
+  return isClass(current) ? asJson(mergeClasses(current, generated.spec, generated.cut)) : generatedSpec(generated);
 }
 
 function eachNodeList(spec: ArchInput, visit: (nodes: NodeInput[], zone: ZoneInput | undefined) => void): void {
@@ -93,7 +96,7 @@ function unmarkNode(node: NodeInput): NodeInput {
 
 /** `applyDrift` drops boxes the code lost; they are put back, marked, where they were, with their links and positions. */
 export function mergeArch(current: ArchInput, d: Discovery): ArchInput {
-  const goneIds = new Set(driftReport(current, d).gone.map((g) => g.id));
+  const goneIds = new Set(d.truncated ? [] : driftReport(current, d).gone.map((g) => g.id));
   const out = applyDrift(current, d);
   const sources = new Set(d.parts.map((p) => p.source));
   const unmark = (nodes: NodeInput[] | undefined): NodeInput[] | undefined =>
@@ -178,6 +181,9 @@ function mergeRelations<T extends Relation>(
   return [...kept, ...generated.filter((r) => !curIds.has(id(r)))];
 }
 
+/** The elements whose lost relations are marked: none when the reading was cut short. */
+const alive = (generated: ReadonlyMap<string, unknown>, cut: boolean): Set<string> => new Set(cut ? [] : generated.keys());
+
 function mergeNamespaces(current: NamespaceInput[] | undefined, generated: NamespaceInput[] | undefined, classIds: Set<string>): NamespaceInput[] | undefined {
   if (!current) return generated;
   const home = new Map((generated ?? []).flatMap((ns) => ns.classes.map((id) => [id, ns.id] as const)));
@@ -191,20 +197,27 @@ function mergeNamespaces(current: NamespaceInput[] | undefined, generated: Names
   return [...kept, ...(generated ?? []).filter((ns) => !known.has(ns.id))];
 }
 
+/** What the code says and, after a reading that was cut short, what `current` had and the reading did not find. */
+const members = <T>(current: readonly T[] | undefined, generated: readonly T[] | undefined, cut: boolean, id: (item: T) => string): T[] => {
+  const found = new Set((generated ?? []).map(id));
+  return [...(generated ?? []), ...(cut ? (current ?? []).filter((item) => !found.has(id(item))) : [])];
+};
+const itself = (text: string): string => text;
+
 /** Classes are matched by id: members and kind come from the code, everything else stays as it was. */
-export function mergeClasses(current: ClassInput, generated: ClassInput): ClassInput {
+export function mergeClasses(current: ClassInput, generated: ClassInput, cut = false): ClassInput {
   const genById = new Map(generated.classes.map((c) => [c.id, c]));
   const curIds = new Set(current.classes.map((c) => c.id));
   const classes = [
     ...current.classes.map((c) => {
       const g = genById.get(c.id);
-      if (!g) return markItem(c);
+      if (!g) return cut ? c : markItem(c);
       const stereotype = g.stereotype ?? c.stereotype;
-      return unmarkItem({ ...c, ...(stereotype !== undefined && { stereotype }), attributes: g.attributes ?? [], methods: g.methods ?? [] });
+      return unmarkItem({ ...c, ...(stereotype !== undefined && { stereotype }), attributes: members(c.attributes, g.attributes, cut, itself), methods: members(c.methods, g.methods, cut, itself) });
     }),
     ...generated.classes.filter((c) => !curIds.has(c.id)),
   ];
-  const relations = mergeRelations(current.relations ?? [], generated.relations ?? [], new Set(genById.keys()), false);
+  const relations = mergeRelations(current.relations ?? [], generated.relations ?? [], alive(genById, cut), false);
   const namespaces = mergeNamespaces(current.namespaces, generated.namespaces, new Set(classes.map((c) => c.id)));
   return { ...current, classes, relations, ...(namespaces && { namespaces }) };
 }
@@ -218,13 +231,14 @@ function erLabel(cur: string | undefined, gen: string | undefined): string | und
 }
 
 /** Entities are matched by id: columns come from the code, and so do the ends and key of a relation; everything else stays. */
-export function mergeEr(current: ErInput, generated: ErInput): ErInput {
+export function mergeEr(current: ErInput, generated: ErInput, cut = false): ErInput {
   const genById = new Map(generated.entities.map((e) => [e.id, e]));
   const curIds = new Set(current.entities.map((e) => e.id));
   const entities = [
     ...current.entities.map((e) => {
       const g = genById.get(e.id);
-      return g ? unmarkItem({ ...e, columns: g.columns ?? [] }) : markItem(e);
+      if (!g) return cut ? e : markItem(e);
+      return unmarkItem({ ...e, columns: members(e.columns, g.columns, cut, (column) => column.name) });
     }),
     ...generated.entities.filter((e) => !curIds.has(e.id)),
   ];
@@ -233,7 +247,7 @@ export function mergeEr(current: ErInput, generated: ErInput): ErInput {
   const relations = mergeRelations(
     current.relations ?? [],
     generated.relations ?? [],
-    new Set(genById.keys()),
+    alive(genById, cut),
     true,
     (cur, gen) => {
       const kept = { ...cur, fromCard: gen.fromCard, toCard: gen.toCard };

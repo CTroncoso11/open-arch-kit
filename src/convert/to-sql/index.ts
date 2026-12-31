@@ -12,7 +12,7 @@ import {
   type KeyEntity,
   type KeyRelation,
 } from 'oak-format/engine/model/er/keys.js';
-import type { ColumnKey, ErColumn, ErSpec } from 'oak-format/engine/types.js';
+import type { Cardinality, ColumnKey, ErColumn, ErSpec } from 'oak-format/engine/types.js';
 import { SQL_DIALECT_LABELS, type SqlDialect } from './dialects.js';
 import { convertTexts } from '../../i18n/convert.js';
 import { tablesOnly } from '../er-objects.js';
@@ -73,6 +73,10 @@ const ALIASES: Record<SqlDialect, Record<string, string>> = {
     datetime: 'TIMESTAMP',
     json: 'JSON',
     jsonb: 'JSONB',
+    string: 'TEXT',
+    number: 'NUMERIC',
+    double: 'DOUBLE PRECISION',
+    blob: 'BYTEA',
   },
   mysql: {
     uuid: 'CHAR(36)',
@@ -84,6 +88,14 @@ const ALIASES: Record<SqlDialect, Record<string, string>> = {
     datetime: 'DATETIME',
     json: 'JSON',
     jsonb: 'JSON',
+    string: 'VARCHAR(255)',
+    varchar: 'VARCHAR(255)',
+    nvarchar: 'VARCHAR(255)',
+    'character varying': 'VARCHAR(255)',
+    number: 'DECIMAL(38,10)',
+    bytea: 'LONGBLOB',
+    'timestamp without time zone': 'DATETIME',
+    'timestamp with time zone': 'DATETIME',
   },
   mariadb: {
     uuid: 'CHAR(36)',
@@ -95,6 +107,14 @@ const ALIASES: Record<SqlDialect, Record<string, string>> = {
     datetime: 'DATETIME',
     json: 'JSON',
     jsonb: 'JSON',
+    string: 'VARCHAR(255)',
+    varchar: 'VARCHAR(255)',
+    nvarchar: 'VARCHAR(255)',
+    'character varying': 'VARCHAR(255)',
+    number: 'DECIMAL(38,10)',
+    bytea: 'LONGBLOB',
+    'timestamp without time zone': 'DATETIME',
+    'timestamp with time zone': 'DATETIME',
   },
   sqlite: {
     uuid: 'TEXT',
@@ -106,6 +126,8 @@ const ALIASES: Record<SqlDialect, Record<string, string>> = {
     datetime: 'TEXT',
     json: 'TEXT',
     jsonb: 'TEXT',
+    string: 'TEXT',
+    number: 'NUMERIC',
   },
   sqlserver: {
     uuid: 'UNIQUEIDENTIFIER',
@@ -117,8 +139,54 @@ const ALIASES: Record<SqlDialect, Record<string, string>> = {
     datetime: 'DATETIME2',
     json: 'NVARCHAR(MAX)',
     jsonb: 'NVARCHAR(MAX)',
+    string: 'NVARCHAR(255)',
+    varchar: 'VARCHAR(255)',
+    nvarchar: 'NVARCHAR(255)',
+    'character varying': 'VARCHAR(255)',
+    number: 'DECIMAL(38,10)',
+    double: 'FLOAT',
+    blob: 'VARBINARY(MAX)',
+    bytea: 'VARBINARY(MAX)',
+    'timestamp without time zone': 'DATETIME2',
+    'timestamp with time zone': 'DATETIMEOFFSET',
   },
 };
+
+const words = (text: string): ReadonlySet<string> => new Set(text.split(/\s+/));
+const MYSQL_TYPES =
+  'bit tinyint bool boolean smallint mediumint int integer bigint int1 int2 int3 int4 int8 middleint decimal dec numeric fixed float float4 float8 double real serial date datetime timestamp time year char character varchar varcharacter nchar nvarchar national long binary varbinary tinyblob blob mediumblob longblob tinytext text mediumtext longtext enum set json geometry point linestring polygon multipoint multilinestring multipolygon geometrycollection';
+
+/** The first word of the types that each engine brings. SQLite takes any word as a type. */
+const OWN_TYPES: Partial<Record<SqlDialect, ReadonlySet<string>>> = {
+  postgres: words(
+    'bigint int8 bigserial serial8 bit varbit boolean bool box bytea character char bpchar varchar national nchar cidr circle date double inet integer int int4 interval json jsonb jsonpath line lseg macaddr macaddr8 money name numeric decimal dec path pg_lsn pg_snapshot point polygon real float float4 float8 smallint int2 smallserial serial2 serial serial4 text time timetz timestamp timestamptz tsquery tsvector uuid xml oid regclass regtype regproc int4range int8range numrange tsrange tstzrange daterange int4multirange int8multirange nummultirange tsmultirange tstzmultirange datemultirange',
+  ),
+  mysql: words(`${MYSQL_TYPES} vector`),
+  mariadb: words(`${MYSQL_TYPES} uuid inet4 inet6 vector`),
+  sqlserver: words(
+    'bigint numeric bit smallint decimal dec smallmoney int integer tinyint money float real double date datetimeoffset datetime2 smalldatetime datetime time char character varchar text nchar nvarchar ntext national binary varbinary image rowversion timestamp hierarchyid uniqueidentifier sql_variant sysname xml geometry geography json vector',
+  ),
+};
+const ONLY_MYSQL = /\b(?:unsigned|zerofill|character set)\b/i;
+
+/** Whether the engine brings the type. A name in quotes or with a schema is one that the person made. */
+function isOwnType(written: string, dialect: SqlDialect): boolean {
+  const own = OWN_TYPES[dialect];
+  const first = /^[\p{L}\p{N}_]+(?!\.|[\p{L}\p{N}_])/u.exec(written)?.[0].toLowerCase();
+  if (own === undefined || first === undefined) return true;
+  return own.has(first) && (dialect === 'mysql' || dialect === 'mariadb' || !ONLY_MYSQL.test(written));
+}
+
+/** Types without a length, which these engines do not let in a key. */
+const UNBOUNDED: Partial<Record<SqlDialect, RegExp>> = {
+  mysql: /^(?:tiny|medium|long)?(?:text|blob)$/i,
+  mariadb: /^(?:tiny|medium|long)?(?:text|blob)$/i,
+  sqlserver: /^(?:n?text|n?varchar *\( *max *\)|varbinary *\( *max *\))$/i,
+};
+/** The longest name of a constraint. */
+const CONSTRAINT_MAX: Record<SqlDialect, number> = { postgres: 63, mysql: 64, mariadb: 64, sqlite: Infinity, sqlserver: 128 };
+/** The schema that is always there. */
+const OWN_SCHEMA: Partial<Record<SqlDialect, string>> = { postgres: 'public', sqlite: 'main', sqlserver: 'dbo' };
 
 class SqlLosses {
   private readonly counts = new Map<string, number>();
@@ -169,6 +237,9 @@ function uniqueName(base: string, used: Set<string>): string {
   return candidate;
 }
 
+/** What a table name may have in each engine: its database is only written in SQL Server. */
+const NAME_PARTS: Record<SqlDialect, number> = { postgres: 2, mysql: 2, mariadb: 2, sqlite: 1, sqlserver: 3 };
+
 /** The parts of a type: a word or a name in quotes, then the values between brackets. No part can hold a quote mark, a `;` or a comment. */
 const WORD = '[\\p{L}\\p{N}_]+';
 const NAME = `(?:${WORD}|"${WORD}(?: ${WORD})*"|\`${WORD}(?: ${WORD})*\`|\\[${WORD}(?: ${WORD})*\\])`;
@@ -188,11 +259,24 @@ function mapColumnType(col: ColumnDef, table: TableDef, dialect: SqlDialect, los
     const mapped = tableAliases[alias];
     if (mapped !== undefined) return mapped;
   }
+  const sized = /^string ?\( ?(\d+) ?\)$/.exec(alias)?.[1];
+  if (sized !== undefined) return `${dialect === 'sqlserver' ? 'NVARCHAR' : 'VARCHAR'}(${sized})`;
   const written = col.type.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim();
-  if (COLUMN_TYPE.test(written)) return written;
+  if (COLUMN_TYPE.test(written)) {
+    if (!isOwnType(written, dialect)) losses.add(convertTexts().toSql.foreignType(`${table.name}.${col.name}`, written.slice(0, 60), SQL_DIALECT_LABELS[dialect]));
+    return written;
+  }
   const fallback = DEFAULTS[dialect];
   losses.add(convertTexts().toSql.invalidType(`${table.name}.${col.name}`, written.slice(0, 60), fallback));
   return fallback;
+}
+
+/** The type of a column of a key, which needs a length in some engines. */
+function keyType(type: string, col: ColumnDef, table: TableDef, dialect: SqlDialect, losses: SqlLosses): string {
+  if (!UNBOUNDED[dialect]?.test(type)) return type;
+  const bounded = /blob|binary/i.test(type) ? 'VARBINARY(255)' : DEFAULTS[dialect];
+  losses.add(convertTexts().toSql.keyLength(`${table.name}.${col.name}`, type, bounded));
+  return bounded;
 }
 
 function baseColumn(col: ErColumn, name: string): ColumnDef {
@@ -213,11 +297,11 @@ export function toSql(spec: ErSpec, dialect: SqlDialect): { text: string; losses
   const tableRef = (table: TableDef): string => table.parts.map(quote).join('.');
   const constraintNames = new Set<string>();
   const constraintName = (base: string): string => {
-    let candidate = dialect === 'postgres' ? base.slice(0, 63) : base;
-    let n = 2;
-    while (constraintNames.has(candidate.toLowerCase())) {
-      const suffix = `_${n++}`;
-      candidate = dialect === 'postgres' ? `${base.slice(0, 63 - suffix.length)}${suffix}` : `${base}${suffix}`;
+    const max = CONSTRAINT_MAX[dialect];
+    let candidate = base.slice(0, max);
+    for (let n = 2; constraintNames.has(candidate.toLowerCase()); n++) {
+      const suffix = `_${n}`;
+      candidate = `${base.slice(0, max - suffix.length)}${suffix}`;
     }
     constraintNames.add(candidate.toLowerCase());
     return candidate;
@@ -332,7 +416,21 @@ export function toSql(spec: ErSpec, dialect: SqlDialect): { text: string; losses
     joinTables.push(table);
   };
 
-  const addBoundFk = (parent: TableDef, child: TableDef, oneToOne: boolean, pairs: readonly { parent: string; child: string }[]): void => {
+  /** A child that can go without its parent leaves the key empty, unless its column says something else. */
+  const allowNull = (parentCard: Cardinality, child: TableDef, columns: readonly ColumnDef[]): void => {
+    if (parentCard !== 'zero-one') return;
+    for (const col of columns) if (!child.pkColumns.includes(col.name)) col.nullable ??= true;
+  };
+
+  /** A foreign key can only point to columns that cannot repeat. */
+  const ensureUnique = (table: TableDef, columns: string[]): void => {
+    const isSame = (key: readonly string[]): boolean => key.length === columns.length && columns.every((name) => key.includes(name));
+    if (isSame(table.pkColumns) || table.uniques.some((unique) => isSame(unique.columns))) return;
+    addUnique(table, columns);
+    losses.add(convertTexts().toSql.uniqueTarget(`${table.name} (${columns.join(', ')})`));
+  };
+
+  const addBoundFk = (parent: TableDef, child: TableDef, oneToOne: boolean, parentCard: Cardinality, pairs: readonly { parent: string; child: string }[]): void => {
     const chosen: ColumnDef[] = [];
     for (const pair of pairs) {
       const col = columnOf(child, pair.child);
@@ -340,6 +438,7 @@ export function toSql(spec: ErSpec, dialect: SqlDialect): { text: string; losses
       chosen.push(col);
     }
     for (const col of chosen) markUsed(child, col);
+    allowNull(parentCard, child, chosen);
     const names = chosen.map((col) => col.name);
     child.fks.push({
       name: constraintName(`fk_${child.name}_${parent.name}`),
@@ -348,10 +447,11 @@ export function toSql(spec: ErSpec, dialect: SqlDialect): { text: string; losses
       refColumns: pairs.map((pair) => pair.parent),
       deferred: false,
     });
+    ensureUnique(parent, pairs.map((pair) => pair.parent));
     if (oneToOne) addUnique(child, names);
   };
 
-  const addRelationFk = (parent: TableDef, child: TableDef, rel: ErSpec['relations'][number], oneToOne: boolean): void => {
+  const addRelationFk = (parent: TableDef, child: TableDef, rel: ErSpec['relations'][number], oneToOne: boolean, parentCard: Cardinality): void => {
     if (parent.pkColumns.length === 0) {
       losses.add(convertTexts().toSql.noParentKey(child.name, parent.name));
       return;
@@ -386,6 +486,7 @@ export function toSql(spec: ErSpec, dialect: SqlDialect): { text: string; losses
     }
     if (chosen.length === 0) return;
     for (const col of chosen) markUsed(child, col);
+    allowNull(parentCard, child, chosen);
     if (generated.length > 0) {
       losses.add(convertTexts().toSql.addedKey(rel.from, rel.to, generated.map((name) => `"${name}"`).join(', '), child.name));
     }
@@ -444,7 +545,7 @@ export function toSql(spec: ErSpec, dialect: SqlDialect): { text: string; losses
     }
     const parent = role.parent === 'from' ? from : to;
     const child = role.child === 'from' ? from : to;
-    addBoundFk(parent, child, role.unique, pairs);
+    addBoundFk(parent, child, role.unique, role.parent === 'from' ? rel.fromCard : rel.toCard, pairs);
   }
 
   for (const rel of unbound) {
@@ -461,7 +562,7 @@ export function toSql(spec: ErSpec, dialect: SqlDialect): { text: string; losses
     }
     const parent = role.parent === 'from' ? from : to;
     const child = role.child === 'from' ? from : to;
-    addRelationFk(parent, child, rel, role.unique);
+    addRelationFk(parent, child, rel, role.unique, role.parent === 'from' ? rel.fromCard : rel.toCard);
   }
 
   for (const table of entityTables) {
@@ -505,6 +606,7 @@ export function toSql(spec: ErSpec, dialect: SqlDialect): { text: string; losses
   }
 
   const allTables = [...entityTables, ...joinTables];
+  const flatNames = new Set(allTables.filter(({ parts }) => parts.length === 1).map(({ name }) => name.toLowerCase()));
   const ordered: TableDef[] = [];
   const state = new Map<TableDef, 'visiting' | 'done'>();
   const visit = (table: TableDef): void => {
@@ -523,10 +625,36 @@ export function toSql(spec: ErSpec, dialect: SqlDialect): { text: string; losses
   };
   for (const table of allTables) visit(table);
 
+  const maxParts = NAME_PARTS[dialect];
+  const isLong = (table: TableDef): boolean => dialect !== 'sqlite' && table.parts.length > maxParts;
+  const fullNames = new Set(allTables.filter((table) => !isLong(table)).map(({ parts }) => parts.join('.').toLowerCase()));
+  const schemas = new Map<string, string>();
+  for (const table of allTables) {
+    if (isLong(table)) {
+      const written = table.parts.join('.');
+      const schema = table.parts.slice(-maxParts, -1);
+      const short = uniqueName([...schema, table.name].join('.'), fullNames);
+      losses.add(convertTexts().toSql.longName(written, short, SQL_DIALECT_LABELS[dialect]));
+      table.parts = [...schema, short.slice(schema.join('.').length + 1)];
+    }
+    if (table.parts.length < 2) continue;
+    const schema = table.parts.slice(0, -1);
+    const isOwn = schema.join('.').toLowerCase() === OWN_SCHEMA[dialect];
+    if (dialect === 'sqlite') {
+      // A schema of SQLite is another file, and a key cannot go from one to the other.
+      const flat = uniqueName(isOwn ? table.name : table.parts.join('_'), flatNames);
+      if (!isOwn || flat !== table.name) losses.add(convertTexts().toSql.flatSchema(table.parts.join('.'), flat));
+      table.parts = [flat];
+    } else if (!isOwn) schemas.set(schema.join('.'), schema.map(quote).join('.'));
+  }
+  if (dialect !== 'postgres' && schemas.size > 0) losses.add(convertTexts().toSql.missingSchemas([...schemas.keys()].join(', ')));
+
   const createSql = (table: TableDef): string => {
     const defs: string[] = [];
+    const inKeys = new Set([...table.pkColumns, ...[...table.uniques, ...table.fks].flatMap(({ columns }) => columns)]);
     for (const col of table.columns) {
-      const type = mapColumnType(col, table, dialect, losses);
+      const mapped = mapColumnType(col, table, dialect, losses);
+      const type = inKeys.has(col.name) ? keyType(mapped, col, table, dialect, losses) : mapped;
       const notNull = col.nullable !== true || table.pkColumns.includes(col.name);
       defs.push(`  ${quote(col.name)} ${type}${notNull ? ' NOT NULL' : ''}`);
     }
@@ -546,6 +674,7 @@ export function toSql(spec: ErSpec, dialect: SqlDialect): { text: string; losses
   const title = spec.title?.replace(/\s+/g, ' ').trim();
   const blocks: string[] = [`-- ${convertTexts().toSql.header} · ${SQL_DIALECT_LABELS[dialect]}${title ? ` · ${title}` : ''}`];
   if (dialect === 'sqlite') blocks.push('PRAGMA foreign_keys = ON;');
+  if (dialect === 'postgres') for (const schema of schemas.values()) blocks.push(`CREATE SCHEMA IF NOT EXISTS ${schema};`);
   for (const table of ordered) blocks.push(createSql(table));
   for (const table of ordered) {
     for (const fk of table.fks) {

@@ -24,6 +24,9 @@ export interface D2Shape {
 interface D2Edge {
   from: D2Shape;
   to: D2Shape;
+  /** The columns that it joins, when its ends are tables. */
+  fromColumn?: string;
+  toColumn?: string;
   op: D2Op;
   label?: string;
   dashed: boolean;
@@ -92,6 +95,9 @@ function isContent(s: D2Statement): boolean {
   return s.ops.length > 0 || (first !== undefined && keywordOf(first) === undefined);
 }
 
+/** The value `null` takes a thing away; in quotes it is only a word. */
+const isNull = (s: D2Statement): boolean => s.value === 'null' && s.quote === undefined && !s.blockString;
+
 /** The items of `[a; b]`, or the only one of `a`. */
 const listOf = (value: string | undefined): string[] => (value ?? '').replace(/[[\]]/g, '').split(/[;\n]/).map(unquote).filter(Boolean);
 
@@ -111,7 +117,9 @@ export class D2Model {
   private readonly top: Scope = { shape: this.drawing, path: '', depth: 0 };
   /** Every shape; a parent always comes before its children. */
   readonly shapes = new Set<D2Shape>();
-  readonly edges: D2Edge[] = [];
+  readonly edges = new Set<D2Edge>();
+  /** The connections of each shape, so what goes away does not look through all of them. */
+  private readonly touching = new Map<D2Shape, Set<D2Edge>>();
   direction?: string;
   title?: string;
   sequence = false;
@@ -129,7 +137,8 @@ export class D2Model {
   read(statements: readonly D2Statement[], scope = this.top): void {
     for (const s of statements) {
       const path = s.paths[0] ?? [];
-      if (s.reference) this.losses.add(convertTexts().d2.edgeRefs);
+      if (s.spread) this.losses.add(convertTexts().d2.variables);
+      else if (s.reference) this.losses.add(convertTexts().d2.edgeRefs);
       else if (s.ops.length > 0) this.connection(s, scope);
       else if (isImport(path)) this.losses.add(convertTexts().d2.fileImports);
       else if (path.some(isGlob)) this.losses.add(convertTexts().d2.globDeclarations);
@@ -152,10 +161,15 @@ export class D2Model {
 
   private box(s: D2Statement, place: Place): void {
     const block = s.block ?? [];
+    if (isNull(s) && place.names.length > 0) {
+      const gone = this.known(place);
+      if (gone) this.erase(gone);
+      return;
+    }
     const scope = this.enter(place);
     if (this.sequence && scope.shape.parent === this.drawing && block.some(isContent)) {
       this.losses.add(convertTexts().d2.sequenceGroups);
-      this.remove(scope.shape);
+      this.ungroup(scope.shape);
       this.read(block.filter(isContent));
       return;
     }
@@ -183,8 +197,47 @@ export class D2Model {
     for (const [i, op] of s.ops.entries()) {
       const from = ends[i];
       const to = ends[i + 1];
-      if (from && to) this.edges.push({ from, to, op, ...link, order: ++this.count });
+      if (!from || !to) continue;
+      const edge: D2Edge = { from, to, op, ...link, order: ++this.count };
+      this.edges.add(edge);
+      this.touch(edge);
     }
+  }
+
+  private touch(edge: D2Edge): void {
+    for (const end of [edge.from, edge.to]) this.touching.set(end, (this.touching.get(end) ?? new Set()).add(edge));
+  }
+
+  private edgesOf(shapes: Iterable<D2Shape>): D2Edge[] {
+    const found = new Set<D2Edge>();
+    for (const shape of shapes) for (const edge of this.touching.get(shape) ?? []) if (this.edges.has(edge)) found.add(edge);
+    return [...found].sort((a, b) => a.order - b.order);
+  }
+
+  /** Inside a group the names are those of the participants, so what the messages before it say of its parts is said of them. */
+  private ungroup(group: D2Shape): void {
+    const inner = new Map<D2Shape, readonly D2Name[]>();
+    const collect = (shape: D2Shape, path: readonly D2Name[]): void => {
+      for (const child of shape.children.values()) {
+        const at = [...path, { text: child.name, quoted: true }];
+        inner.set(child, at);
+        collect(child, at);
+      }
+    };
+    collect(group, []);
+    let isParticipant = false;
+    const outside = (end: D2Shape): D2Shape => {
+      isParticipant ||= end === group;
+      const names = inner.get(end);
+      return names ? this.enter({ scope: this.top, names }).shape : end;
+    };
+    for (const e of this.edgesOf([group, ...inner.keys()])) {
+      e.from = outside(e.from);
+      e.to = outside(e.to);
+      this.touch(e);
+    }
+    if (isParticipant) for (const child of [...group.children.values()]) this.remove(child);
+    else this.remove(group);
   }
 
   private linkField(link: Pick<D2Edge, 'label' | 'dashed'>, path: readonly D2Name[], s: D2Statement): void {
@@ -281,7 +334,9 @@ export class D2Model {
         else this.losses.add(texts.diagramProperty(key));
         break;
       case 'vars':
-        this.losses.add(texts.variables);
+        if (s.value?.startsWith('@')) this.losses.add(texts.fileImports);
+        // The theme and the layout of D2 itself.
+        else if ([path[1], ...(s.block ?? []).map((inner) => inner.paths[0]?.[0])].some((name) => name?.text === 'd2-config')) this.losses.add(texts.diagramProperty('d2-config'));
         break;
       case 'layers':
       case 'scenarios':
@@ -301,14 +356,14 @@ export class D2Model {
     if (label !== undefined) shape.label = label;
   }
 
-  /** The value in one line. The value `null` takes a field away in D2, so it is no text. */
+  /** The value in one line. */
   private textOf(s: D2Statement): string | undefined {
-    if (s.value === undefined || s.value === 'null') return undefined;
+    if (s.value === undefined || isNull(s)) return undefined;
     if (s.blockString) {
       this.losses.add(convertTexts().d2.blockStrings);
       return firstLine(s.value);
     }
-    if (!s.value.startsWith('@')) return oneLine(s.value);
+    if (s.quote !== undefined || !s.value.startsWith('@')) return oneLine(s.value);
     this.losses.add(convertTexts().d2.fileImports);
     return undefined;
   }
@@ -345,6 +400,21 @@ export class D2Model {
     return at;
   }
 
+  /** The shape of a place, if there is one already. */
+  private known({ scope, names }: Place): D2Shape | undefined {
+    let shape: D2Shape | undefined = scope.shape;
+    for (const { text } of names) shape = shape?.children.get(text.toLowerCase());
+    return shape;
+  }
+
+  /** What `name: null` does: the shape goes, and its connections with it. */
+  private erase(shape: D2Shape): void {
+    const gone = new Set<D2Shape>([shape]);
+    for (const each of gone) for (const child of each.children.values()) gone.add(child);
+    this.remove(shape);
+    for (const edge of this.edgesOf(gone)) this.edges.delete(edge);
+  }
+
   /** Takes a shape out of the drawing, with all that is below it. */
   remove(shape: D2Shape): void {
     shape.parent?.children.delete(shape.name.toLowerCase());
@@ -355,7 +425,7 @@ export class D2Model {
   /** A root `title` shape placed with `near` is the diagram title, not a shape. */
   extractTitle(): void {
     const title = this.drawing.children.get('title');
-    if (title?.near !== undefined && title.children.size === 0 && !this.edges.some((e) => e.from === title || e.to === title)) {
+    if (title?.near !== undefined && title.children.size === 0 && this.edgesOf([title]).length === 0) {
       this.title ??= this.displayName(title);
       this.remove(title);
     }

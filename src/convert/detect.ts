@@ -49,11 +49,15 @@ function looksLikeMermaidHeader(line: string): boolean {
   return /^gitGraph/i.test(line) || !(/:/.test(rest.split(';')[0] ?? '') || /\{\s*$/.test(rest));
 }
 
-/** `|md … |` as an empty text. After the last line that closes one there is nothing to look for. */
+/** `|md … |` and |` … `| as an empty text. After the last line that closes one there is nothing to look for. */
 function withoutBlocks(text: string): string {
-  const last = [...text.matchAll(/\n[^\S\n]*\|+/g)].at(-1);
-  const end = last ? last.index + last[0].length : 0;
-  return text.slice(0, end).replace(/(?<!\|)\|+[a-z]*[ \t]*\n[\s\S]*?\n[^\S\n]*\|+/g, '""') + text.slice(end);
+  const without = (from: string, closing: RegExp, block: RegExp): string => {
+    const last = [...from.matchAll(closing)].at(-1);
+    const end = last ? last.index + last[0].length : 0;
+    return from.slice(0, end).replace(block, '""') + from.slice(end);
+  };
+  const plain = without(text, /\n[^\S\n]*`\|/g, /\|`[a-z]*[ \t]*\n[^]*?\n[^\S\n]*`\|/g);
+  return without(plain, /\n[^\S\n]*\|+/g, /(?<!\|)\|+[a-z]*[ \t]*\n[\s\S]*?\n[^\S\n]*\|+/g);
 }
 
 function looksLikeD2(text: string): boolean {

@@ -1,6 +1,8 @@
 import type { SqlDialect } from '../../convert/to-sql/dialects.js';
 import type { Catalog, CatalogForeignKey, CatalogTable, CatalogUnique } from './catalog.js';
 import type { CatalogFilter, QueryFn, ServerReader } from './reader.js';
+import { onlyNotNull } from './not-null-filter.js';
+import { convertTexts } from '../../i18n/convert.js';
 import { findField, flagValue, numberAt, tableKey, tableNameOfRow, tableOfRow, textAt, type QueryRow } from './rows.js';
 
 function nullableOf(row: QueryRow): boolean {
@@ -10,6 +12,7 @@ function nullableOf(row: QueryRow): boolean {
 interface UniqueGroup {
   table: CatalogTable;
   name?: string;
+  filter?: string;
   entries: { position: number; order: number; column: string }[];
 }
 
@@ -26,20 +29,29 @@ interface ForeignKeyGroup {
   }[];
 }
 
+const present = (list: readonly string[] | undefined): readonly string[] | undefined => (list && list.length > 0 ? list : undefined);
+
 export async function loadServerCatalog(
   dialect: Exclude<SqlDialect, 'sqlite'>,
   reader: ServerReader,
   query: QueryFn,
   filter: CatalogFilter,
-): Promise<Catalog> {
-  const sql = reader.queries;
-  let defaultSchema = reader.defaultSchema;
-  if (sql.currentDatabase) {
-    const currentRows = await query(sql.currentDatabase);
-    const currentRow = currentRows[0];
-    const current = currentRow ? textAt(currentRow, ['db', 'database', 'current_database']) : undefined;
-    defaultSchema = current ?? '';
+): Promise<{ catalog: Catalog; schemas: readonly string[] }> {
+  const [currentRow] = await query(reader.currentSchema);
+  const current = currentRow && textAt(currentRow, ['db', 'database', 'current_database']);
+  const requestedSchemas = present(filter.schemas);
+  const requestedTables = present(filter.tables);
+  const withTables = new Set<string>();
+  let wanted = requestedSchemas ?? (current ? [current] : []);
+  if (reader.schemas) {
+    const all = (await query(reader.schemas)).flatMap((row) => {
+      const name = textAt(row, ['schema_name']);
+      if (name !== undefined && flagValue(findField(row, ['has_tables']))) withTables.add(name);
+      return name ?? [];
+    });
+    wanted = wanted.flatMap((schema) => present(all.filter((name) => reader.sameName(name, schema))) ?? [schema]);
   }
+  const sql = reader.queries(wanted);
 
   const columnRows = await query(sql.columns);
   const pkRows = await query(sql.primaryKeys);
@@ -47,6 +59,7 @@ export async function loadServerCatalog(
   const fkRows = await query(sql.foreignKeys);
 
   const tables = new Map<string, CatalogTable>();
+  const hiddenKeys = new Map<CatalogTable, Set<string>>();
   for (const row of columnRows) {
     const found = tableNameOfRow(row);
     if (!found || reader.isSystemSchema(found.schema)) continue;
@@ -87,7 +100,8 @@ export async function loadServerCatalog(
     const groupKey = `${tableKey(found.schema, found.table)}\u0000${constraint ?? found.column}`;
     let group = uniqueGroups.get(groupKey);
     if (!group) {
-      group = { table, ...(constraint !== undefined && { name: constraint }), entries: [] };
+      const condition = textAt(row, ['filter_definition']);
+      group = { table, ...(constraint !== undefined && { name: constraint }), ...(condition !== undefined && { filter: condition }), entries: [] };
       uniqueGroups.set(groupKey, group);
     }
     const position = numberAt(row, ['position', 'ordinal_position', 'key_ordinal']);
@@ -99,6 +113,10 @@ export async function loadServerCatalog(
       .sort((a, b) => a.position - b.position || a.order - b.order)
       .map((entry) => entry.column);
     if (columns.length === 0) continue;
+    if (group.filter !== undefined) {
+      if (onlyNotNull(group.filter, columns, reader.sameName)) (group.table.uniquesWhenSet ??= []).push(columns);
+      continue;
+    }
     const unique: CatalogUnique = { ...(group.name !== undefined && { name: group.name }), columns };
     group.table.uniques.push(unique);
   }
@@ -112,9 +130,12 @@ export async function loadServerCatalog(
     if (!table) continue;
     const refTable = textAt(row, ['ref_table', 'referenced_table_name']);
     const refColumn = textAt(row, ['ref_column', 'referenced_column_name']);
-    if (!refTable || !refColumn) continue;
-    const refSchema = textAt(row, ['ref_schema', 'referenced_table_schema']) ?? found.schema;
     const constraint = textAt(row, ['constraint_name', 'fk_name']);
+    if (!refTable || !refColumn) {
+      hiddenKeys.set(table, (hiddenKeys.get(table) ?? new Set()).add(constraint ?? found.column));
+      continue;
+    }
+    const refSchema = textAt(row, ['ref_schema', 'referenced_table_schema']) ?? found.schema;
     const groupKey = `${tableKey(found.schema, found.table)}\u0000${constraint ?? `${refSchema}.${refTable}`}`;
     let group = fkGroups.get(groupKey);
     if (!group) {
@@ -146,9 +167,10 @@ export async function loadServerCatalog(
     group.table.foreignKeys.push(foreignKey);
   }
 
-  const requestedSchemas = filter.schemas && filter.schemas.length > 0 ? filter.schemas : undefined;
+  for (const table of tables.values()) withTables.add(table.schema);
+  const hasTables = (schema: string): boolean => [...withTables].some((name) => reader.sameName(name, schema));
+  const defaultSchema = current && (hasTables(current) || !hasTables(reader.defaultSchema)) ? current : reader.defaultSchema;
   const effectiveSchemas = requestedSchemas ?? (defaultSchema !== '' ? [defaultSchema] : []);
-  const requestedTables = filter.tables && filter.tables.length > 0 ? filter.tables : undefined;
   const selected = [...tables.values()].filter((table) => {
     if (!effectiveSchemas.some((schema) => reader.sameName(schema, table.schema))) return false;
     if (requestedTables && !requestedTables.some((name) => reader.sameName(name, table.name))) return false;
@@ -156,5 +178,8 @@ export async function loadServerCatalog(
   });
   selected.sort((a, b) => a.schema.localeCompare(b.schema) || a.name.localeCompare(b.name));
 
-  return { dialect, defaultSchema, tables: selected, warnings: [] };
+  const texts = convertTexts().database;
+  const warnings = selected.flatMap((table) => [...(hiddenKeys.get(table) ?? [])].map((key) => texts.hiddenTarget(`${table.schema}.${table.name}`, key)));
+  if (selected.length === 0 && withTables.size > 0) warnings.push(texts.noTables([...withTables].sort().join(', ')));
+  return { catalog: { dialect, defaultSchema, tables: selected, warnings }, schemas: requestedSchemas || reader.schemas ? wanted : effectiveSchemas };
 }

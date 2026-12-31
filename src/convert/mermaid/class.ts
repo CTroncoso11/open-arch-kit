@@ -13,12 +13,17 @@ interface Item extends ClassItemInput {
   methods: string[];
 }
 
-const NAME = String.raw`([\w-]{1,${NAME_MAX}})(?:~([^~]*)~)?`;
+/** A name with the letters of any language, or any text in backticks. */
+const RAW = String.raw`(?:[\p{L}\p{N}\p{M}_-]{1,${NAME_MAX}}|\x60[^\x60]{1,${NAME_MAX}}\x60)`;
+const NAME = String.raw`(${RAW})(?:~([^~]*)~)?`;
 const RELATION = new RegExp(
-  String.raw`^${NAME}\s*(?:"([^"]*)"\s*)?(<\||\*|o|<)?(--|\.\.)(\|>|\*|o(?![\w-])|>)?\s*(?:"([^"]*)"\s*)?${NAME}\s*(?::\s*(.*))?$`,
+  String.raw`^${NAME}\s*(?:"([^"]*)"\s*)?(<\||\*|o|<)?(--|\.\.)(\|>|\*|o(?![\p{L}\p{N}\p{M}_-])|>)?\s*(?:"([^"]*)"\s*)?${NAME}\s*(?::\s*(.*))?$`,
+  'u',
 );
-const CLASS_DECL = new RegExp(String.raw`^class\s+${NAME}\s*(?:\[\s*("[^"]*"|[^\]]*)\s*\])?\s*(?:${CLASS_REF})?\s*(\{)?\s*(\})?\s*$`);
-const STYLED = new RegExp(String.raw`^([\w-]+?)${CLASS_REF}$`);
+const CLASS_DECL = new RegExp(String.raw`^class\s+${NAME}\s*(?:\[\s*("[^"]*"|[^\]]*)\s*\])?\s*(?:${CLASS_REF})?\s*(?:(\{)\s*([^{}]*?)\s*(\})?)?\s*$`, 'u');
+const STYLED = new RegExp(String.raw`^(${RAW}?)${CLASS_REF}$`, 'u');
+const ANNOTATION = new RegExp(String.raw`^<<(.+)>>\s*(${RAW})$`, 'u');
+const SHORT = new RegExp(String.raw`^(${RAW})\s*:\s*(.+)$`, 'u');
 
 const MARKER_KIND: Record<string, ClassRelationKind> = { '<|': 'inheritance', '|>': 'inheritance', '*': 'composition', o: 'aggregation', '<': 'association', '>': 'association' };
 
@@ -37,7 +42,8 @@ export function importClass(src: MermaidSource, losses: Losses): ClassInput {
   let open: Item | undefined;
   let direction: Direction | undefined;
 
-  const cls = (raw: string, generics?: string): Item => {
+  const cls = (written: string, generics?: string): Item => {
+    const raw = written.replaceAll('`', '');
     const id = pool.id(raw, 'c');
     let c = classes.get(id);
     if (!c) {
@@ -78,7 +84,7 @@ export function importClass(src: MermaidSource, losses: Losses): ClassInput {
       ns = undefined;
       continue;
     }
-    const nsOpen = /^namespace\s+([\w.-]+)\s*\{$/.exec(line);
+    const nsOpen = /^namespace\s+([\p{L}\p{N}\p{M}_.-]+)\s*\{$/u.exec(line);
     if (nsOpen) {
       const raw = nsOpen[1] ?? '';
       ns = { id: pool.fresh(toId(raw, 'ns')), title: raw, classes: [] };
@@ -89,15 +95,15 @@ export function importClass(src: MermaidSource, losses: Losses): ClassInput {
     if (decl) {
       const c = cls(decl[1] ?? '', decl[2]);
       if (decl[3]) c.label = oneLine(decodeText(unquote(decl[3])));
-      if (decl[4]) styles.use(decl[1] ?? '', decl[4]);
-      if (decl[5] && !decl[6]) open = c;
+      if (decl[4]) styles.use(raws.get(c.id) ?? '', decl[4]);
+      if (decl[5]) for (const one of decl[6]?.split(';') ?? []) member(c, one);
+      if (decl[5] && !decl[7]) open = c;
       continue;
     }
     if (styles.read(line, 'cssClass')) continue;
     const styled = STYLED.exec(line);
     if (styled?.[1] && styled[2]) {
-      cls(styled[1]);
-      styles.use(styled[1], styled[2]);
+      styles.use(raws.get(cls(styled[1]).id) ?? '', styled[2]);
       continue;
     }
     const rel = RELATION.exec(line);
@@ -126,12 +132,12 @@ export function importClass(src: MermaidSource, losses: Losses): ClassInput {
       relations.push(r);
       continue;
     }
-    const annotation = /^<<(.+)>>\s*([\w-]+)$/.exec(line);
+    const annotation = ANNOTATION.exec(line);
     if (annotation) {
       cls(annotation[2] ?? '').stereotype = annotation[1]?.trim();
       continue;
     }
-    const short = /^([\w-]+)\s*:\s*(.+)$/.exec(line);
+    const short = SHORT.exec(line);
     if (short) {
       member(cls(short[1] ?? ''), short[2] ?? '');
       continue;

@@ -1,10 +1,14 @@
 import * as Effect from 'effect/Effect';
 import { SQL_DIALECT_LABELS, type SqlDialect } from './convert/to-sql/dialects.js';
+import { maskUrl, parseConnection, secretsFrom, sqlitePathFrom, type ConnectionParts } from './discover/db/connection-url.js';
 import { catalogToModel, type Catalog } from './discover/db/catalog.js';
 import { loadCatalog, type CatalogFilter, type QueryFn, type QueryRow } from './discover/db/queries.js';
 import { erDiagram, type ErDiagram } from './discover/er.js';
 import { attempt, backoff, closeQuietly, isTransient, messageOf, outsideFailure, type OutsideFailure } from './effects.js';
+import { convertTexts } from './i18n/convert.js';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
+
+export { maskUrl };
 
 export interface DbSource {
   url?: string;
@@ -58,15 +62,6 @@ interface ResolvedSource {
   sqlitePath?: string;
 }
 
-interface ConnectionParts {
-  host: string;
-  port?: number;
-  database: string;
-  user: string;
-  password: string;
-  search: URLSearchParams;
-}
-
 /** Drivers report a connection lost between queries as an `error` event, which ends the process when nobody listens. */
 interface MayBreak {
   on?(event: 'error', listener: () => void): unknown;
@@ -113,7 +108,7 @@ interface SqliteDatabase {
 }
 
 interface SqliteDatabaseConstructor {
-  new (path: string, options?: { readOnly?: boolean }): SqliteDatabase;
+  new (path: string, options?: { readOnly?: boolean; timeout?: number }): SqliteDatabase;
 }
 
 type ModuleLoader = (specifier: string) => Promise<unknown>;
@@ -165,99 +160,31 @@ async function defaultLoadModule(specifier: string): Promise<unknown> {
   return loaded;
 }
 
+/** Whether the package itself is not there: one that is there and fails to load has another problem. */
+function isMissing(error: unknown, name: string): boolean {
+  if (isRecord(error) && error.code === 'ERR_UNKNOWN_BUILTIN_MODULE') return true;
+  const wanted = /^Cannot find (?:module|package) '([^']+)'/.exec(messageOf(error))?.[1];
+  return wanted === name;
+}
+
 async function loadDriver(dialect: SqlDialect, loader: ModuleLoader): Promise<unknown> {
-  if (dialect === 'sqlite') {
-    try {
-      return await loader(SQLITE_DRIVER);
-    } catch {
-      throw missingDriverError('sqlite');
-    }
-  }
+  const specifier = dialect === 'sqlite' ? SQLITE_DRIVER : DRIVER_SPECIFIER[dialect];
+  const name = dialect === 'sqlite' ? SQLITE_DRIVER : DRIVER_PACKAGE[dialect];
   try {
-    return await loader(DRIVER_SPECIFIER[dialect]);
-  } catch {
-    throw missingDriverError(dialect);
+    return await loader(specifier);
+  } catch (cause) {
+    if (isMissing(cause, name) || isMissing(cause, specifier)) throw missingDriverError(dialect);
+    throw new Error(convertTexts().database.brokenDriver(name, messageOf(cause)), { cause });
   }
 }
 
-export function safeDecode(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
-}
+const escapedPattern = (text: string): string => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 
-const SECRET_KEY = /(?:password|passwd|pwd)/i;
-const SECRET_PARAM = /([?&;]([^=&#;\s]*)=)([^&#;\s]*)/g;
-
-function maskQuerySecrets(url: string): string {
-  const start = url.indexOf('?');
-  if (start < 0) return url;
-  const query = url.slice(start).replace(SECRET_PARAM, (whole, head: string, key: string, value: string) =>
-    SECRET_KEY.test(key) ? `${head}***` : whole,
-  );
-  return `${url.slice(0, start)}${query}`;
-}
-
-export function maskUrl(url: string): string {
-  const masked = maskQuerySecrets(url);
-  const match = /^([A-Za-z][A-Za-z0-9+.-]*:\/\/)([^/?#]*)(.*)$/.exec(masked);
-  if (!match) return masked;
-  const [, prefix = '', authority = '', rest = ''] = match;
-  const at = authority.lastIndexOf('@');
-  if (at < 0) return masked;
-  const userinfo = authority.slice(0, at);
-  const colon = userinfo.indexOf(':');
-  if (colon < 0) return masked;
-  const user = userinfo.slice(0, colon);
-  return `${prefix}${user}:***@${authority.slice(at + 1)}${rest}`;
-}
-
-function secretsFrom(input: string): string[] {
-  const found = new Set<string>();
-  const add = (value: string | undefined): void => {
-    if (!value) return;
-    found.add(value);
-    const encoded = encodeURIComponent(value);
-    if (encoded !== value) found.add(encoded);
-  };
-  const addQuerySecrets = (text: string): void => {
-    for (const match of text.matchAll(SECRET_PARAM)) {
-      const key = match[2] ?? '';
-      const value = match[3];
-      if (SECRET_KEY.test(key) && value !== undefined) {
-        add(value);
-        add(safeDecode(value));
-      }
-    }
-  };
-  try {
-    const parsed = new URL(input);
-    add(parsed.password);
-    add(safeDecode(parsed.password));
-    for (const [key, value] of parsed.searchParams) {
-      if (SECRET_KEY.test(key)) {
-        add(value);
-        add(safeDecode(value));
-      }
-    }
-  } catch {
-    const match = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/[^:/@\s]*:([^@/\s]*)@/.exec(input);
-    const raw = match?.[1];
-    if (raw) {
-      add(raw);
-      add(safeDecode(raw));
-    }
-    addQuerySecrets(input);
-  }
-  return [...found].sort((a, b) => b.length - a.length);
-}
-
-function sanitize(text: string, secrets: readonly string[], url?: string): string {
+/** `anyCase` is for errors, where a driver may write in lower case what it took for a server name. */
+function sanitize(text: string, secrets: readonly string[], url?: string, anyCase = false): string {
   let result = text;
   if (url) result = result.split(url).join(maskUrl(url));
-  for (const secret of secrets) result = result.split(secret).join('***');
+  for (const secret of secrets) result = result.replace(new RegExp(escapedPattern(secret), anyCase ? 'gi' : 'g'), '***');
   return result.replace(/([A-Za-z][A-Za-z0-9+.-]*:\/\/[^/\s:@]*:)([^@\s/]+)(@)/g, '$1***$3');
 }
 
@@ -275,21 +202,6 @@ function cleanFreeText(value: object, clean: (text: string) => string): void {
 function timeoutError(timeoutMs: number): Error {
   const seconds = timeoutMs % 1000 === 0 ? String(timeoutMs / 1000) : (timeoutMs / 1000).toFixed(1);
   return new Error(serverTexts().database.timeout(seconds));
-}
-
-function sqlitePathFrom(input: string): string {
-  const trimmed = input.trim();
-  if (/^sqlite:/i.test(trimmed)) {
-    let rest = trimmed.replace(/^sqlite:(\/\/)?/i, '');
-    if (/^\/[A-Za-z]:\//.test(rest)) rest = rest.slice(1);
-    return safeDecode(rest);
-  }
-  if (/^file:/i.test(trimmed)) {
-    let rest = trimmed.replace(/^file:(\/\/)?/i, '');
-    if (/^\/[A-Za-z]:\//.test(rest)) rest = rest.slice(1);
-    return safeDecode(rest);
-  }
-  return trimmed;
 }
 
 function inferDialect(value: string): { dialect?: SqlDialect; scheme?: string } {
@@ -321,7 +233,7 @@ function resolveSource(src: DbSource): ResolvedSource {
   let rawUrl = src.url;
   if (rawUrl === undefined && src.urlEnv !== undefined) {
     rawUrl = process.env[src.urlEnv];
-    if (rawUrl === undefined || rawUrl === '') throw new Error(serverTexts().database.noEnvVariable(src.urlEnv));
+    if (rawUrl === undefined || rawUrl === '') throw new Error(serverTexts().database.noEnvVariable(maskUrl(src.urlEnv)));
   }
   if (rawUrl === undefined && src.sqlitePath === undefined) {
     throw new Error(serverTexts().database.noSource);
@@ -350,23 +262,10 @@ function resolveSource(src: DbSource): ResolvedSource {
   return { dialect, url: rawUrl };
 }
 
-function parseConnection(url: string): ConnectionParts {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    throw new Error(serverTexts().database.unreadableUrl);
-  }
-  const port = parsed.port === '' ? undefined : Number(parsed.port);
-  const databasePath = parsed.pathname.replace(/^\//, '');
-  return {
-    host: parsed.hostname.replace(/^\[|\]$/g, ''),
-    ...(port !== undefined && Number.isFinite(port) && { port }),
-    database: safeDecode(databasePath),
-    user: safeDecode(parsed.username),
-    password: safeDecode(parsed.password),
-    search: parsed.searchParams,
-  };
+function connectionParts(url: string, sqlServer = false): ConnectionParts {
+  const parts = parseConnection(url, sqlServer);
+  if (!parts) throw new Error(convertTexts().database.unsafeUrl);
+  return parts;
 }
 
 /** A connection of any driver, not open yet. */
@@ -384,12 +283,22 @@ const surviveBreak = (connection: MayBreak): void => void connection.on?.('error
 async function postgresConnection(url: string, loader: ModuleLoader, timeoutMs: number): Promise<Connection> {
   const Client = functionMember<PgClientConstructor>(await loadDriver('postgres', loader), 'Client');
   if (!Client) throw missingDriverError('postgres');
+  connectionParts(url);
   const client = new Client({ connectionString: url, connectionTimeoutMillis: timeoutMs });
   surviveBreak(client);
   return {
     open: () => client.connect(),
-    readOnly: 'SET default_transaction_read_only = on',
-    query: async (sql) => extractRows(await client.query(sql), 'rows'),
+    query: async (sql) => {
+      try {
+        // One message, so a pooler that shares sessions sees a whole transaction, and nothing stays set for the next client.
+        const results = await client.query(`BEGIN TRANSACTION READ ONLY;${sql}\n;ROLLBACK`);
+        return extractRows(Array.isArray(results) ? results[1] : results, 'rows');
+      } catch (error) {
+        // A query that fails leaves the transaction open and useless.
+        await client.query('ROLLBACK').catch(() => undefined);
+        throw error;
+      }
+    },
     close: () => client.end(),
   };
 }
@@ -412,7 +321,7 @@ const needsTls = (error: unknown): boolean => isRecord(error) && error.code === 
 async function mysqlConnection(dialect: 'mysql' | 'mariadb', url: string, loader: ModuleLoader, timeoutMs: number): Promise<Connection> {
   const createConnection = functionMember<MysqlCreateConnection>(await loadDriver(dialect, loader), 'createConnection');
   if (!createConnection) throw missingDriverError(dialect);
-  const parts = parseConnection(url);
+  const parts = connectionParts(url);
   let active: MysqlConnection | undefined;
   let closed = false;
   return {
@@ -444,7 +353,7 @@ async function mysqlConnection(dialect: 'mysql' | 'mariadb', url: string, loader
 async function sqlServerConnection(url: string, loader: ModuleLoader, timeoutMs: number): Promise<Connection> {
   const ConnectionPool = functionMember<MssqlPoolConstructor>(await loadDriver('sqlserver', loader), 'ConnectionPool');
   if (!ConnectionPool) throw missingDriverError('sqlserver');
-  const parts = parseConnection(url);
+  const parts = connectionParts(url, true);
   const encrypt = parts.search.get('encrypt') !== 'false';
   const trust = ['true', '1', 'yes'].includes((parts.search.get('trustServerCertificate') ?? '').toLowerCase());
   const pool = new ConnectionPool({
@@ -453,7 +362,7 @@ async function sqlServerConnection(url: string, loader: ModuleLoader, timeoutMs:
     password: parts.password,
     connectionTimeout: timeoutMs,
     requestTimeout: timeoutMs,
-    options: { encrypt, trustServerCertificate: trust },
+    options: { encrypt, trustServerCertificate: trust, ...(parts.instance !== undefined && { instanceName: parts.instance }) },
     ...(parts.port !== undefined && { port: parts.port }),
     ...(parts.database !== '' && { database: parts.database }),
   });
@@ -467,16 +376,38 @@ async function sqlServerConnection(url: string, loader: ModuleLoader, timeoutMs:
 
 const nextTurn = (): Promise<void> => new Promise((done) => setImmediate(done));
 
-async function sqliteConnection(path: string, loader: ModuleLoader): Promise<Connection> {
+/** How long SQLite waits for another program to finish writing. The driver blocks meanwhile, so it is short. */
+const SQLITE_WAIT_MS = 2000;
+/** Failures of the whole file, by the number SQLite gives them, and not of one query. */
+const SQLITE_FILE_ERRORS = new Set([5, 6, 8, 10, 11, 14, 26]);
+const SQLITE_READONLY = 8;
+
+/** The error with the name of the file, which SQLite leaves out, and what to do when there is something to do. */
+function sqliteError(error: unknown, path: string): unknown {
+  // The low byte is the kind of error; the rest, its details.
+  const kind = isRecord(error) && typeof error.errcode === 'number' ? error.errcode & 0xff : undefined;
+  if (kind === undefined || !SQLITE_FILE_ERRORS.has(kind)) return error;
+  const hint = kind === SQLITE_READONLY ? ` ${convertTexts().database.walFolder}` : '';
+  return new Error(`${path}: ${messageOf(error)}.${hint}`, { cause: error });
+}
+
+async function sqliteConnection(path: string, loader: ModuleLoader, timeoutMs: number): Promise<Connection> {
   const DatabaseSync = functionMember<SqliteDatabaseConstructor>(await loadDriver('sqlite', loader), 'DatabaseSync');
   if (!DatabaseSync) throw missingDriverError('sqlite');
-  const db = new DatabaseSync(path, { readOnly: true });
+  const named = <T>(work: () => T): T => {
+    try {
+      return work();
+    } catch (error) {
+      throw sqliteError(error, path);
+    }
+  };
+  const db = named(() => new DatabaseSync(path, { readOnly: true, timeout: Math.min(SQLITE_WAIT_MS, timeoutMs) }));
   return {
     open: async () => undefined,
     // The driver blocks: letting other work run between queries is what lets the time limit stop them.
     query: async (sql) => {
       await nextTurn();
-      return recordsFrom(db.prepare(sql).all());
+      return named(() => recordsFrom(db.prepare(sql).all()));
     },
     close: () => db.close(),
   };
@@ -486,7 +417,7 @@ function connectionTo(resolved: ResolvedSource, loader: ModuleLoader, timeoutMs:
   const { dialect, url } = resolved;
   if (dialect === 'sqlite') {
     if (resolved.sqlitePath === undefined) throw new Error(serverTexts().database.noSqlitePath);
-    return sqliteConnection(resolved.sqlitePath, loader);
+    return sqliteConnection(resolved.sqlitePath, loader, timeoutMs);
   }
   if (url === undefined) throw new Error(serverTexts().database.noUrl(SQL_DIALECT_LABELS[dialect]));
   if (dialect === 'postgres') return postgresConnection(url, loader, timeoutMs);
@@ -527,12 +458,11 @@ export async function introspectDatabase(
   options: IntrospectOptions = {},
 ): Promise<{ diagram: ErDiagram; dialect: SqlDialect; warnings: string[]; catalog: Catalog }> {
   const timeoutMs = options.timeoutMs !== undefined && options.timeoutMs > 0 ? options.timeoutMs : DEFAULT_TIMEOUT_MS;
-  let secrets: string[] = [];
-  let rawUrl: string | undefined;
+  // Before anything reads it: any error may repeat a part of it, also when it is not a URL.
+  const rawUrl = src.url ?? (src.urlEnv === undefined ? src.sqlitePath : (process.env[src.urlEnv] || src.urlEnv));
+  const secrets = rawUrl === undefined ? [] : secretsFrom(rawUrl);
   try {
     const resolved = resolveSource(src);
-    rawUrl = resolved.url;
-    if (rawUrl !== undefined) secrets = secretsFrom(rawUrl);
     const filter: CatalogFilter = {
       ...(src.schemas !== undefined && { schemas: src.schemas }),
       ...(src.tables !== undefined && { tables: src.tables }),
@@ -554,6 +484,6 @@ export async function introspectDatabase(
     const clean = warnings.map(hide);
     return { diagram, dialect: resolved.dialect, catalog: { ...catalog, warnings: clean }, warnings: clean };
   } catch (error) {
-    throw new Error(sanitize(messageOf(error), secrets, rawUrl));
+    throw new Error(sanitize(messageOf(error), secrets, rawUrl, true));
   }
 }
