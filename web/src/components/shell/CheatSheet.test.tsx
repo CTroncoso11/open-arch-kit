@@ -54,7 +54,7 @@ describe('ShortcutSheet', () => {
   });
 
   it('lists the new editing shortcuts once each', () => {
-    for (const k of ['?', 'Ctrl C / Ctrl X / Ctrl V', 'Ctrl D', 'Doble clic · F2 · Enter', 'Alt Shift H / Alt Shift V', 'Botón +', 'Alt + Flecha', 'Punta', 'Quiebre', 'Ctrl J']) {
+    for (const k of ['?', 'Ctrl C / Ctrl X / Ctrl V', 'Ctrl D', 'Doble clic en el texto · F2 · Enter', 'Doble clic en la caja', 'Alt Shift H / Alt Shift V', 'Botón +', 'Alt + Flecha', 'Punta', 'Quiebre', 'Ctrl J']) {
       expect(keys()).toContain(k);
     }
     expect(new Set(keys()).size).toBe(keys().length);

@@ -17,7 +17,7 @@ import { copySelection } from './clipboard';
 import { reconnectPlan } from './edge-handles';
 import { finishGesture, moveGesture, paintSelection, planFor, restoreGesture, startGesture } from './gestures';
 import { LabelEditor } from './LabelEditor';
-import { labelDoubleClick, openSelectedLabel, relayoutLabelEditor, useLabelEdit } from './label-edit';
+import { elementDoubleClick, labelDoubleClick, openSelectedLabel, relayoutLabelEditor, useLabelEdit } from './label-edit';
 import { drawLocks } from './locks';
 import { closeNextMenu, noteInput, openNextMenu, useNextMenu } from './next-menu';
 import { NextMenu } from './NextMenu';
@@ -56,6 +56,36 @@ describe('a diagram that cannot be changed', () => {
     handleCanvasKey(key('F2'));
     expect(openSelectedLabel()).toBe(false);
     expect(useLabelEdit.getState().edit).toBeUndefined();
+  });
+});
+
+describe('a double click on a box', () => {
+  const press = (query: string, clientX: number, clientY: number): boolean => {
+    const target = hit(st.svg, query);
+    const text = hit(st.svg, 'g.oak-node[data-id="b"] text');
+    text.getBoundingClientRect = () => new DOMRect(240, 40, 30, 14);
+    return elementDoubleClick(st.svg, { target, clientX, clientY });
+  };
+
+  it('changes the text under the pointer, also when it is just beside the letters', () => {
+    useUi.getState().setSide(false);
+    expect(press('g.oak-node[data-id="b"] rect', 274, 45)).toBe(true);
+    expect(useLabelEdit.getState().edit?.target).toEqual({ kind: 'node', id: 'b' });
+    expect(useUi.getState().showSide).toBe(false);
+  });
+
+  it('opens its properties away from the text, in place of the open panel', () => {
+    useAnimationPanel.getState().setOpen(true);
+    expect(press('g.oak-node[data-id="b"] rect', 210, 10)).toBe(true);
+    expect(useLabelEdit.getState().edit).toBeUndefined();
+    expect(useSelection.getState().selection).toEqual({ kind: 'node', ids: ['b'] });
+    expect(useAnimationPanel.getState().open).toBe(false);
+    expect(useUi.getState().showSide).toBe(true);
+  });
+
+  it('still changes the text of a line', () => {
+    expect(press('g.oak-elabel text', 0, 0)).toBe(true);
+    expect(useLabelEdit.getState().edit?.target).toEqual({ kind: 'edge', index: 0 });
   });
 });
 
@@ -184,7 +214,7 @@ describe('rename in place', () => {
     expect(frame?.className).not.toMatch(/(^|\s)(border|shadow|bg-|ring)/);
   });
 
-  it('shows one text: hides every text of the element, again after a re-render, and puts them back when closed', async () => {
+  it('hides every text of the element, again after a re-render, and puts them back when closed', async () => {
     const body = `${LOOKED}<g class="oak-node" data-id="b" data-x="300" data-y="0" data-w="100" data-h="50"><text>B</text></g>`;
     st = stage(FLOW, body);
     labelDoubleClick(st.svg, { target: hit(st.svg, 'text.t-lbl'), clientX: 0, clientY: 0 });

@@ -99,7 +99,7 @@ it('a double click is said before its text opens', () => {
   const isOpen = (): boolean => useLabelEdit.getState().edit !== undefined;
   const open: boolean[] = [];
   const stopDouble = onDoublePress(() => open.push(isOpen()));
-  box('a').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }));
+  box('a').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: 0, clientY: 0 }));
   stopDouble();
   expect([...open, isOpen()]).toEqual([false, true]);
   useLabelEdit.getState().set(undefined);

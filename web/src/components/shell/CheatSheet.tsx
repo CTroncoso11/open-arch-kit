@@ -434,6 +434,7 @@ export function shortcutsOf(actions: Actions): readonly (readonly [group: string
         [keysOf('duplicate'), KEYS.duplicate],
         [keysOf('remove'), KEYS.remove],
         [KEYS.renameKeys, KEYS.rename],
+        [KEYS.propertiesKeys, KEYS.properties],
         ['Tab / Enter', KEYS.mindmap],
         [KEYS.arrowKeys, KEYS.nudge],
         ['G / Shift G', KEYS.turn],

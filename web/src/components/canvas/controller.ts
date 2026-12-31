@@ -40,7 +40,7 @@ import { useAnimationPanel, usePlayer } from './player/store';
 import { bindClipboard } from './clipboard';
 import { aligning, realignTracked } from './align-next';
 import { boxesFromSvg } from 'oak-format/engine/render/boxes.js';
-import { labelDoubleClick, relayoutLabelEditor } from './label-edit';
+import { elementDoubleClick, relayoutLabelEditor } from './label-edit';
 import { relayoutShapeText } from './shape-text';
 import { relayoutOrderBar, setPressing } from './order-bar';
 import { noteInputFrom, openNextMenu, relayoutNextMenu, useNextMenu } from './next-menu';
@@ -724,7 +724,7 @@ export class CanvasController implements CanvasHandle {
   private doubleClick(e: PointerAt): boolean {
     sayDoublePress();
     const svg = this.svg();
-    return !!svg && !diagramLocked(useDoc.getState()) && (turnDoubleClick(svg, e.target) || moveDoubleClick(svg, e.target) || overlayDoubleClick(svg, e) || partDoubleClick(svg, e) || labelDoubleClick(svg, e));
+    return !!svg && !diagramLocked(useDoc.getState()) && (turnDoubleClick(svg, e.target) || moveDoubleClick(svg, e.target) || overlayDoubleClick(svg, e) || partDoubleClick(svg, e) || elementDoubleClick(svg, e));
   }
 
   /** A pinch or long press took over the finger: a running drag goes back, and no click follows. */

@@ -9,6 +9,7 @@ import { useGestures } from '../../store/gestures';
 import { useSelection } from '../../store/selection';
 import { useUi } from '../../store/ui';
 import { edgeRef, runUi } from '../../commands/run';
+import { showProperties } from '../shell/side-panels';
 import { inheritedOf } from '../styles/look';
 import { fillPart, partsOfNode } from '../elements/box-parts';
 import { withPackages } from '../styles/seen';
@@ -328,6 +329,28 @@ function targetAt(svg: SVGSVGElement, e: PointerAt): LabelTarget | undefined {
 export function labelDoubleClick(svg: SVGSVGElement, e: PointerAt): boolean {
   const t = targetAt(svg, e);
   return t !== undefined && openLabelEditor(svg, t, t.kind === 'node' ? partUnder(svg, e, t.id) : undefined);
+}
+
+/** How near its letters a double press is on a text, in screen px. */
+const TEXT_PX = 6;
+
+function onText({ clientX, clientY }: PointerAt, texts: readonly Element[]): boolean {
+  return texts.some((el) => {
+    const { left, right, top, bottom } = el.getBoundingClientRect();
+    return clientX >= left - TEXT_PX && clientX <= right + TEXT_PX && clientY >= top - TEXT_PX && clientY <= bottom + TEXT_PX;
+  });
+}
+
+/** Double-click (or double tap): over a text it is changed there; over the rest of a box, or on one with no text, its properties open. */
+export function elementDoubleClick(svg: SVGSVGElement, e: PointerAt): boolean {
+  const t = targetAt(svg, e);
+  const box = t?.kind === 'node' ? t.id : t?.kind === 'part' && !hasLooseText(svg, t.path) ? t.path : undefined;
+  if (!t || box === undefined) return labelDoubleClick(svg, e);
+  if (onText(e, t.kind === 'part' ? pieceTexts(svg, box) : textsIn(groupOf(svg, 'oak-node', box) ?? svg)) && labelDoubleClick(svg, e)) return true;
+  if (!isCanvasEditable()) return false;
+  useSelection.getState().select(selectionFor(t));
+  showProperties();
+  return true;
 }
 
 function selectedTarget(svg: SVGSVGElement): LabelTarget | undefined {

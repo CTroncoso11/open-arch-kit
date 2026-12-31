@@ -67,6 +67,12 @@ export function toggleProperties(): void {
   else useUi.getState().toggleSide();
 }
 
+/** Shows the properties, in place of the panel that is open. */
+export function showProperties(): void {
+  closeSidePanels();
+  useUi.getState().setSide(true);
+}
+
 /** Hides the right card, whatever it has. */
 export function closeSide(): void {
   closeSidePanels();
