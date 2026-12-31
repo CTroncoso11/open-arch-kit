@@ -37,7 +37,7 @@ import { FileLocks, assertDiagramText, listFiles, listedEntry, readExisting, rea
 import { SKIP, inside, isErrno, json, readBody, send, sendFailure, servedFile, type Route, type Routes } from './live-http.js';
 import { isLoopbackAddress, LAN_PARAM, localGuard, sendRefusal } from './http-guard.js';
 import { insideRoot } from './live-source.js';
-import { serveStatic } from './live-static.js';
+import { panelBuild, serveStatic } from './live-static.js';
 import { templateRoutes } from './live-templates.js';
 import type { Lang } from 'oak-format/engine/i18n/lang.js';
 import { ownLang } from 'oak-format/engine/i18n/own-lang.js';
@@ -220,6 +220,7 @@ export async function startLive(opts: LiveOptions): Promise<LiveServer> {
         throw new HttpError(400, maskUrl(formatError(err)));
       }
     },
+    'GET /api/build': async (_req, res) => json(res, 200, { build: await panelBuild() }),
     'GET /api/files': async (_req, res) => json(res, 200, { dir: root, files: await listFiles(root) }),
     'GET /api/source': async (_req, res, url) => send(res, 200, 'text/plain', await readExisting(fileParam(url))),
     'PUT /api/source': async (req, res) => {

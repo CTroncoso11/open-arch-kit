@@ -1,24 +1,30 @@
 import { create } from 'zustand';
 import { z } from 'zod';
 import { cloudPaths } from '../../../src/cloud-api.ts';
+import { getJson } from '../api/client';
 import { send } from '../api/cloud';
 import { isCollabMode, useMode } from '../sync/mode';
+import { useWorkspace } from './workspace';
 
 /* The server says which build of the panel it serves. An open tab keeps the one of its first answer, and another one means that the page is old. */
 
 const CHECK_MS = 5 * 60_000;
 
-const ConfigSchema = z.object({ build: z.string().nullish() });
+const BuildSchema = z.object({ build: z.string().nullish() });
 
 export const useBuild = create<{ isOutdated: boolean }>()(() => ({ isOutdated: false }));
 
-/** Asks now, when the tab comes back and now and then. Only the collaborative server says its build. */
+const servedBuild = async (isCollab: boolean): Promise<string | null | undefined> =>
+  (isCollab ? BuildSchema.parse(await (await send(cloudPaths.config)).json()) : await getJson('/api/build', BuildSchema)).build;
+
+/** Asks now, when the tab or the connection comes back and now and then: a server that starts again may be a newer one. */
 export function watchBuild(): () => void {
   let own: string | undefined;
   const check = async (): Promise<void> => {
-    if (!isCollabMode(useMode.getState().mode) || document.visibilityState === 'hidden') return;
+    const { mode } = useMode.getState();
+    if (mode === undefined || document.visibilityState === 'hidden') return;
     try {
-      const { build } = ConfigSchema.parse(await (await send(cloudPaths.config)).json());
+      const build = await servedBuild(isCollabMode(mode));
       if (!build) return;
       own ??= build;
       useBuild.setState({ isOutdated: own !== build });
@@ -31,9 +37,13 @@ export function watchBuild(): () => void {
   const timer = setInterval(ask, CHECK_MS);
   document.addEventListener('visibilitychange', ask);
   const stop = useMode.subscribe(ask);
+  const stopOnline = useWorkspace.subscribe((now, before) => {
+    if (now.online && !before.online) ask();
+  });
   return () => {
     clearInterval(timer);
     document.removeEventListener('visibilitychange', ask);
     stop();
+    stopOnline();
   };
 }

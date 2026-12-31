@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
@@ -16,6 +17,12 @@ const STATIC_TYPES: Record<string, string> = {
   '.json': 'application/json',
   '.txt': 'text/plain',
 };
+
+/** Which build of the panel is served: its page names each file by its content. An open tab that loaded another one asks to load again. */
+export async function panelBuild(webDir = WEB_DIR): Promise<string | null> {
+  const page = await readFile(resolve(webDir, 'index.html')).catch(() => undefined);
+  return page ? createHash('sha256').update(page).digest('hex').slice(0, 16) : null;
+}
 
 /** The built panel. */
 export async function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string, webDir = WEB_DIR): Promise<void> {

@@ -47,9 +47,8 @@ describe('the notice of a new version of the page', () => {
     expect(screen.getByRole('button', { name: 'Recargar' })).toBeTruthy();
   });
 
-  it('asks nothing to the server of files, and an answer without build says nothing', async () => {
+  it('says nothing with an answer without build', async () => {
     const calls = stubFetch(() => json({ mode: 'cloud', build: null }));
-    useMode.setState({ mode: 'files' });
     render(<UpdateNotice />);
     await look();
     expect(calls).toEqual([]);
@@ -58,4 +57,20 @@ describe('the notice of a new version of the page', () => {
     await look();
     expect(screen.queryByRole('status')).toBeNull();
   });
+
+  it('comes in the editor of the files too, when its server starts again with another build', async () => {
+    let build = 'one';
+    const calls = stubFetch(() => json({ build }));
+    useWorkspace.setState({ online: true });
+    useMode.setState({ mode: 'files' });
+    render(<UpdateNotice />);
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]?.url).toContain('/api/build');
+    build = 'two';
+    act(() => useWorkspace.setState({ online: false }));
+    expect(calls).toHaveLength(1);
+    act(() => useWorkspace.setState({ online: true }));
+    expect((await screen.findByRole('status')).textContent).toContain('Hay una versión nueva de Oak.');
+  });
+
 });

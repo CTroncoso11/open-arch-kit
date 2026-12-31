@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { brotliCompressSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { failureOf } from 'oak-format/engine/failure.js';
-import { serveStatic } from './live-static.js';
+import { panelBuild, serveStatic } from './live-static.js';
 
 /** The shortest valid module: its header. */
 const WASM = Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]);
@@ -62,5 +62,21 @@ describe('the built panel', () => {
 
   it('shows the notices as text instead of saving them as a file', async () => {
     expect((await fetch(`${base}/THIRD_PARTY.txt`)).headers.get('content-type')).toBe('text/plain; charset=utf-8');
+  });
+});
+
+describe('the build of the panel', () => {
+  it('changes with its page, and there is none without it', async () => {
+    const web = await mkdtemp(join(tmpdir(), 'oak-live-build-'));
+    try {
+      expect(await panelBuild(web)).toBeNull();
+      await writeFile(join(web, 'index.html'), '<script src="/assets/a1.js">');
+      const first = await panelBuild(web);
+      expect(await panelBuild(web)).toBe(first);
+      await writeFile(join(web, 'index.html'), '<script src="/assets/b2.js">');
+      expect(await panelBuild(web)).not.toBe(first);
+    } finally {
+      await rm(web, { recursive: true, force: true });
+    }
   });
 });
