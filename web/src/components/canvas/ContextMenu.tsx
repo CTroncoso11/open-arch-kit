@@ -17,6 +17,10 @@ import { closeContextMenu, useContextMenu, type ContextMenu as Menu } from './co
 import { openSelectedLabel } from './label-edit';
 import { activeCanvas } from './registry';
 import { STACK_ACTIONS, stackEnabled, stackIds, stackSelection } from './stack-actions';
+import { findNode } from 'oak-format/engine/model/ops.js';
+import { elementFromBox, ownElementOf, takesElements } from '../elements/element-actions';
+import { drawElement } from '../elements/store';
+import { elementsTexts } from '../../../../src/i18n/elements.ts';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
 
 interface Item {
@@ -52,6 +56,16 @@ function otherItem({ other }: Menu): Item[] {
 const orderItems = (sel: Selection): Item[] =>
   STACK_ACTIONS.filter((a) => stackEnabled(a.command, sel, true)).map((a) => ({ label: a.label, glyph: a.command, keys: a.keys, run: () => void stackSelection(a.command) }));
 
+/** What makes an element from a box, or opens the one that it has. */
+function elementItem(id: string | undefined): Item[] {
+  const doc = currentDoc();
+  const box = id === undefined || !doc ? undefined : findNode(doc, id);
+  if (!box || id === undefined || !takesElements(doc)) return [];
+  const own = ownElementOf(box);
+  const { make, change } = elementsTexts().box;
+  return [own ? { label: change, glyph: 'rename', run: () => drawElement(own) } : { label: make, glyph: 'build', run: () => elementFromBox(id, box) }];
+}
+
 /** What the menu offers for the selection (none: the canvas itself) and what the document allows. */
 function itemsFor(menu: Menu, sel: Selection, editable: boolean, canComment: boolean): Item[] {
   const t = canvasTexts().contextMenu;
@@ -73,7 +87,7 @@ function itemsFor(menu: Menu, sel: Selection, editable: boolean, canComment: boo
       return [rename, ...other, ...resetPathItem(sel), ...comment, remove];
     case 'node':
     case 'shape':
-      return [...(sel.ids.length === 1 ? [rename] : []), ...other, duplicate, ...orderItems(sel), ...comment, remove];
+      return [...(sel.ids.length === 1 ? [rename] : []), ...other, duplicate, ...(sel.kind === 'node' && sel.ids.length === 1 ? elementItem(sel.ids[0]) : []), ...orderItems(sel), ...comment, remove];
     case 'mixed':
       return [...other, duplicate, ...orderItems(sel), ...comment, remove];
     case 'several':

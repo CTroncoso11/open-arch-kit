@@ -166,14 +166,14 @@ function freeSpotFor(doc: JsonObject, boxes: Record<string, Box>, size: Size, sh
 }
 
 /** The document with the connections `add_node` asks for: from another element to the new one, and from it to another. */
-function joined(doc: JsonObject, id: string, n: { from?: string | undefined; to?: string | undefined; edgeLabel?: string | undefined }, boxes: Record<string, Box>): JsonObject | Refusal {
+function joined(doc: JsonObject, id: string, n: { from?: string | undefined; to?: string | undefined; edgeLabel?: string | undefined }, boxes: Record<string, Box>, shared: Definitions | undefined): JsonObject | Refusal {
   let next = doc;
   for (const [from, to] of [
     [n.from, id],
     [id, n.to],
   ] as const) {
     if (from === undefined || to === undefined) continue;
-    const linked = linkAny(next, from, to, boxes, { label: n.edgeLabel });
+    const linked = linkAny(next, from, to, boxes, { label: n.edgeLabel, shared });
     if (isRefusal(linked)) return linked;
     next = linked;
   }
@@ -257,7 +257,7 @@ const addNodeCommand = defineCommand({
                 ...(n.w === undefined ? { width: undefined } : {}),
                 ...(n.h === undefined ? { height: undefined } : {}),
               });
-        const linked = joined(nextDoc, added.id, n, ctx.boxes);
+        const linked = joined(nextDoc, added.id, n, ctx.boxes, ctx.shared);
         if (isRefusal(linked)) return refuse(`add_node: ${linked.refused}`);
         return withFields({ doc: linked, touched: [added.id], summary: commandsTexts().common.added(added.id), selection: { kind: 'shape', ids: [added.id] } });
       }
@@ -324,7 +324,7 @@ const addNodeCommand = defineCommand({
     const inserted = insertNodes(doc, [{ obj, at: pinned ?? { x: 0, y: 0 } }], into);
     if (inserted === doc) return refuse(`add_node: ${t.notAdded(id)}`);
     const labelled = setLabel(inserted, { kind: 'node', id }, n.label).doc;
-    const next = joined(pinned ? moveNodes(labelled, { [id]: pinned }) : unpin(labelled, id), id, n, ctx.boxes);
+    const next = joined(pinned ? moveNodes(labelled, { [id]: pinned }) : unpin(labelled, id), id, n, ctx.boxes, ctx.shared);
     if (isRefusal(next)) return refuse(`add_node: ${next.refused}`);
     return withFields({ doc: next, touched: [id], summary: n.parent ? t.addedIn(id, n.parent) : commandsTexts().common.added(id), selection: { kind: 'node', ids: [id] } });
   },

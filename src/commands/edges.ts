@@ -39,6 +39,8 @@ import {
   type VisualKind,
 } from '../model/index.js';
 import { boxOfRow } from 'oak-format/engine/model/data/endpoint-names.js';
+import { boxParts, portEndIn } from 'oak-format/engine/model/four/box-parts.js';
+import type { Definitions } from 'oak-format/engine/specs/look.js';
 import { fieldSchema } from '../model/fields.js';
 import { FORMAT_DATA } from 'oak-format/engine/model/look/rules.js';
 import { pieceIndex } from 'oak-format/engine/model/scene/targets.js';
@@ -50,6 +52,8 @@ import { commandsTexts } from '../i18n/commands.js';
 import type { EdgeEnd } from '../model/edit/edges.js';
 
 export interface LinkOptions {
+  /** What the file defines for all its pages: the templates with the ports. */
+  shared?: Definitions | undefined;
   kind?: string | undefined;
   label?: string | undefined;
   fromColumns?: readonly string[] | undefined;
@@ -73,19 +77,22 @@ const CONNECTION_KINDS: Readonly<Record<VisualKind, readonly string[]>> = {
   state: EDGE_KINDS,
 };
 
-/** Where a connection can go: the boxes, and in an architecture also their rows (`caja.fila`), each with the box that has it. */
-function endsOf(doc: JsonObject): (id: string) => string | undefined {
+/** Where a connection can go: the boxes, their ports (`box.port`), and in an architecture also their rows (`box.row`), each with the box that has it. */
+function endsOf(doc: JsonObject, shared: Definitions | undefined): (id: string) => string | undefined {
   const boxes = new Set(edgeEnds(doc));
   const pieces = pieceIndex(doc, FORMAT_DATA);
+  const parts = boxParts(doc, shared);
   return (id) => {
     if (boxes.has(id)) return id;
-    return pieces.piece(id)?.path.includes('endpoints') ? boxOfRow(id) : undefined;
+    if (pieces.piece(id)?.path.includes('endpoints')) return boxOfRow(id);
+    const end = portEndIn(parts, id);
+    return end?.port && end.box;
   };
 }
 
 /** Adds the edge `from → to`; refuses unknown ends, self-loops where the type forbids them and duplicates. */
 function linkNodes(doc: JsonObject, from: string, to: string, opts: LinkOptions = {}): JsonObject | Refusal {
-  const boxOf = endsOf(doc);
+  const boxOf = endsOf(doc, opts.shared);
   const missing = [from, to].find((id) => boxOf(id) === undefined);
   if (missing !== undefined) return { refused: commandsTexts().common.noElement(missing) };
   if (boxOf(from) === boxOf(to) && !allowsSelfLoop(doc)) return { refused: REFUSAL_TEXT.self };
@@ -139,7 +146,7 @@ export const connectCommand = defineCommand({
     'Agrega una conexión de un elemento a otro. Entre nodos es una conexión del diagrama; si un extremo es una forma libre (en cualquier tipo de diagrama), es una flecha pegada a los dos elementos, que los sigue al moverlos. De un nodo a otro, con tipo (kind), etiqueta y preset (list_shapes) opcionales. Acepta marcadores start/end (incluye pata de gallo: cf-one, cf-zero-one, cf-many, cf-zero-many), línea line, multiplicidades fromCard/toCard y roles fromRole/toRole. Un preset con relation fija el tipo de relación de clase; con edge aplica su estilo a la conexión. En ER, fromColumns y toColumns fijan la clave foránea de la relación; sin ellas la clave se deduce y se crean las columnas que falten cuando es la primera relación entre esas tablas. No duplica una conexión que ya existe. Un solo paso deshacible.',
   args: z.object({
     from: z.string().min(1).describe('Id del nodo o de la forma libre de origen.'),
-    to: z.string().min(1).describe('Id del nodo o de la forma libre de destino; caja.fila para un endpoint.'),
+    to: z.string().min(1).describe('Id del nodo o de la forma libre de destino; caja.fila para un endpoint, caja.puerto para un puerto de su elemento.'),
     kind: z.string().optional().describe('Tipo de conexión del diagrama (flow, sync, async, prop...) o de relación de clase.'),
     label: z.string().optional().describe('Etiqueta de la conexión.'),
     preset: z.string().optional().describe('Preset de conexión (list_shapes): relation en relaciones de clase, edge en conexiones normales.'),
@@ -189,7 +196,7 @@ export const connectCommand = defineCommand({
       if (wrong !== undefined) return refuse(`connect: ${wrong}`);
     }
     const edgeLabel = label ?? (isClass ? undefined : config?.edge?.label);
-    const linkOpts: LinkOptions = { kind: edgeKind, label: edgeLabel };
+    const linkOpts: LinkOptions = { kind: edgeKind, label: edgeLabel, shared: ctx.shared };
     if (fromColumns !== undefined && toColumns !== undefined) {
       linkOpts.fromColumns = fromColumns;
       linkOpts.toColumns = toColumns;
@@ -251,10 +258,10 @@ const reverseEdgeCommand = defineCommand({
 });
 
 /** `reconnectEdge`, also onto a row of a box; a connection from a box to one of its own rows is a loop. */
-function reconnected(doc: JsonObject, index: number, end: EdgeEnd, node: string): ReturnType<typeof reconnectEdge> {
+function reconnected(doc: JsonObject, index: number, end: EdgeEnd, node: string, shared: Definitions | undefined): ReturnType<typeof reconnectEdge> {
   const edge = edgeAt(doc, index);
   const other = edge?.[end === 'from' ? 'to' : 'from'];
-  const boxOf = endsOf(doc);
+  const boxOf = endsOf(doc, shared);
   const box = boxOf(node);
   if (!edge || typeof other !== 'string' || box === undefined) return { refused: 'missing' };
   if (edge[end] === node) return { doc };
@@ -278,11 +285,11 @@ const reconnectEdgeCommand = defineCommand({
   }),
   scope: 'diagram',
   types: POSITIONED,
-  run(doc, { id, end, node, side }) {
+  run(doc, { id, end, node, side }, ctx) {
     const index = edgeIndex(doc, id, 'reconnect_edge');
     if (isRefusal(index)) return refuse(index.refused);
     const original = edgeAt(doc, index);
-    const r = reconnected(doc, index, end, node);
+    const r = reconnected(doc, index, end, node, ctx.shared);
     if ('refused' in r) return refuse(REFUSAL_TEXT[r.refused]);
     let next = setEndSide(r.doc, index, end, side);
     if (graphKind(doc) === 'er' && original && original[end] !== node && original.fromColumns !== undefined && original.toColumns !== undefined) {

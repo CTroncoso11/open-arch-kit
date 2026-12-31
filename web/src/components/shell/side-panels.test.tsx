@@ -94,7 +94,7 @@ describe('the panels of the right column', () => {
     openSidePanel('data');
     render(<Side />);
     expect(screen.getByRole('tablist', { name: 'Biblioteca' })).toBeTruthy();
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Estilos', 'Animaciones', 'Datos', 'Constantes', 'Plantillas', 'Paquetes']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Estilos', 'Animaciones', 'Datos', 'Constantes', 'Elementos', 'Paquetes']);
     act(() => useDataPanel.getState().setAdding(true));
     expect(screen.queryByRole('tablist')).toBeNull();
     expect(screen.getByRole('tabpanel', { name: 'Datos' })).toBeTruthy();

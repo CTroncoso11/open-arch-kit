@@ -1,3 +1,4 @@
+import { docWithSet } from '../elements/element-actions';
 import { freeSpot, nearSpot, sidesFor, unionBox, type Obstacles, type Size } from 'oak-format/engine/model/edit/placement.js';
 import { TYPICAL_SIZE, itemSize } from '../../../../src/size/index.ts';
 import { createsContainer } from 'oak-format/engine/model/catalog.js';
@@ -22,7 +23,7 @@ const median = (vals: number[]): number => [...vals].sort((a, b) => a - b)[Math.
 /** Size of the node this item creates here. */
 export function newNodeSize(svg: SVGSVGElement, item: PaletteItem | undefined): Size {
   const doc = currentDoc();
-  return (doc && item && itemSize(doc, item, currentDefinitions())) ?? TYPICAL_SIZE[svgKind(svg)];
+  return (doc && item && itemSize(docWithSet(doc, item), item, currentDefinitions())) ?? TYPICAL_SIZE[svgKind(svg)];
 }
 
 /** Room to look for around a new node of this size: that of the typical node of the drawing, or its own when it is bigger. */

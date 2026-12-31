@@ -45,6 +45,7 @@ export const FRAME_CSS =
   DENSE_CSS +
   SCENE_CSS +
   '.oak-node.oak-moving,.oak-shape.oak-moving{opacity:.82}' +
+  'svg[data-oak] .oak-port{cursor:crosshair;pointer-events:all}svg[data-oak] .oak-port circle{transition:r .12s}svg[data-oak] .oak-port:hover circle{r:6px}' +
   'svg[data-oak] .oak-shape{cursor:move}svg[data-oak] .oak-shape .sh-body{pointer-events:all}' +
   'body.oak-tool,body.oak-tool svg[data-oak] *{cursor:crosshair!important}' +
   '.oak-ov .rsz{pointer-events:all;fill:var(--oak-paper);stroke:var(--oak-brand);stroke-width:calc(var(--u)*1px);cursor:nwse-resize}' +

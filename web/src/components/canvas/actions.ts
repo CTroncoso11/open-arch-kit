@@ -7,7 +7,8 @@ import { iconPlacement } from 'oak-format/engine/model/graph.js';
 import * as ops from 'oak-format/engine/model/ops.js';
 import { partsOf } from '../../spec/parts';
 import { useCanvas } from '../../store/canvas';
-import { currentDefinitions, currentDoc, flushCollab, useDoc } from '../../store/doc';
+import { currentDefinitions, currentDoc, flushCollab, useDoc, type HistoryMode } from '../../store/doc';
+import { bringSet, needsSet } from '../elements/element-actions';
 import { countOf, type Selection, selectionOfParts, selectionParts } from '../../store/selected';
 import { useSelection } from '../../store/selection';
 import { useUi } from '../../store/ui';
@@ -39,13 +40,13 @@ export function parsePaletteItem(raw: string): PaletteItem | undefined {
 }
 
 /** Runs useDoc.edit and hands back a value computed inside it; `doc: undefined` means "no change". */
-export function editWith<T>(fn: (doc: JsonObject) => { doc: JsonObject | undefined; result: T }): { changed: boolean; result: T } | undefined {
+export function editWith<T>(fn: (doc: JsonObject) => { doc: JsonObject | undefined; result: T }, mode?: HistoryMode): { changed: boolean; result: T } | undefined {
   const out: { result?: { value: T } } = {};
   const changed = useDoc.getState().edit((doc) => {
     const r = fn(doc);
     out.result = { value: r.result };
     return r.doc;
-  });
+  }, mode);
   return out.result ? { changed, result: out.result.value } : undefined;
 }
 
@@ -141,10 +142,13 @@ function echoMade(made: Selection | undefined): void {
 }
 
 function addGraphItem(item: PaletteItem, at: Point, target: Container, follow: boolean): void {
+  // The set goes into the file with its first element: both are one undo step.
+  const brings = needsSet(item);
+  if (brings && !bringSet()) return;
   const r = editWith((doc) => {
     const { doc: next, selection } = ops.addItem(ops.pinAll(doc, allBoxes()), item, at, target, currentDefinitions());
     return { doc: selection.kind === 'none' ? undefined : next, result: selection };
-  });
+  }, brings ? 'skip' : undefined);
   if (!r?.changed) return;
   rememberItem(item);
   const ids = r.result.kind === 'node' ? r.result.ids : [];

@@ -87,7 +87,7 @@ Cuando dos o más elementos llevan el mismo aspecto, defínelo una vez y dale su
 }
 ```
 
-- `format`: `2`, `3`, `4` o `5`, en la raíz. `5` trae todo lo de `4` y viste cada pieza, las zonas y la página. `2` trae esta sección y **Animación**; `3` trae todo lo de `2` y, además, datos, cuerpos, escenarios, `on tap`, trazas, heat, tablas vivas, medidores, gráficos con datos, acciones nuevas, `sankey` y `topic` (ver **Datos, cuerpos y vistas (format 3)**). `4` agrega constantes, plantillas, transiciones, efectos y paquetes (ver **Reutilizar y compartir (format 4)**). Sin él, usar algo de esto es un error que dice qué escribir. Los comandos lo agregan solos.
+- `format`: `2`, `3`, `4`, `5` o `6`, en la raíz. `6` trae todo lo de `5` y deja poner partes y puertos en una plantilla (ver **Elementos (format 6)**). `5` trae todo lo de `4` y viste cada pieza, las zonas y la página. `2` trae esta sección y **Animación**; `3` trae todo lo de `2` y, además, datos, cuerpos, escenarios, `on tap`, trazas, heat, tablas vivas, medidores, gráficos con datos, acciones nuevas, `sankey` y `topic` (ver **Datos, cuerpos y vistas (format 3)**). `4` agrega constantes, plantillas, transiciones, efectos y paquetes (ver **Reutilizar y compartir (format 4)**). Sin él, usar algo de esto es un error que dice qué escribir. Los comandos lo agregan solos.
 - `colors`: nombre → `#rrggbb` (o con transparencia, `#rrggbbaa`, para fondos y bordes). Sirve en `fill`, `fillTo`, `stroke`, `color`, `textColor` y `shadowColor`, también dentro de una animación, un paquete o una acción.
 - `styles`: `node`, `edge` y `shape` son el aspecto de todas las cajas, conexiones y formas libres; `.nombre` es un estilo para usar con `class` (sin el punto). `order` es un entero obligatorio: entre dos clases gana la de mayor `order`.
 - Gana, de menos a más: el tema, el `kind` y el `status`; `node`, `edge` o `shape`; las clases, por su `order`; lo escrito en el elemento.
@@ -425,6 +425,26 @@ Necesita `"format": 4` en la raíz, que incluye todo lo de `format 3`. La sintax
   "animate": { "preset": "scene", "steps": [{ "actions": [{ "do": "show", "on": ["api"], "with": "caida", "then": [{ "do": "run", "effect": "alerta", "on": "api" }] }] }] }
 }
 ```
+
+### Elementos (format 6)
+
+Con `"format": 6`, una plantilla dice qué hay dentro de sus cajas (`parts`), y la caja lo llena. Sirve en `architecture`, `flow`, `state` y `class`.
+
+```json
+{
+  "type": "architecture", "format": 6,
+  "templates": { "servicio": { "w": 210, "h": 92, "parts": {
+    "title": { "kind": "text", "at": "top-left", "x": 12, "y": 12 },
+    "version": { "kind": "text", "at": "top-right", "x": 12, "y": 14, "size": 10 },
+    "salud": { "kind": "status", "at": "bottom-right", "x": 13, "y": 12 },
+    "sql": { "kind": "port", "side": "right" }
+  } } },
+  "nodes": [{ "id": "pagos", "title": "Pagos", "as": "servicio", "parts": { "version": "v2.1", "salud": "warn" } }, { "id": "base", "title": "Base" }],
+  "edges": [{ "from": "pagos.sql", "to": "base" }]
+}
+```
+
+Cada parte lleva `kind`: `text`, `icon`, `figure`, `line`, `status` o `port`. `title`, `sub` e `icon` muestran lo que ya dice la caja. Una conexión termina en un puerto con `caja.puerto`. Hasta 24 partes y 16 puertos.
 
 ## 1. Flujo (`type: "flow"`) — actividad UML
 
@@ -777,9 +797,10 @@ Catálogo completo: tool `list_tech` (filtro opcional). Grupos:
 
 ## Páginas (`type: "pages"`)
 
-Todo documento tiene una o más páginas, en la web y en local. Uno con una sola página se escribe como su diagrama, sin nada más. Con dos o más, el archivo lleva la lista `pages`. El editor las muestra como pestañas.
+Todo documento tiene una o más páginas, en la web y en local. Uno con una sola página se escribe como su diagrama, sin nada más. Con dos o más, el archivo lleva la lista `pages`. El editor muestra abajo a la izquierda en cuál estás, con flechas para pasar a la anterior o la siguiente.
 
-- **Agregar una página**: el botón `+` junto a las pestañas, o el comando `page_add`. Sirve en cualquier documento: lo que ya tenía queda como la primera página (`page-1`), y se dibuja igual.
+- **Ver todas**: el nombre de la página abre la lista. Ahí se va a una, se le cambia el nombre (`F2`), se borra (`Supr`) y se ordena arrastrando (`Alt` + `↑` `↓`). Desde 8 páginas tiene un buscador por nombre, tipo o número.
+- **Agregar una página**: el botón `+` junto al nombre, o el comando `page_add`. Sirve en cualquier documento: lo que ya tenía queda como la primera página (`page-1`), y se dibuja igual.
 
 ```json
 {
@@ -792,7 +813,7 @@ Todo documento tiene una o más páginas, en la web y en local. Uno con una sola
 }
 ```
 
-- `pages[].id`: único; `name`: el nombre de la pestaña.
+- `pages[].id`: único; `name`: el nombre de la página.
 - `diagram`: el spec en línea, o `{ "file": "ruta" }` relativo al archivo de páginas (`.json`, `.oak`, `.mmd`, `.d2`, `.dsl`). Los errores de un archivo referido nombran ese archivo y su línea.
 - `render paginas.json` escribe `paginas-<id>.svg` / `.png` por página, **un** `paginas.html` con una pestaña por página y **un** `paginas.pdf` con una página por diagrama (cada una de su tamaño).
 - `format`, `colors`, `styles`, `motions`, `packets` e `icons` en la raíz valen para todas las páginas en línea (ver **Estilos y colores con nombre**). Con `"format": 3`, `datasets` y `bodies` también.

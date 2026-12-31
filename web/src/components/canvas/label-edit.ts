@@ -10,6 +10,7 @@ import { useSelection } from '../../store/selection';
 import { useUi } from '../../store/ui';
 import { edgeRef, runUi } from '../../commands/run';
 import { inheritedOf } from '../styles/look';
+import { fillPart, partsOfNode } from '../elements/box-parts';
 import { withPackages } from '../styles/seen';
 import { boxAt, boxOf, closestIn, groupOf, idOf, toSvgPoint, type PointerAt } from './dom';
 import { placeOf } from './drawn-edges';
@@ -21,11 +22,14 @@ import { traitsOf } from './kinds';
 import { gestureOf } from './parts';
 import { activeCanvas } from './registry';
 import { isCanvasEditable } from './shape-dom';
-import { turnedOf } from './turn';
+import { middle } from 'oak-format/engine/model/edit/placement.js';
+import { placeIn, toPage, turnedOf } from './turn';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
 
 export interface LabelEdit {
   target: LabelTarget;
+  /** The part of its element that is written, when it is not the name of the box. */
+  part?: string | undefined;
   /** The connection of `target`, which is where this one is. */
   edge?: EdgeId;
   text: string;
@@ -119,11 +123,39 @@ function edgeArea(mid: Point, label: Element | null, text: string): TextArea {
 
 /** Around the letters of a part, so that the editor does not touch them. */
 const PART_PAD = 4;
+const PART_W = 60;
 
 /** The lines that show `text` in the piece at `path`. */
 function partTexts(svg: SVGSVGElement, path: string, text: string): SVGTextElement[] {
   const own = gestureOf(svg)?.textsOf?.(svg, path, text) ?? [];
   return own.length > 0 ? own : labelTexts(pieceTexts(svg, path), text);
+}
+
+/** The group of a part inside the element of a box. */
+const partGroup = (svg: SVGSVGElement, id: string, part: string): Element | null => groupOf(svg, 'oak-node', id)?.querySelector(`.oak-part[data-part="${CSS.escape(part)}"]`) ?? null;
+
+/** Over the letters of a part, with room to write more. */
+function elementPartArea(svg: SVGSVGElement, id: string, part: string): TextArea | undefined {
+  const [node, g] = [groupOf(svg, 'oak-node', id), partGroup(svg, id, part)];
+  const texts = g ? textsIn(g) : [];
+  const b = textsBox(texts);
+  if (!node || !b) return undefined;
+  const body = turnedOf(node);
+  const at = placeIn(node).toSeen({ x: b.x - PART_PAD, y: b.y - 1, w: Math.max(b.w + 2 * PART_PAD, PART_W), h: b.h + 2 });
+  const mid = toPage(middle(at), body);
+  return { box: { x: mid.x - at.w / 2, y: mid.y - at.h / 2, w: at.w, h: at.h, ...(body.turn ? { turn: body.turn } : {}) }, texts, hide: texts, grow: EDGE_LINE * EDGE_MAX_LINES };
+}
+
+/** The text of an element under the pointer that the box can say. */
+function partUnder(svg: SVGSVGElement, e: PointerAt, id: string): string | undefined {
+  const inPart = (el: Element): boolean => {
+    const { left, right, top, bottom } = el.getBoundingClientRect();
+    return e.clientX >= left - PART_PAD && e.clientX <= right + PART_PAD && e.clientY >= top - PART_PAD && e.clientY <= bottom + PART_PAD;
+  };
+  return partsOfNode(id).find(({ name, kind }) => {
+    const g = kind === 'text' ? partGroup(svg, id, name) : null;
+    return g !== null && (closestIn(e.target, '.oak-part') === g || inPart(g));
+  })?.name;
 }
 
 /** A piece with letters away from its middle is not a box around them: a message, or a frame with others inside. */
@@ -169,10 +201,10 @@ function targetArea(svg: SVGSVGElement, t: LabelTarget, text: string): TextArea 
 }
 
 /** Lays the editor over the label and hides the rendered text it replaces. */
-function placeOver(svg: SVGSVGElement, t: LabelTarget): { box: Box; place: Inplace } | undefined {
+function placeOver(svg: SVGSVGElement, t: LabelTarget, part?: string): { box: Box; place: Inplace } | undefined {
   const doc = currentResolved();
   // What is drawn has the values of the constants, and what is written has their names.
-  const area = targetArea(svg, t, (doc && labelSpec(doc, t)?.text) ?? '');
+  const area = part !== undefined && t.kind === 'node' ? elementPartArea(svg, t.id, part) : targetArea(svg, t, (doc && labelSpec(doc, t)?.text) ?? '');
   return doc && area && layOver(svg, mask, area, labelStyle(doc, t));
 }
 
@@ -200,15 +232,16 @@ function selectionFor(t: LabelTarget): Selection {
   }
 }
 
-export function openLabelEditor(svg: SVGSVGElement, target: LabelTarget): boolean {
+export function openLabelEditor(svg: SVGSVGElement, target: LabelTarget, part?: string): boolean {
   if (!isCanvasEditable()) return false;
   const doc = currentDoc();
   const spec = doc && labelSpec(doc, target);
-  const over = spec && placeOver(svg, target);
+  const over = spec && placeOver(svg, target, part);
   if (!spec || !over) return false;
   useSelection.getState().select(selectionFor(target));
   const [edge] = target.kind === 'edge' ? edgeIds([target.index]) : [];
-  useLabelEdit.getState().set({ target, ...(edge === undefined ? {} : { edge }), text: templateText(doc, target, spec.key) ?? spec.text, multiline: spec.multiline, ...over, serial: ++serial });
+  const written = target.kind === 'node' && part !== undefined ? partsOfNode(target.id).find(({ name }) => name === part) : undefined;
+  useLabelEdit.getState().set({ target, part, ...(edge === undefined ? {} : { edge }), text: written ? (written.own ?? written.usual ?? '') : (templateText(doc, target, spec.key) ?? spec.text), multiline: !written && spec.multiline, ...over, serial: ++serial });
   return true;
 }
 
@@ -216,7 +249,7 @@ export function openLabelEditor(svg: SVGSVGElement, target: LabelTarget): boolea
 export function relayoutLabelEditor(svg: SVGSVGElement): void {
   const { edit, set } = useLabelEdit.getState();
   if (!edit) return;
-  const over = placeOver(svg, edit.target);
+  const over = placeOver(svg, edit.target, edit.part);
   if (over && !samePlace(over, edit)) set({ ...edit, ...over });
 }
 
@@ -230,6 +263,10 @@ export function finishLabel(edit: LabelEdit, text: string | undefined): void {
   if (text !== undefined && isLost(open)) return closeLost(text);
   useLabelEdit.getState().set(undefined);
   const t = open.target;
+  if (t.kind === 'node' && open.part !== undefined) {
+    if (text !== undefined && text !== edit.text) fillPart(t.id, open.part, text);
+    return;
+  }
   if (text === undefined || text === edit.text) {
     if (t.kind === 'node') namedAlign(t.id, t.id);
     return;
@@ -290,7 +327,7 @@ function targetAt(svg: SVGSVGElement, e: PointerAt): LabelTarget | undefined {
 /** Double-click (or double tap) on a node, edge, zone title or lane: rename in place. */
 export function labelDoubleClick(svg: SVGSVGElement, e: PointerAt): boolean {
   const t = targetAt(svg, e);
-  return t !== undefined && openLabelEditor(svg, t);
+  return t !== undefined && openLabelEditor(svg, t, t.kind === 'node' ? partUnder(svg, e, t.id) : undefined);
 }
 
 function selectedTarget(svg: SVGSVGElement): LabelTarget | undefined {

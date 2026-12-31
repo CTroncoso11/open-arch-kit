@@ -1,5 +1,6 @@
 import { closestOnSegment } from 'oak-format/engine/render/route-manual.js';
 import type { Point } from 'oak-format/engine/model/model.js';
+import type { Side } from '../../../../src/model/edit/route.ts';
 import { codecFor } from '../../spec/codec';
 import { diagramLocked, useDoc } from '../../store/doc';
 import { closestIn, isElement, shape, svgUnit } from './dom';
@@ -90,6 +91,8 @@ const CORNER_RADIUS_PX = 3.5;
 const SIDE_LENGTH_PX = 14;
 const SIDE_THICKNESS_PX = 5;
 const SIDE_RADIUS_PX = 2.5;
+/** From the middle of a side to a port, the least that leaves room for the grip. */
+const PORT_ROOM_PX = 18;
 const GRIP_HIT_PAD_PX = 4;
 
 const HANDLES: readonly (readonly [ShapeHandle, number, number])[] = [
@@ -146,13 +149,26 @@ function sideGrip(parent: Element, key: GripKey, name: ShapeHandle, cx: number, 
   });
 }
 
-/** Eight resize grips on `box`, turned with it (only the bottom-right one when the box is small on screen). */
-export function drawResizeGrips(parent: Element, key: GripKey, box: Turned, u: number): void {
+/** A place on a side of a box, from 0 to 1. */
+export interface OnSide {
+  side: Side;
+  along: number;
+}
+
+const SIDE_OF: Readonly<Partial<Record<string, Side>>> = { n: 'top', e: 'right', s: 'bottom', w: 'left' };
+
+/**
+ * Eight resize grips on `box`, turned with it (only the bottom-right one when the box is small on screen). A port of
+ * the box wins over the grip in the middle of its side: from it starts a connection.
+ */
+export function drawResizeGrips(parent: Element, key: GripKey, box: Turned, u: number, ports: readonly OnSide[] = []): void {
   const on = turnedLayer(parent, box);
   const small = box.w / u < SMALL_PX || box.h / u < SMALL_PX;
   for (const [name, fx, fy] of small ? HANDLES.filter(([n]) => n === 'se') : HANDLES) {
     const cx = box.x + box.w * fx;
     const cy = box.y + box.h * fy;
+    const across = name === 'n' || name === 's' ? box.w : box.h;
+    if (ports.some(({ side, along }) => side === SIDE_OF[name] && Math.abs(along - 0.5) * across < PORT_ROOM_PX * u)) continue;
     const look = lookOf(name, box.turn ?? 0);
     if (isSideHandle(name)) sideGrip(on, key, name, cx, cy, u, look);
     else grip(on, key, name, cx, cy, CORNER_RADIUS_PX * u, look);

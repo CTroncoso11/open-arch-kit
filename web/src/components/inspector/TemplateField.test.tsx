@@ -27,7 +27,7 @@ const open = (doc: JsonObject, id: string): void => {
   openPartDoc(doc, doc.type === 'pages' ? 'pages' : 'flow', [id]);
   render(<Inspector />);
 };
-const template = (): HTMLSelectElement => screen.getByLabelText<HTMLSelectElement>('Plantilla');
+const template = (): HTMLSelectElement => screen.getByLabelText<HTMLSelectElement>('Elemento');
 
 beforeEach(() => useTemplatesPanel.setState({ open: false, editing: undefined }));
 
@@ -43,8 +43,8 @@ describe('the template of a box', () => {
 
   it('says what comes from it, and the way to change it', async () => {
     open(FLOW, 'a');
-    expect(screen.getByTitle('Relleno viene de la plantilla servicio')).toBeTruthy();
-    const [change] = screen.getAllByRole('button', { name: 'Cambiar la plantilla servicio' });
+    expect(screen.getByTitle('Relleno viene del elemento servicio')).toBeTruthy();
+    const [change] = screen.getAllByRole('button', { name: 'Cambiar el elemento servicio' });
     await userEvent.click(change as HTMLElement);
     expect(useTemplatesPanel.getState()).toMatchObject({ open: true, editing: { name: 'servicio', level: 'file' } });
     expect(steps()).toBe(0);
@@ -59,18 +59,18 @@ describe('the template of a box', () => {
     expect(getAt(file(), 'nodes.1.sub')).toBe('otro');
     expect(file().templates).toEqual(TEMPLATES);
     const before = steps();
-    await userEvent.click(screen.getByRole('button', { name: /^Volver a lo que dice la plantilla servicio en Sub/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Volver a lo que dice el elemento servicio en Sub/ }));
     expect(getAt(file(), 'nodes.1')).toEqual({ id: 'b', label: 'B', as: 'servicio' });
     expect(steps()).toBe(before + 1);
-    await userEvent.click(screen.getByRole('button', { name: /^Volver a lo que dice la plantilla servicio en (Etiqueta|Texto|Título)/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Volver a lo que dice el elemento servicio en (Etiqueta|Texto|Título)/ }));
     expect(getAt(file(), 'nodes.1')).toEqual({ id: 'b', as: 'servicio' });
   });
 
   it('one of a package is said with it, and is not offered to change', () => {
     open(withBrand({ type: 'flow', nodes: [{ id: 'a', label: 'A', as: 'service' }], edges: [] }), 'a');
     expect(template().value).toBe('service');
-    expect(screen.getByTitle('Relleno viene de la plantilla service')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Cambiar la plantilla/ })).toBeNull();
+    expect(screen.getByTitle('Relleno viene del elemento service')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Cambiar el elemento/ })).toBeNull();
   });
 
   it('a value of a style that comes with a package is said with the package', () => {
@@ -80,7 +80,7 @@ describe('the template of a box', () => {
 
   it('says a template that does not exist', () => {
     open({ ...FLOW, nodes: [{ id: 'z', label: 'Z', as: 'nada' }] }, 'z');
-    expect(screen.getByText('La plantilla nada no existe')).toBeTruthy();
+    expect(screen.getByText('El elemento nada no existe')).toBeTruthy();
     fireEvent.change(template(), { target: { value: 'servicio' } });
     expect(getAt(file(), 'nodes.0.as')).toBe('servicio');
   });

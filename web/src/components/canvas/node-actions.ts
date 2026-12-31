@@ -4,7 +4,7 @@ import { resolveLook } from 'oak-format/engine/model/look/resolve.js';
 import { findShape } from 'oak-format/engine/model/shapes.js';
 import type { EdgeEnd } from '../../../../src/model/edit/edges.ts';
 import type { Side as EndSide } from '../../../../src/model/edit/route.ts';
-import { containerOf, findEdge, nudge } from 'oak-format/engine/model/ops.js';
+import { containerOf, findEdge, nudge, patchEdge } from 'oak-format/engine/model/ops.js';
 import { tieBetween } from 'oak-format/engine/model/ties.js';
 import { isObject, type Box, type Container, type JsonObject, type PaletteItem, type Point } from 'oak-format/engine/model/model.js';
 import { useCanvas } from '../../store/canvas';
@@ -29,6 +29,8 @@ import { edgeRef, runUi } from '../../commands/run';
 interface NextChoice {
   /** What to create; none: a node like the one it comes from. */
   item?: PaletteItem;
+  /** The port that its line comes from, as `box.port`. */
+  port?: string | undefined;
   /** Its name; none opens the rename field on it. */
   label?: string;
   /** Centre of the new node; none: a free spot on `side`. */
@@ -71,14 +73,17 @@ export function quickAddFrom(id: string, side: Side, choice: NextChoice = {}): b
   const into = laneUnder(canvas.svg(), centre);
   const r = editWith((doc) => {
     const added = quickAddAny(doc, id, centre, allBoxes(), choice.item, choice.label, into, currentDefinitions());
-    return { doc: added && (added.made === 'node' ? landed(added.doc, added.id, spot, side) : added.doc), result: added };
+    if (!added || added.made !== 'node') return { doc: added?.doc, result: added };
+    const index = choice.port === undefined ? -1 : findEdge(added.doc, id, added.id);
+    const joined = index < 0 ? added.doc : patchEdge(added.doc, index, { from: choice.port });
+    return { doc: landed(joined, added.id, spot, side), result: added };
   });
   const added = r?.changed ? r.result : undefined;
   if (added === undefined) return false;
   const made = added.id;
   echoElement(made);
   const drawn = canvas.svg();
-  if (drawn) echoLast(drawn, id, made);
+  if (drawn) echoLast(drawn, id, made, choice.port);
   if (added.made === 'shape') {
     useSelection.getState().select({ kind: 'shape', ids: [made] });
     canvas.follow?.([made], (s) => {
@@ -99,13 +104,13 @@ export function quickAddFrom(id: string, side: Side, choice: NextChoice = {}): b
 }
 
 /** The connection of a new element is in the document already: its echo takes the index, or the id, it has there. */
-function echoLast(svg: SVGSVGElement, from: string, to: string): void {
+function echoLast(svg: SVGSVGElement, from: string, to: string, port: string = from): void {
   const doc = currentDoc();
   if (!doc || !joinGroup(svg, to)) return;
-  echoJoin(svg, from, to);
+  echoJoin(svg, port, to);
   const g = [...svg.querySelectorAll('g.oak-edge, g.oak-shape')].filter((e) => e.getAttribute('data-from') === from && e.getAttribute('data-to') === to).pop();
   const tied = tieBetween(doc, from, to)?.id;
-  if (g?.hasAttribute('data-index')) g.setAttribute('data-index', String(findEdge(doc, from, to)));
+  if (g?.hasAttribute('data-index')) g.setAttribute('data-index', String(findEdge(doc, port, to)));
   else if (typeof tied === 'string') g?.setAttribute('data-id', tied);
 }
 

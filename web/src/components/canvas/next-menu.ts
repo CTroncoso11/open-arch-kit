@@ -18,6 +18,8 @@ type InputKind = 'mouse' | 'touch' | 'keyboard';
 
 export interface NextMenu {
   id: string;
+  /** The port that the line comes from, as `box.port`. */
+  port?: string | undefined;
   side: Side;
   /** Node it comes from and the ghost of the new one, in file coordinates. */
   anchor: Box;
@@ -64,7 +66,7 @@ export function screenRect(svg: SVGSVGElement, boxes: readonly Box[]): ScreenRec
 }
 
 /** Opens "what comes next" for the "+" on `side` of `id` (or for a "+" dropped at `at`). */
-export function openNextMenu(id: string, side: Side, at?: Point): boolean {
+export function openNextMenu(id: string, side: Side, at?: Point, port?: string): boolean {
   const canvas = activeCanvas();
   const svg = canvas?.svg();
   const anchor = elementBox(id);
@@ -75,7 +77,7 @@ export function openNextMenu(id: string, side: Side, at?: Point): boolean {
   const doc = currentDoc();
   const kind = doc && findShape(doc, id) ? 'shape' : 'node';
   if (!isOnly(useSelection.getState().selection, id)) useSelection.getState().select({ kind, ids: [id] });
-  useNextMenu.getState().set({ id, side, anchor, ghost, around, node, touch: lastInput === 'touch', serial: ++serial });
+  useNextMenu.getState().set({ id, port, side, anchor, ghost, around, node, touch: lastInput === 'touch', serial: ++serial });
   canvas?.holdPage?.(ghost);
   return true;
 }
@@ -111,7 +113,7 @@ export function chooseNext(item: PaletteItem | undefined, label?: string): boole
   const named = Boolean(label?.trim());
   closeMenu(named, true);
   const g = menu.ghost;
-  const made = quickAddFrom(menu.id, menu.side, { item, label, at: { x: g.x + g.w / 2, y: g.y + g.h / 2 } });
+  const made = quickAddFrom(menu.id, menu.side, { item, label, port: menu.port, at: { x: g.x + g.w / 2, y: g.y + g.h / 2 } });
   if (!made) activeCanvas()?.holdPage?.(undefined);
   return made;
 }

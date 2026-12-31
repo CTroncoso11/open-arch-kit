@@ -23,6 +23,7 @@ import { drawTurnHandle, turnPlan } from './rotate-handle';
 import { gapTo, seenBox } from './turn';
 import { gestureOf } from './parts';
 import { pinsOn } from './pins';
+import { portNear, portOf, type Port } from './ports';
 import { isOutlineOnly } from './player/outline-only';
 import { isCanvasEditable, shapeAt, shapeGroups } from './shape-dom';
 import { overlayPlan, type BeginDrag } from './shape-gestures';
@@ -150,6 +151,16 @@ function onMixed(svg: SVGSVGElement, e: PointerLike, p: Point): boolean {
 const boxPlan = (e: PointerLike, p: Point): Plan | undefined =>
   e.pointerType === 'touch' || useTools.getState().tool !== 'select' ? undefined : { mode: 'custom', begin: (s) => marqueeDrag(s, p, e.shiftKey) };
 
+/** How near a port a press takes it, in screen px. */
+const PORT_PX = 7;
+
+/** The port that a press takes: a line is drawn from it. */
+function portUnder(svg: SVGSVGElement, e: PointerLike, p: Point): Port | undefined {
+  const node = closestIn(e.target, 'g.oak-node');
+  if (!node || e.shiftKey || useTools.getState().tool !== 'select' || !isCanvasEditable()) return undefined;
+  return portNear(svg, idOf(node), p, (closestIn(e.target, '.oak-port') ? 2 : 1) * PORT_PX * svgUnit(svg));
+}
+
 /** Decides on pointerdown what a drag would do: move, connect, resize, or draw a selection box; undefined means "pan the view". */
 export function planFor(svg: SVGSVGElement, e: PointerLike): Plan | undefined {
   const p = toSvgPoint(svg, e.clientX, e.clientY);
@@ -164,6 +175,8 @@ export function planFor(svg: SVGSVGElement, e: PointerLike): Plan | undefined {
   if (reconnect) return { mode: 'custom', begin: reconnect };
   const handle = useTools.getState().tool === 'select' && !e.shiftKey ? closestIn(e.target, '.hdl:not([data-grip])') : null;
   if (handle) return { mode: 'connect', from: idOf(handle), p0: { x: Number(handle.getAttribute('cx')), y: Number(handle.getAttribute('cy')) } };
+  const port = portUnder(svg, e, p);
+  if (port) return { mode: 'connect', from: port.id, p0: port.at };
   if (onMixed(svg, e, p)) return { mode: 'mixed', p0: p };
   const begin = overlayPlan(svg, e, p, paintSelection);
   if (begin) return { mode: 'custom', begin };
@@ -328,8 +341,10 @@ const MIN_DROP_PX = 24;
 
 /** A connection dropped on empty canvas, away from its node: "what comes next" with the new node centred there. */
 function openNextAt(svg: SVGSVGElement, from: string, p: Point): void {
-  const box = elementBody(from);
-  if (box && gapTo(box, p) >= MIN_DROP_PX * svgUnit(svg)) openNextMenu(from, facingPoint(box, p), p);
+  const port = portOf(svg, from);
+  const id = port?.box ?? from;
+  const box = elementBody(id);
+  if (box && gapTo(box, p) >= MIN_DROP_PX * svgUnit(svg)) openNextMenu(id, facingPoint(box, p), p, port?.id);
 }
 
 export function finishGesture(svg: SVGSVGElement, g: Gesture): void {

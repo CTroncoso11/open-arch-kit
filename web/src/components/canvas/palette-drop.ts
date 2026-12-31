@@ -4,14 +4,16 @@ import type { Size } from 'oak-format/engine/model/edit/placement.js';
 import { itemSize } from '../../../../src/size/index.ts';
 import { useCanvas } from '../../store/canvas';
 import { currentDefinitions, currentDoc } from '../../store/doc';
+import { docWithSet } from '../elements/element-actions';
 import { addFreeEntry, addItemAt, freeShapeItem, parsePaletteItem } from './actions';
 import { containerAt, groupClassFor, toSvgPoint } from './dom';
 import { draggedItem, setDraggedItem } from './dragged-item';
 import { clearLayer, drawDrop, drawGhost } from './overlay';
 
 function draggedSize(): Size | undefined {
-  const doc = currentDoc();
   const item = draggedItem();
+  const now = currentDoc();
+  const doc = now && docWithSet(now, item);
   const shared = currentDefinitions();
   return doc && item && (freeSize(doc, item, shared) ?? itemSize(doc, item, shared));
 }

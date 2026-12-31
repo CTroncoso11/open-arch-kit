@@ -1,7 +1,11 @@
 import { z } from 'zod';
+import { nodeSize } from 'oak-format/engine/size/node.js';
+import { definitionsIn } from 'oak-format/engine/model/look/definitions.js';
+import { resolveLook } from 'oak-format/engine/model/look/resolve.js';
 import { effectProblems, templateProblems, transitionProblems, valueProblems } from 'oak-format/engine/model/four/rules.js';
 import { boxesIn } from 'oak-format/engine/model/look/elements.js';
 import type { LookProblem } from 'oak-format/engine/model/look/rules.js';
+import { isElement, partsOfBox } from '../elements/element.js';
 import { isObject, objectAt, produce, type Json, type JsonObject } from '../model/index.js';
 import { listIn, setDefinition, type DefinitionLevel } from '../model/look/edit.js';
 import type { FourKind } from '../model/look/uses.js';
@@ -27,6 +31,8 @@ const Frames = z
 const Actions = z.array(JsonObjectSchema).describe('Las acciones, como las que toma animation_edit en do, con on: "target" (o ["target"] en show y hide). run no vale dentro de un efecto. Reemplaza todas las que haya.');
 const BoxId = nameText().describe('Id de la caja de la que sale la plantilla.');
 
+const AsElement = z.boolean().describe('En from_box: true hace un elemento, con partes (title, sub, icon) y puertos (in, out) que después se cambian con set.');
+
 const Level = { level: LevelSchema.optional() };
 const Rename = z.object({ action: z.literal('rename'), name: Name, to: To, ...Level });
 const Remove = z.object({ action: z.literal('remove'), name: Name, force: ForceSchema.optional(), ...Level });
@@ -35,7 +41,7 @@ const badAction = (actions: readonly string[]) => ({ error: () => commandsTexts(
 const ValueArgsSchema = z.discriminatedUnion('action', [z.object({ action: z.literal('set'), name: Name, value: Value, ...Level }), Rename, Remove], badAction(ACTIONS));
 const TemplateArgsSchema = z.discriminatedUnion(
   'action',
-  [z.object({ action: z.literal('set'), name: Name, template: TemplateFields, ...Level }), z.object({ action: z.literal('from_box'), id: BoxId, name: Name, ...Level }), Rename, Remove],
+  [z.object({ action: z.literal('set'), name: Name, template: TemplateFields, ...Level }), z.object({ action: z.literal('from_box'), id: BoxId, name: Name, element: AsElement.optional(), ...Level }), Rename, Remove],
   badAction(TEMPLATE_ACTIONS),
 );
 const TransitionArgsSchema = z.discriminatedUnion('action', [z.object({ action: z.literal('set'), name: Name, durationMs: Duration.optional(), frames: Frames.optional(), ...Level }), Rename, Remove], badAction(ACTIONS));
@@ -94,8 +100,15 @@ const valueDefineCommand = defineCommand({
 const OWN_FIELDS: readonly string[] = ['id', 'x', 'y', 'locked', 'label', 'title', 'name', 'attributes', 'methods'];
 const isShared = ([key, value]: [string, Json]): boolean => !OWN_FIELDS.includes(key) && !(Array.isArray(value) ? value : [value]).some(isObject);
 
+/** The size and the parts of a box, when it is not one of an element yet. */
+function elementFields(file: JsonObject, diagram: JsonObject, box: JsonObject): JsonObject {
+  const base = typeof box.as === 'string' ? definitionsIn(file).templates?.[box.as] : undefined;
+  const size = typeof box.id === 'string' ? nodeSize(resolveLook(diagram, file === diagram ? undefined : definitionsIn(file)), box.id) : undefined;
+  return { ...(size ? { w: size.w, h: size.h } : {}), ...(isElement(base) ? {} : { parts: partsOfBox({ ...base, ...box }) }) };
+}
+
 /** The template takes the fields of the box that others can share, and the box asks for it. */
-function fromBox(file: JsonObject, level: DefinitionLevel, id: string, name: string, page: string | undefined): Written {
+function fromBox(file: JsonObject, level: DefinitionLevel, { id, name, element: asElement = false }: { id: string; name: string; element?: boolean | undefined }, page: string | undefined): Written {
   const t = commandsTexts();
   if (isTaken(file, level, 'templates', name)) return { refused: t.look.taken(name) };
   const home = levelWhere(file, () => true, page, undefined);
@@ -103,8 +116,8 @@ function fromBox(file: JsonObject, level: DefinitionLevel, id: string, name: str
   const box = boxesIn(home.owner).find(({ element }) => element.id === id);
   if (!box) return { refused: t.common.noElement(id) };
   const shared = Object.entries(box.element).filter(isShared);
-  if (shared.length === 0) return { refused: t.four.nothingToShare(id) };
-  const made = writtenTemplate(file, level, name, Object.fromEntries(shared));
+  if (shared.length === 0 && !asElement) return { refused: t.four.nothingToShare(id) };
+  const made = writtenTemplate(file, level, name, { ...Object.fromEntries(shared), ...(asElement ? elementFields(file, home.owner, box.element) : {}) });
   if (isRefusal(made)) return made;
   const doc = produce(made.doc, (draft) => {
     const owner = objectAt(draft, home.at);
@@ -118,22 +131,22 @@ function fromBox(file: JsonObject, level: DefinitionLevel, id: string, name: str
 
 const templateDefineCommand = defineCommand({
   name: 'template_define',
-  title: 'Plantillas de cajas',
+  title: 'Plantillas y elementos',
   description:
     'Crea, cambia, renombra y borra las plantillas del archivo: los campos de una caja que otras cajas toman con as. Lo que dice la caja gana a su plantilla. Acciones (campo action): ' +
-    'set {name, template}: la crea o la cambia entera; puede llevar cualquier campo de una caja (tech, icon, class, sub, w…) menos id, x, y y locked, y as para basarse en otra. ' +
-    'from_box {id, name}: la hace con los campos de una caja, que se queda con su nombre, su lugar y as. ' +
+    'set {name, template}: la crea o la cambia entera; puede llevar cualquier campo de una caja (tech, icon, class, sub, w…) menos id, x, y y locked, y as para basarse en otra. Con parts es un elemento: dice qué va dentro de la caja y dónde, por nombre: {"title": {"kind": "text", "at": "top-left", "x": 52}, "version": {"kind": "text", "at": "top-right", "sample": "v2.1"}, "health": {"kind": "status", "at": "bottom-right"}, "sql": {"kind": "port", "side": "right"}}. kind es text, icon, figure, line, status o port; at es uno de 9 lugares (top-left … bottom-right). title, sub e icon escriben lo de la caja. La caja llena las demás con parts: {"version": "v3", "health": "warn"} y una conexión llega a un puerto con caja.puerto (connect from "pagos.sql"). ' +
+    'from_box {id, name, element?}: la hace con los campos de una caja, que se queda con su nombre, su lugar y as; element: true le pone partes y puertos. ' +
     'rename {name, to}: cambia el nombre y todos los as que la usan. ' +
     'remove {name, force?}: se niega si algo la usa y dice dónde; force: true quita también esos as. ' +
     'Para poner una plantilla a una caja: set_fields con {"as": "nombre"}. ' +
     IN_PAGES,
   args: TemplateArgsSchema,
-  toolShape: { action: z.enum(TEMPLATE_ACTIONS).describe('Qué hacer con la plantilla.'), name: Name, template: TemplateFields.optional(), id: BoxId.optional(), ...COMMON_SHAPE },
+  toolShape: { action: z.enum(TEMPLATE_ACTIONS).describe('Qué hacer con la plantilla.'), name: Name, template: TemplateFields.optional(), id: BoxId.optional(), element: AsElement.optional(), ...COMMON_SHAPE },
   scope: 'file',
   onPage: true,
   run: (file, args, ctx) =>
     runFour('template_define', file, 'templates', args, ctx, (level, made: Extract<typeof args, { action: 'set' | 'from_box' }>) =>
-      made.action === 'from_box' ? fromBox(file, level, made.id, made.name, ctx.page) : writtenTemplate(file, level, made.name, made.template),
+      made.action === 'from_box' ? fromBox(file, level, made, ctx.page) : writtenTemplate(file, level, made.name, made.template),
     ),
 });
 

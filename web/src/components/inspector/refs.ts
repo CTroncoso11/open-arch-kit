@@ -1,4 +1,5 @@
 import type { Vocab } from '../../api/schemas';
+import { boxOfRow } from 'oak-format/engine/model/data/endpoint-names.js';
 import type { JsonObject } from 'oak-format/engine/model/model.js';
 import { findNode, findZone } from 'oak-format/engine/model/ops.js';
 import { withValues } from 'oak-format/engine/model/four/refs.js';
@@ -20,8 +21,12 @@ export function refNamer(doc: JsonObject, vocab: Vocab | undefined, values?: Val
     return text(el.label) ?? text(el.title) ?? text(el.name) ?? vocab?.tech.find((t) => t.key === el.tech)?.title;
   };
   return (id) => {
+    const box = boxOfRow(id);
     const name = named(id);
-    return name === undefined ? undefined : asDrawn(name, values);
+    if (name !== undefined) return asDrawn(name, values);
+    // An end at a port: the box and the port.
+    const owner = findNode(doc, id) || box === '' ? undefined : named(box);
+    return owner === undefined ? undefined : `${asDrawn(owner, values)} · ${id.slice(box.length + 1)}`;
   };
 }
 

@@ -1551,9 +1551,43 @@ api -> db
 
 Un documento de páginas escribe todo esto en la raíz, para todas, o en una página, para ella.
 
+### Elementos: cajas con partes y puertos (`format 6`)
+
+Con `format 6`, un `template` dice qué hay dentro de sus cajas y dónde. Sirve en `architecture`, `flow`, `state` y `class`.
+
+```
+architecture right format 6
+
+template servicio [w: 210, h: 92, radius: 14]
+  part icon [kind: icon, x: 12, y: 11, size: 18, icon: server]
+  part title [x: 52, y: 12]
+  part sub [x: 52, y: 31, size: 11]
+  part version [at: top-right, x: 12, y: 14, size: 10, sample: "v1"]
+  part linea [kind: line, at: bottom, x: 12, y: 32]
+  part equipo [at: bottom-left, x: 13, y: 8, size: 11]
+  part salud [kind: status, at: bottom-right, x: 13, y: 12]
+  port http [side: left]
+  port sql [side: right]
+
+pagos "Pagos" [as: servicio, stereotype: "NestJS", parts: { version: "v2.1", equipo: "Cobros", salud: warn }]
+base "Base" [tech: postgres]
+pagos.sql -> base
+```
+
+| Línea | Qué es |
+|---|---|
+| `part nombre [kind: text]` | algo dentro de la caja. `kind`: `text` (si no se dice), `icon`, `figure` (`rect`, `pill`, `circle`), `line` (`vertical: true` la pone de arriba abajo) o `status` (`ok`, `warn`, `error`, `off`) |
+| `port nombre [side: right, along: 0.5]` | un punto del borde donde termina una conexión: `caja.puerto`. Sin `along`, los puertos de un lado se lo reparten |
+
+- `part title` escribe el nombre de la caja, `part sub` su segunda línea y `part icon` dibuja su icono.
+- `at` es uno de nueve lugares (`top-left`, `top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, `bottom-right`); `x` e `y` van desde ahí hacia adentro. La parte conserva su lugar si la caja crece.
+- La caja llena las partes con `parts: { nombre: "valor" }`. `label` es el texto de una caja que no dice uno; `sample` solo se ve al diseñar el elemento.
+- Hasta 24 partes y 16 puertos. Un elemento no lleva otro dentro, pero puede basarse en otro con `as`.
+- Un puerto que no existe lleva la conexión a la caja, y un aviso lo dice.
+
 ## 8. Páginas
 
-Todo documento puede tener varias páginas. Uno con una sola se escribe como su diagrama; con dos o más, el archivo lleva un diagrama por página (el panel los muestra como pestañas; `render` escribe un SVG/PNG por página, un HTML con pestañas y un PDF de varias páginas).
+Todo documento puede tener varias páginas. Uno con una sola se escribe como su diagrama; con dos o más, el archivo lleva un diagrama por página (el editor los muestra en la lista de páginas; `render` escribe un SVG/PNG por página, un HTML con pestañas y un PDF de varias páginas).
 
 - Primera línea: `pages "Título"` (el título es opcional).
 - Cada página: `page id "Nombre"` y **su diagrama indentado debajo** (línea de tipo, directivas y cuerpo, igual que un `.oak` normal, con 2 espacios más).

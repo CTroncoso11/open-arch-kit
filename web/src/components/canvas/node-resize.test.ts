@@ -37,6 +37,15 @@ const positions = (els: Element[]): Record<string, readonly [number, number]> =>
   Object.fromEntries(els.map((el) => [el.getAttribute('data-handle') ?? '', centre(el)]));
 
 describe('grips de tamaño de nodos', () => {
+  it('leaves out the grip in the middle of a side that has a port there', () => {
+    openPartDoc(FLOW, 'flow');
+    const port = (name: string, side: string, x: number, y: number): string => `<g class="oak-port" data-port="${name}" data-side="${side}"><circle cx="${x}" cy="${y}" r="4"/></g>`;
+    const svg = drawing('flow', `<g class="oak-node" data-id="a" data-x="10" data-y="20" data-w="100" data-h="60"><rect/>${port('in', 'left', 10, 50)}${port('low', 'bottom', 30, 80)}</g>`);
+    const target = layer();
+    drawNodeResizeGrips(svg, target, nodeSel('a'));
+    expect(Object.keys(positions(grips(target))).sort()).toEqual(['e', 'n', 'ne', 'nw', 's', 'se', 'sw']);
+  });
+
   it('pone las ocho asas en las esquinas y los puntos medios de la caja de datos', () => {
     openPartDoc(FLOW, 'flow');
     const svg = drawing('flow', group('data-id="a" data-x="10" data-y="20" data-w="100" data-h="60"'));

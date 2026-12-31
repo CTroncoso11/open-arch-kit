@@ -9,6 +9,7 @@ import { SVGNS } from './dom';
 import { placeEdges, placeOf } from './drawn-edges';
 import { joinRoute } from './join-aim';
 import { drawArrow, drawConnection, newLineLook } from './new-line';
+import { boxAtEnd } from './ports';
 import { activeCanvas } from './registry';
 import { shapeEl } from './shape-dom';
 
@@ -64,7 +65,8 @@ export function echoJoin(svg: SVGSVGElement, from: string, to: string, side?: Si
     );
     place(svg, g, 'g.oak-shape', 'g.oak-shapes');
   } else {
-    g = group(svg, { class: 'oak-edge', 'data-index': edgeObjects(doc).length, 'data-from': from, 'data-to': to, 'data-kind': 'flow' }, drawConnection(points, from, to, look));
+    const [start, stop] = [boxAtEnd(svg, from), boxAtEnd(svg, to)];
+    g = group(svg, { class: 'oak-edge', 'data-index': edgeObjects(doc).length, 'data-from': start, 'data-to': stop, 'data-kind': 'flow' }, drawConnection(points, start, stop, look));
     place(svg, g, 'g.oak-edge', 'g.oak-node');
   }
   return () => {

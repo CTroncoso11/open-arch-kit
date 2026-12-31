@@ -27,7 +27,7 @@ import {
   type VisualKind,
 } from '../../../../src/model/index.ts';
 import { isPartKind, PARTS } from '../../spec/parts';
-import { useCodec, useDoc, useEditable, useParsedDoc, type DocAccess } from '../../store/doc';
+import { currentDefinitions, useCodec, useDoc, useEditable, useParsedDoc, type DocAccess } from '../../store/doc';
 import { useIcons } from '../../store/icons';
 import { countOf, selectionParts } from '../../store/selected';
 import { useSelection } from '../../store/selection';
@@ -46,6 +46,12 @@ import { Button } from '../ui/Button';
 import { INPUT } from '../ui/TextInput';
 import { Glyph } from '../ui/Glyph';
 import { FORMAT_NAME } from './kinds';
+import type { Definitions } from 'oak-format/engine/specs/look.js';
+import { NO_DEFINITIONS } from 'oak-format/engine/model/look/definitions.js';
+import { elementsTexts } from '../../../../src/i18n/elements.ts';
+import { elementItem, ownElements, setElements, type OfferedElement } from '../elements/element-actions';
+import { ElementPicture } from '../elements/ElementPicture';
+import { useWrittenDefinitions } from '../styles/look';
 import { shellTexts } from '../../../../src/i18n/shell.ts';
 
 const CheatSheet = lazy(() => import('./CheatSheet').then((m) => ({ default: m.CheatSheet })));
@@ -53,6 +59,7 @@ const CheatSheet = lazy(() => import('./CheatSheet').then((m) => ({ default: m.C
 const WITH_TECH: ReadonlySet<VisualKind> = new Set(['architecture', 'flow']);
 const COLS = 3;
 const BASIC_ID = 'shapes:basic';
+const ELEMENTS_ID = 'elements';
 const TEXTS = shellTexts().palette;
 
 interface TileDef {
@@ -60,6 +67,10 @@ interface TileDef {
   item: PaletteItem;
   label: string;
   visual: ReactNode;
+  /** What it is called out loud, when others have the same name on screen. */
+  name?: string;
+  /** A picture that needs more room than a drawing of a shape. */
+  tall?: boolean;
 }
 
 function catalogTile(entry: CatalogEntry): TileDef {
@@ -128,14 +139,14 @@ function RovingGrid({
           draggable
           tabIndex={index === current ? 0 : -1}
           title={tile.label}
-          aria-label={tile.label}
+          aria-label={tile.name ?? tile.label}
           onFocus={() => setActive(index)}
           onKeyDown={(e) => onKeyDown(e, index)}
           onDragStart={(e) => startPaletteDrag(e, tile.item, tile.label)}
           onClick={() => addAtCenter(tile.item)}
           className={`flex min-w-0 cursor-grab flex-col items-center gap-1 rounded border border-line bg-white px-1 pt-1.5 pb-1 text-center select-none hover:border-steel hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand active:cursor-grabbing ${tileClassName}`}
         >
-          <span className="flex h-7 w-full items-center justify-center text-navy">{tile.visual}</span>
+          <span className={`flex w-full items-center justify-center text-navy ${tile.tall ? 'h-12' : 'h-7'}`}>{tile.visual}</span>
           <span className="line-clamp-2 w-full text-[9px] leading-[1.15] font-semibold break-words text-navy">{tile.label}</span>
         </button>
       ))}
@@ -259,6 +270,40 @@ function techTiles(tech: readonly TechEntry[], brand: boolean): TileDef[] {
     label: t.title,
     visual: <TechIcon tech={t} brand={brand} />,
   }));
+}
+
+/** The elements of the file and the ready set, each with its picture. */
+function elementTiles(kind: VisualKind, definitions: Definitions, query: string): TileDef[] {
+  const tile = (used: Definitions) => (element: OfferedElement): TileDef => ({
+    key: `element:${element.ref}`,
+    item: elementItem(element),
+    label: element.title,
+    name: elementsTexts().element(element.title),
+    visual: <ElementPicture template={element.template} definitions={used} kind={kind} title={element.title} packed={element.packed} className="h-12 w-full" />,
+    tall: true,
+  });
+  const matches = ({ ref, title }: OfferedElement): boolean => matchesSearch(`${title} ${ref} ${elementsTexts().palette}`, query);
+  return [...ownElements(definitions).filter(matches).map(tile(definitions)), ...setElements().filter(matches).map(tile(NO_DEFINITIONS))];
+}
+
+const ElementGrid = memo(function ElementGrid({ kind, definitions, query }: { kind: VisualKind; definitions: Definitions; query: string }) {
+  return <RovingGrid tiles={elementTiles(kind, definitions, query)} cols={2} className="grid grid-cols-2 gap-[5px]" />;
+});
+
+/** The elements to put in the diagram. Writing in it does not draw them again: only a change of what it defines. */
+function Elements({ kind, query }: { kind: VisualKind; query: string }) {
+  const now = useWrittenDefinitions();
+  const text = JSON.stringify(now);
+  const definitions = useMemo(() => now, [text]);
+  const stored = useUi((s) => s.paletteOpen[ELEMENTS_ID]) ?? kind === 'architecture';
+  const count = [...ownElements(definitions), ...setElements()].length;
+  if (query !== '' && elementTiles(kind, definitions, query).length === 0) return null;
+  const open = query !== '' || stored;
+  return (
+    <Section title={query === '' ? `${elementsTexts().palette} (${count})` : elementsTexts().palette} open={open} onToggle={() => query === '' && useUi.getState().setPaletteOpen(ELEMENTS_ID, !stored)}>
+      <ElementGrid kind={kind} definitions={definitions} query={query} />
+    </Section>
+  );
 }
 
 const Hint = ({ children }: { children: ReactNode }) => <p className="px-1 py-1.5 text-xs leading-normal text-muted">{children}</p>;
@@ -438,6 +483,8 @@ const PaletteList = memo(function PaletteList({
   const loadingTech = tech && !vocab;
   const partMatches = part ? partTiles(part, queryText) : [];
 
+  const hasElements = graph !== undefined && graph !== 'er';
+
   const manifest = useIcons((s) => s.manifest);
   const manifestStatus = useIcons((s) => s.manifestStatus);
   const iconStatus = useIcons((s) => s.status);
@@ -514,7 +561,7 @@ const PaletteList = memo(function PaletteList({
       return [{ family, title, entries }];
     });
     const groups = tech && vocab ? [...groupTech(vocab.tech, queryText)] : [];
-    const nothing = shapeGroups.length === 0 && partMatches.length === 0 && groups.length === 0 && !loadingTech && hitItems.length === 0;
+    const nothing = !(hasElements && elementTiles(graph, currentDefinitions() ?? NO_DEFINITIONS, queryText).length > 0) && shapeGroups.length === 0 && partMatches.length === 0 && groups.length === 0 && !loadingTech && hitItems.length === 0;
     return (
       <>
         {searchIcons && (
@@ -546,6 +593,7 @@ const PaletteList = memo(function PaletteList({
             <RovingGrid tiles={partMatches} />
           </Section>
         )}
+        {hasElements && <Elements kind={graph} query={queryText} />}
         {shapeGroups.map((group) => (
           <Section key={group.family} title={group.title} open onToggle={() => undefined}>
             <RovingGrid tiles={group.entries.map(catalogTile)} />
@@ -598,6 +646,7 @@ const PaletteList = memo(function PaletteList({
           <RovingGrid tiles={partAll} />
         </Section>
       )}
+      {hasElements && <Elements kind={graph} query="" />}
       {sections.map((section) => {
         const id = `shapes:${section.family}`;
         const defaultOpen = section.family === 'basic' || section.family === 'general' || PRIMARY_FAMILY[kind] === section.family;

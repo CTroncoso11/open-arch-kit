@@ -111,7 +111,7 @@ describe('the templates of the file', () => {
 
   it('has the fields of a box, the styles, the look and the animation, and takes one out', async () => {
     open();
-    await userEvent.click(button('Cambiar la plantilla servicio'));
+    await userEvent.click(button('Cambiar el elemento servicio'));
     expect(screen.queryByLabelText('ID')).toBeNull();
     const sub = screen.getByDisplayValue('interno');
     await userEvent.clear(sub);
@@ -129,9 +129,9 @@ describe('the templates of the file', () => {
 
   it('says how many fields and places each one has', () => {
     open();
-    const row = button('Cambiar la plantilla servicio').closest('li');
+    const row = button('Cambiar el elemento servicio').closest('li');
     expect(row?.textContent).toContain('2 campos · 1 lugar');
-    expect(within(screen.getByRole('list', { name: 'Lista de plantillas' })).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(screen.getByRole('list', { name: 'Lista de elementos' })).getAllByRole('listitem')).toHaveLength(2);
   });
 
   it('opens from another place at the level that has it; one of a package is not there to change', () => {

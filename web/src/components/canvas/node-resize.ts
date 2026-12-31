@@ -2,6 +2,7 @@ import { isPiece } from '../../../../src/model/pieces.ts';
 import { currentDoc } from '../../store/doc';
 import { groupOf, isInOnePlace, svgUnit } from './dom';
 import { traitsOf } from './kinds';
+import { portsOn } from './ports';
 import { drawResizeGrips, isCanvasEditable } from './shape-dom';
 import { turnedOf } from './turn';
 import type { Selection } from '../../store/selected';
@@ -19,5 +20,5 @@ export function drawNodeResizeGrips(svg: SVGSVGElement, layer: Element, sel: Sel
   const group = groupOf(svg, 'oak-node', id);
   if (!group || group.getAttribute(attr) !== id) return;
   for (const hdl of svg.querySelectorAll('.hdl')) if (hdl.getAttribute('data-id') === id) hdl.remove();
-  drawResizeGrips(layer, { attr, value: id }, turnedOf(group), svgUnit(svg));
+  drawResizeGrips(layer, { attr, value: id }, turnedOf(group), svgUnit(svg), portsOn(group));
 }

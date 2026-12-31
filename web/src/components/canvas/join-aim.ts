@@ -17,6 +17,7 @@ import { nearestSide } from './edge-handles';
 import { readContext } from './live-route';
 import { linePath, newLineLook } from './new-line';
 import { clearLayer, drawTarget, drawWire } from './overlay';
+import { boxAtEnd, portNear, portOf, portsOn, type Port } from './ports';
 import { isArrow, joinGroup, shapeEl, shapeGroups } from './shape-dom';
 import { gapTo, inTurned, rectOf, seen, sidePoints, turnedLayer, turnedOf, type Turned } from './turn';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
@@ -25,10 +26,13 @@ import { middle } from 'oak-format/engine/model/edit/placement.js';
 
 /** Where a connection being drawn would end. */
 export interface Aim {
+  /** The element, or its port as `box.port`. */
   id: string;
   box: Turned;
   /** The side picked by pointing at one of its dots; none: the router picks it. */
   side: Side | undefined;
+  /** The port that it sticks to. */
+  port?: Port;
   /** The two are joined already. */
   taken: boolean;
 }
@@ -68,8 +72,10 @@ export function elementUnder(svg: SVGSVGElement, p: Point): string | undefined {
 }
 
 /** What a connection from `from` can go to: not itself nor one of its rows. */
-const goalsFrom = (svg: SVGSVGElement, from: string, freeFrom: boolean): Joinable[] =>
-  joinables(svg).filter((j) => j.id !== from && j.owner !== from && (freeFrom || j.free || traitsOf(svg).hasLines));
+function goalsFrom(svg: SVGSVGElement, from: string, freeFrom: boolean): Joinable[] {
+  const own = boxAtEnd(svg, from);
+  return joinables(svg).filter((j) => j.id !== own && j.owner !== own && (freeFrom || j.free || traitsOf(svg).hasLines));
+}
 
 function isTaken(from: string, to: string, free: boolean): boolean {
   const doc = currentDoc();
@@ -86,6 +92,8 @@ export function aimAt(svg: SVGSVGElement, from: string, p: Point): Aim | undefin
     all.filter((j) => inTurned(p, j.box)).sort((a, b) => area(a.box) - area(b.box))[0] ??
     all.filter((j) => gapTo(j.box, p) <= CATCH_PX * u).sort((a, b) => gapTo(a.box, p) - gapTo(b.box, p))[0];
   if (!hit) return undefined;
+  const port = hit.free || freeFrom ? undefined : portNear(svg, hit.id, p, DOT_PX * u);
+  if (port) return { id: port.id, box: hit.box, side: undefined, port, taken: isTaken(from, port.id, false) };
   const points = sidePoints(hit.box);
   const reach = Math.min(DOT_PX * u, Math.max(hit.box.w, hit.box.h) / 3);
   const near = SIDES.map((side) => ({ side, gap: Math.hypot(points[side].x - p.x, points[side].y - p.y) })).sort((a, b) => a.gap - b.gap)[0];
@@ -101,7 +109,9 @@ let last: { svg: SVGSVGElement; key: string; points: Point[] | undefined } | und
 export function joinRoute(svg: SVGSVGElement, from: string, to: string, side: Side | undefined): Point[] | undefined {
   const key = `${from} ${to} ${side ?? ''}`;
   if (last?.svg === svg && last.key === key) return last.points;
-  const ends = [from, to].map((id) => ({ id, free: shapeEl(svg, id), g: joinGroup(svg, id) }));
+  const ports = [from, to].map((id) => portOf(svg, id));
+  const [start = from, stop = to] = ports.map((port) => port?.box);
+  const ends = [start, stop].map((id) => ({ id, free: shapeEl(svg, id), g: joinGroup(svg, id) }));
   const free = ends.some((e) => e.free);
   const read = readContext(svg, free ? 'oak-arrows' : 'oak-route') ?? EMPTY;
   const nodes = Object.fromEntries(Object.entries(useCanvas.getState().nodeBoxes).map(([id, b]) => [id, rectOf(b)]));
@@ -116,16 +126,17 @@ export function joinRoute(svg: SVGSVGElement, from: string, to: string, side: Si
     if (turn) turns[id] = turn;
   }
   const odd = ends.filter((e) => e.free && !BOXY_SHAPES.has(e.free.getAttribute('data-kind') ?? '')).map((e) => e.id);
-  const near = read.edges.length <= MAX_EDGES ? read.edges : read.edges.filter((e) => [e.from, e.to].some((id) => id === from || id === to));
+  const near = read.edges.length <= MAX_EDGES ? read.edges : read.edges.filter((e) => [e.from, e.to].some((id) => id === start || id === stop));
   // The id it will have: the router breaks ties between lines that share a side by it.
   const own = free ? 'flecha' : `e${read.edges.length}`;
   const { route } = newLineLook(free);
+  const [out, into] = ports;
   const next: RouteContext = {
     ...read,
     leaves,
     turns,
     centered: [...new Set([...read.centered, ...odd])],
-    edges: [...near, { id: own, from, to, ...(free || (route && route !== 'ortho') ? { route } : {}), ...(side ? { enter: side } : {}) }],
+    edges: [...near, { id: own, from: start, to: stop, ...(free || (route && route !== 'ortho') ? { route } : {}), ...(side ? { enter: side } : {}), ...(out ? { exit: out.side, exitAt: out.along } : {}), ...(into ? { enter: into.side, enterAt: into.along } : {}) }],
   };
   // The free arrows are few. The last look at all the lines of a drawing is felt, so the drop does it.
   const laid = free ? routeDrawing(next, null, svg.hasAttribute('data-format')) : routeFromContext(next);
@@ -140,7 +151,11 @@ export function showJoinable(svg: SVGSVGElement, from: string): void {
   const freeFrom = shapeEl(svg, from) !== undefined;
   const all = goalsFrom(svg, from, freeFrom);
   if (all.length > MAX_SHOWN) return;
-  for (const { box } of all) for (const p of Object.values(sidePoints(box))) shape(l, 'circle', { cx: p.x, cy: p.y, class: 'join-dot' });
+  for (const { id, box, free } of all) {
+    const g = free ? undefined : joinGroup(svg, id);
+    const ports = g ? portsOn(g).map(({ at }) => at) : [];
+    for (const p of ports.length > 0 ? ports : Object.values(sidePoints(box))) shape(l, 'circle', { cx: p.x, cy: p.y, class: 'join-dot' });
+  }
 }
 
 const HEAD_PX = 9;
@@ -177,6 +192,10 @@ export function drawAim(svg: SVGSVGElement, from: string, p0: Point, p: Point, a
   if (points && end) {
     shape(wire, 'path', { d: linePath(points, shapeEl(svg, from) !== undefined || shapeEl(svg, aim.id) !== undefined), class: 'aim-line' });
     head(wire, points, u);
+  }
+  if (aim.port) {
+    shape(drop, 'circle', { cx: aim.port.at.x, cy: aim.port.at.y, class: 'aim-dot aim-on' });
+    return;
   }
   const lands = aim.side ?? (end ? nearestSide(box, end) : undefined);
   for (const [side, at] of Object.entries(sidePoints(box))) shape(drop, 'circle', { cx: at.x, cy: at.y, class: side === lands ? 'aim-dot aim-on' : 'aim-dot' });

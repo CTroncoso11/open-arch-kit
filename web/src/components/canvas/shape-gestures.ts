@@ -9,7 +9,7 @@ import { currentDefinitions, currentDoc } from '../../store/doc';
 import type { Selection } from '../../store/selected';
 import { useSelection } from '../../store/selection';
 import { useTools } from '../../store/tools';
-import { boxOf, closestIn, groupOf, isElement, outline, toSvgPoint } from './dom';
+import { boxOf, closestIn, groupOf, isElement, outline, svgUnit, toSvgPoint } from './dom';
 import { seenNodeBoxes } from './boxes';
 import { unionBox } from 'oak-format/engine/model/edit/placement.js';
 import { connectNodes } from './actions';
@@ -25,6 +25,7 @@ import { cornerOf, pinsOn } from './pins';
 import { createShape, moveShapesBy, pickShape, reachArrow, selectedShapes } from './shape-actions';
 import { endsOf, isTiedArrow, resizeGripAt, shapeAt, shapeEl, shapeGroups, type ArrowEnd } from './shape-dom';
 import { editShapeText } from './shape-text';
+import { portNear } from './ports';
 import { snap, snapMove } from './snap';
 import { placeIn, seenBox, turnedLayer, turnedOf } from './turn';
 
@@ -48,9 +49,13 @@ function preview(svg: SVGSVGElement, kind: ShapeKind, a: Point, b: Point): void 
   outline(l, { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }, 0, 'ghost');
 }
 
+/** How near a port a line starts from it, in screen px. */
+const PORT_PX = 12;
+
 /** The arrow tool: from an element to another it connects them; an end over nothing stays where it was drawn. */
 function arrowDrag(svg: SVGSVGElement, p0: Point): PartDrag {
-  const from = elementUnder(svg, p0);
+  const under = elementUnder(svg, p0);
+  const from = (under === undefined ? undefined : portNear(svg, under, p0, PORT_PX * svgUnit(svg))?.id) ?? under;
   const start = from === undefined ? snapPoint(p0, false) : p0;
   let end = start;
   let to: string | undefined;

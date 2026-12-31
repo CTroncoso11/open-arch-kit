@@ -43,7 +43,7 @@ describe('canvas context menu', () => {
     useSelection.getState().select({ kind: 'node', ids: ['b'] });
     render(<ContextMenu />);
     open('g.oak-node[data-id="b"] rect');
-    expect(items()).toEqual(['Renombrar', 'Duplicar', 'Traer al frente', 'Traer adelante', 'Enviar atrás', 'Enviar al fondo', 'Comentar', 'Eliminar']);
+    expect(items()).toEqual(['Renombrar', 'Duplicar', 'Hacer un elemento de esta caja', 'Traer al frente', 'Traer adelante', 'Enviar atrás', 'Enviar al fondo', 'Comentar', 'Eliminar']);
     expect(document.activeElement).toBe(screen.getAllByRole('menuitem')[0]);
     const before = useDoc.getState().past.length;
     await userEvent.setup().click(screen.getByRole('menuitem', { name: /Duplicar/ }));

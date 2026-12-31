@@ -4,7 +4,7 @@ import { attachedOwner, edgeEnds, findNode, graphKind, isLocked } from 'oak-form
 import { findShape, shapeKind } from 'oak-format/engine/model/shapes.js';
 import { fieldSetFor, isStyleField } from '../../../../src/model/fields.ts';
 import { isGraphKind } from 'oak-format/engine/model/graph-keys.js';
-import { useCodec, useDoc, useParsedDoc, useView } from '../../store/doc';
+import { currentDefinitions, useCodec, useDoc, useParsedDoc, useView } from '../../store/doc';
 import { setAtPath } from '../../store/four-commands';
 import { countOf, selectionParts, type SelectedParts } from '../../store/selected';
 import { useSelection } from '../../store/selection';
@@ -38,8 +38,11 @@ import { MotionSection } from './MotionSection';
 import { BoxMotionSection } from './OwnMotionField';
 import { OrderSection } from './OrderSection';
 import { PartInspector } from './PartInspector';
-import { boxPath, TemplateField } from './TemplateField';
+import { TemplateField } from './TemplateField';
+import { boxPath } from '../elements/box-parts';
 import { refNamer } from './refs';
+import { BoxPartsFields } from '../elements/BoxPartsFields';
+import { boxParts, portNames } from 'oak-format/engine/model/four/box-parts.js';
 import { ShapeInspector } from './ShapeInspector';
 import { TextStyleSection } from './TextStyleSection';
 import { PageFileNote } from '../shell/pages/PageFileNote';
@@ -241,7 +244,7 @@ function roleOf(kind: VisualKind, target: Target): LookRole | undefined {
 
 function TargetEditor({ doc, kind, target, obj, set, canNext }: TargetEditorProps) {
   const vocab = useWorkspace((s) => s.vocab);
-  const refs = edgeEnds(doc);
+  const refs = [...edgeEnds(doc), ...(target.kind === 'edge' ? portNames(boxParts(doc, currentDefinitions())) : [])];
   const refName = refNamer(doc, vocab);
   const endName = (v: Json | undefined): string => {
     const end = typeof v === 'string' ? v : '?';
@@ -333,6 +336,7 @@ function TargetEditor({ doc, kind, target, obj, set, canNext }: TargetEditorProp
           <TemplateField id={target.id} obj={obj} />
         </div>
       )}
+      {target.kind === 'node' && <BoxPartsFields id={target.id} doc={doc} />}
       {target.kind === 'node' && (
         <Suspense fallback={<div aria-busy className="h-24" />}>
           <BoxData id={target.id} />

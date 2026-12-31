@@ -10,6 +10,7 @@ import { edgePoints } from './edge-geometry';
 import { reconnectEnd } from './node-actions';
 import { clearLayer, clearTransient, drawWire, layer } from './overlay';
 import type { PartDrag } from './parts/types';
+import { boxAtEnd, portNear, type Port } from './ports';
 import { drawGrip } from './route-marks';
 import type { BeginDrag } from './shape-gestures';
 import { inTurned, seen, sidePoints, toLocal, turnedLayer, type Turned } from './turn';
@@ -33,7 +34,7 @@ export function edgeEndPoints(svg: SVGSVGElement, index: number): Record<EdgeEnd
   if (!a || !b) return undefined;
   const doc = currentDoc();
   const from = doc && edgeAt(doc, index)?.from;
-  const box = typeof from === 'string' ? endBoxes(svg)[from] : undefined;
+  const box = typeof from === 'string' ? endBoxes(svg)[boxAtEnd(svg, from)] : undefined;
   if (!box) return { from: a, to: b };
   return distance(a, middle(box)) <= distance(b, middle(box)) ? { from: a, to: b } : { from: b, to: a };
 }
@@ -117,10 +118,14 @@ function drawEndTarget(svg: SVGSVGElement, end: EdgeEnd, box: Turned | undefined
   tag.textContent = `${END_LABEL[end]}: ${side ? SIDE_LABEL[side] : canvasTexts().edge.automaticSide}`;
 }
 
+/** How near a port a dragged end sticks to it, in screen px. */
+const PORT_PX = 16;
+
 function reconnectDrag(svg: SVGSVGElement, edge: EdgeId, end: EdgeEnd, fixed: Point): PartDrag {
   const sel = layer(svg, 'sel');
   let target: string | undefined;
   let drop: Point | undefined;
+  let port: Port | undefined;
   const done = (): void => {
     sel.style.visibility = '';
     clearTransient(svg);
@@ -132,12 +137,15 @@ function reconnectDrag(svg: SVGSVGElement, edge: EdgeId, end: EdgeEnd, fixed: Po
       drop = p;
       target = endAt(svg, p);
       const box = target === undefined ? undefined : endBoxes(svg)[target];
-      drawEndTarget(svg, end, box, box && dropSide(box, p));
+      port = target === undefined ? undefined : portNear(svg, target, p, PORT_PX * svgUnit(svg));
+      drawEndTarget(svg, end, box, port || !box ? undefined : dropSide(box, p));
+      if (port) shape(layer(svg, 'drop'), 'circle', { cx: port.at.x, cy: port.at.y, class: 'aim-dot aim-on' });
     },
     finish() {
       done();
       const box = target === undefined ? undefined : endBoxes(svg)[target];
       const index = edgePlace(edge);
+      if (port && index !== undefined) return reconnectEnd(index, end, port.id);
       return target !== undefined && index !== undefined && reconnectEnd(index, end, target, box && drop ? dropSide(box, drop) : undefined);
     },
     restore: done,

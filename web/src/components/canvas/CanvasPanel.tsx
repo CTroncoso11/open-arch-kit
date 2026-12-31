@@ -12,8 +12,10 @@ import { NextMenu } from './NextMenu';
 import { useAnimationPanel } from './player/store';
 import { SelectionBar } from './SelectionBar';
 import { ShapeTextEditor } from './ShapeTextEditor';
+import { useElementEditor } from '../elements/store';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
 
+const ElementEditor = lazy(() => import('../elements/ElementEditor').then((m) => ({ default: m.ElementEditor })));
 /** Only who edits an animation needs them. */
 const Timeline = lazy(() => import('./player/Timeline').then((m) => ({ default: m.Timeline })));
 const PickBar = lazy(() => import('./player/PickBar').then((m) => ({ default: m.PickBar })));
@@ -21,6 +23,7 @@ const PickBar = lazy(() => import('./player/PickBar').then((m) => ({ default: m.
 /** The drawing and what belongs to it; `children` float over it. */
 export function CanvasPanel({ children }: { children?: ReactNode }) {
   const animating = useAnimationPanel((s) => s.open);
+  const drawing = useElementEditor((s) => s.open !== undefined);
   const { mobile } = useLayout();
   const stageRef = useRef<HTMLDivElement>(null);
   const stale = usePreview((s) => s.error !== undefined);
@@ -47,6 +50,11 @@ export function CanvasPanel({ children }: { children?: ReactNode }) {
           <NextMenu />
           <ContextMenu />
           <FindBox />
+          {drawing && (
+            <Suspense>
+              <ElementEditor />
+            </Suspense>
+          )}
         </section>
         {children}
       </div>
