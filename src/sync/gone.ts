@@ -16,7 +16,7 @@ const MARK = 'gone';
 const FILE = '';
 
 /** What was taken out of each level: the file, or a page by its id. */
-export type GoneDefinitions = ReadonlyMap<string, JsonObject>;
+type GoneDefinitions = ReadonlyMap<string, JsonObject>;
 
 const levelName = (page: string | undefined): string => page ?? FILE;
 const listOf = (owner: JsonObject, kind: DefinitionKey): JsonObject => {

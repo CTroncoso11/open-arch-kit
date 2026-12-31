@@ -25,7 +25,7 @@ export interface VersionSummary {
   removable: boolean;
 }
 
-export interface VersionPage {
+interface VersionPage {
   limit: number;
   /** Id of the last version of the previous page: the list goes on with older ones. */
   before?: string | undefined;

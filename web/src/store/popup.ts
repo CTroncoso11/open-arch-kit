@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { useDismissOnPress } from '../components/ui/usePopover';
 
 /** What opens over the canvas from a button of the editor. One at a time: opening one closes the other. */
-export type PopupId = 'menu' | 'account' | 'export' | 'add' | 'panels' | 'order' | 'fill' | 'search' | 'send';
+type PopupId = 'menu' | 'account' | 'export' | 'add' | 'panels' | 'order' | 'fill' | 'search' | 'send';
 
 interface PopupState {
   open: PopupId | undefined;

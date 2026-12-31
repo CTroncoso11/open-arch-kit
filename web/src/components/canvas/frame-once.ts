@@ -1,4 +1,4 @@
-export interface FrameOnce {
+interface FrameOnce {
   /** Asks for `work` at the next display frame; asking again before it runs changes nothing. */
   request: () => void;
   cancel: () => void;

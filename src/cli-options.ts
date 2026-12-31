@@ -19,7 +19,7 @@ const LookSchema = z.object({
 });
 
 /** The command-line values the render, discover and drift commands read. */
-export interface CommandValues {
+interface CommandValues {
   scenario?: string;
   formats?: string;
   theme?: string;
@@ -58,7 +58,7 @@ export const scanOf = (values: CommandValues): DiscoverOptions => ({
   ...(values['max-files'] ? { maxFiles: Number(values['max-files']) } : {}),
 });
 
-export function sqlDialectOf(value: string | undefined): SqlDialect | undefined {
+function sqlDialectOf(value: string | undefined): SqlDialect | undefined {
   if (value === undefined) return undefined;
   const parsed = SqlDialectSchema.safeParse(value);
   if (!parsed.success) throw new Error(`Dialecto SQL desconocido: ${value}. Usa ${SQL_DIALECTS.join(', ')}.`);

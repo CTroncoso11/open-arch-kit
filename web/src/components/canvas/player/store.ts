@@ -86,7 +86,7 @@ useDoc.subscribe((s, prev) => {
 });
 
 /** The steps of the animation, the cases, how long the calls take and the heat map. */
-export const PANEL_TABS = ['steps', 'cases', 'times', 'heat'] as const;
+const PANEL_TABS = ['steps', 'cases', 'times', 'heat'] as const;
 export type PanelTab = (typeof PANEL_TABS)[number];
 
 /** The times of the calls and the heat map are of the diagrams with boxes and connections. */

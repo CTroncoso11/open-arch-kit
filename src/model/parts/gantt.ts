@@ -37,7 +37,7 @@ export function setAfter(t: JsonObject, ids: readonly string[]): void {
 }
 
 /** Date for a task that has nothing before it: the plan's «today», else its first date, else the real today. */
-export function firstDate(doc: JsonObject): string {
+function firstDate(doc: JsonObject): string {
   const all = resolveDoc(doc);
   const days = all ? [...all.values()].map(shownDay) : [];
   return str(doc.today) || (days.length > 0 ? isoDay(Math.min(...days)) : new Date().toISOString().slice(0, 10));

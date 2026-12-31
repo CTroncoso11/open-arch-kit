@@ -31,20 +31,20 @@ export const MAX_CHILDREN = 16;
 export const MAX_SHAPE_TEXT = 200;
 
 export const PATCH_ATTRS = ['transform', 'd', 'x', 'y', 'width', 'height', 'cx', 'cy', 'r', 'x1', 'y1', 'x2', 'y2', 'points'] as const;
-export const PatchAttrSchema = z.enum(PATCH_ATTRS);
+const PatchAttrSchema = z.enum(PATCH_ATTRS);
 export type PatchAttr = z.infer<typeof PatchAttrSchema>;
 
 const ADDRESS_KINDS = ['path', 'id', 'index', 'comment'] as const;
 export type AddressKind = (typeof ADDRESS_KINDS)[number];
 
 /** [attribute that keys the anchor (data-…), first class of the anchor, its key, child steps down from it]. */
-export const AddressSchema = z
+const AddressSchema = z
   .tuple([z.enum(ADDRESS_KINDS), z.string().regex(/^[\w-]{0,40}$/), z.string().max(MAX_KEY)], z.number().int().min(0).max(10_000))
   .refine((a) => a.length <= 3 + MAX_STEPS, { error: () => serverTexts().gesture.pathTooDeep });
 export type Address = z.infer<typeof AddressSchema>;
 
 /** One attribute value for many elements; `add` appends it (after a space) to each element's own value. */
-export const PatchSetSchema = z.object({
+const PatchSetSchema = z.object({
   attr: PatchAttrSchema,
   value: z.string().max(MAX_VALUE).nullable(),
   add: z.boolean(),
@@ -63,12 +63,12 @@ const ShapeLeafSchema = z.object({
   attrs: z.partialRecord(ShapeAttrSchema, z.string().max(MAX_VALUE)).refine((a) => a.class === undefined || CLASS_VALUE.test(a.class), { error: () => serverTexts().gesture.invalidClass }),
   text: z.string().max(MAX_SHAPE_TEXT).optional(),
 });
-export const GestureShapeSchema = ShapeLeafSchema.extend({ children: z.array(ShapeLeafSchema).max(MAX_CHILDREN).optional() });
+const GestureShapeSchema = ShapeLeafSchema.extend({ children: z.array(ShapeLeafSchema).max(MAX_CHILDREN).optional() });
 export type GestureShapeLeaf = z.infer<typeof ShapeLeafSchema>;
 export type GestureShape = z.infer<typeof GestureShapeSchema>;
 
 const finite = z.number().finite();
-export const GestureTextSchema = z.object({
+const GestureTextSchema = z.object({
   box: z.object({ x: finite, y: finite, w: finite.min(0), h: finite.min(0) }),
   value: z.string().max(MAX_TEXT),
   /** What is typed when it is not the label itself (the id in the inspector). */
@@ -76,7 +76,7 @@ export const GestureTextSchema = z.object({
 });
 export type GestureText = z.infer<typeof GestureTextSchema>;
 
-export const GESTURE_KINDS = ['drag', 'drop', 'next', 'type'] as const;
+const GESTURE_KINDS = ['drag', 'drop', 'next', 'type'] as const;
 export type GestureKind = (typeof GESTURE_KINDS)[number];
 
 export const GestureFrameSchema = z

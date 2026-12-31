@@ -20,7 +20,7 @@ const MOVES = 'transition-[left,width] duration-200 ease-grow';
 
 const KEYS: Readonly<Record<string, number>> = { ArrowRight: STEP_MS, ArrowUp: STEP_MS, ArrowLeft: -STEP_MS, ArrowDown: -STEP_MS, PageUp: STEP_MS * 10, PageDown: STEP_MS * -10, Home: -LATENCY_MAX_MS };
 
-export interface WaterfallProps {
+interface WaterfallProps {
   trace: Trace;
   bars: Bars;
   locked: boolean;

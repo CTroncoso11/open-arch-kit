@@ -2,13 +2,13 @@ import { isDeepStrictEqual } from 'node:util';
 import * as Y from 'yjs';
 import { DOC_ROOT } from '../../../src/sync/index.js';
 import { CommentSchema } from 'oak-format/engine/specs/comment.js';
+import { UNSAFE_KEYS } from '../../../src/unsafe-keys.js';
 
 const COMMENTS = 'comments';
 /** Array items have no key: their step in a path is this marker. */
 const ITEM = '#';
 /** The maps that hold a `comments` list: the diagram, and the inline diagram of each page of a pages document. */
 const HOLDERS: readonly (readonly string[])[] = [[DOC_ROOT], [DOC_ROOT, 'pages', ITEM, 'diagram']];
-const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 /** The part of a Yjs type a path walk needs. */
 interface TypeNode {

@@ -11,7 +11,7 @@ const SPEED_MS = 100;
 const CLOSE_UNDER = 95;
 const UNDER_HEAD = 20;
 
-export type Heights = Readonly<Record<SheetSize, number>>;
+type Heights = Readonly<Record<SheetSize, number>>;
 
 const closeUnder = ({ peek }: Heights): number => Math.min(CLOSE_UNDER, peek - UNDER_HEAD);
 

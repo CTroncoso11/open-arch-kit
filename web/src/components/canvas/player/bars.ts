@@ -45,7 +45,7 @@ export function barOf(action: Action, { startMs, endMs }: Pick<SceneActionTime, 
   return { startMs, bodyMs: startMs + (action.delayMs ?? 0) * scale, endMs, scale };
 }
 
-export type TimingKey = 'delayMs' | 'overMs';
+type TimingKey = 'delayMs' | 'overMs';
 /** `null` leaves the usual value, which is never written. */
 export type Timing = Partial<Record<TimingKey, number | null>>;
 

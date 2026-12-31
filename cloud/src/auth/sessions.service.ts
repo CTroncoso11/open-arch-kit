@@ -27,7 +27,7 @@ export interface Session {
   guestUserId: string | null;
 }
 
-export interface FindOptions {
+interface FindOptions {
   /** Also accept `?token=` in the URL: browsers cannot send headers when they open a WebSocket. */
   queryToken?: boolean;
 }
@@ -48,7 +48,7 @@ export const guestName = (): string => cloudTexts().names.guest(randomInt(1, 100
 
 export const toMe = (user: UserRow): Me => ({ id: user.id, name: user.name, kind: user.kind, ...(user.avatar ? { avatar: user.avatar } : {}) });
 
-export interface NewUser {
+interface NewUser {
   kind: UserKind;
   name: string;
   email?: string | null;

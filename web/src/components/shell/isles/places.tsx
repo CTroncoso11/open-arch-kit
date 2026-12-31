@@ -39,7 +39,7 @@ export function useToastPlace(away = 0): CSSProperties {
   return { bottom: aboveDock(layout) + away, left: `calc(50% + ${(layout.roomLeft - layout.roomRight) / 2}px)` };
 }
 
-export type NoticeTone = 'bad' | 'warn' | 'note';
+type NoticeTone = 'bad' | 'warn' | 'note';
 
 const TONES: Record<NoticeTone, string> = {
   bad: 'border-[#ebbfcb] bg-risk-soft text-risk',

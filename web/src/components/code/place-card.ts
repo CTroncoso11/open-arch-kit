@@ -1,6 +1,6 @@
 import { caretPoint, type TextMetrics } from './caret';
 
-export const CARD_GAP = 6;
+const CARD_GAP = 6;
 
 interface Beside {
   area: HTMLTextAreaElement;

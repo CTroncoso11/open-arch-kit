@@ -21,7 +21,7 @@ export interface D2Statement {
   reference?: boolean;
 }
 
-export interface D2Source {
+interface D2Source {
   statements: D2Statement[];
   problems: string[];
 }

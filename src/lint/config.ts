@@ -41,7 +41,7 @@ const ConfigSchema = z.strictObject({
     .optional(),
 });
 
-export type LintConfig = z.infer<typeof ConfigSchema>;
+type LintConfig = z.infer<typeof ConfigSchema>;
 
 /** The one beside the diagram, else the one of the working folder. */
 export function configFor(file: string | undefined, cwd = process.cwd()): LintConfig {

@@ -116,7 +116,7 @@ const Matrix = z
   .describe('Matriz de un heatmap: columnas x, filas y, y values[fila][columna] (null: sin dato).');
 const MatrixAction = z.object({ action: z.literal('matrix').describe('Pone la matriz de un heatmap.'), matrix: Matrix });
 
-export const ChartEditArgsSchema = z.discriminatedUnion(
+const ChartEditArgsSchema = z.discriminatedUnion(
   'action',
   [ValueAction, ValuesAction, AddCategoryAction, AddSeriesAction, RemoveAction, RenameAction, KindAction, DataAction, PointsAction, MatrixAction],
   { error: () => commandsTexts().chart.badAction },
@@ -459,7 +459,7 @@ function setShape(doc: JsonObject, args: Extract<ChartShapeArgs, { action: 'set'
   return wrong === undefined ? edited(doc, next, [args.id], t.changed) : refuse(`chart_shape: ${wrong}`);
 }
 
-export const chartShapeCommand = defineCommand({
+const chartShapeCommand = defineCommand({
   name: 'chart_shape',
   title: 'Gráfico junto al diagrama',
   description:

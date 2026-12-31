@@ -20,7 +20,7 @@ import { animateOf } from './step-elements';
 
 /* One round of the open diagram in time: what the panel, the timeline and the cursor read. */
 
-export const FALLBACK_PRESET: MotionPreset = 'walkthrough';
+const FALLBACK_PRESET: MotionPreset = 'walkthrough';
 
 /** What the diagram plays when nobody asks for something else. */
 export const presetOf = (spec: AnimateSpec, type?: Json): MotionPreset => presetIn(spec) ?? (type === 'topic' ? 'scene' : FALLBACK_PRESET);

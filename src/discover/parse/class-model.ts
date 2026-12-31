@@ -2,7 +2,7 @@ import type { Node } from 'web-tree-sitter';
 import { withMatches, type Grammar } from './engine.js';
 
 export type Visibility = 'public' | 'protected' | 'private' | 'package';
-export type ClassKind = 'class' | 'interface' | 'enum';
+type ClassKind = 'class' | 'interface' | 'enum';
 
 export interface RawField {
   name: string;

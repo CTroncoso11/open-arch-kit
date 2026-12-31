@@ -2,7 +2,7 @@ import type { Point } from 'oak-format/engine/model/model.js';
 import { shape } from './dom';
 
 /** Ends are circles, bends diamonds, slidable segments pills along the segment, "add a bend" points small dots. */
-export type MarkKind = 'end' | 'via' | 'seg' | 'mid';
+type MarkKind = 'end' | 'via' | 'seg' | 'mid';
 
 /**
  * Visible mark of a route handle, drawn in screen pixels (scaled by `--u`) and deaf to the pointer: the hit target

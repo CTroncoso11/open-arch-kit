@@ -50,13 +50,13 @@ export interface DiscoverDbRequest {
   full?: boolean;
 }
 
-export const DiscoverDbResultSchema = z.object({
+const DiscoverDbResultSchema = z.object({
   text: z.string(),
   name: z.string(),
   dialect: SqlDialectSchema,
   warnings: z.array(z.string()),
 });
-export type DiscoverDbResult = z.infer<typeof DiscoverDbResultSchema>;
+type DiscoverDbResult = z.infer<typeof DiscoverDbResultSchema>;
 
 export class ApiError extends Error {
   constructor(

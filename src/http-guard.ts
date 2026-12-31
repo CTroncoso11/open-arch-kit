@@ -5,11 +5,11 @@ import { hostname } from 'node:os';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
 
 const LOOPBACK_NAMES: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
-const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
+export const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 export const LAN_COOKIE = 'oak_lan';
 export const LAN_PARAM = 'k';
 
-const hostnameOf = (host: string): string | undefined => {
+export const hostnameOf = (host: string): string | undefined => {
   try {
     return new URL(`http://${host}`).hostname.toLowerCase();
   } catch {
@@ -65,7 +65,7 @@ export interface Refusal {
   headers?: Record<string, string>;
 }
 
-export interface LocalGuard {
+interface LocalGuard {
   /** The key the LAN link carries (`?k=`); undefined when the server only listens on this machine. */
   readonly lanKey: string | undefined;
   /** Why the request must not reach a route, or undefined when it may. A 302 answer sets the LAN cookie. */

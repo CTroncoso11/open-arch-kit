@@ -52,7 +52,7 @@ interface Tools {
   idOf: (item: unknown) => string | undefined;
 }
 
-export interface EditMemory {
+interface EditMemory {
   /** Runs `write`, which changes the document of `root` from what `base` says, and remembers the edits that it `note`s. */
   during(root: YMapLike, base: JsonObject, write: () => void): void;
   /** Runs `write`, which changes something else. */

@@ -4,14 +4,14 @@ import { errorText } from '../api/errors';
 import { drawing } from '../drawing/index';
 import { preparePrint, type PreparedPrint } from './local/print';
 
-export interface SheetPrintRequest {
+interface SheetPrintRequest {
   file: string | undefined;
   text: string;
   page: string | undefined;
   options: ExportOptions;
 }
 
-export interface PreparedSheetPrint {
+interface PreparedSheetPrint {
   ready: boolean;
   print(): void;
   error: string | undefined;

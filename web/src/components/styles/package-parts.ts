@@ -28,7 +28,7 @@ export const contentOf = (holder: Holder): KindNames[] =>
     return names.length === 0 ? [] : [{ kind, names }];
   });
 
-export interface PackageChanges {
+interface PackageChanges {
   added: KindNames[];
   removed: KindNames[];
   changed: KindNames[];

@@ -22,7 +22,7 @@ import { seen, seenBox, turnedLayer, turnedOf, type Turned } from './turn';
 const EMPTY: DocDiff = { items: [], added: 0, removed: 0, changed: 0 };
 const STATUS_CLASS = { added: 'df-add', removed: 'df-del', changed: 'df-chg' } as const;
 
-export interface Comparison {
+interface Comparison {
   name: string;
   /** The version's diagram for the page on screen, with the look it is drawn with. */
   before: ResolvedDoc;

@@ -8,7 +8,7 @@ import type { Cell, ColumnType, Dataset } from 'oak-format/engine/model/data/typ
 import { inferDataset } from './infer.js';
 import type { RawColumn } from './infer.js';
 
-export type TableProblem = 'empty' | 'json' | 'csv' | 'xml' | 'tooMany' | 'noRows';
+type TableProblem = 'empty' | 'json' | 'csv' | 'xml' | 'tooMany' | 'noRows';
 export type TableResult = { dataset: Dataset } | { problem: TableProblem; detail?: string };
 
 type Row = ReadonlyMap<string, Cell>;

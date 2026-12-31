@@ -14,9 +14,9 @@ import { diagramFiles, lintFormat } from './files.js';
 import { writeFix } from './fix.js';
 import { reportLines, statusOf, summaryLine } from './format.js';
 
-export const EXIT = { pass: 0, fail: 1, invalid: 2, incomplete: 3 } as const;
+const EXIT = { pass: 0, fail: 1, invalid: 2, incomplete: 3 } as const;
 
-export interface LintIo {
+interface LintIo {
   out: (text: string) => void;
   err: (text: string) => void;
 }

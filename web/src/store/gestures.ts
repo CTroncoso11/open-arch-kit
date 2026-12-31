@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { GESTURE_HOLD_MS, GESTURE_STALE_MS, type GestureFrame, type GestureKind, type GestureText } from '../../../src/gesture.ts';
 
 /** Another person's gesture in progress, as last received. */
-export interface RemoteGesture {
+interface RemoteGesture {
   clientId: string;
   /** The file it happens on (in collaborative mode, the room's document). */
   file: string;

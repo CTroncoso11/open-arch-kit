@@ -5,7 +5,7 @@ import { SourceError } from './source.js';
 import { parseDiagram, renderDiagram } from 'oak-format/engine/render/index.js';
 import type { DiagramRefValue, DiagramSpec, RenderedDiagram } from 'oak-format/engine/types.js';
 
-export interface LoadedDiagram {
+interface LoadedDiagram {
   spec: DiagramSpec;
   rendered: RenderedDiagram;
 }

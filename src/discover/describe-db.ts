@@ -20,7 +20,7 @@ import { foundText } from '../write-source.js';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
 import type { DocFormat } from '../sync/json-yjs.js';
 
-export interface DbIntrospectionResult {
+interface DbIntrospectionResult {
   diagram: ErDiagram;
   dialect: SqlDialect;
   warnings: string[];

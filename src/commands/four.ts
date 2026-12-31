@@ -74,7 +74,7 @@ function writtenTemplate(file: JsonObject, level: DefinitionLevel, name: string,
 
 const IN_PAGES = 'En un archivo de varias páginas, level elige file (común) o page. Un solo paso deshacible.';
 
-export const valueDefineCommand = defineCommand({
+const valueDefineCommand = defineCommand({
   name: 'value_define',
   title: 'Constantes',
   description:
@@ -116,7 +116,7 @@ function fromBox(file: JsonObject, level: DefinitionLevel, id: string, name: str
   return { doc, summary: t.four.templateFromBox(name, id) };
 }
 
-export const templateDefineCommand = defineCommand({
+const templateDefineCommand = defineCommand({
   name: 'template_define',
   title: 'Plantillas de cajas',
   description:
@@ -137,7 +137,7 @@ export const templateDefineCommand = defineCommand({
     ),
 });
 
-export const transitionDefineCommand = defineCommand({
+const transitionDefineCommand = defineCommand({
   name: 'transition_define',
   title: 'Transiciones propias',
   description:
@@ -157,7 +157,7 @@ export const transitionDefineCommand = defineCommand({
     }),
 });
 
-export const effectDefineCommand = defineCommand({
+const effectDefineCommand = defineCommand({
   name: 'effect_define',
   title: 'Efectos',
   description:

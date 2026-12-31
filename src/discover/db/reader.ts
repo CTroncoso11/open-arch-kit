@@ -10,7 +10,7 @@ export interface CatalogFilter {
   tables?: readonly string[];
 }
 
-export interface ServerQueries {
+interface ServerQueries {
   columns: string;
   primaryKeys: string;
   uniques: string;

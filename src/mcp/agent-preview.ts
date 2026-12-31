@@ -4,12 +4,12 @@ import { isObject } from '../model/index.js';
 import type { Box } from 'oak-format/engine/render/boxes.js';
 import type { BoxesProvider } from './boxes.js';
 
-export interface AgentCursor {
+interface AgentCursor {
   x: number;
   y: number;
 }
 
-export interface AgentPreview {
+interface AgentPreview {
   /** Centre of the first touched box after the edit. */
   cursor: AgentCursor | null;
   frames: GestureFrame[];

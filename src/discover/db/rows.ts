@@ -31,7 +31,7 @@ export function textAt(row: QueryRow, names: readonly string[]): string | undefi
   return textValue(findField(row, names));
 }
 
-export function numberValue(value: unknown): number | undefined {
+function numberValue(value: unknown): number | undefined {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
   if (typeof value === 'bigint') return Number(value);
   if (typeof value === 'string' && /^-?\d+(?:\.\d+)?$/.test(value.trim())) return Number(value);

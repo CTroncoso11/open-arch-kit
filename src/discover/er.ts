@@ -18,7 +18,7 @@ export interface ErDiagram {
   spec: ErInput;
 }
 
-export interface ErOptions {
+interface ErOptions {
   /** Shown in the title. */
   name?: string;
   maxFiles?: number;
@@ -31,7 +31,7 @@ const MAX_SCHEMA_FILES = 500;
 const MAX_COLUMNS = 30;
 
 /** The data model of the first family that has one, or undefined. */
-export async function readDataModel(files: SourceFile[]): Promise<RawModel | undefined> {
+async function readDataModel(files: SourceFile[]): Promise<RawModel | undefined> {
   for (const read of READERS) {
     const model = await read(files);
     if (model && model.entities.length > 0) return model;

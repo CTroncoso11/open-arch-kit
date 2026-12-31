@@ -4,7 +4,7 @@ import { eventsOf, type ServiceEvent } from './events.js';
 import { failureIn, RefusedRequest } from './failures.js';
 import { listen } from './listen.js';
 
-export interface ServicePost {
+interface ServicePost {
   fetch: FetchLike;
   url: string;
   headers: Record<string, string>;

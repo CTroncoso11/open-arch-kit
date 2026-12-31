@@ -6,11 +6,11 @@ import { defaultDataDir } from './brand.js';
 import { lanAddresses } from './net.js';
 import { ROOT } from './root.js';
 
-export const CLOUD_DIR = join(ROOT, 'cloud');
+const CLOUD_DIR = join(ROOT, 'cloud');
 export const PortSchema = z.coerce.number({ message: '--port debe ser un número.' }).int().min(1).max(65535);
 const ModeSchema = z.enum(['local', 'cloud'], { message: '--mode acepta "local" o "cloud".' });
 
-export interface ServeOptions {
+interface ServeOptions {
   port?: string;
   /** Folder of the local database; default ./.open-arch-kit-data (see defaultDataDir). */
   data?: string;

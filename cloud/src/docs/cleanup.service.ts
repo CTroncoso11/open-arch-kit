@@ -9,7 +9,7 @@ import { PackagesService } from '../packages/packages.service.js';
 import { RoomsService } from '../sync/rooms.service.js';
 import { AccessService } from './access.service.js';
 
-export interface CleanupResult {
+interface CleanupResult {
   documents: number;
   sessions: number;
   versions: number;

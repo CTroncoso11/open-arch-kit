@@ -8,7 +8,7 @@ import { retimedStep, splitOf, tripsOf, withPause, withTrips } from './step-time
 /* The steps that a person makes by pressing the boxes, one after another. */
 
 /** How long the box of a new step stays in sight. */
-export const NEW_PAUSE_MS = 600;
+const NEW_PAUSE_MS = 600;
 
 /** Where the packets are when a step ends. */
 function endsOf({ ids = [], actions = [] }: AnimateStep): string[] {
@@ -17,7 +17,7 @@ function endsOf({ ids = [], actions = [] }: AnimateStep): string[] {
 }
 
 /** The ways by which a packet comes to each box from the step before: along an arrow first, else back through one. */
-export function waysTo(ids: readonly string[], before: AnimateStep | undefined, index: PieceIndex): string[][] {
+function waysTo(ids: readonly string[], before: AnimateStep | undefined, index: PieceIndex): string[][] {
   const from = before ? endsOf(before) : [];
   return ids.flatMap((to) => {
     const joined = from.filter((id) => id !== to && index.edge(id, to));

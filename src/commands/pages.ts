@@ -19,7 +19,7 @@ function onPage(doc: JsonObject, id: string, fn: (page: PageInfo) => CommandResu
   return typeof page === 'string' ? refuse(page) : fn(page);
 }
 
-export const pageAddCommand = defineCommand({
+const pageAddCommand = defineCommand({
   name: 'page_add',
   title: 'Agregar página',
   description: 'Agrega una página al final de un documento de páginas con el diagrama dado (por ejemplo la plantilla inicial de un tipo). Un solo paso deshacible.',
@@ -40,7 +40,7 @@ export const pageAddCommand = defineCommand({
   },
 });
 
-export const pageRenameCommand = defineCommand({
+const pageRenameCommand = defineCommand({
   name: 'page_rename',
   title: 'Renombrar página',
   description: 'Cambia el nombre visible de una página (su id no cambia). Un solo paso deshacible.',
@@ -51,7 +51,7 @@ export const pageRenameCommand = defineCommand({
   },
 });
 
-export const pageMoveCommand = defineCommand({
+const pageMoveCommand = defineCommand({
   name: 'page_move',
   title: 'Mover página',
   description: 'Cambia el orden de una página: to es su posición nueva (0 = primera). Un solo paso deshacible.',
@@ -62,7 +62,7 @@ export const pageMoveCommand = defineCommand({
   },
 });
 
-export const pageDeleteCommand = defineCommand({
+const pageDeleteCommand = defineCommand({
   name: 'page_delete',
   title: 'Borrar página',
   description: 'Quita una página del documento con su diagrama; la última página no se puede borrar. Un solo paso deshacible.',

@@ -7,7 +7,7 @@ import { createMp4Encoder, supportsMp4, type Mp4Writer } from './mp4';
 
 export type MotionFormat = 'gif' | 'webp-animated' | 'webm' | 'mp4';
 
-export interface MotionStart extends ScenePlay {
+interface MotionStart extends ScenePlay {
   format: MotionFormat;
   fps: number;
   frameCount: number;

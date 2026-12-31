@@ -50,7 +50,7 @@ export function playedLine({ type, animate, scenarios = [], taps = [] }: Diagram
   return `Animación ${preset} · ${counted(steps.length, 'paso', 'pasos')} · ${inMs(totalMs)}${loop ? ' por vuelta, se repite' : ', una sola vez'}${more}`;
 }
 
-export const targetText = (on: ActionTarget): string => (typeof on === 'string' ? on : `${on.from} -> ${on.to}`);
+const targetText = (on: ActionTarget): string => (typeof on === 'string' ? on : `${on.from} -> ${on.to}`);
 
 /** An action as the .oak text writes it, without what is under it. */
 export function actionText({ then: _then, ...action }: Action): string {

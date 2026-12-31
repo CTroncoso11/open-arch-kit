@@ -76,7 +76,7 @@ function remove(file: JsonObject, name: string, force = false): CommandResult | 
   return edited(file, next, touchedBy(uses), `${t.common.removed(name)}${droppedActions(file, next)}`);
 }
 
-export const packageEditCommand = defineCommand({
+const packageEditCommand = defineCommand({
   name: 'package_edit',
   title: 'Paquetes de estilos',
   description:

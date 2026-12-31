@@ -4,6 +4,7 @@ import { toJson } from '../json-value.js';
 import { JsonObjectSchema } from './schemas.js';
 import { defineCommand, edited, POSITIONED, refuse } from './types.js';
 import { commandsTexts } from '../i18n/commands.js';
+import { UNSAFE_KEYS } from '../unsafe-keys.js';
 
 export { toJson };
 
@@ -41,8 +42,6 @@ const ID_LIST_KEYS = new Set(['nodes', 'classes']);
 const REFERENCE_KEYS = ['from', 'to'] as const;
 const SUMMARY_MAX = 160;
 const NOTE_SUFFIX = '__note';
-/** Keys that reach an object's prototype: never walked into nor written. */
-const UNSAFE_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
 
 function safeKey(key: string): string {
   if (UNSAFE_KEYS.has(key)) throw new Error(commandsTexts().raw.unsafeKey(key));
@@ -241,12 +240,12 @@ const rawCommand = <S extends z.ZodRawShape>(op: DataOp['op'], title: string, de
     },
   });
 
-export const rawSetCommand = rawCommand('set', 'Mezclar campos', 'Mezcla campos en un elemento (id, ruta JSON del archivo o "." para la raíz); null borra el campo.', SetShape);
-export const rawAddCommand = rawCommand('add', 'Insertar en un arreglo', 'Inserta un elemento en el arreglo de una ruta JSON del archivo (se crea si falta), al final o en index.', AddShape);
-export const rawDeleteCommand = rawCommand('delete', 'Borrar por id o ruta', 'Borra elementos por id o ruta JSON, con las conexiones, listas de ids y posiciones que los usan.', DeleteShape);
-export const rawMoveCommand = rawCommand('move', 'Fijar posición', 'Fija la posición de un nodo (flow, architecture, er, class, state) en la raíz del archivo; conserva el bloqueo.', MoveShape);
+const rawSetCommand = rawCommand('set', 'Mezclar campos', 'Mezcla campos en un elemento (id, ruta JSON del archivo o "." para la raíz); null borra el campo.', SetShape);
+const rawAddCommand = rawCommand('add', 'Insertar en un arreglo', 'Inserta un elemento en el arreglo de una ruta JSON del archivo (se crea si falta), al final o en index.', AddShape);
+const rawDeleteCommand = rawCommand('delete', 'Borrar por id o ruta', 'Borra elementos por id o ruta JSON, con las conexiones, listas de ids y posiciones que los usan.', DeleteShape);
+const rawMoveCommand = rawCommand('move', 'Fijar posición', 'Fija la posición de un nodo (flow, architecture, er, class, state) en la raíz del archivo; conserva el bloqueo.', MoveShape);
 
-export const replaceCommand = defineCommand({
+const replaceCommand = defineCommand({
   name: 'replace',
   title: 'Reemplazar documento',
   description: 'Reemplaza el documento completo (por ejemplo para restaurar una versión). Un solo paso deshacible.',

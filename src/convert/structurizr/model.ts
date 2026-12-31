@@ -3,7 +3,7 @@ import type { Losses } from '../shared.js';
 import type { StStatement, StToken } from './syntax.js';
 import { convertTexts } from '../../i18n/convert.js';
 
-export type ElementKind =
+type ElementKind =
   | 'person' | 'softwareSystem' | 'container' | 'component' | 'element' | 'group'
   | 'deploymentEnvironment' | 'deploymentNode' | 'infrastructureNode' | 'containerInstance' | 'softwareSystemInstance';
 

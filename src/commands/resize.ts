@@ -40,7 +40,7 @@ import { commandsTexts } from '../i18n/commands.js';
 import { num } from 'oak-format/engine/size/read.js';
 import type { Point } from 'oak-format/engine/model/model.js';
 
-export const ResizeHandleSchema = z.enum(RESIZE_HANDLES);
+const ResizeHandleSchema = z.enum(RESIZE_HANDLES);
 
 const StartBoxSchema = z.object({
   x: z.number(),
@@ -147,7 +147,7 @@ const isArrow = (doc: JsonObject, r: Resizable): boolean => {
   return shape !== undefined && shapeKind(shape) === 'arrow';
 };
 
-export const resizeCommand = defineCommand({
+const resizeCommand = defineCommand({
   name: 'resize',
   title: 'Redimensionar',
   description:

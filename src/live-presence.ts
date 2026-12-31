@@ -4,7 +4,7 @@ import type { GestureMessage } from './gesture.js';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
 
 /** States not updated for this long are dropped, unless their tab still holds an open event stream. */
-export const PRESENCE_STALE_MS = 30_000;
+const PRESENCE_STALE_MS = 30_000;
 export const PRESENCE_SWEEP_MS = 5_000;
 export const AGENT_PRESENCE = {
   clientId: AGENT_ID,
@@ -34,7 +34,7 @@ export const PresenceBodySchema = z.object({
 export type PresenceBody = z.infer<typeof PresenceBodySchema>;
 type Point = z.infer<typeof PointSchema>;
 
-export interface AgentEdit {
+interface AgentEdit {
   page?: string | null;
   selection: readonly string[];
   cursor?: Point | null;
@@ -54,7 +54,7 @@ export const presenceMessage = (event: PresenceEvent): string => `event: presenc
 /** A gesture frame for the other tabs on the same file (named event too: it is never kept, only relayed). */
 export const gestureMessage = (message: GestureMessage): string => `event: gesture\ndata: ${JSON.stringify(message)}\n\n`;
 
-export interface PresenceHubOptions {
+interface PresenceHubOptions {
   now?: () => number;
   staleMs?: number;
 }

@@ -40,7 +40,7 @@ export interface CreatedInvite extends InviteSummary {
   url: string;
 }
 
-export const inviteUrl = (origin: string, token: string): string => `${origin}/#/t/${token}`;
+const inviteUrl = (origin: string, token: string): string => `${origin}/#/t/${token}`;
 
 /** Spaces where every member edits the team's documents; admins manage members, invites and the team's documents. */
 @Injectable()

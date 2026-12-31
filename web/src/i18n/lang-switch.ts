@@ -6,7 +6,7 @@ import { useUi } from '../store/ui';
 import { keepSidePanel } from '../components/shell/side-panels';
 import { switchLang } from './detect';
 
-export interface LangSwitch {
+interface LangSwitch {
   other: Lang;
   /** Says what the button does, in the language it goes to. */
   label: string;

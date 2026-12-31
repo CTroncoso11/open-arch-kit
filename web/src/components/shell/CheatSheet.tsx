@@ -389,7 +389,7 @@ export function CheatSheet({ current }: { current: DiagramType | undefined }) {
   );
 }
 
-export type Shortcut = readonly [keys: string, action: string];
+type Shortcut = readonly [keys: string, action: string];
 
 /** The tools with a letter of their own, listed together; the comment one has its own row. */
 const TOOL_IDS: readonly ActionId[] = ['select', 'rect', 'ellipse', 'diamond', 'text', 'arrow'];

@@ -12,9 +12,10 @@ import { useSelection } from '../../store/selection';
 import { setupDom } from '../../test/setup-dom';
 import { openPartDoc } from '../inspector/parts/test-utils';
 import { idOf, isInOnePlace } from './dom';
-import { paintSelection } from './gestures';
+import { paintSelection, planFor } from './gestures';
 import { KINDS, type DrawnKind } from './kinds';
 import { labelDoubleClick, useLabelEdit } from './label-edit';
+import { joinsFrom } from './shape-dom';
 
 setupDom();
 
@@ -35,6 +36,28 @@ const NO_TEXT: Partial<Record<DrawnKind, string>> = {
   gitgraph: 'a merge or a branch says the names of its branches',
   sequence: 'a pause only has space',
   topic: 'the marks of a group are its offsets',
+};
+
+/** Pieces that their usual drag does not move, and why. */
+const NO_MOVE: Partial<Record<DrawnKind, readonly [pieces: RegExp, why: string]>> = {
+  gantt: [/^sections\.\d+$/, 'a section holds its tasks, and its place in the table is changed in the panel'],
+  sequence: [/^steps\./, 'a step goes from one participant to another, in the order of the list'],
+  mindmap: [/^root$/, 'everything hangs from the main idea'],
+  gitgraph: [/^actions\./, 'a branch or a merge is where its commits say'],
+  chart: [/^(series|categories)\.\d+$/, 'the place of a series or of a category is its place in the table'],
+  wireframe: [/^screens\.\d+$/, 'the screens go one after the other'],
+  sankey: [/^nodes\./, 'the flows say the column and the height of a node'],
+  topic: [/^(groups|events)\./, 'an event is where its partition and its offset say'],
+};
+/** Types whose pieces are not tied to others by hand, and why. */
+const NO_JOIN: Partial<Record<DrawnKind, string>> = {
+  sequence: 'a message also needs its place in time, so it is added to the list',
+  mindmap: 'an idea is tied by being inside another one',
+  gitgraph: 'the order of the commits ties them',
+  chart: 'the marks have no lines between them',
+  wireframe: 'the controls have no lines between them',
+  sankey: 'a flow needs an amount, so it is added in the panel',
+  topic: 'the offsets say who reads what',
 };
 
 const TWO: DOMMatrixInit = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
@@ -83,8 +106,29 @@ describe.each(DIAGRAM_TYPES)('the hand in a diagram of type %s', (type) => {
       useLabelEdit.getState().set(undefined);
     }
     expect(missing.has('turn')).toBe(false);
+    // What its usual drag does not move goes anywhere with this handle.
+    expect(missing.has('go')).toBe(false);
     expect(missing.has('size'), 'NO_SIZE').toBe(NO_SIZE[type] !== undefined);
     if (NO_TEXT[type] === undefined) expect(lost).toEqual([]);
+  });
+
+  it('moves and connects any piece, or there is a reason not to', async () => {
+    const { svg, doc } = await draw(type);
+    const [still] = NO_MOVE[type] ?? [];
+    const isGraph = graphKind(doc) !== undefined;
+    const all = [...svg.querySelectorAll('g.oak-node')].filter((el) => isGraph || isPiece(doc, idOf(el)) || still?.test(idOf(el)));
+    let joined = 0;
+    const stuck = all.filter((el) => {
+      useSelection.getState().select({ kind: 'node', ids: [idOf(el)] });
+      paintSelection(svg, useSelection.getState().selection);
+      if (joinsFrom(svg, idOf(el)) || svg.querySelector('[data-grip="link"]')) joined++;
+      // A finger that moves nothing moves the view: there is no selection box that looks like a plan.
+      const plan = planFor(svg, { target: el, clientX: -9999, clientY: -9999, shiftKey: false, altKey: false, pointerType: 'touch' });
+      return plan?.mode !== 'node' && plan?.mode !== 'part';
+    });
+    expect(stuck.map(idOf).filter((id) => !still?.test(id))).toEqual([]);
+    expect(stuck.length > 0, 'NO_MOVE').toBe(still !== undefined);
+    expect(joined === 0, 'NO_JOIN').toBe(NO_JOIN[type] !== undefined);
   });
 
   it('says in the table the same as its handles', () => {

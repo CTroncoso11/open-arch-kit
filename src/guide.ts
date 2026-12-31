@@ -5,7 +5,7 @@ import { chapterOf, guideBook, type GuideBook } from './assist/guide-book.js';
 import { GUIDE_TOOLS_NOTE } from './assist/guide-note.js';
 import { ROOT } from './root.js';
 
-export type GuideTopic = 'json' | 'dsl';
+type GuideTopic = 'json' | 'dsl';
 
 const sources = new Map<GuideTopic, string>();
 const books = new Map<GuideTopic, GuideBook>();

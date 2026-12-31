@@ -1,7 +1,7 @@
 import { forgetTalks, type Place } from '../assist/talk';
 
 /** Each shared document keeps a copy in this browser, in the IndexedDB database `oak-<id>`. */
-export const LOCAL_COPY_PREFIX = 'oak-';
+const LOCAL_COPY_PREFIX = 'oak-';
 /** The prefix before the product was called Oak. Such a copy may hold edits that never reached the server. */
 const OLD_PREFIX = 'dk-';
 

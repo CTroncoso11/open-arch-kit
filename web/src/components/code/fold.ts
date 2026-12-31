@@ -23,7 +23,7 @@ export function packageBlocks(lines: readonly string[]): PackageBlock[] {
   return blocks;
 }
 
-export interface FoldedRow {
+interface FoldedRow {
   /** The line of the text, from 0. */
   line: number;
   /** The block that starts here. */

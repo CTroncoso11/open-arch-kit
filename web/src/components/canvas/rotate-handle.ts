@@ -1,6 +1,6 @@
 import { normalizeAngle } from 'oak-format/engine/geometry-rotation.js';
 import type { Box, JsonObject, Point } from 'oak-format/engine/model/model.js';
-import { unionBox } from 'oak-format/engine/model/edit/placement.js';
+import { unionBox, middle } from 'oak-format/engine/model/edit/placement.js';
 import { findNode, graphKind, unlocked } from 'oak-format/engine/model/ops.js';
 import type { Turn, Turns } from 'oak-format/engine/render/turn.js';
 import { isPiece } from '../../../../src/model/pieces.ts';
@@ -19,7 +19,6 @@ import { activeCanvas } from './registry';
 import { isArrow, isCanvasEditable, shapeEl } from './shape-dom';
 import { turnable } from './trace';
 import { dressOf, rotation, seen, toPage, turnedLayer, turnedOf, type Turned } from './turn';
-import { middle } from '../../../../src/model/edit/resize.ts';
 
 /** Each stop of the handle and each press of the key, in degrees. */
 export const TURN_STEP = 15;

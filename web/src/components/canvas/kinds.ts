@@ -10,9 +10,9 @@ import { isPartKind } from '../../spec/parts';
 export type DrawnKind = VisualKind | PartKind;
 
 /** How a piece gets another size: its box, with the text inside as it was, or all of it, by its look. */
-export type Sizing = 'box' | 'scale';
+type Sizing = 'box' | 'scale';
 
-export interface KindTraits {
+interface KindTraits {
   /** What names a piece: an id, or its path in the file, where a piece can hold others. */
   key: 'data-id' | 'data-path';
   /** The pieces stay where the hand leaves them; the others go where their content says. */
@@ -21,32 +21,36 @@ export interface KindTraits {
   hasLines: boolean;
   /** None: its size says something, such as a date or an amount. */
   sizing: Sizing | undefined;
+  /** Some of its pieces go around others. */
+  hasZones: boolean;
+  /** Its lines take a style. */
+  stylesLines: boolean;
   /** The text is edited over its letters: the box of the piece is a line, a bar, a dot or a frame around others. */
   hasLooseText: boolean;
 }
 
-const GRAPH: KindTraits = { key: 'data-id', isPlaced: true, hasLines: true, sizing: 'box', hasLooseText: false };
-const PART: KindTraits = { key: 'data-path', isPlaced: false, hasLines: false, sizing: 'scale', hasLooseText: false };
+const GRAPH: KindTraits = { key: 'data-id', isPlaced: true, hasLines: true, sizing: 'box', hasZones: true, stylesLines: true, hasLooseText: false };
+const PART: KindTraits = { key: 'data-path', isPlaced: false, hasLines: false, sizing: 'scale', hasZones: false, stylesLines: false, hasLooseText: false };
 
 export const KINDS: Readonly<Record<DrawnKind, KindTraits>> = {
   architecture: GRAPH,
   flow: GRAPH,
-  er: GRAPH,
+  er: { ...GRAPH, hasZones: false },
   class: GRAPH,
   state: GRAPH,
-  sequence: PART,
+  sequence: { ...PART, hasZones: true, stylesLines: true },
   mindmap: { ...PART, sizing: 'box' },
-  gantt: { ...PART, sizing: undefined, hasLooseText: true },
+  gantt: { ...PART, sizing: undefined, hasZones: true, hasLooseText: true },
   gitgraph: { ...PART, hasLooseText: true },
   chart: { ...PART, sizing: undefined },
-  wireframe: PART,
-  sankey: { ...PART, sizing: undefined, hasLooseText: true },
+  wireframe: { ...PART, hasZones: true },
+  sankey: { ...PART, sizing: undefined, stylesLines: true, hasLooseText: true },
   topic: { ...PART, hasLooseText: true },
 };
 
 export const isDrawnKind = (kind: string | undefined): kind is DrawnKind => isGraphKind(kind) || isPartKind(kind);
 
-export const drawnKind = (svg: Element): DrawnKind | undefined => {
+const drawnKind = (svg: Element): DrawnKind | undefined => {
   const kind = svg.getAttribute('data-oak') ?? undefined;
   return isDrawnKind(kind) ? kind : undefined;
 };

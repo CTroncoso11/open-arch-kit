@@ -21,7 +21,7 @@ interface Tools {
   idOf: (item: unknown) => string | undefined;
 }
 
-export interface NamedMemory {
+interface NamedMemory {
   /** Call it before changing an item of a list of the document of `root`. */
   note(root: YMapLike, item: YMapLike, place: Place): void;
   /** Call it when all the changes are written. */

@@ -6,7 +6,7 @@ import type { SourceText } from '../../../export/variant';
 import type { Motion } from '../../../store/ui';
 import { playableSvg } from './stage';
 
-export interface Playable {
+interface Playable {
   svg: Blob;
   timeline: PlayedTimeline | undefined;
 }

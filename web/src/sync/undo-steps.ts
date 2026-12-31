@@ -8,7 +8,7 @@ export type StackItem = Y.UndoManager['undoStack'][number];
 /** What an edit starts from or ends in: the diagram, or the shared text when it is typed. */
 type Said = JsonObject | string;
 
-export interface StepGuard {
+interface StepGuard {
   /** Before an edit of this tab. */
   begin: () => void;
   /** After it: `before` is what it was made on (undefined when that does not tell what the step changes) and `after` what it left. */

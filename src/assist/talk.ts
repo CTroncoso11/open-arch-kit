@@ -23,7 +23,7 @@ function turnWithoutImages(turn: Turn): Turn {
 
 export const userTurn = (text: string): Turn => ({ role: 'user', parts: [{ type: 'text', text }] });
 
-export interface TalkOptions {
+interface TalkOptions {
   signal?: AbortSignal;
   onUsage?: (usage: Usage) => void;
 }

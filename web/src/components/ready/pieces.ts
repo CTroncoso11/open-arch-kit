@@ -105,7 +105,7 @@ export function argsFor(item: ReadyItem, { roles, targets, knob, order }: ReadyC
   }
 }
 
-export interface ReadyLine {
+interface ReadyLine {
   from: string;
   to: string;
 }

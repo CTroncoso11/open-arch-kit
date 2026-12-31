@@ -6,7 +6,7 @@ import { followRenamedEdges, useSelection } from '../store/selection';
 import { useTools } from '../store/tools';
 
 /** Old id → new id of the items of this tab a merge renamed. */
-export type Renames = ReadonlyMap<string, string>;
+type Renames = ReadonlyMap<string, string>;
 
 const renamedIds = (ids: readonly string[], renames: Renames): string[] | undefined =>
   ids.some((id) => renames.has(id)) ? ids.map((id) => renames.get(id) ?? id) : undefined;

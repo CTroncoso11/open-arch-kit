@@ -35,7 +35,7 @@ export interface Drawn {
   rotate?: number;
 }
 
-export interface DrawnShape extends Drawn {
+interface DrawnShape extends Drawn {
   look: ShapeLook;
 }
 

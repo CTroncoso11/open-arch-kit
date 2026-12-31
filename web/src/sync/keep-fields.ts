@@ -3,7 +3,7 @@ import type { DeleteSet } from './keep-moves';
 import type { StackItem } from './undo-steps';
 import { RESTORE_ORIGIN } from './yjs';
 
-export interface FieldGuard {
+interface FieldGuard {
   /** After others' changes arrive: keeps the values that lost to one of this tab, or to something it removed, so an undo can still use them. */
   keep: (tr: Y.Transaction) => void;
   /**

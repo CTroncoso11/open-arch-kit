@@ -11,7 +11,7 @@ import { num } from 'oak-format/engine/size/read.js';
  * the file: their look moves, grows and turns them from where the layout puts them.
  */
 
-export type PieceRole = ReturnType<typeof dressPieces>[number]['role'];
+type PieceRole = ReturnType<typeof dressPieces>[number]['role'];
 
 /** What the element at `path` is for the look of the drawing; none when it takes no look. */
 export const pieceRole = (doc: JsonObject, path: string): PieceRole | undefined => dressPieces(doc).find((piece) => joinPath(...piece.path) === path)?.role;

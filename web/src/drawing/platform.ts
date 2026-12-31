@@ -23,7 +23,7 @@ import { browserElk } from './elk-engine';
 import { fetchOk } from './fetch-ok';
 import { iconStore, type IconStore } from 'oak-format/engine/icon-reader.js';
 
-export interface BrowserFiles {
+interface BrowserFiles {
   read(path: string): string;
   resolve(base: string, file: string): string;
   /** Clears the files of the previous job so references are read again. */
@@ -36,7 +36,7 @@ export interface BrowserFiles {
   loadPending(): Promise<void>;
 }
 
-export interface BrowserPlatform extends Platform {
+interface BrowserPlatform extends Platform {
   icons: IconStore;
   files: BrowserFiles;
 }

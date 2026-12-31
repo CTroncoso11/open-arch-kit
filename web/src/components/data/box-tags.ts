@@ -10,7 +10,7 @@ import type { DataKind, DataRow } from './kinds';
 
 /* A tag on each box that has data while they are open, in the layer of the editor over the drawing: never in the file nor in what is exported. */
 
-export interface BoxTag {
+interface BoxTag {
   box: string;
   kind: DataKind;
   /** The first datum of the box, and how many more it has. */
@@ -48,7 +48,7 @@ const MOST = 3.6;
 const LEAST = 0.8;
 
 /** Where a tag goes, its size, and the part of its name that there is room for. */
-export interface TagSpot {
+interface TagSpot {
   x: number;
   y: number;
   size: number;

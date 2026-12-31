@@ -23,7 +23,7 @@ function anchorPoint(doc: JsonObject, on: string, ctx: CommandCtx): Point | unde
 
 const reply = (doc: JsonObject, id: string, text: string, ctx: CommandCtx): JsonObject => replyComment(doc, id, { by: ctx.author.name, at: ctx.now, text });
 
-export const startThreadCommand = defineCommand({
+const startThreadCommand = defineCommand({
   name: 'start_thread',
   title: 'Abrir un hilo',
   description:
@@ -52,7 +52,7 @@ export const startThreadCommand = defineCommand({
   },
 });
 
-export const replyCommentCommand = defineCommand({
+const replyCommentCommand = defineCommand({
   name: 'reply_comment',
   title: 'Responder un comentario',
   description: 'Agrega una respuesta a un comentario del diagrama y, con resolve, lo marca resuelto. Un solo paso deshacible.',
@@ -71,7 +71,7 @@ export const replyCommentCommand = defineCommand({
   },
 });
 
-export const resolveThreadCommand = defineCommand({
+const resolveThreadCommand = defineCommand({
   name: 'resolve_thread',
   title: 'Resolver o reabrir un hilo',
   description: 'Marca un comentario como resuelto (o, con reopen, lo vuelve a abrir), con una respuesta opcional. Un solo paso deshacible.',

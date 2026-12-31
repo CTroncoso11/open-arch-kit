@@ -3,7 +3,7 @@ import { attachedOwner, edgeAt, nodeIds } from 'oak-format/engine/model/ops.js';
 import { itemLike } from './quick-add.js';
 
 /** Why the first choice is the likely one: what follows this kind of node here, what most nodes are, a copy of it, or none. */
-export type NextReason = 'after' | 'common' | 'same' | 'none';
+type NextReason = 'after' | 'common' | 'same' | 'none';
 
 export interface NextRanking {
   /** The candidates, the likely one first. */

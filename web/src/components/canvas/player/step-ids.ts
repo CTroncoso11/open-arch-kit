@@ -8,7 +8,7 @@ import { currentAnimate, useAnimate } from './edited-case';
  * something. Here each one gets a number that goes with it from one version of the file to the next.
  */
 
-export interface StepIds {
+interface StepIds {
   steps: readonly Json[];
   /** The number of what is in each place: `2` for a step, `2.0.1` for an action. */
   at: ReadonlyMap<string, number>;

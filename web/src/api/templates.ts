@@ -4,7 +4,7 @@ import { uiLang } from 'oak-format/engine/i18n/lang.js';
 import { getJson, jsonBody, panelText, parseJson } from './client';
 import { EditableFormatSchema, FileKindSchema } from './schemas';
 
-export const TemplateSchema = z.object({
+const TemplateSchema = z.object({
   id: z.string(),
   title: z.string(),
   description: z.string(),
@@ -35,7 +35,7 @@ export async function createFromTemplate(name: string, template: string): Promis
 const WEB_FONT_LINK = /<link\b[^>]*\bhref="https:\/\/fonts\.(?:googleapis|gstatic)\.com[^>]*>/g;
 
 /** A page without its web-font links: a small thumbnail does not need them, and each one would fetch the fonts again. */
-export const withoutWebFonts = (html: string): string => html.replace(WEB_FONT_LINK, '');
+const withoutWebFonts = (html: string): string => html.replace(WEB_FONT_LINK, '');
 
 /** Renders a template the same way the canvas does (an A4 HTML page), for a thumbnail. */
 export const templatePreview = (template: Template, signal?: AbortSignal): Promise<string> =>

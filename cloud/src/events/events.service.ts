@@ -8,7 +8,7 @@ import type { Session } from '../auth/sessions.service.js';
 
 export const DOCS_CHANGED = 'docs-changed';
 /** A comment line every so often keeps proxies from closing a quiet stream. */
-export const HEARTBEAT_MS = 25_000;
+const HEARTBEAT_MS = 25_000;
 /** What a browser waits before it reconnects a dropped stream. */
 const RETRY_MS = 3_000;
 /** Streams one user may hold open (tabs, devices); a new one past it closes the oldest. */

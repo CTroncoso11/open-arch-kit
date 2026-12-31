@@ -16,7 +16,7 @@ export interface CommandCall {
   page?: string;
 }
 
-export interface BatchResult extends CommandResult {
+interface BatchResult extends CommandResult {
   /** One result per call that ran, in order; the last one is the refusal when the batch was refused. */
   results: CommandResult[];
 }

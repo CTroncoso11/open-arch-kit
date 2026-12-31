@@ -3,12 +3,12 @@ import { serverTexts } from 'oak-format/engine/i18n/server.js';
 import { commandByName, type Command } from '../commands/index.js';
 import { hiddenCommand, offeredCommands } from './command-help.js';
 
-export const CommandCallSchema = z.object({
+const CommandCallSchema = z.object({
   name: z.string().min(1),
   args: z.looseObject({}).default({}),
   page: z.string().min(1).optional(),
 });
-export type AssistCommandCall = z.infer<typeof CommandCallSchema>;
+type AssistCommandCall = z.infer<typeof CommandCallSchema>;
 
 export const AssistCommandsSchema = z.array(CommandCallSchema).min(1);
 
@@ -46,7 +46,7 @@ export function commandCatalogue(type?: string): string {
     .join('\n');
 }
 
-export type CommandsCheck = { calls: AssistCommandCall[] } | { problems: string[] };
+type CommandsCheck = { calls: AssistCommandCall[] } | { problems: string[] };
 
 const issueText = (path: readonly PropertyKey[], message: string): string => (path.length > 0 ? `${path.map(String).join('.')}: ${message}` : message);
 

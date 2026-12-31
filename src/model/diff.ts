@@ -12,7 +12,7 @@ import { str } from 'oak-format/engine/model/parts/common.js';
 
 export type DiffStatus = 'added' | 'removed' | 'changed';
 export type DiffTarget = 'node' | 'zone' | 'edge' | 'shape';
-export type DiffAspect = 'texto' | 'tipo' | 'estilo' | 'posición' | 'grupo' | 'detalles';
+type DiffAspect = 'texto' | 'tipo' | 'estilo' | 'posición' | 'grupo' | 'detalles';
 
 /** The name of an aspect for the reader; the aspect itself is a value of the diff. */
 export function aspectName(aspect: DiffAspect): string {

@@ -44,7 +44,7 @@ export function smallNote(scale: number): string {
   return `\n\nOJO: la imagen va reducida al ${Math.max(1, Math.round(scale * 100))} % y los textos no se leen. Sirve para ver la forma, no para revisar los textos. Para leerlos, pide una parte: cloud_look con part y los ids de unas pocas cajas vecinas. O lee el documento con cloud_read_doc.`;
 }
 
-export interface LookDrawing {
+interface LookDrawing {
   spec: DiagramSpec;
   rendered: RenderedDiagram;
   /** What the drawing is, its size and its warnings. */

@@ -9,7 +9,7 @@ import { useUi } from '../../../store/ui';
 import { motionSource } from './motion-alone';
 import { makePlayable } from './played';
 
-export interface PlayedSvg {
+interface PlayedSvg {
   url: string | undefined;
   timeline: PlayedTimeline | undefined;
   error: string | undefined;

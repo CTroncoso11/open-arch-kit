@@ -142,7 +142,7 @@ function run(doc: JsonObject, args: SankeyArgs, ctx: CommandCtx): CommandResult 
   return edited(doc, made.doc, made.path ? [made.path] : [], made.summary, made.path ? { kind: 'node', ids: [made.path] } : undefined);
 }
 
-export const sankeyEditCommand = defineCommand({
+const sankeyEditCommand = defineCommand({
   name: 'sankey_edit',
   title: 'Editar flujo (Sankey)',
   description:

@@ -4,7 +4,7 @@ import { collabTexts } from '../../../../src/i18n/collab.ts';
 import { uiLang } from 'oak-format/engine/i18n/lang.js';
 import type { AssistEntry } from '../../store/assist';
 
-export interface Spent {
+interface Spent {
   usage: Usage;
   /** Undefined when the price of some of it is not known. */
   cost: number | undefined;

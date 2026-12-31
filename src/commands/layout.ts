@@ -108,7 +108,7 @@ function shiftTargets(what: string, doc: JsonObject, items: readonly { target: T
   return edited(doc, next, touched, `${texts.moved(touched.join(', ') || commandsTexts().common.nothing)}${held}`, selectionOf(items.map((i) => i.target).filter((t) => touched.includes(targetRef(doc, t)))));
 }
 
-export const moveCommand = defineCommand({
+const moveCommand = defineCommand({
   name: 'move',
   title: 'Mover elementos',
   description:
@@ -135,7 +135,7 @@ function membersOf(doc: JsonObject, zone: string): string[] {
   return members ? [...members.nodes, ...members.zones] : [];
 }
 
-export const nudgeCommand = defineCommand({
+const nudgeCommand = defineCommand({
   name: 'nudge',
   title: 'Desplazar elementos',
   description: 'Desplaza nodos, zonas, formas libres y comentarios dx, dy px desde donde están. Los nodos bloqueados no se mueven. Un solo paso deshacible.',
@@ -192,7 +192,7 @@ function containerFor(doc: JsonObject, into: string, what: string): Container | 
 
 const ALIGN_MODES = ['left', 'center', 'right', 'top', 'middle', 'bottom'] as const satisfies readonly AlignMode[];
 
-export const alignCommand = defineCommand({
+const alignCommand = defineCommand({
   name: 'align',
   title: 'Alinear',
   description:
@@ -213,7 +213,7 @@ export const alignCommand = defineCommand({
   },
 });
 
-export const distributeCommand = defineCommand({
+const distributeCommand = defineCommand({
   name: 'distribute',
   title: 'Distribuir',
   description:
@@ -236,7 +236,7 @@ export const distributeCommand = defineCommand({
   },
 });
 
-export const autoArrangeCommand = defineCommand({
+const autoArrangeCommand = defineCommand({
   name: 'auto_arrange',
   title: 'Auto-ordenar',
   description: 'Quita las posiciones manuales para que el diagrama se ordene solo; las posiciones bloqueadas se quedan. Un solo paso deshacible.',
@@ -250,7 +250,7 @@ export const autoArrangeCommand = defineCommand({
   },
 });
 
-export const reparentCommand = defineCommand({
+const reparentCommand = defineCommand({
   name: 'reparent',
   title: 'Mover a contenedor',
   description:
@@ -294,7 +294,7 @@ export const reparentCommand = defineCommand({
   },
 });
 
-export const groupCommand = defineCommand({
+const groupCommand = defineCommand({
   name: 'group',
   title: 'Agrupar formas libres',
   description:

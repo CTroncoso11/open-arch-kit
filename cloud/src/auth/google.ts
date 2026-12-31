@@ -15,7 +15,7 @@ const ProfileSchema = z.object({
 });
 export type GoogleProfile = z.infer<typeof ProfileSchema>;
 
-export class GoogleError extends Error {}
+class GoogleError extends Error {}
 
 /** The PKCE S256 challenge of a code verifier. */
 export const codeChallenge = (verifier: string): string => createHash('sha256').update(verifier).digest('base64url');

@@ -18,7 +18,7 @@ const NO_TIMELINE: PlayedTimeline = { steps: [], totalMs: 0, loop: false };
 const seenIn = (playback: Playback | undefined): Seen => (playback ? { ms: playback.tick(), playing: playback.playing } : NOTHING);
 
 /** The time of what plays, at each frame of the screen. */
-export function usePlaybackTime(playback: Playback | undefined): Seen {
+function usePlaybackTime(playback: Playback | undefined): Seen {
   const [seen, setSeen] = useState(() => seenIn(playback));
   useEffect(() => {
     let frame = 0;

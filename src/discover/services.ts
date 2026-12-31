@@ -136,7 +136,7 @@ const FRAMEWORKS: Record<Lang, FrameworkRule[]> = {
   ],
 };
 
-export interface Framework {
+interface Framework {
   tech?: TechKey;
   runs: boolean;
   /** The dependency that revealed the framework, as declared. */

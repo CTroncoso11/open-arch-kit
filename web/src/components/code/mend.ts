@@ -4,7 +4,7 @@ import { mapOffset } from '../../sync/text-edit';
 import { normalize } from './useCodeText';
 
 /** One piece of the text to write again, and where the caret is after. */
-export interface Mended {
+interface Mended {
   from: number;
   to: number;
   insert: string;

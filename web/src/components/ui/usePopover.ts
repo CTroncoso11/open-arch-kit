@@ -23,7 +23,7 @@ export function useDismissOnPress(open: boolean, root: RefObject<HTMLElement | n
   }, [open, root, close]);
 }
 
-export interface Popover<T extends HTMLElement> {
+interface Popover<T extends HTMLElement> {
   open: boolean;
   setOpen: (open: boolean | ((open: boolean) => boolean)) => void;
   /** The element that holds the trigger and the popup: a press outside it, or Escape, closes the popup. */

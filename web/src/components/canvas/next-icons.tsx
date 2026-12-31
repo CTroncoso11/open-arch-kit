@@ -4,7 +4,7 @@ import type { ThumbKind } from '../shell/ShapeThumb';
 const DOT = { fill: 'currentColor', stroke: 'none' } as const;
 
 /** Palette thumbnails plus the architecture box looks the "what comes next" menu offers. */
-export type NextGlyph = ThumbKind | 'box3d' | 'box-ext' | 'box-prop';
+type NextGlyph = ThumbKind | 'box3d' | 'box-ext' | 'box-prop';
 
 const GLYPH: Partial<Record<NextGlyph, ReactNode>> = {
   action: <rect x="3" y="6" width="14" height="8" rx="2" />,

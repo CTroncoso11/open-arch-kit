@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEve
 export const INPUT =
   'w-full min-w-0 rounded-xl border border-transparent bg-ink/6 px-2.5 py-1.5 text-[13px] text-ink placeholder:text-muted focus:border-brand focus:shadow-[0_0_0_2px_rgba(237,81,25,.18)] focus:outline-none disabled:text-muted disabled:opacity-60 pointer-coarse:min-h-11';
 
-export type CommitMode = 'live' | 'blur';
+type CommitMode = 'live' | 'blur';
 
 /**
  * Keeps the user's text while the control has focus so store-driven re-renders never reset the caret. A change made

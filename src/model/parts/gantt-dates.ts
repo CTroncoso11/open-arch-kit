@@ -7,7 +7,7 @@ import { objects, str, strings } from 'oak-format/engine/model/parts/common.js';
 
 const opt = (v: Json | undefined): string | undefined => (typeof v === 'string' ? v : undefined);
 
-export const workdaysOf = (doc: JsonObject): boolean => doc.workdays === true;
+const workdaysOf = (doc: JsonObject): boolean => doc.workdays === true;
 
 export const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -21,7 +21,7 @@ export function calendarOfDoc(doc: JsonObject): Calendar {
   }
 }
 
-export function taskDates(t: JsonObject): TaskDates {
+function taskDates(t: JsonObject): TaskDates {
   return {
     id: str(t.id),
     start: opt(t.start),

@@ -3,7 +3,7 @@ import { request, type RequestOptions } from 'node:https';
 import { isIP } from 'node:net';
 import { isPrivate, resolveHost, type ResolveHost } from '../../../src/private-address.js';
 
-export interface PublicDocument {
+interface PublicDocument {
   text: string;
   /** How long it may be kept, when it says so. */
   maxAgeMs: number | undefined;

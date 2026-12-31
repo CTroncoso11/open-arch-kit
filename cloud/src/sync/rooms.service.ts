@@ -13,7 +13,7 @@ export interface DocState {
   state: Uint8Array;
 }
 
-export interface RoomLink {
+interface RoomLink {
   receive: (message: Uint8Array) => void;
   leave: () => void;
 }
@@ -33,7 +33,7 @@ export const DOC_DELETED = 'Documento borrado';
 export const ROOM_FULL = 'Diagrama lleno';
 
 /** Checks a peer's access again when access changed somewhere while it was joining. */
-export interface JoinGuard {
+interface JoinGuard {
   /** `epoch` when the caller checked the peer's access. */
   since: number;
   /** The peer's access now, or why it is refused. */

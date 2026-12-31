@@ -12,7 +12,7 @@ export interface CaseAnswer extends CaseResult {
   /** The packet that says it. */
   by?: ActionPlace;
 }
-export type CaseResults = ReadonlyMap<string, CaseAnswer>;
+type CaseResults = ReadonlyMap<string, CaseAnswer>;
 const NOTHING: CaseResults = new Map();
 
 function answeredBy({ steps }: ScenarioSteps, { arrivals, trips }: ScenarioRound): ActionPlace | undefined {
@@ -26,7 +26,7 @@ function answeredBy({ steps }: ScenarioSteps, { arrivals, trips }: ScenarioRound
 }
 
 /** What each case answers on this drawing, without playing it. A case that cannot be read has no result: the code says why. */
-export function resultsOf(html: string, doc: ResolvedDoc, only?: string): CaseResults {
+function resultsOf(html: string, doc: ResolvedDoc, only?: string): CaseResults {
   const source = sceneSourceOf(doc);
   if (!source) return NOTHING;
   const out = new Map<string, CaseResult>();

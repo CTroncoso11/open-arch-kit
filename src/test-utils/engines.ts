@@ -76,7 +76,7 @@ export const START_ENGINE: Readonly<Record<ServerDialect, () => Promise<Engine>>
   },
 };
 
-export interface CuttingProxy {
+interface CuttingProxy {
   port: number;
   /** Connections made through it. */
   connections(): number;

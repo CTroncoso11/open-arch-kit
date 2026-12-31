@@ -11,7 +11,7 @@ import type { Path, ShownDiagram } from './read-text';
 
 /* When each line of the code plays, in the time of what is on screen. */
 
-export interface LineSpan {
+interface LineSpan {
   line: number;
   startMs: number;
   endMs: number;

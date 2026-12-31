@@ -4,7 +4,7 @@ import { useAnimationPanel } from '../canvas/player/store';
 import { openSidePanel } from '../shell/side-panels';
 import type { ReadyGroup, ReadyOrder, ReadyPlace, ReadyPick } from './pieces';
 
-export type MotionView = 'ready' | 'own';
+type MotionView = 'ready' | 'own';
 
 const START = {
   picked: undefined,

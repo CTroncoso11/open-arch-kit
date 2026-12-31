@@ -214,7 +214,7 @@ export async function htmlToFrames(html: string, opts: FrameOptions): Promise<Bu
   });
 }
 
-export interface EncodedVideo {
+interface EncodedVideo {
   width: number;
   height: number;
   chunks: VideoChunk[];

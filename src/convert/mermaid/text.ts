@@ -5,7 +5,7 @@ import { convertTexts } from '../../i18n/convert.js';
 
 export { oneLine } from '../shared.js';
 
-export interface SourceLine {
+interface SourceLine {
   text: string;
   /** 1-based line number in the original text. */
   n: number;

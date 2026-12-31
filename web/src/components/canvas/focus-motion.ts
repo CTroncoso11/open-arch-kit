@@ -4,7 +4,7 @@ import { SVGNS } from './dom';
 import { traitsOf } from './kinds';
 import { NO_SELECTION, type Selection } from '../../store/selected';
 
-export type Focus = { kind: 'node'; ids: readonly string[] } | { kind: 'edge'; index: number } | { kind: 'several'; ids: readonly string[]; edges: readonly number[] };
+type Focus = { kind: 'node'; ids: readonly string[] } | { kind: 'edge'; index: number } | { kind: 'several'; ids: readonly string[]; edges: readonly number[] };
 
 const ON = 'oak-on';
 const BOTH = 'oak-both';
@@ -19,7 +19,7 @@ export function focusOf(sel: Selection): Focus | undefined {
   return undefined;
 }
 
-export const isMarching = (svg: SVGSVGElement): boolean => svg.classList.contains(FOCUS);
+const isMarching = (svg: SVGSVGElement): boolean => svg.classList.contains(FOCUS);
 
 function nodeEl(svg: SVGSVGElement, id: string): Element | undefined {
   return [...svg.querySelectorAll('g.oak-node')].find((el) => (el.getAttribute('data-id') ?? el.getAttribute('data-path')) === id);

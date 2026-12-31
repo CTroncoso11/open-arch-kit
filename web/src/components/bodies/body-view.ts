@@ -77,7 +77,7 @@ export const TREE_PAGE = 100;
 /** The levels that are open before the person opens or closes anything. */
 const OPEN_DEPTH = 2;
 
-export interface TreeState {
+interface TreeState {
   toggled: ReadonlyMap<string, boolean>;
   limits: ReadonlyMap<string, number>;
   revealed: boolean;

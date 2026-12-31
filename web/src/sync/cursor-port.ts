@@ -3,7 +3,7 @@ import type { Box, Point } from 'oak-format/engine/model/model.js';
 /** A view that keeps changing is told at most this often. */
 export const VIEW_EVERY_MS = 150;
 
-export interface CursorReporter {
+interface CursorReporter {
   move: (point: Point | null) => void;
   look: (view: Box) => void;
 }

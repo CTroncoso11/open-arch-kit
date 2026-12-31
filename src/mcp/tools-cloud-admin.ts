@@ -76,7 +76,7 @@ async function settle(conn: DocConnection, id: string, accept: boolean): Promise
   return `${id}: propuesta de ${proposal.source.repo} ${accept ? 'aplicada' : 'descartada'}.`;
 }
 
-export interface CloudAdminDeps extends CloudClientDeps {
+interface CloudAdminDeps extends CloudClientDeps {
   agentStayMs?: number;
 }
 

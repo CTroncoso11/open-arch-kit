@@ -6,7 +6,7 @@ import { LostConnection, RefusedRequest, StalledStream } from './failures.js';
 import { chunksOf } from './lines.js';
 
 /** A request whose answer comes in pieces. */
-export interface Listening<T> {
+interface Listening<T> {
   open: (signal: AbortSignal) => Promise<Response>;
   /** Why the other side said no. */
   refused: (res: Response) => Promise<Error>;

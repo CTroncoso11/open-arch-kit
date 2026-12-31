@@ -57,7 +57,7 @@ export interface ProviderEvents {
   cursors: (samples: CursorSample[]) => void;
 }
 
-export interface ProviderHandle {
+interface ProviderHandle {
   awareness: Awareness;
   /** Sends a message now; nothing while there is no connection. */
   send: (message: Uint8Array) => void;
@@ -67,8 +67,8 @@ export interface ProviderHandle {
   destroy: () => void;
 }
 
-export type ProviderFactory = (url: string, room: string, doc: Y.Doc, on: ProviderEvents) => ProviderHandle;
-export type PersistenceFactory = (name: string, doc: Y.Doc, onLoaded: () => void) => { destroy: () => void };
+type ProviderFactory = (url: string, room: string, doc: Y.Doc, on: ProviderEvents) => ProviderHandle;
+type PersistenceFactory = (name: string, doc: Y.Doc, onLoaded: () => void) => { destroy: () => void };
 
 const PROVIDER_STATUS: Record<'connected' | 'disconnected' | 'connecting', SyncStatus> = { connected: 'online', disconnected: 'offline', connecting: 'connecting' };
 

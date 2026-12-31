@@ -31,12 +31,12 @@ export interface DocSummary {
   team: TeamRef | null;
 }
 
-export interface TeamRef {
+interface TeamRef {
   id: string;
   name: string;
 }
 
-export interface ExportFile {
+interface ExportFile {
   name: string;
   type: string;
   body: string;

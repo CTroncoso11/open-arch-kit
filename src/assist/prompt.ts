@@ -63,7 +63,7 @@ export function commandsRepairMessage(problems: readonly string[]): string {
   return `El bloque commands que devolviste no se aplicó, y el archivo sigue como al principio:\n${problems.map((p) => `- ${p}`).join('\n')}\n\nCorrige esos errores y devuelve otra vez el bloque commands completo (o el archivo COMPLETO en un solo bloque de código), más ${summaryLine()}.`;
 }
 
-export interface ParsedReply {
+interface ParsedReply {
   /** The fenced file content, or undefined when the model answered in prose only. */
   source: string | undefined;
   /** Body of the fenced `commands` block, when there is one and no file block. */

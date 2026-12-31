@@ -7,7 +7,7 @@ export const CommentEntrySchema = z.object({
   page: z.string().optional(),
   comment: CommentSchema,
 });
-export type CommentEntry = z.infer<typeof CommentEntrySchema>;
+type CommentEntry = z.infer<typeof CommentEntrySchema>;
 
 function commentsAt(owner: JsonValue | undefined, base: string, page: string | undefined): CommentEntry[] {
   const list = isJsonObject(owner) ? owner.comments : undefined;

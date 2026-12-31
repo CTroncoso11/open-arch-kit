@@ -15,8 +15,8 @@ import {
 } from '../../../src/model/index.ts';
 import { httpIconSource, type WebIconSource } from '../icons/source';
 
-export type IconLoadStatus = 'idle' | 'loading' | 'ready' | 'error';
-export type ManifestStatus = 'idle' | 'loading' | 'ready' | 'error';
+type IconLoadStatus = 'idle' | 'loading' | 'ready' | 'error';
+type ManifestStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 interface IconsState {
   manifest: IconManifest | undefined;

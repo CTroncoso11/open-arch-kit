@@ -3,7 +3,7 @@ import { COMMANDS_NOTE, FOUR_NOTE } from './guide-note.js';
 import { POSITIONED } from '../commands/types.js';
 import type { DocFormat } from '../sync/json-yjs.js';
 
-export interface Chapter {
+interface Chapter {
   /** Short and stable, in English: `flow`, `styles`, `motion`, `data-tables`… */
   id: string;
   title: string;

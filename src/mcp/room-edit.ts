@@ -13,7 +13,7 @@ const sync = jsonSync(Y);
 const AGENT_ORIGIN = 'agent';
 const MAX_SELECTION = 200;
 
-export interface RoomEditOptions {
+interface RoomEditOptions {
   /** Where the elements are drawn, for commands that need it and for the cursor. Default: a server render of the view. */
   boxes?: BoxesProvider;
   /** How long the drag preview of the agent lasts. Default AGENT_GESTURE_MS. */

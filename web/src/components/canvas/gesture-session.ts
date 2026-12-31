@@ -7,9 +7,9 @@ import { overlayShapes } from './gesture-record';
 type Content = Omit<GestureFrame, 'seq' | 'end'>;
 type End = NonNullable<GestureFrame['end']>;
 /** Gestures driven by the pointer (or a palette drag) that this tab starts and ends itself. */
-export type PointerKind = Extract<GestureKind, 'drag' | 'drop'>;
+type PointerKind = Extract<GestureKind, 'drag' | 'drop'>;
 
-export interface GestureSessionDeps {
+interface GestureSessionDeps {
   svg: () => SVGSVGElement | undefined;
   page: () => string | null;
   /** View-only people never send gestures: they cannot make the change. */

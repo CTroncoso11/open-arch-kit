@@ -58,7 +58,7 @@ const BINARY_PROBE = 8000;
 const PARALLEL_READS = 32;
 export const DEFAULT_MAX_FILES = 4000;
 
-export type FileRole = 'manifest' | 'source';
+type FileRole = 'manifest' | 'source';
 
 export function fileRole(path: string): FileRole | undefined {
   // Lock files get no role: neither pattern accepts their names.

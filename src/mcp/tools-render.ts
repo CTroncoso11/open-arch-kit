@@ -15,7 +15,7 @@ import { registerValidateTool } from './tools-validate.js';
 import { attempt, lossNote, noticeNote, ok } from './result.js';
 import { SpecSource, source } from './source.js';
 
-export const defaultOut = (): string => join(process.cwd(), 'out');
+const defaultOut = (): string => join(process.cwd(), 'out');
 
 export function registerRenderTools(server: McpServer): void {
   registerValidateTool(server);

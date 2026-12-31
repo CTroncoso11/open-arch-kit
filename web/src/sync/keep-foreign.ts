@@ -31,13 +31,13 @@ interface ForeignFields {
   others: JsonObject;
 }
 
-export interface ForeignContent {
+interface ForeignContent {
   items: Foreign[];
   lists: ForeignList[];
   fields: ForeignFields[];
 }
 
-export interface ForeignGuard {
+interface ForeignGuard {
   /** Before this tab's undo or redo: what others put inside the lists and objects this tab created. */
   snapshot: () => ForeignContent;
   /**

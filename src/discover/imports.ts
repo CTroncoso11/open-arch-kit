@@ -6,7 +6,7 @@ import { querySpecOf, type QuerySpec } from './parse/languages.js';
 export { langOf, type Lang } from './parse/languages.js';
 
 /** `module`: a package, module or namespace name. `path`: a file path, relative to the file (when it starts with `.`) or to its package. */
-export type ImportKind = 'module' | 'path';
+type ImportKind = 'module' | 'path';
 
 /** An import as written in the code, with the line that holds it. */
 export interface RawImport {

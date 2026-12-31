@@ -20,7 +20,7 @@ export interface LinkSummary {
   sites: ConnectorSite[] | null;
 }
 
-export const shareUrl = (origin: string, token: string): string => `${origin}/#/s/${token}`;
+const shareUrl = (origin: string, token: string): string => `${origin}/#/s/${token}`;
 
 const opaqueTag = (tag: string): string => tag.trim().replace(/^W\//, '');
 

@@ -37,7 +37,7 @@ export const VocabSchema = z.object({
 export type Vocab = z.infer<typeof VocabSchema>;
 export type TechEntry = Vocab['tech'][number];
 
-export const BrandIconSchema = z.object({ slug: z.string(), title: z.string() });
+const BrandIconSchema = z.object({ slug: z.string(), title: z.string() });
 export type BrandIcon = z.infer<typeof BrandIconSchema>;
 
 export const DiagnosticSchema = z.object({
@@ -66,7 +66,7 @@ export const PreviewMetaSchema = z.object({
 export type PreviewMeta = z.infer<typeof PreviewMetaSchema>;
 
 export const EXPORT_FORMATS = ['svg', 'png', 'webp', 'pdf', 'svg-animated', 'gif', 'webp-animated', 'webm', 'mp4'] as const;
-export const ExportFormatSchema = z.enum(EXPORT_FORMATS);
+const ExportFormatSchema = z.enum(EXPORT_FORMATS);
 export type ExportFormat = z.infer<typeof ExportFormatSchema>;
 
 export const EXPORT_THEMES = ['light', 'dark', 'print'] as const;

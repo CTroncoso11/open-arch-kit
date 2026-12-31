@@ -14,7 +14,7 @@ const COLOURS: Readonly<Record<BodyToken['kind'], string>> = {
   plain: '',
 };
 
-export const LINE_PAGE = 200;
+const LINE_PAGE = 200;
 
 export function CodeLines({ lines, revealed, errorLine }: { lines: readonly (readonly BodyToken[])[]; revealed: boolean; errorLine?: number }) {
   const texts = bodiesPanelTexts();

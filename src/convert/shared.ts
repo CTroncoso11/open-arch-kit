@@ -311,7 +311,7 @@ export function guessTech(...texts: (string | undefined)[]): string | undefined 
   return undefined;
 }
 
-export interface ArchNodeHints {
+interface ArchNodeHints {
   /** Extra texts to look for a technology in (technology column, tags, icon names). */
   techText?: (string | undefined)[];
   icon?: LocalIcon;

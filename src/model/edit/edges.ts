@@ -12,7 +12,7 @@ export function allowsSelfLoop(doc: JsonObject): boolean {
 }
 
 export type EdgeEnd = 'from' | 'to';
-export type EdgeRefusal = 'self' | 'duplicate' | 'missing';
+type EdgeRefusal = 'self' | 'duplicate' | 'missing';
 
 export const REFUSAL_TEXT: Record<EdgeRefusal, string> = liveTexts(() => modelTexts().edges);
 

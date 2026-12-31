@@ -1,14 +1,14 @@
 import type { TextCursor } from '../../sync/text-cursor-store';
 
 /** A run of selected text on one line: columns `from` to `to` of line `line` (0-based). */
-export interface MarkRange {
+interface MarkRange {
   line: number;
   from: number;
   to: number;
 }
 
 /** Someone else's cursor drawn in the code panel: the caret at `line`/`col` and the lines of their selection. */
-export interface CaretMark {
+interface CaretMark {
   key: string;
   name: string;
   color: string;

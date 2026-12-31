@@ -88,7 +88,7 @@ function redirectFor(key: string): Refusal | undefined {
   return isRedirectStyleKey(key) ? { refused: notWritten(key, styleHint), instead: ['style'] } : undefined;
 }
 
-export const setTextCommand = defineCommand({
+const setTextCommand = defineCommand({
   name: 'set_text',
   title: 'Cambiar texto',
   description:
@@ -300,7 +300,7 @@ export function writeFields(doc: JsonObject, ids: readonly string[], fields: Rea
   return wrong === undefined ? next : { refused: wrong };
 }
 
-export const setFieldsCommand = defineCommand({
+const setFieldsCommand = defineCommand({
   name: 'set_fields',
   title: 'Editar campos',
   description:
@@ -346,7 +346,7 @@ const SettingsArgs = z
   )
   .refine((v) => ROOT_SETTING_KEYS.some((key) => v[key] !== undefined), { error: () => commandsTexts().fields.noSetting });
 
-export const diagramSettingsCommand = defineCommand({
+const diagramSettingsCommand = defineCommand({
   name: 'diagram_settings',
   title: 'Ajustes del diagrama',
   description:
@@ -369,7 +369,7 @@ export const diagramSettingsCommand = defineCommand({
   },
 });
 
-export const lockCommand = defineCommand({
+const lockCommand = defineCommand({
   name: 'lock',
   title: 'Bloquear posición',
   description:

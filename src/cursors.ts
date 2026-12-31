@@ -26,7 +26,7 @@ export interface CursorSample extends Point {
   t: number;
 }
 
-export type CursorMessage = { kind: 'point'; sample: CursorSample } | { kind: 'view'; view: Box };
+type CursorMessage = { kind: 'point'; sample: CursorSample } | { kind: 'view'; view: Box };
 
 /** Coordinates travel in tenths of a diagram unit. */
 const SCALE = 10;

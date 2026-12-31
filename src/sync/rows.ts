@@ -12,7 +12,7 @@ export const ROW_KEY = '\u0000row';
 const CELLS = '\u0000cells';
 const cellKey = (column: string): string => `=${column}`;
 
-export interface ColumnRename {
+interface ColumnRename {
   to: string;
   from?: JsonObject;
 }

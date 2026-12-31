@@ -7,7 +7,7 @@ import { exportLocally } from './local/index';
 
 const DEBOUNCE_MS = 250;
 
-export interface ExportPreview {
+interface ExportPreview {
   url: string | undefined;
   loading: boolean;
   error: string | undefined;

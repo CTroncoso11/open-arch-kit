@@ -17,7 +17,7 @@ import { canvasTexts } from '../../../../src/i18n/canvas.ts';
 import { type EdgeId, edgeIds, edgePlace } from '../../store/edge-trail';
 import type { Selection } from '../../store/selected';
 import { distance } from './geometry';
-import { middle } from '../../../../src/model/edit/resize.ts';
+import { middle } from 'oak-format/engine/model/edit/placement.js';
 
 /** What a connection may end on, by id, with its turn. */
 export function endBoxes(svg: SVGSVGElement): Record<string, Turned> {
@@ -79,7 +79,7 @@ export function nearestSide(box: Turned, p: Point): Side {
 }
 
 /** Side picked by a drop: none (automatic) in the middle third of the box, else the nearest side. */
-export function dropSide(box: Turned, p: Point): Side | undefined {
+function dropSide(box: Turned, p: Point): Side | undefined {
   const q = toLocal(p, box);
   const central = Math.abs(q.x - box.x - box.w / 2) < box.w / 6 && Math.abs(q.y - box.y - box.h / 2) < box.h / 6;
   return central ? undefined : nearestSide(box, p);
@@ -105,7 +105,7 @@ function sideLine(box: Turned, side: Side, inset: number): { x1: number; y1: num
 const ownSide = ({ turn, ...box }: Turned, side: Side): Side => (turn ? nearestSide(box, toLocal(sidePoints({ ...box, turn })[side], { ...box, turn })) : side);
 
 /** Where a dragged end would land: the side `dropSide` picks marked on the box, or the whole box when the router picks it. */
-export function drawEndTarget(svg: SVGSVGElement, end: EdgeEnd, box: Turned | undefined, side: Side | undefined): void {
+function drawEndTarget(svg: SVGSVGElement, end: EdgeEnd, box: Turned | undefined, side: Side | undefined): void {
   const l = clearLayer(svg, 'drop');
   if (!box) return;
   const u = svgUnit(svg);

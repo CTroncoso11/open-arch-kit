@@ -24,7 +24,7 @@ import { noticeNote } from './result.js';
 import { explainCases, explainPlayed, lineNote, playedBy, playedNotices, type LineAt } from './scene-text.js';
 
 /** What `explain_element` takes besides an element: the whole animation, and what the file defines, by the words of the .oak language. */
-export const ANIMATION_REF = 'animate';
+const ANIMATION_REF = 'animate';
 const KINDS = {
   color: 'colors',
   style: 'styles',

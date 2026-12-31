@@ -3,7 +3,7 @@ import { DEFAULT_ASSIST_MODEL, type AssistProvider } from '../api/assist';
 export const SERVICE_IDS = ['anthropic', 'openai', 'gemini', 'deepseek', 'openrouter', 'other'] as const;
 export type ServiceId = (typeof SERVICE_IDS)[number];
 
-export interface AssistService {
+interface AssistService {
   /** Empty for `other`: the texts name it. */
   label: string;
   provider: AssistProvider;

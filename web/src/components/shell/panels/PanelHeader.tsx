@@ -44,7 +44,7 @@ export interface PanelFrameProps {
 }
 
 /** What a sheet of a phone adds to the head of a panel. */
-export interface SheetHead {
+interface SheetHead {
   /** All that stays in sight when the sheet is at its lowest. */
   head: Ref<HTMLDivElement>;
   /** What is dragged. */

@@ -7,7 +7,7 @@ import type { Caret } from './useCaret';
 import { normalize } from './useCodeText';
 import { isBeingWritten, nearestWrong, wrongWords, type WrongWord } from './wrong-words';
 
-export interface ProblemsShown {
+interface ProblemsShown {
   words: readonly WrongWord[];
   /** The one that the bar tells, by its place in `words`. */
   index: number;

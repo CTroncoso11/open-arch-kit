@@ -11,7 +11,7 @@ import { useAction } from './useAction';
 import { collabTexts } from '../../../../src/i18n/collab.ts';
 
 /** A .json or .oak file read in the browser, ready to become a document. */
-export async function readDocFile(file: File): Promise<Omit<NewDoc, 'title'>> {
+async function readDocFile(file: File): Promise<Omit<NewDoc, 'title'>> {
   const format = formatOf(file.name);
   if (!isEditableFormat(format)) throw new Error(collabTexts().importDoc.onlyJsonOak);
   const content = codecFor(file.name).parse(await file.text());

@@ -50,7 +50,7 @@ export const AGENT_USER: AwarenessUser = {
 };
 
 /** A connection that delivers whole binary messages. */
-export interface SyncSocket {
+interface SyncSocket {
   send(data: Uint8Array): void;
   close(): void;
 }
@@ -90,7 +90,7 @@ const nodeSocket: SocketFactory = (url, headers, on) => {
 };
 
 /** Credentials for the server: a personal token (cloud) or the session cookie (local). */
-export interface CloudAuth {
+interface CloudAuth {
   token?: string;
   cookie?: string;
 }
@@ -111,7 +111,7 @@ function roomUrl(serverUrl: string, id: string): string {
   return url.toString();
 }
 
-export interface ConnectOptions {
+interface ConnectOptions {
   /** Shown to the other participants while connected; without it the connection has no presence. */
   user?: AwarenessUser;
   socket?: SocketFactory;

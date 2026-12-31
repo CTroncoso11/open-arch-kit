@@ -6,6 +6,7 @@ import { NODE_SIDE_MAX } from 'oak-format/engine/model/kinds.js';
 import { objectAt, patchAt, produce, put } from 'oak-format/engine/model/path.js';
 import { rotatePoint } from 'oak-format/engine/geometry-rotation.js';
 import type { Size } from 'oak-format/engine/model/edit/placement.js';
+import { middle } from 'oak-format/engine/model/edit/placement.js';
 
 export const RESIZE_HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const;
 export type ResizeHandle = (typeof RESIZE_HANDLES)[number];
@@ -34,8 +35,6 @@ const roundSize = (v: number, min: number): number => Math.max(Math.round(v), Ma
 function sizeFromScale(baseW: number, baseH: number, scale: number, min: Size): Size {
   return { w: roundSize(baseW * scale, min.w), h: roundSize(baseH * scale, min.h) };
 }
-
-export const middle = (b: Box): Point => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 
 /**
  * The box after dragging `handle` to `pointer`. The box of a turned element is the one before its turn; it moves so that

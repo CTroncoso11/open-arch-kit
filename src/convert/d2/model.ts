@@ -21,7 +21,7 @@ export interface D2Shape {
   order: number;
 }
 
-export interface D2Edge {
+interface D2Edge {
   from: D2Shape;
   to: D2Shape;
   op: D2Op;

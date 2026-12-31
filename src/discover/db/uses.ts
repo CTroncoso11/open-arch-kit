@@ -37,7 +37,7 @@ export interface SqlToken {
   end: number;
 }
 
-export interface TokenOptions {
+interface TokenOptions {
   mysql?: boolean;
   /** `[` always opens a quoted name, also right after a word, where other engines index an array. */
   brackets?: boolean;

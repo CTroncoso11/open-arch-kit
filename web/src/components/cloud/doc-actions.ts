@@ -7,7 +7,7 @@ import { managesDoc, useCloud } from './state';
 
 /* What the bars and the menus need to know of a shared document, without the dialogs: the file server never downloads those. */
 
-export type CloudDialog = 'share' | 'versions' | 'tokens' | 'logout' | 'account';
+type CloudDialog = 'share' | 'versions' | 'tokens' | 'logout' | 'account';
 
 interface OpenDialog {
   open: CloudDialog | undefined;
@@ -33,7 +33,7 @@ export function useDocRole(): DocRole | undefined {
   return live ?? listed;
 }
 
-export interface DocAccessView {
+interface DocAccessView {
   /** A shared document is open. */
   isOpen: boolean;
   /** Its owner, an admin of its team, or anyone in local mode. */

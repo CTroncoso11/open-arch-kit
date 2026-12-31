@@ -1,11 +1,10 @@
 import type { Side } from '../../../../src/model/edit/route.ts';
 import type { Box, Point } from 'oak-format/engine/model/model.js';
 import { normalizeAngle, rotatePoint } from 'oak-format/engine/geometry-rotation.js';
-import { turnedRoom } from 'oak-format/engine/model/edit/placement.js';
+import { turnedRoom, middle } from 'oak-format/engine/model/edit/placement.js';
 import type { Box as Rect } from 'oak-format/engine/render/geometry.js';
 import { landing } from 'oak-format/engine/render/turn.js';
 import { boxOf, inBox, shape } from './dom';
-import { middle } from '../../../../src/model/edit/resize.ts';
 
 /** The box of an element before its turn, and the degrees it is turned around its centre (none: upright). */
 export interface Turned extends Box {

@@ -4,7 +4,7 @@ import { SVGNS } from './dom';
 import { toPage, turnedOf, type Turned } from './turn';
 import { clearLayer } from './overlay';
 
-export interface PinFilter {
+interface PinFilter {
   unresolvedOnly: boolean;
   focus: string | undefined;
 }

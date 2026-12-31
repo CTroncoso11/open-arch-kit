@@ -4,7 +4,7 @@ import type { GestureFrame, PatchSet } from './gesture.js';
 export const AGENT_GESTURE_FRAMES = 6;
 export const AGENT_GESTURE_MS = 300;
 
-export interface FramesOptions {
+interface FramesOptions {
   page?: string | null;
   /** `seq` of the first frame; later ones follow it. */
   seq?: number;

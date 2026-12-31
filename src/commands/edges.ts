@@ -84,7 +84,7 @@ function endsOf(doc: JsonObject): (id: string) => string | undefined {
 }
 
 /** Adds the edge `from → to`; refuses unknown ends, self-loops where the type forbids them and duplicates. */
-export function linkNodes(doc: JsonObject, from: string, to: string, opts: LinkOptions = {}): JsonObject | Refusal {
+function linkNodes(doc: JsonObject, from: string, to: string, opts: LinkOptions = {}): JsonObject | Refusal {
   const boxOf = endsOf(doc);
   const missing = [from, to].find((id) => boxOf(id) === undefined);
   if (missing !== undefined) return { refused: commandsTexts().common.noElement(missing) };
@@ -98,7 +98,7 @@ export function linkNodes(doc: JsonObject, from: string, to: string, opts: LinkO
 const isFree = (doc: JsonObject, id: string): boolean => findShape(doc, id) !== undefined;
 
 /** Joins a free shape with anything (a node, a zone, another shape), in any diagram type, with an arrow tied to both. */
-export function linkFree(doc: JsonObject, from: string, to: string, boxes: Record<string, Box>, label?: string, fields?: JsonObject): { doc: JsonObject; id: string } | Refusal {
+function linkFree(doc: JsonObject, from: string, to: string, boxes: Record<string, Box>, label?: string, fields?: JsonObject): { doc: JsonObject; id: string } | Refusal {
   const known = anchorIds(doc);
   const missing = [from, to].find((id) => !known.has(id));
   if (missing !== undefined) return { refused: commandsTexts().common.noElement(missing) };
@@ -235,7 +235,7 @@ export const connectCommand = defineCommand({
   },
 });
 
-export const reverseEdgeCommand = defineCommand({
+const reverseEdgeCommand = defineCommand({
   name: 'reverse_edge',
   title: 'Invertir conexión',
   description: 'Invierte el sentido de una conexión: cambia sus extremos, sus cardinalidades y el trazado manual, así la línea mantiene su forma. Un solo paso deshacible.',
@@ -265,7 +265,7 @@ function reconnected(doc: JsonObject, index: number, end: EdgeEnd, node: string)
   return { doc: patchEdge(doc, index, { [end]: node, via: undefined, labelAt: undefined }) };
 }
 
-export const reconnectEdgeCommand = defineCommand({
+const reconnectEdgeCommand = defineCommand({
   name: 'reconnect_edge',
   title: 'Reconectar conexión',
   description:
@@ -312,7 +312,7 @@ function routeEdgeIndex(doc: JsonObject, ref: string, what: string): number | Re
   return { refused: `${what}: ${commandsTexts().edges.notConnection(ref)}` };
 }
 
-export const edgeRouteCommand = defineCommand({
+const edgeRouteCommand = defineCommand({
   name: 'edge_route',
   title: 'Trazado manual de conexión',
   description:

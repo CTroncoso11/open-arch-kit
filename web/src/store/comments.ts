@@ -6,7 +6,7 @@ import { isGuestName } from '../api/identity';
 import { usePresence } from './presence';
 
 /** A comment being written: where it was placed and the element under it. */
-export interface CommentDraft {
+interface CommentDraft {
   at: Point;
   on?: string;
 }

@@ -69,7 +69,7 @@ const SKIPPED: Record<Step, string> = {
 /** The same two notices when nobody else had to do with it. */
 const NO_EFFECT = collabTexts().noEffect;
 
-export interface BindOptions {
+interface BindOptions {
   /** Store file name, `<id>.<format>`, so the store picks the right codec. */
   file: string;
   access: DocAccess;

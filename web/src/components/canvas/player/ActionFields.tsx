@@ -47,7 +47,7 @@ interface TimeFieldProps {
 /** As a person writes a number of seconds, with the thousandths that `inSeconds` rounds. */
 const limitText = (ms: number): string => (ms / 1000).toLocaleString(uiLang());
 
-export function TimeField({ label, value, usual, min = 0, onChange }: TimeFieldProps) {
+function TimeField({ label, value, usual, min = 0, onChange }: TimeFieldProps) {
   const id = useId();
   return (
     <Field label={label} htmlFor={id} half>

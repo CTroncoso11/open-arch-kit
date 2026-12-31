@@ -7,7 +7,7 @@ import { Glyph } from '../ui/Glyph';
 import type { DatasetOp } from './commands';
 import { addColumnOp, addRowOp, blockOp, clipboardBlock, shownCell, type CellAt } from './grid';
 
-export const ROW_HEIGHT = 44;
+const ROW_HEIGHT = 44;
 const VIEW_HEIGHT = 420;
 const COLUMN_WIDTH = 144;
 const SIDE_WIDTH = 44;

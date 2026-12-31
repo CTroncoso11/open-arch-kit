@@ -79,7 +79,7 @@ export type TeamRole = z.infer<typeof TeamRoleSchema>;
 export const UserKindSchema = z.enum(['local', 'guest', 'google']);
 export type UserKind = z.infer<typeof UserKindSchema>;
 
-export const TeamRefSchema = z.object({ id: z.string(), name: z.string() });
+const TeamRefSchema = z.object({ id: z.string(), name: z.string() });
 
 export const CloudDocRowSchema = z.object({
   id: z.string(),
@@ -142,20 +142,20 @@ export type SendTarget = z.infer<typeof SendTargetSchema>;
 
 /** `link` is not in the search: only who has the address sees it. */
 export const PACKAGE_LEVELS = ['private', 'team', 'link', 'public'] as const;
-export const PackageLevelSchema = z.enum(PACKAGE_LEVELS);
+const PackageLevelSchema = z.enum(PACKAGE_LEVELS);
 export type PackageLevel = z.infer<typeof PackageLevelSchema>;
 
 export const PACKAGE_KINDS = ['styles', 'effects', 'transitions', 'templates', 'icons'] as const;
-export const PackageKindSchema = z.enum(PACKAGE_KINDS);
+const PackageKindSchema = z.enum(PACKAGE_KINDS);
 export type PackageKind = z.infer<typeof PackageKindSchema>;
 
 export const PACKAGE_ORDERS = ['likes', 'newest', 'uses'] as const;
-export const PackageOrderSchema = z.enum(PACKAGE_ORDERS);
+const PackageOrderSchema = z.enum(PACKAGE_ORDERS);
 export type PackageOrder = z.infer<typeof PackageOrderSchema>;
 
 /** `community`: public ones. `mine`: of the account. `team`: of its teams. `favourites`: the ones it keeps, also when they are not available. */
 export const PACKAGE_LISTS = ['community', 'mine', 'team', 'favourites'] as const;
-export const PackageListSchema = z.enum(PACKAGE_LISTS);
+const PackageListSchema = z.enum(PACKAGE_LISTS);
 export type PackageList = z.infer<typeof PackageListSchema>;
 
 export const PackageQuerySchema = z.object({
@@ -168,7 +168,7 @@ export const PackageQuerySchema = z.object({
 export type PackageQuery = Partial<z.infer<typeof PackageQuerySchema>>;
 
 /** What a list shows of a package. `available` is false for a favourite that was hidden or taken away: only its name is told. */
-export const PackageSummarySchema = z.object({
+const PackageSummarySchema = z.object({
   owner: z.string(),
   name: z.string(),
   title: z.string(),
@@ -230,7 +230,7 @@ export const PackageOwnerBodySchema = z.object({ owner: z.string().regex(/^[a-z]
 export const PackageLikesSchema = z.object({ likes: z.number(), liked: z.boolean() });
 
 export const REPORT_REASONS = ['copied', 'offensive', 'spam', 'broken', 'other'] as const;
-export const ReportReasonSchema = z.enum(REPORT_REASONS);
+const ReportReasonSchema = z.enum(REPORT_REASONS);
 export type ReportReason = z.infer<typeof ReportReasonSchema>;
 export const ReportBodySchema = z.object({ reason: ReportReasonSchema, text: z.string().trim().max(1000).default('') });
 export const AnswerBodySchema = z.object({ text: z.string().trim().min(1).max(1000) });
@@ -243,7 +243,7 @@ export const ReviewRowSchema = z.object({
   reports: z.object({ reason: ReportReasonSchema, text: z.string(), createdAt: z.string() }).array(),
 });
 export type ReviewRow = z.infer<typeof ReviewRowSchema>;
-export const REVIEW_DECISIONS = ['leave', 'hide', 'block'] as const;
+const REVIEW_DECISIONS = ['leave', 'hide', 'block'] as const;
 export const DecisionBodySchema = z.object({ decision: z.enum(REVIEW_DECISIONS), reason: z.string().trim().max(500).default('') });
 export type ReviewDecision = (typeof REVIEW_DECISIONS)[number];
 

@@ -15,7 +15,7 @@ export type LabelTarget =
   | { kind: 'edge'; index: number }
   | { kind: 'part'; path: string };
 
-export interface LabelSpec {
+interface LabelSpec {
   key: string;
   text: string;
   /** The renderer wraps this text and honours line breaks (Shift+Enter). */

@@ -4,7 +4,7 @@ import { throttle } from '../../hooks/throttle';
 /** The picker of the system says every colour that the pointer crosses: the diagram takes one this often. */
 export const COLOR_EVERY_MS = 120;
 
-export interface PacedColor {
+interface PacedColor {
   /** The colour under the pointer while the diagram does not have it yet. */
   held: string | undefined;
   put: (hex: string) => void;

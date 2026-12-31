@@ -32,13 +32,13 @@ export async function readDoc(path: string): Promise<Doc> {
   return openText(text, path);
 }
 
-export type DocKind = 'diagram' | 'pages';
+type DocKind = 'diagram' | 'pages';
 
 export function docKind(data: unknown): DocKind {
   return isPagesInput(data) ? 'pages' : 'diagram';
 }
 
-export interface CheckedDoc {
+interface CheckedDoc {
   kind: DocKind;
   /** Diagram type, or "pages". */
   type: string;

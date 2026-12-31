@@ -3,7 +3,7 @@
 export type Tone = 'go' | 'good' | 'bad' | 'warm';
 type Point = readonly [x: number, y: number];
 
-export interface Hop {
+interface Hop {
   from: number;
   to: number;
   at: readonly [start: number, end: number];

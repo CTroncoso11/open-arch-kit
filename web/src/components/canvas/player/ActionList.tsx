@@ -46,7 +46,7 @@ function startAdding(kind: ActionKind, slot: ActionSlot, { doc, index }: Pieces)
 }
 
 /** The kinds of action that the diagram can have, at the end of a step or under an action. */
-export function AddActions({ slot, pieces, label, title }: { slot: ActionSlot; pieces: Pieces; label: string; title?: string }) {
+function AddActions({ slot, pieces, label, title }: { slot: ActionSlot; pieces: Pieces; label: string; title?: string }) {
   const place = useEditedPlace();
   // A tap plays alone, without the data of a case.
   const data = place?.kind === 'case' ? pieces.data : [];

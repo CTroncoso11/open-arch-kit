@@ -17,7 +17,7 @@ export interface DbSource {
   full?: boolean;
 }
 
-export interface IntrospectOptions {
+interface IntrospectOptions {
   /** Replaces the real connection with a query function (useful in tests). */
   query?: QueryFn;
   /** Replaces the dynamic import of driver modules. */

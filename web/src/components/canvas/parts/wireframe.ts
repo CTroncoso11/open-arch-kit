@@ -17,7 +17,7 @@ interface Line {
 }
 
 /** Where a dragged control would land: the container, the index among its children and the insertion marker. */
-export interface WireDrop {
+interface WireDrop {
   target: string;
   index: number;
   line: Line;

@@ -13,7 +13,7 @@ const FileSchema = z.strictObject({
   files: z.record(z.string(), z.array(z.strictObject({ key: z.string(), value: z.number().nullable(), operator: z.string() }))),
 });
 
-export type BaselineFile = z.infer<typeof FileSchema>;
+type BaselineFile = z.infer<typeof FileSchema>;
 
 const nameIn = (baselinePath: string, file: string): string => relative(dirname(resolve(baselinePath)), resolve(file)).split(sep).join('/');
 

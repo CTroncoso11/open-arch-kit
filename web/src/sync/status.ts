@@ -12,7 +12,7 @@ export type SyncStatus = 'idle' | 'connecting' | 'online' | 'offline';
 export type AccessLoss = 'deleted' | 'revoked' | 'session' | 'refused';
 
 /** Changes the server never took: the role it gave when the document reopened, and the text on screen then. */
-export interface RefusedChanges {
+interface RefusedChanges {
   role: DocRole;
   text: string;
 }
@@ -24,7 +24,7 @@ export function lossOf(status: number): AccessLoss | undefined {
   return status === 404 ? 'deleted' : undefined;
 }
 
-export interface SyncState {
+interface SyncState {
   docId?: string;
   role?: DocRole;
   /** view: every edit is refused; comment: only comment changes are accepted. */

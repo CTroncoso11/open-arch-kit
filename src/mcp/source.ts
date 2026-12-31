@@ -20,7 +20,7 @@ export const SpecSource = {
   path: z.string().optional().describe('Ruta absoluta a un archivo .json, .oak, .mmd, .d2, .dsl o .excalidraw (alternativa a spec/text).'),
 };
 
-export interface SourceArgs {
+interface SourceArgs {
   spec?: Record<string, unknown>;
   text?: string;
   path?: string;

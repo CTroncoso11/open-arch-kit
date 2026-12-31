@@ -5,7 +5,7 @@ import type { ConnectionProvider, ConnectorSite, PackageKind, PackageLevel, Repo
 export const ROLES = ['view', 'comment', 'edit'] as const;
 export type LinkRole = (typeof ROLES)[number];
 export type Role = LinkRole | 'owner';
-export const USER_KINDS = ['local', 'guest', 'google'] as const;
+const USER_KINDS = ['local', 'guest', 'google'] as const;
 export type UserKind = (typeof USER_KINDS)[number];
 export const DOC_FORMATS = ['json', 'oak'] as const;
 export type DocFormat = (typeof DOC_FORMATS)[number];
@@ -415,6 +415,5 @@ export const schema = {
 };
 export type UserRow = typeof users.$inferSelect;
 export type DocumentRow = typeof documents.$inferSelect;
-export type TeamRow = typeof teams.$inferSelect;
 export type ConnectionRow = typeof connections.$inferSelect;
 export type PackageRow = typeof packages.$inferSelect;

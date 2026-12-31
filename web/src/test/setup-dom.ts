@@ -16,7 +16,7 @@ export interface FetchCall {
   body: unknown;
 }
 
-export type FetchHandler = (call: FetchCall) => Response;
+type FetchHandler = (call: FetchCall) => Response;
 
 export const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -69,7 +69,7 @@ const initial = {
   presence: usePresence.getState(),
 };
 
-export function resetStores(): void {
+function resetStores(): void {
   useUi.setState(initial.ui, true);
   useDoc.setState(initial.doc, true);
   useWorkspace.setState({ ...initial.workspace, current: undefined }, true);

@@ -52,7 +52,7 @@ function written(file: JsonObject, level: DefinitionLevel, name: string, given: 
   return wrong === undefined ? { doc: setDefinition(file, level.at, 'motions', name, next), summary: commandsTexts().look.setMotion(name) } : { refused: wrong };
 }
 
-export const motionDefineCommand = defineCommand({
+const motionDefineCommand = defineCommand({
   name: 'motion_define',
   title: 'Animaciones propias',
   description: DESCRIPTION,

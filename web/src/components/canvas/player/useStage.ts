@@ -16,7 +16,7 @@ const SVG_CSS = ':host{position:absolute;inset:0;display:grid;background:#fff}:h
 /** In a shadow root the colours of the theme go on its host. */
 const hosted = (svg: string): string => svg.replaceAll(':root', ':host');
 
-export interface StageHandle {
+interface StageHandle {
   host: RefObject<HTMLDivElement | null>;
   stage: Stage | undefined;
   state: StageState | undefined;

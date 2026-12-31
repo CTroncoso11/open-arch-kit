@@ -34,7 +34,7 @@ interface Code {
   grantId?: string;
 }
 
-export interface Redemption {
+interface Redemption {
   permission: Permission;
   user: UserRow;
   /** Notes what the code was changed for. */

@@ -209,7 +209,7 @@ export const CONFIG = Symbol('CONFIG');
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 export const isLoopback = (host: string): boolean => LOOPBACK.has(host.toLowerCase());
 
-export const DEFAULT_PACKAGE_REPORTS_TO_HIDE = 3;
+const DEFAULT_PACKAGE_REPORTS_TO_HIDE = 3;
 export const DEFAULT_PACKAGES_DIR = resolve(import.meta.dirname, '../packages');
 
 /** A short hash of the built panel, or null while the panel has not been built. */

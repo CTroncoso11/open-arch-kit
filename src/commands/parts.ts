@@ -54,7 +54,7 @@ const labelsOf = (doc: JsonObject, parts: PartDescriptor, paths: readonly string
 
 export const nodeSelection = (paths: readonly string[]): Selection => ({ kind: 'node', ids: [...paths] });
 
-export const partAddCommand = defineCommand({
+const partAddCommand = defineCommand({
   name: 'part_add',
   title: 'Agregar parte',
   description:
@@ -81,7 +81,7 @@ export const partAddCommand = defineCommand({
   },
 });
 
-export const partDeleteCommand = defineCommand({
+const partDeleteCommand = defineCommand({
   name: 'part_delete',
   title: 'Eliminar partes',
   description:
@@ -99,7 +99,7 @@ export const partDeleteCommand = defineCommand({
   },
 });
 
-export const partDuplicateCommand = defineCommand({
+const partDuplicateCommand = defineCommand({
   name: 'part_duplicate',
   title: 'Duplicar partes',
   description:
@@ -118,7 +118,7 @@ export const partDuplicateCommand = defineCommand({
   },
 });
 
-export const partRenameCommand = defineCommand({
+const partRenameCommand = defineCommand({
   name: 'part_rename',
   title: 'Renombrar campo id de una parte',
   description:
@@ -151,7 +151,7 @@ export const partRenameCommand = defineCommand({
   },
 });
 
-export const partKeyCommand = defineCommand({
+const partKeyCommand = defineCommand({
   name: 'part_key',
   title: 'Crear hijo o hermano (mapa mental)',
   description: 'Crea un hijo (Tab) o un hermano (Enter) del elemento seleccionado en un mapa mental, como los atajos del editor. Un solo paso deshacible.',

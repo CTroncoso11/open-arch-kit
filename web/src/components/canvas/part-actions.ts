@@ -9,7 +9,7 @@ import { useUi } from '../../store/ui';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
 
 /** In part drawings a node selection holds JSON paths. */
-export const selectedPaths = (sel: Selection = useSelection.getState().selection): string[] => (sel.kind === 'node' ? sel.ids : []);
+const selectedPaths = (sel: Selection = useSelection.getState().selection): string[] => (sel.kind === 'node' ? sel.ids : []);
 
 export function currentParts(): PartDescriptor | undefined {
   const doc = currentDoc();

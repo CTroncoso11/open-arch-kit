@@ -68,7 +68,7 @@ function editEndpoint(doc: JsonObject, args: EndpointArgs, shared: CommandCtx['s
   }
 }
 
-export const endpointEditCommand = defineCommand({
+const endpointEditCommand = defineCommand({
   name: 'endpoint_edit',
   title: 'Endpoints de una caja',
   description:
@@ -135,7 +135,7 @@ function editTrace(doc: JsonObject, args: TraceArgs): ListEdit | Refusal {
   }
 }
 
-export const traceEditCommand = defineCommand({
+const traceEditCommand = defineCommand({
   name: 'trace_edit',
   title: 'Trazas',
   description:
@@ -155,7 +155,7 @@ export const traceEditCommand = defineCommand({
   run: (doc, args, { shared }) => checkedEdit('trace_edit', doc, editTrace(doc, args), shared),
 });
 
-export const heatSetCommand = defineCommand({
+const heatSetCommand = defineCommand({
   name: 'heat_set',
   title: 'Mapa de calor',
   description:

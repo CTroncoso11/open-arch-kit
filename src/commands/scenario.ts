@@ -116,7 +116,7 @@ function editScenario(doc: JsonObject, args: ScenarioArgs): ListEdit | Refusal {
   }
 }
 
-export const scenarioEditCommand = defineCommand({
+const scenarioEditCommand = defineCommand({
   name: 'scenario_edit',
   title: 'Escenarios',
   description:
@@ -178,7 +178,7 @@ function editTap(doc: JsonObject, args: TapArgs): ListEdit | Refusal {
   return done(spliced(list, at, 1, { on: to, ...(nextHint === undefined ? {} : { hint: nextHint }), ...rest, actions: actions ?? oldActions ?? [] }), t.changed(on), [...new Set([on, to])]);
 }
 
-export const tapEditCommand = defineCommand({
+const tapEditCommand = defineCommand({
   name: 'tap_edit',
   title: 'Al tocar una pieza',
   description:

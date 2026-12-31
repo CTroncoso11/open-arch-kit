@@ -1,6 +1,7 @@
 import type { Side } from '../../../../src/model/edit/route.ts';
 import { echoElement, echoJoin, echoRemoval } from './echo';
-import type { Container, JsonObject, PaletteItem, Point, VisualKind } from 'oak-format/engine/model/model.js';
+import { isGraphKind } from 'oak-format/engine/model/graph-keys.js';
+import type { Container, JsonObject, PaletteItem, Point } from 'oak-format/engine/model/model.js';
 import { catalogEntry, entryForItem, isPaletteItem } from 'oak-format/engine/model/catalog.js';
 import { iconPlacement } from 'oak-format/engine/model/graph.js';
 import * as ops from 'oak-format/engine/model/ops.js';
@@ -54,8 +55,6 @@ function partDropAt(at: Point): ((made: PartEdit) => PartEdit | undefined) | und
   return svg && place ? (made) => place(svg, at, made) : undefined;
 }
 
-const VISUAL_KINDS: ReadonlySet<string> = new Set<VisualKind>(['architecture', 'flow', 'er', 'class', 'state']);
-
 type IconPaletteItem = Extract<PaletteItem, { type: 'icon' }>;
 
 let dropAlt = false;
@@ -106,8 +105,8 @@ function rememberItem(item: PaletteItem): void {
     return;
   }
   const doc = currentDoc();
-  const kind = typeof doc?.type === 'string' && VISUAL_KINDS.has(doc.type) ? (doc.type as VisualKind) : undefined;
-  if (!kind) return;
+  const kind = typeof doc?.type === 'string' ? doc.type : undefined;
+  if (!isGraphKind(kind)) return;
   const entry = entryForItem(kind, item);
   if (entry) useUi.getState().rememberShape(entry.id);
 }

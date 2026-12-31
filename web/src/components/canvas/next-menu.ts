@@ -14,7 +14,7 @@ import { nextSpot, quickAddFrom } from './node-actions';
 import { activeCanvas } from './registry';
 import { sidePoints } from './turn';
 
-export type InputKind = 'mouse' | 'touch' | 'keyboard';
+type InputKind = 'mouse' | 'touch' | 'keyboard';
 
 export interface NextMenu {
   id: string;

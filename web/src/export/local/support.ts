@@ -1,7 +1,7 @@
 import type { ExportFormat } from '../../api/schemas';
 import { supportsMp4 } from './mp4';
 
-export interface FormatProbeSize {
+interface FormatProbeSize {
   width: number;
   height: number;
 }

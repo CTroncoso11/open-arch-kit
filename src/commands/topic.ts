@@ -90,7 +90,7 @@ function run(doc: JsonObject, args: TopicArgs): CommandResult {
   return edited(doc, made.doc, made.path ? [made.path] : [], made.summary, made.path ? { kind: 'node', ids: [made.path] } : undefined);
 }
 
-export const topicEditCommand = defineCommand({
+const topicEditCommand = defineCommand({
   name: 'topic_edit',
   title: 'Editar tema de eventos',
   description:

@@ -1,7 +1,7 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import { TOUCH_TARGET } from './Button';
 
-export interface SegmentOption {
+interface SegmentOption {
   value: string;
   label: string;
   icon?: ReactNode;

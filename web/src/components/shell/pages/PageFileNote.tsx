@@ -4,7 +4,7 @@ import { Button } from '../../ui/Button';
 import { switchFile } from '../navigation';
 import { shellTexts } from '../../../../../src/i18n/shell.ts';
 
-export function pageFilePath(page: PageInfo): string | undefined {
+function pageFilePath(page: PageInfo): string | undefined {
   const file = useDoc.getState().file;
   return file && page.file !== undefined ? resolvePageFile(file, page.file) : undefined;
 }

@@ -73,7 +73,7 @@ function ChangeFields({ caseId, datum, steps, change, at }: DatumProps & { steps
   );
 }
 
-export interface ValueEditorProps {
+interface ValueEditorProps {
   caseId: string;
   name: string;
   locked: boolean;

@@ -6,7 +6,7 @@ import type { Layout, PackageIndex, Pkg } from './parts.js';
 import { createResolver } from './resolve.js';
 import { imageTech, serviceTech } from './services.js';
 
-export interface LinkDraft {
+interface LinkDraft {
   from: string;
   to: string;
   label: LinkLabel;
@@ -21,7 +21,7 @@ export interface Graph {
 
 type ComposeTarget = { pkg: Pkg } | { tech: TechKey; evidence: Evidence };
 
-export interface ComposeFile {
+interface ComposeFile {
   services: ComposeService[];
   targets: Map<string, ComposeTarget>;
 }

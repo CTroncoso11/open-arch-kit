@@ -15,7 +15,7 @@ const HERE = 'here';
 const ALL = 'all';
 
 /** A colour of the file by its name, and whether the change is for all that use it. */
-export interface ColorScope {
+interface ColorScope {
   name: string;
   uses: number;
   isAll: boolean;

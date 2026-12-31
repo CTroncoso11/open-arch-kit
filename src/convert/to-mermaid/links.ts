@@ -8,7 +8,7 @@ import { type LookMode, type MermaidIds, quote, routeLoss } from './common.js';
 
 /* The connections of a flowchart: their arrow, and the statements that dress it. */
 
-export interface FlowchartEdge extends EdgeStyle, EdgeMotion {
+interface FlowchartEdge extends EdgeStyle, EdgeMotion {
   from: string;
   to: string;
   kind: EdgeKind;
@@ -91,7 +91,7 @@ function linkCss(e: EdgeStyle): string {
 /** The dashes that move are the only movement of a connection in Mermaid, and need a name for it. */
 export const movesDashes = ({ motion }: { motion?: unknown }): boolean => motion === 'dashes';
 
-export interface FlowchartLinks {
+interface FlowchartLinks {
   links: string[];
   /** They go after the styles of the boxes. */
   styles: string[];

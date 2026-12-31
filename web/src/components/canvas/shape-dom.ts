@@ -17,7 +17,7 @@ export function isCanvasEditable(): boolean {
 }
 
 const HANDLE_NAMES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w', 'start', 'end'] as const;
-export type ShapeHandle = (typeof HANDLE_NAMES)[number];
+type ShapeHandle = (typeof HANDLE_NAMES)[number];
 
 const ARROW_HIT_PX = 6;
 
@@ -105,7 +105,7 @@ const HANDLES: readonly (readonly [ShapeHandle, number, number])[] = [
 
 const isSideHandle = (name: ShapeHandle): boolean => name === 'n' || name === 'e' || name === 's' || name === 'w';
 
-export interface GripKey {
+interface GripKey {
   attr: 'data-id' | 'data-path';
   value: string;
 }

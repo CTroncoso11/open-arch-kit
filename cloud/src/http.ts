@@ -18,7 +18,7 @@ export type RequestHead = Pick<IncomingMessage, 'headers' | 'url'>;
 /** Answers in the language of the editor that asks. */
 export const speakToCaller = ((req, _reply, done) => speakIn(requestLang(req.raw), done)) satisfies onRequestHookHandler & preValidationHookHandler;
 
-export const MAX_JSON_MB = 5;
+const MAX_JSON_MB = 5;
 
 export const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
@@ -37,7 +37,7 @@ function clientError(status: number, mb: number): string {
 const hasBody = (req: IncomingMessage): boolean => req.headers['transfer-encoding'] !== undefined || Number(req.headers['content-length'] ?? 0) > 0;
 
 /** The bytes of a request body; past `limit` they are dropped and it rejects with a 413. */
-export function readRaw(req: IncomingMessage, limit: number, tooBig: string): Promise<Buffer> {
+function readRaw(req: IncomingMessage, limit: number, tooBig: string): Promise<Buffer> {
   return new Promise((ok, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
@@ -105,7 +105,7 @@ export const queryOf = (url = '/'): URLSearchParams => new URLSearchParams(url.i
 /** Nest's answer for a route that does not exist: "Cannot GET /x". */
 const NO_ROUTE = /^Cannot [A-Z]+ \S/;
 
-export const formatZod = (err: z.ZodError): string =>
+const formatZod = (err: z.ZodError): string =>
   err.issues.map((i) => (i.path.length > 0 ? `${i.path.join('.')}: ${i.message}` : i.message)).join('; ');
 
 /** An error whose answer also has data for the client, beside the reason. */

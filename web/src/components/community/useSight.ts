@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type RefCallback } from 'react';
 import { motionIsFull, useUi } from '../../store/ui';
 
-export interface Sight<T extends Element> {
+interface Sight<T extends Element> {
   /** A callback ref: the element may show up after the first render. */
   ref: RefCallback<T>;
   /** Was inside the screen at least once: what is drawn once stays drawn. */

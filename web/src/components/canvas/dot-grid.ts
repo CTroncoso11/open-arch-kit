@@ -1,6 +1,6 @@
 import type { ScreenOrigin } from './origin';
 
-export interface DotGrid {
+interface DotGrid {
   /** Screen pixels between dots. */
   gap: number;
   /** Where the point (0,0) of the drawing is; a dot always falls on it. */

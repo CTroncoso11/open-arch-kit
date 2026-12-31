@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { uiLang } from 'oak-format/engine/i18n/lang.js';
 
-export type LegalPage = 'terms' | 'privacy';
+type LegalPage = 'terms' | 'privacy';
 
 export type CloudRoute =
   | { kind: 'home' }

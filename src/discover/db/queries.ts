@@ -19,7 +19,7 @@ const READERS: Readonly<Record<Exclude<SqlDialect, 'sqlite'>, ServerReader>> = {
   sqlserver: SQLSERVER_READER,
 };
 
-export interface LoadOptions {
+interface LoadOptions {
   /** Also read indexes, views, routines, checks, triggers and column details. */
   details?: boolean;
   /** Whether an error is about the connection, so reading on makes no sense. The others leave out one part. */

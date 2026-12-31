@@ -38,7 +38,7 @@ const COMPARING_NOTICE = panelTexts().doc.comparing;
 const LOCKED_NOTICE_MS = 4000;
 
 /** A write made by the agent (MCP canvas_edit). before/after are set when it replaced the open document, so it can be undone. */
-export interface AgentChange {
+interface AgentChange {
   file: string;
   summary: string;
   before?: string;
@@ -100,7 +100,7 @@ export interface MovedNode {
 }
 
 /** Typed text that is not in the shared diagram yet: waiting for a pause in the typing, or not parsing. */
-export type TypedState = 'converting' | 'invalid';
+type TypedState = 'converting' | 'invalid';
 
 /** A live collaborative document behind the store: edits go to it, and its history replaces past/future. */
 export interface CollabLink {
@@ -151,7 +151,7 @@ function collabSaveState(link: CollabLink): SaveState {
   return pushTimer === undefined && typed !== 'converting' ? 'dirty' : 'saving';
 }
 
-export type PendingWork = 'none' | 'unsaved' | 'sending';
+type PendingWork = 'none' | 'unsaved' | 'sending';
 
 /** What closing the page now would lose. Shared text that does not parse is in the shared document already. */
 export function pendingWork(): PendingWork {

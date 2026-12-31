@@ -7,7 +7,7 @@ import type { SheetPage } from 'oak-format/engine/page.js';
 
 export { isPagesInput };
 
-export type RenderedPage = SheetPage;
+type RenderedPage = SheetPage;
 
 export function parsePages(input: unknown): PagesSpec {
   return readPages(input).doc;

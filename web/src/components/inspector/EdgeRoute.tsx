@@ -11,7 +11,7 @@ const texts = inspectorTexts();
 const ENDS = ['from', 'to'] as const;
 const SIDE_OPTIONS = SIDES.map((s) => ({ value: s, label: SIDE_LABEL[s] }));
 
-export const sideFieldId = (end: (typeof ENDS)[number]): string => `f-side-${end}`;
+const sideFieldId = (end: (typeof ENDS)[number]): string => `f-side-${end}`;
 
 /** After a reset the button goes away: focus moves to the route picker (or the exit side when there is none). */
 function focusRouteControl(): void {

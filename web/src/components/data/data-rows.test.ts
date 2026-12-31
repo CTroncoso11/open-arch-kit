@@ -203,7 +203,7 @@ it('names a box with the value of its constant, as the drawing does', () => {
 });
 
 /** 300 boxes, each one with an endpoint and a connection that carries; 1000 data in all. */
-export function bigFile(): JsonObject {
+function bigFile(): JsonObject {
   const many = <T>(n: number, make: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => make(i));
   const id = (i: number): string => `caja-${i % 300}`;
   return {

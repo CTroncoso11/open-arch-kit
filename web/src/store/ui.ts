@@ -8,7 +8,7 @@ import { ICON_LIB_IDS, type IconLibId } from '../../../src/model/index.ts';
 export type ToastTone = 'info' | 'good' | 'bad';
 
 /** A button in a toast, for what the person may want to do about it. */
-export interface ToastAction {
+interface ToastAction {
   label: string;
   run: () => void;
 }
@@ -72,8 +72,8 @@ export interface Layout {
   insets: Insets;
 }
 
-export const MOBILE_MAX = 640;
-export const TABLET_MAX = 1024;
+const MOBILE_MAX = 640;
+const TABLET_MAX = 1024;
 /** A phone on its side has the width of a tablet, but not the height for its tools. */
 export const MIN_HEIGHT = 480;
 /** From the edge of the window to what floats, and between two of them. */
@@ -88,7 +88,7 @@ export const DOCK = 60;
 export const RAISED = 56;
 /** Room that the dock needs to have the pages and the zoom at its sides. */
 const WIDE_ROOM: Record<Device, number> = { desktop: 1180, tablet: 790, mobile: Infinity };
-export const MIN_CANVAS = 480;
+const MIN_CANVAS = 480;
 export const PALETTE_WIDTH = 272;
 export const MIN_CODE = 280;
 export const MIN_SIDE = 240;

@@ -18,7 +18,7 @@ export function panelPlace(): Place & { selection: string[] } {
   return { ...currentPlace(), selection: selectionRefs(useSelection.getState().selection, currentDoc()) };
 }
 
-export function panelReport(): PanelReport {
+function panelReport(): PanelReport {
   const { file, page, selection } = panelPlace();
   return {
     clientId: PANEL_CLIENT_ID,

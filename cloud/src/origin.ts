@@ -5,18 +5,10 @@ import { hostname } from 'node:os';
 import { isLoopback, type CloudConfig } from './config.js';
 import { bearerToken, isApi } from './http.js';
 import { cloudTexts } from '../../src/i18n/cloud.js';
+import { SAFE_METHODS, hostnameOf } from '../../src/http-guard.js';
 
-const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 /** A GET that a cross-site page could hold open with the session cookie: checked like a change. */
 const EVENTS_PATH = '/api/cloud/events';
-
-const hostnameOf = (host: string): string | undefined => {
-  try {
-    return new URL(`http://${host}`).hostname.toLowerCase();
-  } catch {
-    return undefined;
-  }
-};
 
 const publicHost = (publicUrl: string | undefined): string | undefined => (publicUrl ? new URL(publicUrl).hostname.toLowerCase() : undefined);
 

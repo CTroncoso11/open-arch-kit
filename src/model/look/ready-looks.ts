@@ -8,7 +8,7 @@ export type ReadyLook = (typeof READY_LOOKS)[number];
 
 /** The styles that a ready look writes, and that taking it out removes. */
 export const READY_SELECTORS = ['page', 'zone', 'node', 'edge'] as const;
-export type ReadySelector = (typeof READY_SELECTORS)[number];
+type ReadySelector = (typeof READY_SELECTORS)[number];
 
 type Look = Readonly<Record<string, Json>>;
 

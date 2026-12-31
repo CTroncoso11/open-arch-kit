@@ -8,7 +8,7 @@ export const PRODUCT = 'open-arch-kit';
 export const LEGACY_PRODUCT = 'diagram-kit';
 
 /** `current`, unless only `legacy` exists: installs from before the rename keep their data where it is, uncopied. */
-export const preferCurrent = (current: string, legacy: string): string => (!existsSync(current) && existsSync(legacy) ? legacy : current);
+const preferCurrent = (current: string, legacy: string): string => (!existsSync(current) && existsSync(legacy) ? legacy : current);
 
 /** `.<product><suffix>` in `base`, or the legacy one when only that exists. */
 export const productPath = (base: string, suffix = ''): string => preferCurrent(join(base, `.${PRODUCT}${suffix}`), join(base, `.${LEGACY_PRODUCT}${suffix}`));

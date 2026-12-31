@@ -5,7 +5,7 @@ import type { Stage } from 'oak-format/engine/player/stage.js';
 import { caseTitle, statusOf, verdictOf } from 'oak-format/engine/player/words.js';
 import { BAR_CLASS } from './data.js';
 
-export interface Moments {
+interface Moments {
   column: string;
   names: readonly string[];
   pick: (index: number) => void;

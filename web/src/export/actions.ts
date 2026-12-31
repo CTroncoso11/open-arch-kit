@@ -32,7 +32,7 @@ export interface ExportControl {
   scenario?: string;
 }
 
-export type MotionExportRequest = Omit<LocalExport, 'format'> & { format: MotionFormat };
+type MotionExportRequest = Omit<LocalExport, 'format'> & { format: MotionFormat };
 
 function motionScale(value: number | undefined): 1 | 2 | 3 {
   return value === 2 || value === 3 ? value : 1;
@@ -82,7 +82,7 @@ export function shownPage(): string | undefined {
   return view && view.kind !== 'plain' ? view.page.id : undefined;
 }
 
-export function exportName(file: string, ext: string, suffix = '', page = shownPage()): string {
+function exportName(file: string, ext: string, suffix = '', page = shownPage()): string {
   return `${stripExtension(file.split('/').pop() ?? panelTexts().export.defaultName)}${page ? `-${page}` : ''}${suffix}.${ext}`;
 }
 

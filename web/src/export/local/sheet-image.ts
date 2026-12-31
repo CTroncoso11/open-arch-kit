@@ -1,7 +1,7 @@
 import { panelTexts } from 'oak-format/engine/i18n/panel.js';
 import { flattenPrintGrey } from './print-grey';
 
-export interface SheetImage {
+interface SheetImage {
   image: HTMLImageElement;
   width: number;
   height: number;
@@ -69,7 +69,7 @@ function scopeRules(rules: CSSRuleList): boolean {
 }
 
 /** Prefixes selectors starting with `svg` with `:where(body)`, so the image wrapper does not match them. */
-export function scopeSvgCss(css: string): string {
+function scopeSvgCss(css: string): string {
   if (!/\bsvg\b/.test(css)) return css;
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(css);
@@ -101,7 +101,7 @@ export function svgDataUrl(documentXml: string, width: number, height: number): 
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-export interface SheetFrame {
+interface SheetFrame {
   doc: Document;
   remove(): void;
 }

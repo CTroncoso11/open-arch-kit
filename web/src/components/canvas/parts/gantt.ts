@@ -30,7 +30,7 @@ interface Preview {
 }
 
 /** Body press moves the task or date marker; a press within EDGE_PX screen pixels of a bar's right end ('end') resizes it. */
-export function ganttGrip(group: SVGGElement, p: Point): string | undefined {
+function ganttGrip(group: SVGGElement, p: Point): string | undefined {
   if (MARKER.test(idOf(group))) return '';
   if (!TASK.test(idOf(group))) return undefined;
   if (group.hasAttribute('data-ms')) return '';

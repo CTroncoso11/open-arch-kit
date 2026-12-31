@@ -11,6 +11,7 @@ import { canRead, checkDiagram, readDiagram, readPages } from 'oak-format/engine
 import { renderDiagram } from 'oak-format/engine/render/index.js';
 import { loadSource } from './source.js';
 import { standaloneSvg } from 'oak-format/engine/standalone-svg.js';
+import { expectQuick } from 'oak-format/engine/test-utils/hostile.js';
 
 const MARK = 'x9y';
 const HOSTILE = [`"${MARK}`, `'${MARK}`, `</style><script>${MARK}</script>`, `url(http://e.test/${MARK})`, `;${MARK}`, `}${MARK}{`, `red" onload="${MARK}`, `#ffffff;${MARK}`, `\n${MARK}`];
@@ -147,23 +148,18 @@ describe.each(PROTOTYPE_NAMES)('the name %s, which every object has', (name) => 
 });
 
 describe('sizes that nobody writes by hand', () => {
-  const quick = (what: () => unknown): void => {
-    const start = performance.now();
-    what();
-    expect(performance.now() - start).toBeLessThan(1500);
-  };
   const manyStyles = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`.estilo-con-un-nombre-largo-${i}`, { order: i + 1, fill: 'red' }]));
 
   it.each([
     ['20,000 names that do not exist', Array.from({ length: 20_000 }, (_, i) => `estilo-con-un-nombre-lergo-${i}x`)],
     ['one name of a million letters', 'x'.repeat(1_000_000)],
-  ])('looks for %s without a freeze', (_name, names) => {
-    quick(() => expect(() => checkDiagram(flow({ styles: manyStyles }, { class: names }))).toThrow(ZodError));
+  ])('looks for %s without a freeze', async (_name, names) => {
+    await expectQuick(() => expect(() => checkDiagram(flow({ styles: manyStyles }, { class: names }))).toThrow(ZodError));
   });
 
-  it('reads 20,000 style lines without a freeze', () => {
+  it('reads 20,000 style lines without a freeze', async () => {
     const text = Array.from({ length: 20_000 }, (_, i) => `style .s${i} [fill: red]`).join('\n');
-    quick(() => parseOak(`flow format 2\n${text}\na\n`));
+    await expectQuick(() => parseOak(`flow format 2\n${text}\na\n`));
   });
 
   const nestedLines = Array.from({ length: 3000 }, (_, i) => `${' '.repeat(i + 1)}zone z${i}`).join('\n');

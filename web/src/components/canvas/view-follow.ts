@@ -7,7 +7,7 @@ import { seenBox } from './turn';
 
 const MAX_TRIES = 3;
 
-export interface FollowView {
+interface FollowView {
   fit: () => void;
   reveal: (box: Box) => void;
   visible: (box: Box) => boolean;

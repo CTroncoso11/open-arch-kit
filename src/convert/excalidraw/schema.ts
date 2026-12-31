@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const EXCALIDRAW_TYPES = ['excalidraw', 'excalidraw/clipboard'] as const;
+const EXCALIDRAW_TYPES = ['excalidraw', 'excalidraw/clipboard'] as const;
 
 /** Top level of a `.excalidraw` file or of Excalidraw's clipboard; elements are checked one by one later. */
 export const ExcalidrawDocumentSchema = z

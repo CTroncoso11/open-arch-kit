@@ -14,7 +14,7 @@ export const EFFECT_DOC: JsonObject = { type: 'flow', format: FORMAT_FOUR, nodes
 
 const CTX: CommandCtx = { boxes: {}, now: '', author: { name: '', agent: false } };
 
-export type EditedActions = { actions: readonly Action[] } | { refused: string | undefined };
+type EditedActions = { actions: readonly Action[] } | { refused: string | undefined };
 
 /** The actions after some edits of the step that holds them; a refusal of the commands goes back to who asked. */
 export function editActions(actions: readonly Action[], definitions: Definitions, calls: readonly Call[]): EditedActions {

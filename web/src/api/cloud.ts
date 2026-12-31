@@ -47,31 +47,31 @@ export type { ConnectorLink, ConnectorSite, DocRole, Invite, Member, Team, TeamR
 
 const BASE = CLOUD_BASE;
 
-export const CloudModeSchema = z.enum(['local', 'cloud']);
+const CloudModeSchema = z.enum(['local', 'cloud']);
 export type CloudMode = z.infer<typeof CloudModeSchema>;
 
-export const CloudConfigSchema = z.object({ mode: CloudModeSchema, google: z.boolean(), guestDays: z.number(), apps: z.boolean().default(false), analytics: z.object({ key: z.string(), host: z.string() }).optional() });
+const CloudConfigSchema = z.object({ mode: CloudModeSchema, google: z.boolean(), guestDays: z.number(), apps: z.boolean().default(false), analytics: z.object({ key: z.string(), host: z.string() }).optional() });
 export type CloudConfig = z.infer<typeof CloudConfigSchema>;
 
-export const CloudUserSchema = z.object({ id: z.string(), name: z.string(), kind: UserKindSchema, avatar: z.string().nullish() });
+const CloudUserSchema = z.object({ id: z.string(), name: z.string(), kind: UserKindSchema, avatar: z.string().nullish() });
 export type CloudUser = z.infer<typeof CloudUserSchema>;
 
 export const LINK_ROLES = ['view', 'comment', 'edit'] as const;
 export const LinkRoleSchema = z.enum(LINK_ROLES);
 export type LinkRole = z.infer<typeof LinkRoleSchema>;
 
-export const CloudDocSchema = CloudDocRowSchema.extend({ kind: FileKindSchema.catch('flow'), expiresAt: z.string().nullable() });
+const CloudDocSchema = CloudDocRowSchema.extend({ kind: FileKindSchema.catch('flow'), expiresAt: z.string().nullable() });
 export type CloudDoc = z.infer<typeof CloudDocSchema>;
 
-export const CreatedInviteSchema = InviteSchema.extend({ token: z.string(), url: z.string() });
+const CreatedInviteSchema = InviteSchema.extend({ token: z.string(), url: z.string() });
 export type CreatedInvite = z.infer<typeof CreatedInviteSchema>;
 
-export interface NewInvite {
+interface NewInvite {
   role: TeamRole;
   expiresInDays: number;
 }
 
-export const CreatedLinkSchema = z.object({ token: z.string(), url: z.string() });
+const CreatedLinkSchema = z.object({ token: z.string(), url: z.string() });
 export type CreatedLink = z.infer<typeof CreatedLinkSchema>;
 
 export const ShareLinkSchema = z.object({
@@ -85,13 +85,13 @@ export const ShareLinkSchema = z.object({
 });
 export type ShareLink = z.infer<typeof ShareLinkSchema>;
 
-export const OpenedLinkSchema = z.object({ docId: z.string(), role: DocRoleSchema });
+const OpenedLinkSchema = z.object({ docId: z.string(), role: DocRoleSchema });
 export type OpenedLink = z.infer<typeof OpenedLinkSchema>;
 
-export const ApiTokenSchema = z.object({ id: z.string(), name: z.string(), createdAt: z.string(), lastUsedAt: z.string().nullable() });
+const ApiTokenSchema = z.object({ id: z.string(), name: z.string(), createdAt: z.string(), lastUsedAt: z.string().nullable() });
 export type ApiToken = z.infer<typeof ApiTokenSchema>;
 
-export const CreatedTokenSchema = z.object({ id: z.string(), token: z.string() });
+const CreatedTokenSchema = z.object({ id: z.string(), token: z.string() });
 export type CreatedToken = z.infer<typeof CreatedTokenSchema>;
 
 export const CLOUD_EXPORTS = ['json', 'oak', 'svg'] as const;
@@ -109,7 +109,7 @@ export interface NewDoc {
   teamId?: string;
 }
 
-export interface NewLink {
+interface NewLink {
   role: LinkRole;
   expiresInDays?: number;
 }

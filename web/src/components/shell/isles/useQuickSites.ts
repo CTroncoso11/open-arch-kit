@@ -6,7 +6,7 @@ import { useCloud } from '../../cloud/state';
 
 const MAX_PLACES = 4;
 
-export interface QuickSites {
+interface QuickSites {
   /** Who can take the open document somewhere with their own account; undefined for a guest, or without a server for it. */
   account: string | undefined;
   places: Places;

@@ -1,6 +1,6 @@
-export type DropReason = 'replaced' | 'aborted';
+type DropReason = 'replaced' | 'aborted';
 
-export interface QueueJob<T> {
+interface QueueJob<T> {
   value: T;
   /** Higher values run first; jobs with the same priority run in insertion order. */
   priority: number;

@@ -4,10 +4,10 @@ import type { VisualKind, Point } from 'oak-format/engine/model/model.js';
 import { idOf, type Container } from './keep-foreign';
 
 /** Origin of the fixes below: not this tab's edit, so undo never brings a repeated id back. */
-export const RENAME_ORIGIN = Symbol('oak-repeated-ids');
+const RENAME_ORIGIN = Symbol('oak-repeated-ids');
 
 /** comments: only the file's own comments (all a comment-only session may change). */
-export type RenameScope = 'all' | 'comments';
+type RenameScope = 'all' | 'comments';
 
 /** Keys whose string value names an item of the same diagram (edge ends, a comment's anchor, a task's predecessor). */
 const REF_KEYS = new Set(['from', 'to', 'on', 'after']);
@@ -220,7 +220,7 @@ const refLists = (arrays: Y.Array<unknown>[]): Y.Array<unknown>[] =>
   });
 
 /** What a repair of the repeated ids did: how many it fixed, and how many it left because someone is still writing them. */
-export interface RepeatedIds {
+interface RepeatedIds {
   fixed: number;
   left: number;
 }

@@ -2,7 +2,7 @@ import { CONNECTOR_SITES, type ConnectorSite } from '../../../../../src/cloud-ap
 import { slug } from 'oak-format/engine/names.js';
 
 export const SITE_GROUPS = ['live', 'link', 'own'] as const;
-export type SiteGroup = (typeof SITE_GROUPS)[number];
+type SiteGroup = (typeof SITE_GROUPS)[number];
 /** What the other place ends up with. */
 export type Delivery = 'live' | 'link' | 'file' | 'copy';
 export type SiteId = ConnectorSite | 'github' | 'obsidian';

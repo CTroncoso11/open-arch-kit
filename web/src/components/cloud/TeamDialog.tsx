@@ -18,9 +18,9 @@ import { collabTexts } from '../../../../src/i18n/collab.ts';
 const t = collabTexts().team;
 const common = collabTexts().common;
 
-export const TEAM_ROLE_LABEL: Record<TeamRole, string> = { member: t.member, admin: t.admin };
+const TEAM_ROLE_LABEL: Record<TeamRole, string> = { member: t.member, admin: t.admin };
 const ROLE_OPTIONS = TEAM_ROLES.map((value) => ({ value, label: TEAM_ROLE_LABEL[value] }));
-export const DEFAULT_INVITE_DAYS = '7';
+const DEFAULT_INVITE_DAYS = '7';
 export const MAX_INVITE_DAYS = 30;
 
 

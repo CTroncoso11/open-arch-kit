@@ -27,7 +27,7 @@ import {
 import type { JsonObject } from 'oak-format/engine/model/model.js';
 import { send } from './cloud';
 
-export type PackageOwner = z.infer<typeof PackageOwnerSchema>;
+type PackageOwner = z.infer<typeof PackageOwnerSchema>;
 
 async function read<S extends z.ZodType>(schema: S, path: string, method?: string, body?: unknown): Promise<z.infer<S>> {
   const res = await send(path, method, body);
@@ -38,7 +38,7 @@ async function run(path: string, method: string, body?: unknown): Promise<void> 
   await send(path, method, body);
 }
 
-export interface ReportBody {
+interface ReportBody {
   reason: ReportReason;
   text: string;
 }

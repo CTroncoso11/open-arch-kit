@@ -50,7 +50,7 @@ function writtenIcon(file: JsonObject, { at }: DefinitionLevel, name: string, sv
   return read.ok ? { doc: setDefinition(file, at, 'icons', name, svg), summary: commandsTexts().look.setIcon(name) } : { refused: read.reason };
 }
 
-export const packetDefineCommand = defineCommand({
+const packetDefineCommand = defineCommand({
   name: 'packet_define',
   title: 'Paquetes e íconos propios',
   description: DESCRIPTION,

@@ -67,7 +67,7 @@ export interface LiveServer {
   close: () => Promise<void>;
 }
 
-export interface LiveOptions {
+interface LiveOptions {
   dir: string;
   port?: number;
   host?: string;

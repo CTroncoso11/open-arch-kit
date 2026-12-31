@@ -92,7 +92,7 @@ function listed(field: z.core.$ZodType): z.core.$ZodType {
   }
 }
 
-export function toolOf(cmd: Command): { title: string; description: string; inputSchema: z.ZodRawShape } {
+function toolOf(cmd: Command): { title: string; description: string; inputSchema: z.ZodRawShape } {
   const target = takesPage(cmd) ? { ...TargetShape, page: PageArg } : TargetShape;
   const own = Object.fromEntries(Object.entries(cmd.toolShape).map(([key, field]) => [key, listed(field)]));
   if (!hasOwnPath(cmd)) return { title: cmd.title, description: cmd.description, inputSchema: { ...target, ...own } };

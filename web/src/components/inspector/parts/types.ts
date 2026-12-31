@@ -8,7 +8,7 @@ export interface PartExtraProps {
 }
 
 /** How the inspector shows one role of a part drawing (see PartDescriptor.role). */
-export interface PartView {
+interface PartView {
   tag: string;
   fields: readonly FieldDef[];
   /** Extra editor under the fields (chart data table, …). */

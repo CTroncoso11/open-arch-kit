@@ -32,7 +32,7 @@ export const notExpired = (now = new Date()) => or(isNull(documents.expiresAt), 
 export const linkValid = (now = new Date()) => or(isNull(shareLinks.expiresAt), gt(shareLinks.expiresAt, now));
 
 /** Sessions to check again after access changed: every session of these users, or these session keys. */
-export type Holders = { userIds: readonly string[] } | { tokens: readonly string[] };
+type Holders = { userIds: readonly string[] } | { tokens: readonly string[] };
 
 /**
  * Who may do what with a document: its owner, the guest a Google session signed in from (edit), the members of its

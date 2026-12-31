@@ -53,7 +53,7 @@ export function targetsOf(doc: JsonObject, sel: Selection, index: PieceIndex = p
   return [...ids.filter((id) => index.piece(id) !== undefined), ...linesOf(doc, edges).filter(({ from, to }) => index.edge(from, to))];
 }
 
-export type WayProblem = { from: string; to: string };
+type WayProblem = { from: string; to: string };
 
 /** The way with one more target at its end; what is wrong with it when there is no connection to go there. */
 export function wayWith(way: readonly string[], target: ActionTarget, index: PieceIndex): readonly string[] | WayProblem {

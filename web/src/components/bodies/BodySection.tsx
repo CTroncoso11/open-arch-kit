@@ -10,7 +10,7 @@ import { BodyViewer } from './BodyViewer';
 import { runBody } from './commands';
 
 /** What carries a body, as `body_edit` names it. */
-export type BodyHolder = { connection: string } | { message: string } | { endpoint: string };
+type BodyHolder = { connection: string } | { message: string } | { endpoint: string };
 
 interface CarriedBodyProps {
   /** The name of the body it carries. */

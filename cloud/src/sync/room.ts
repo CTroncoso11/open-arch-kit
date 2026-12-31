@@ -27,7 +27,7 @@ export const MESSAGE_AUTH = 2;
 export const SHARED_ORIGIN = Symbol('oak-shared-containers');
 
 /** Origin of the shared texts the room writes again after a change of the diagram alone; `author` made that change. */
-export class TextOrigin {
+class TextOrigin {
   constructor(readonly author: string | null) {}
 }
 

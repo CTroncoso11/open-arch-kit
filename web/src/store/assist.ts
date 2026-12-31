@@ -29,7 +29,7 @@ const SETTINGS_STORAGE = 'oak-assist';
 export type { AssistStep };
 
 /** `past`: kept from another visit, only its text. */
-export type EntryStatus = 'pending' | 'ready' | 'error' | 'applied' | 'discarded' | 'past';
+type EntryStatus = 'pending' | 'ready' | 'error' | 'applied' | 'discarded' | 'past';
 
 export interface AssistEntry extends Place {
   id: number;
@@ -57,7 +57,7 @@ export interface AssistEntry extends Place {
   outcome?: Outcome;
 }
 
-export interface AssistSettings {
+interface AssistSettings {
   service: ServiceId;
   /** The model chosen in each service; without one, its first suggestion. */
   models: Partial<Record<ServiceId, string>>;
@@ -68,7 +68,7 @@ export interface AssistSettings {
 }
 
 /** One key per service: a key only ever goes to the service it was typed for. */
-export type AssistKeys = Partial<Record<ServiceId, string>>;
+type AssistKeys = Partial<Record<ServiceId, string>>;
 
 /** The tabs of the connection dialog: a model for the editor, or an agent of the user's own. */
 export type ConnectTab = 'editor' | 'agent';

@@ -17,7 +17,7 @@ export interface Database {
   close(): Promise<void>;
 }
 
-export interface DatabaseOptions {
+interface DatabaseOptions {
   /** Postgres connection string; when absent, PGlite is used. */
   databaseUrl?: string;
   /**
@@ -31,7 +31,7 @@ export interface DatabaseOptions {
  * Postgres' default shared_buffers (128 MB) is most of an idle local server's memory, and PGlite keeps it in its
  * WebAssembly heap; a local database fits in far less. PGlite writes it to its postgresql.conf on every start.
  */
-export const PGLITE_CONF = 'shared_buffers = 16MB';
+const PGLITE_CONF = 'shared_buffers = 16MB';
 
 const isErrno = (err: unknown, code: string): boolean => err instanceof Error && 'code' in err && err.code === code;
 
@@ -48,7 +48,7 @@ function running(pid: number): boolean {
  * Takes `<dataDir>/db.lock` for this process: PGlite has no lock of its own, and two servers on one folder split
  * their data and then corrupt it. A lock left by a process that is gone is taken over. Returns the release.
  */
-export function lockDataDir(dataDir: string): () => void {
+function lockDataDir(dataDir: string): () => void {
   const path = join(dataDir, 'db.lock');
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -98,7 +98,7 @@ function postgres(url: string): Database {
   return { db: drizzlePg(pool, { schema }), close: () => pool.end() };
 }
 
-export interface ScratchPool {
+interface ScratchPool {
   pool: pg.Pool;
   /** `url` with that schema as search_path, for another connection to the same schema. */
   url: string;

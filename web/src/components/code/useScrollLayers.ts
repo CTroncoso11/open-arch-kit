@@ -2,7 +2,7 @@ import { useCallback, useRef, type RefObject } from 'react';
 
 type Layer = RefObject<HTMLDivElement | null>;
 
-export interface ScrollLayers {
+interface ScrollLayers {
   letters: RefObject<HTMLPreElement | null>;
   gutter: Layer;
   bands: Layer;

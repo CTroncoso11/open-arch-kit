@@ -314,7 +314,7 @@ function itemsOf(field: Field, file: JsonObject | undefined, page: string | unde
   return metricNames(file, page).map((value) => ({ value, hint: '' }));
 }
 
-export interface Completion {
+interface Completion {
   ctx: CompletionContext;
   items: CompletionItem[];
 }

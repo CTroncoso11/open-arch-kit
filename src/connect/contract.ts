@@ -6,7 +6,7 @@ export const ONLINE_EDITOR = 'https://editor.openarchkit.dev';
 
 /** The agents `connect` sets up on its own; `other` is a client whose settings the user edits by hand. */
 export const AGENTS = ['claude', 'codex', 'cursor', 'other'] as const;
-export const AgentSchema = z.enum(AGENTS);
+const AgentSchema = z.enum(AGENTS);
 export type Agent = z.infer<typeof AgentSchema>;
 export const AGENT_NAMES: Record<Agent, string> = { claude: 'Claude Code', codex: 'Codex', cursor: 'Cursor', other: 'MCP' };
 

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useAssist } from '../store/assist';
 
-export function isAssistShortcut(e: KeyboardEvent): boolean {
+function isAssistShortcut(e: KeyboardEvent): boolean {
   return (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyJ';
 }
 

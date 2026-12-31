@@ -180,7 +180,7 @@ function joined(doc: JsonObject, id: string, n: { from?: string | undefined; to?
   return next;
 }
 
-export const addNodeCommand = defineCommand({
+const addNodeCommand = defineCommand({
   name: 'add_node',
   title: 'Agregar nodo',
   description: `Agrega un nodo a un diagrama con nodos (${POSITIONED.join(', ')}) o una forma libre (shape con create.into = shape) a cualquier tipo de diagrama. En nodos acepta carril/zona/namespace/estado compuesto, posición y conexiones; las formas libres van en shapes. En architecture acepta variant (default, soft, dark, ext, prop, risk) y box3d; en otros tipos se rechazan. El id sale de la etiqueta si no se da. Para cambiar después un campo usa set_fields; para el texto usa set_text.`,
@@ -352,7 +352,7 @@ function sharedContainer(doc: JsonObject, ids: readonly string[]): Container {
   return first && all.every((c) => JSON.stringify(c) === JSON.stringify(first)) ? first : { kind: 'root' };
 }
 
-export const duplicateCommand = defineCommand({
+const duplicateCommand = defineCommand({
   name: 'duplicate',
   title: 'Duplicar',
   description:
@@ -462,7 +462,7 @@ function removeTargets(doc: JsonObject, r: Removal): JsonObject {
   return detachOrphans(next, doc);
 }
 
-export const deleteCommand = defineCommand({
+const deleteCommand = defineCommand({
   name: 'delete',
   title: 'Borrar elementos',
   description:
@@ -479,7 +479,7 @@ export const deleteCommand = defineCommand({
   },
 });
 
-export const renameCommand = defineCommand({
+const renameCommand = defineCommand({
   name: 'rename',
   title: 'Renombrar id',
   description:
@@ -683,7 +683,7 @@ function patchTarget(doc: JsonObject, t: Target, patch: Patch): JsonObject {
 /** Fields that depend on another one of the same element, or on what an animation changes. */
 const MOVING: readonly StyleKey[] = ['motion', 'speed', 'carry'];
 
-export const styleCommand = defineCommand({
+const styleCommand = defineCommand({
   name: 'style',
   title: 'Estilo',
   description:

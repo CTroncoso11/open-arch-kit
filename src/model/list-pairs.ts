@@ -8,7 +8,7 @@ export const MAX_LINE_EDITS = 1000;
 export const KEEP = 0;
 export const REMOVE = 1;
 const ADD = 2;
-export type LineOp = typeof KEEP | typeof REMOVE | typeof ADD;
+type LineOp = typeof KEEP | typeof REMOVE | typeof ADD;
 
 /** Myers' diff of two line lists, or undefined when they differ in more than `limit` lines. */
 export function lineOps(a: readonly string[], b: readonly string[], limit: number): LineOp[] | undefined {

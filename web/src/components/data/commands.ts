@@ -10,7 +10,7 @@ import type { StyleLevel } from '../styles/look';
 
 /* What the editors of the data write, each change through the commands and as one undo step. */
 
-export type CellValues = Cell[];
+type CellValues = Cell[];
 
 /** Where the file has each kind of datum that has a name in all of it. */
 export const DEFINED_LISTS = { packet: 'packets', body: 'bodies', table: 'datasets' } as const;

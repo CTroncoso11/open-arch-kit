@@ -12,7 +12,7 @@ import { useTimeline } from './timeline-store';
 /* What the bars that ask for something to press in the drawing have in common. */
 
 /** Hears each press of the drawing, and takes its selection out: the same piece can be pressed again. It starts without what was selected for something else. */
-export function usePresses(onPress: (pressed: Selection) => void): void {
+function usePresses(onPress: (pressed: Selection) => void): void {
   const selection = useSelection((s) => s.selection);
   const press = useRef(onPress);
   press.current = onPress;
@@ -71,7 +71,7 @@ export function useKeysFirst(onKey: (e: KeyboardEvent) => boolean): void {
 const isCovered = (): boolean => useTimeline.getState().pick !== undefined || usePlayer.getState().preset !== undefined;
 
 /** What Escape closes now, and the button that opened it. */
-export interface OpenLevel {
+interface OpenLevel {
   door?: HTMLElement | null | undefined;
   close: () => void;
 }

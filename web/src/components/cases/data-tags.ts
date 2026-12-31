@@ -9,7 +9,7 @@ import { seenBox } from '../canvas/turn';
 
 /* The data of the open case on their boxes while nothing plays, as the engine draws them: never in the file nor in what is exported. */
 
-export interface DataTag {
+interface DataTag {
   on: string;
   /** The box as it was when the tag was made. */
   box: MotionBox;
@@ -17,7 +17,7 @@ export interface DataTag {
 }
 
 /** What the tags say when a step ends; without one, as the case starts. */
-export function tagsAfter({ tags = [], contents = [], pieces = [], steps }: Round, step?: number): DataTag[] {
+function tagsAfter({ tags = [], contents = [], pieces = [], steps }: Round, step?: number): DataTag[] {
   const last = step === undefined ? undefined : steps[step];
   const endMs = last ? last.startMs + last.holdMs : 0;
   return tags.flatMap(({ piece, slot, svg }) => {

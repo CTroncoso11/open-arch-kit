@@ -19,7 +19,7 @@ interface Keyed {
 }
 
 /** The visible sheet just before a redraw: element boxes on screen (mid-animation included) and edge paths. */
-export interface SheetSnapshot {
+interface SheetSnapshot {
   svg: SVGSVGElement;
   ctm: DOMMatrix;
   groups: Map<string, Keyed>;

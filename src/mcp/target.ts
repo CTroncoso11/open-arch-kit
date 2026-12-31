@@ -22,7 +22,7 @@ export interface Target {
   path?: string;
 }
 
-export interface TargetDoc {
+interface TargetDoc {
   /** Panel-relative file, or the absolute path in file mode. */
   name: string;
   doc: Doc;

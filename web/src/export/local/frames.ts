@@ -10,7 +10,7 @@ export interface FrameOptions {
   transparent: boolean;
 }
 
-export interface AnimationBinding {
+interface AnimationBinding {
   target: Element;
   /** Animation names in the order of the element's animation-name list. */
   names: string[];

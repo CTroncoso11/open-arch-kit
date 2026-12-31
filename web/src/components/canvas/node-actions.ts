@@ -26,7 +26,7 @@ import { activeCanvas } from './registry';
 import { editShapeText } from './shape-text';
 import { edgeRef, runUi } from '../../commands/run';
 
-export interface NextChoice {
+interface NextChoice {
   /** What to create; none: a node like the one it comes from. */
   item?: PaletteItem;
   /** Its name; none opens the rename field on it. */

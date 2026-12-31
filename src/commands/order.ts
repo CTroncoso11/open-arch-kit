@@ -6,7 +6,7 @@ import { commandsTexts } from '../i18n/commands.js';
 
 const oneStep = (to: StackCommand): boolean => to === 'forward' || to === 'backward';
 
-export const orderCommand = defineCommand({
+const orderCommand = defineCommand({
   name: 'order',
   title: 'Orden de capas',
   description:

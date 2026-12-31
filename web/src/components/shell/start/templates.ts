@@ -20,7 +20,7 @@ export function resetTemplateCache(): void {
   previews.clear();
 }
 
-export type TemplatesState = { status: 'loading' } | { status: 'ready'; templates: Template[] } | { status: 'error'; message: string };
+type TemplatesState = { status: 'loading' } | { status: 'ready'; templates: Template[] } | { status: 'error'; message: string };
 
 /** The server's templates, fetched once per page load. */
 export function useTemplates(): TemplatesState {

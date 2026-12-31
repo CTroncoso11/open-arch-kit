@@ -68,7 +68,7 @@ export function relayoutOrderBar(svg: SVGSVGElement | undefined = activeCanvas()
   if (!sameRect(prev.rect, rect) || prev.handles !== handles) useOrderBar.setState({ rect, handles });
 }
 
-export interface BarContext {
+interface BarContext {
   rect: ScreenRect | undefined;
   pressing: boolean;
   /** The person can change the diagram, or at least comment on it. */
@@ -83,7 +83,7 @@ export interface BarContext {
 export const orderBarVisible = (c: BarContext): boolean =>
   c.rect !== undefined && !c.pressing && c.usable && c.tool === 'select' && !c.busy && stackIds(c.selection).length + selectionParts(c.selection).edges.length > 0;
 
-export interface BarSize {
+interface BarSize {
   w: number;
   h: number;
 }

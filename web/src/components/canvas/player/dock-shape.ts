@@ -17,7 +17,7 @@ const TWO_ROWS = 560;
 /** The zoom, and the pages at the other side when they stand beside the dock. */
 const PILLS = 560;
 
-export interface DockShape {
+interface DockShape {
   rows: 1 | 2;
   isTiny: boolean;
   /** What the controls take in two rows, and the most that they can take in one. */

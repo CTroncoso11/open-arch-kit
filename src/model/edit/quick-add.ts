@@ -90,7 +90,7 @@ function addFree(doc: JsonObject, item: PaletteItem, centre: Point, size: Size, 
   return { doc: patchShape(added.doc, added.id, { width: asked.width, height: asked.height }), id: added.id };
 }
 
-export interface QuickAdded {
+interface QuickAdded {
   doc: JsonObject;
   id: string;
   made: 'node' | 'shape';

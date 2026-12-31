@@ -108,7 +108,7 @@ export const closeQuietly = (close: () => PromiseLike<unknown> | unknown, limitM
 /** Times something is tried again after a transient failure. */
 export const TRANSIENT_RETRIES = 3;
 
-export interface Patience {
+interface Patience {
   firstMs?: number;
   times?: number;
 }

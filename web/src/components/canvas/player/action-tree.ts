@@ -41,7 +41,7 @@ export const withStep = (spec: AnimateSpec, at: number, change: (step: AnimateSt
 const levelsOf = ({ then = [] }: Action): number => 1 + Math.max(0, ...then.map(levelsOf));
 
 /** One gap between the rows of a step where a dragged action can land. */
-export interface DropPlace {
+interface DropPlace {
   to: ActionPath;
   /** The level it takes, from 1. */
   level: number;

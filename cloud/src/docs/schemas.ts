@@ -10,7 +10,7 @@ export const JsonSchema: z.ZodType<Json> = z.lazy(() => z.union([z.string(), z.n
 export const JsonObjectSchema = z.record(z.string(), JsonSchema, { error: () => cloudTexts().body.contentObject });
 
 const Title = z.string().trim().min(1, { error: () => cloudTexts().body.titleEmpty }).max(200, { error: () => cloudTexts().body.titleTooLong });
-export const NameSchema = z.string().trim().min(1, { error: () => cloudTexts().body.nameEmpty }).max(80, { error: () => cloudTexts().body.nameTooLong });
+const NameSchema = z.string().trim().min(1, { error: () => cloudTexts().body.nameEmpty }).max(80, { error: () => cloudTexts().body.nameTooLong });
 
 const isDiagram = (content: JsonObject): boolean => (DIAGRAM_TYPES as readonly Json[]).includes(content.type ?? null);
 const isPages = (content: JsonObject): boolean => content.type === 'pages' && Array.isArray(content.pages);

@@ -18,7 +18,7 @@ import { collabTexts } from '../../../../src/i18n/collab.ts';
 
 /* What a proposal leaves, seen on the canvas before anybody applies it: the document stays as it is until then. */
 
-export type ViewSide = 'before' | 'after';
+type ViewSide = 'before' | 'after';
 
 export interface ProposalView {
   /** Of the entry of the assistant. */

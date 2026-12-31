@@ -12,7 +12,7 @@ const PRESS = 'cursor-pointer focus-visible:outline-2 focus-visible:-outline-off
 /** From this many actions together they are buttons side by side. */
 const GRID_FROM = 3;
 
-export interface TraySearch {
+interface TraySearch {
   query: string;
   /** The words of the search are being written. */
   isOn: boolean;

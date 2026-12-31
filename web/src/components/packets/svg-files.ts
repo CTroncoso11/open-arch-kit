@@ -9,7 +9,7 @@ import { definePackets, iconsOf } from './packet-data';
 
 const texts = packetsPanelTexts();
 
-export type SvgReading = { ok: true; svg: string } | { ok: false; reason: string };
+type SvgReading = { ok: true; svg: string } | { ok: false; reason: string };
 
 const EXTENSION = /\.svg$/i;
 const isSvg = ({ name, type }: File): boolean => type === 'image/svg+xml' || EXTENSION.test(name);

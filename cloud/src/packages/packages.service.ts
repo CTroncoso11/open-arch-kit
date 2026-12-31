@@ -15,11 +15,11 @@ import { isReservedName, isReservedOwner } from './reserved.js';
 import { about, accountOf, at, favouriteOf, ofTeamsOf, packageFields, packageNotFound, reviewable, saveVersion, summaryOf, unavailableOf, visibleTo, type FoundPackage } from './rows.js';
 import { decodeCursor, encodeCursor, normalizeSearch, type PackageCursor } from './search.js';
 
-export const PACKAGES_PER_DAY = 20;
-export const PACKAGES_PER_DAY_NEW_ACCOUNT = 3;
-export const NEW_ACCOUNT_DAYS = 7;
-export const PACKAGE_VERSIONS_MAX = 100;
-export const PACKAGE_PAGE_SIZE = 24;
+const PACKAGES_PER_DAY = 20;
+const PACKAGES_PER_DAY_NEW_ACCOUNT = 3;
+const NEW_ACCOUNT_DAYS = 7;
+const PACKAGE_VERSIONS_MAX = 100;
+const PACKAGE_PAGE_SIZE = 24;
 
 const NO_DERIVATIVES = 'all-rights-reserved';
 
@@ -35,7 +35,7 @@ const ORDERED_BY: Record<PackageOrder, SQL> = {
 const after = (rank: SQL<number>, cursor: PackageCursor): SQL =>
   sql`(${rank} < ${cursor.rank}::float8 or (${rank} = ${cursor.rank}::float8 and (${packages.owner}, ${packages.name}) > (${cursor.owner}, ${cursor.name})))`;
 
-export const utcDay = (date = new Date()): string => date.toISOString().slice(0, 10);
+const utcDay = (date = new Date()): string => date.toISOString().slice(0, 10);
 
 /** Packages of the community: their versions, who sees them, the search, likes, favourites and uses. */
 @Injectable()

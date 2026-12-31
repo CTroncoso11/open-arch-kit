@@ -1,6 +1,6 @@
 import { useState } from 'react';
+import { isDrawnKind, KINDS } from '../canvas/kinds';
 import { inspectorTexts } from '../../../../src/i18n/inspector.ts';
-import { isGraphKind } from 'oak-format/engine/model/graph-keys.js';
 import { hasDefinition } from '../../../../src/model/look/edit.ts';
 import type { JsonObject } from 'oak-format/engine/model/model.js';
 import type { StyleRule } from 'oak-format/engine/specs/look.js';
@@ -31,10 +31,11 @@ interface AddProps {
   paged: boolean;
 }
 
-/** The types that have something that goes around others, and those that have lines. */
-const WITH_ZONES: ReadonlySet<string> = new Set(['flow', 'architecture', 'state', 'class', 'sequence', 'gantt', 'wireframe']);
-const WITH_LINES: ReadonlySet<string> = new Set(['sequence', 'sankey']);
-const basesOf = (kind: string): string[] => ['page', ...(WITH_ZONES.has(kind) ? ['zone'] : []), 'node', ...(isGraphKind(kind) || WITH_LINES.has(kind) ? ['edge'] : []), 'shape'];
+/** What a style can be of, in a drawing of this type. */
+const basesOf = (kind: string): string[] => {
+  const traits = isDrawnKind(kind) ? KINDS[kind] : undefined;
+  return ['page', ...(traits?.hasZones ? ['zone'] : []), 'node', ...(traits?.stylesLines ? ['edge'] : []), 'shape'];
+};
 
 /** A new style: one with a name, or the look of everything of a kind. */
 function AddStyle({ levels, paged, kind }: AddProps & { kind: string }) {

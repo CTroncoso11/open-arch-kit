@@ -26,7 +26,7 @@ const LineLookSchema = z.object({
   end: EdgeMarkerSchema.optional(),
   headSize: HeadSizeSchema.optional(),
 });
-export type LineLook = z.infer<typeof LineLookSchema>;
+type LineLook = z.infer<typeof LineLookSchema>;
 
 /** What the styles of the file give to a connection, or to a free arrow, that is not in it yet. */
 export function newLineLook(free: boolean): LineLook {

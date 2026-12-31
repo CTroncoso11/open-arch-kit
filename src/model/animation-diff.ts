@@ -75,7 +75,7 @@ export function animationNames(diff: AnimationDiff): string[] {
   return LISTS.flatMap((key) => (diff[key].length > 0 ? [t[key](diff[key])] : []));
 }
 
-export interface AnimationWord {
+interface AnimationWord {
   status: 'added' | 'removed' | 'changed';
   text: string;
 }

@@ -13,7 +13,7 @@ export const WIRE_KINDS = [
   'image', 'avatar', 'icon', 'video', 'map', 'chart',
   'list', 'table', 'progress', 'modal',
 ] as const;
-export type WireKind = (typeof WIRE_KINDS)[number];
+type WireKind = (typeof WIRE_KINDS)[number];
 
 type Group = 'container' | 'nav' | 'text' | 'form' | 'media' | 'data';
 
@@ -124,9 +124,9 @@ const palette = (): readonly PartPaletteEntry[] => [
   { key: SCREEN_KEY, label: modelTexts().names.screen, thumb: 'wire-screen', group: modelTexts().wireframe.groups.screens },
 ];
 
-export const isScreen = (doc: JsonObject, path: string): boolean => SCREEN_PATH.test(path) && objectAt(doc, path) !== undefined;
+const isScreen = (doc: JsonObject, path: string): boolean => SCREEN_PATH.test(path) && objectAt(doc, path) !== undefined;
 export const isControlPath = (path: string): boolean => CONTROL_PATH.test(path);
-export const isControl = (doc: JsonObject, path: string): boolean => isControlPath(path) && objectAt(doc, path) !== undefined;
+const isControl = (doc: JsonObject, path: string): boolean => isControlPath(path) && objectAt(doc, path) !== undefined;
 
 const kindAt = (doc: JsonObject, path: string): WireKind | undefined => {
   const k = objectAt(doc, path)?.kind;

@@ -6,7 +6,7 @@ export interface MenuRow {
   index: number;
 }
 
-export interface MenuGroup {
+interface MenuGroup {
   title: string;
   rows: MenuRow[];
 }

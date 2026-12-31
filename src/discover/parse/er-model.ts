@@ -23,7 +23,7 @@ export interface RawEntity {
   stereotype?: ErStereotype;
 }
 
-export type RawRelationKind = 'many-to-one' | 'one-to-one' | 'many-to-many' | 'use';
+type RawRelationKind = 'many-to-one' | 'one-to-one' | 'many-to-many' | 'use';
 
 /**
  * A link between two entities by name. For many-to-one and one-to-one, `from` holds the foreign key `columns` and `to`

@@ -8,10 +8,10 @@ import { CommentEntrySchema } from './comments.js';
 /** Where a live server announces itself; OPEN_ARCH_KIT_LIVE_FILE overrides it (tests, several users). */
 export const discoveryFile = (): string => process.env.OPEN_ARCH_KIT_LIVE_FILE || defaultDiscoveryFile();
 
-export const LiveInfoSchema = z.object({ url: z.string().url(), dir: z.string(), pid: z.number().int(), startedAt: z.string() });
+const LiveInfoSchema = z.object({ url: z.string().url(), dir: z.string(), pid: z.number().int(), startedAt: z.string() });
 export type LiveInfo = z.infer<typeof LiveInfoSchema>;
 
-export function pidAlive(pid: number): boolean {
+function pidAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
@@ -64,12 +64,12 @@ export const PanelReportSchema = z.object({
 });
 export type PanelReport = z.infer<typeof PanelReportSchema>;
 
-export const PanelEntrySchema = PanelReportSchema.extend({ at: z.string() });
+const PanelEntrySchema = PanelReportSchema.extend({ at: z.string() });
 export type PanelEntry = z.infer<typeof PanelEntrySchema>;
 
-export const PanelFileSchema = z.object({ path: z.string(), kind: z.string(), format: z.string(), title: z.string(), valid: z.boolean(), pages: z.number().int().optional() });
+const PanelFileSchema = z.object({ path: z.string(), kind: z.string(), format: z.string(), title: z.string(), valid: z.boolean(), pages: z.number().int().optional() });
 
-export const SelectedElementSchema = z.object({ id: z.string(), element: z.unknown() });
+const SelectedElementSchema = z.object({ id: z.string(), element: z.unknown() });
 
 export const PanelStateSchema = z.object({
   url: z.string(),

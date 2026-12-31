@@ -12,7 +12,7 @@ export interface Codec {
   serialize: (doc: JsonObject, previous?: string) => string | undefined;
 }
 
-export const FORMAT_BY_EXT: Readonly<Record<string, SourceFormat>> = {
+const FORMAT_BY_EXT: Readonly<Record<string, SourceFormat>> = {
   json: 'json',
   oak: 'oak',
   mmd: 'mermaid',

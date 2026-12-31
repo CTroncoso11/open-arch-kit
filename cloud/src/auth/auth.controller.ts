@@ -27,9 +27,9 @@ const fromThisMachine = (req: FastifyRequest): boolean => LOOPBACK_PEERS.has(req
 const CallbackQuery = z.object({ code: z.string().min(1).optional(), state: z.string().min(1).optional(), error: z.string().optional() });
 
 /** Why the Google login came back without a session: the panel reads `/?login=<reason>` and says it in the reader's language. */
-export type LoginFailure = 'cancelado' | 'error' | 'vencido';
+type LoginFailure = 'cancelado' | 'error' | 'vencido';
 
-export interface PublicConfig {
+interface PublicConfig {
   mode: Mode;
   google: boolean;
   guestDays: number;

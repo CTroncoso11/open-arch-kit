@@ -20,7 +20,7 @@ import { ROW_KEY, dropRowAliases, packRows, parseRenames, renameEntries, unpackR
 import { mergeStepTrees, type MergeOwn } from './step-tree.js';
 import { keyOf, originOf, parentOf } from './yjs-item.js';
 
-export type JsonPrimitive = string | number | boolean | null;
+type JsonPrimitive = string | number | boolean | null;
 export type Json = JsonPrimitive | Json[] | { [key: string]: Json };
 export type JsonObject = { [key: string]: Json };
 
@@ -64,7 +64,7 @@ export const DOC_ROOT = 'doc';
 /** Name of the map with the document's settings: `format` ('json' | 'oak') and `title`. */
 export const DOC_META = 'meta';
 /** Name of the root map with the old names of renamed columns and the definitions that were taken out, kept apart so old readers see only the document. */
-export const DOC_RENAMES = '\u0000row-renames';
+const DOC_RENAMES = '\u0000row-renames';
 
 /** The text formats a document is written in; the room keeps it in `DOC_META.format`. */
 export const DOC_FORMATS = ['json', 'oak'] as const;
@@ -753,7 +753,7 @@ export function jsonSync<D extends YDocLike>(Y: YjsLike<D>): JsonSync<D> {
 export const DOC_SOURCE = 'source';
 
 /** The part of a Y.Text these functions use. */
-export interface YTextLike {
+interface YTextLike {
   readonly length: number;
   insert(index: number, text: string): void;
   delete(index: number, length: number): void;

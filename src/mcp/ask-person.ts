@@ -4,7 +4,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 const ANSWER_TIMEOUT_MS = 10 * 60_000;
 const QUOTED_MAX = 80;
 
-export type PersonAnswer = 'yes' | 'no' | 'unanswered' | 'cannot-ask';
+type PersonAnswer = 'yes' | 'no' | 'unanswered' | 'cannot-ask';
 
 export interface PersonQuestion {
   text: string;

@@ -6,7 +6,7 @@ export interface TrackSample extends Point {
   rest: boolean;
 }
 
-export interface TrackPoint extends Point {
+interface TrackPoint extends Point {
   /** Nothing moves until the next sample. */
   still: boolean;
 }

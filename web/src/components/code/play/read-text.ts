@@ -9,7 +9,7 @@ import { isPagesDoc, viewOf } from 'oak-format/engine/model/pages.js';
 export type Path = (string | number)[];
 type Span = NonNullable<ReturnType<OakResult['locate']>>;
 
-export interface ReadText {
+interface ReadText {
   file: JsonObject;
   /** The diagram of the file, or those of its pages, with their paths. */
   diagrams: { diagram: JsonObject; path: Path }[];

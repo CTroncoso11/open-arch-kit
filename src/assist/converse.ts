@@ -77,7 +77,7 @@ async function made(reply: string, input: AskInput, deps: AskDeps): Promise<Answ
   return { copy, errors, ...(errors.length > 0 ? { repair: repairMessage(errors, copy.text) } : {}) };
 }
 
-export interface ConverseOptions {
+interface ConverseOptions {
   onEvent: (event: AskEvent) => void;
   signal?: AbortSignal;
 }

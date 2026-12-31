@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { PlayedTimeline } from 'oak-format/engine/motion/types.js';
 import { Playback } from './playback';
 
-export interface PlaybackFrameProps {
+interface PlaybackFrameProps {
   /** A `blob:` address of this page: that is what lets the player reach the animations inside. */
   url: string;
   title: string;

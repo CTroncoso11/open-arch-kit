@@ -12,7 +12,7 @@ export const SEVERITIES: readonly Severity[] = ['critical', 'high', 'medium', 'i
 
 const TONES: Record<Severity, BadgeTone> = { critical: 'bad', high: 'bad', medium: 'warn', info: 'calm' };
 
-export const worstOf = (findings: readonly Finding[]): Severity | undefined => [...findings].sort((a, b) => RANK[b.severity] - RANK[a.severity])[0]?.severity;
+const worstOf = (findings: readonly Finding[]): Severity | undefined => [...findings].sort((a, b) => RANK[b.severity] - RANK[a.severity])[0]?.severity;
 
 const toggle = (): void => {
   const { open, setOpen } = useReview.getState();

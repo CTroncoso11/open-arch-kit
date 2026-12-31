@@ -5,7 +5,7 @@ import { useFloating, type PanelPresence } from './presence';
 import { ResizeEdge, type Resizing, type PanelSide } from './ResizeEdge';
 
 /** The corner or the edge that the card grows from. */
-export type CardOrigin = PanelSide | 'top-left' | 'top-right';
+type CardOrigin = PanelSide | 'top-left' | 'top-right';
 
 const ORIGINS: Record<CardOrigin, string> = { left: 'origin-left', right: 'origin-right', 'top-left': 'origin-top-left', 'top-right': 'origin-top-right' };
 const AWAY: Keyframe = { opacity: 0, transform: 'scale(.86)' };

@@ -9,7 +9,7 @@ export interface Rgba {
   data: Uint8Array;
 }
 
-export interface GifOptions extends ScenePlay {
+interface GifOptions extends ScenePlay {
   fps: number;
   transparent: boolean;
 }

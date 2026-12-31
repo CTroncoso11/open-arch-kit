@@ -62,7 +62,7 @@ export async function pictureOf(file: Blob): Promise<ImagePart> {
   return { type: 'image', media, data: base64Of(new Uint8Array(await blob.arrayBuffer())) };
 }
 
-export interface ReadPictures {
+interface ReadPictures {
   pictures: ImagePart[];
   /** The names of the files that are not an image for this browser. */
   unread: string[];

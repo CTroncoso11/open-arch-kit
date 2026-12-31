@@ -7,7 +7,7 @@ import { sheetImage } from './sheet-image';
 /** An image made of pixels. */
 export type RasterFormat = 'png' | 'webp';
 
-export interface RasterOptions {
+interface RasterOptions {
   type: RasterFormat;
   scale: ExportScale;
   transparent: boolean;

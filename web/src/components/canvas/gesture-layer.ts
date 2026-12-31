@@ -14,7 +14,7 @@ export interface PeerGesture {
   frame: GestureFrame;
 }
 
-export interface GestureView {
+interface GestureView {
   /** The gestures of the others on this drawing now: read at every draw, so a drawing that was just replaced never gets a gesture that ended. */
   gestures: () => readonly PeerGesture[];
   /** The drawing shown now (read-only views included), if any. */

@@ -134,7 +134,7 @@ function runLook(file: JsonObject, args: LookArgs, ctx: CommandCtx): CommandResu
   }
 }
 
-export const styleRuleCommand = defineCommand({
+const styleRuleCommand = defineCommand({
   name: 'style_rule',
   title: 'Estilos y colores',
   description: DESCRIPTION,
@@ -153,7 +153,7 @@ function typesOf({ at, owner }: DefinitionLevel): string[] {
   return owners.flatMap(({ type }) => (typeof type === 'string' && type !== 'pages' ? [type] : []));
 }
 
-export const lookApplyCommand = defineCommand({
+const lookApplyCommand = defineCommand({
   name: 'look_apply',
   title: 'Aspecto listo',
   description:

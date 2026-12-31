@@ -35,7 +35,7 @@ const SetFields = {
 const ClearScope = z.enum(['steps', 'all']).describe('steps (default) vuelve al orden automático; all quita toda la animación.');
 
 /** Arguments of `animation_edit`: every index counts from 0. */
-export const AnimationArgsSchema = z.discriminatedUnion(
+const AnimationArgsSchema = z.discriminatedUnion(
   'action',
   [
     z.object({ action: z.literal('set'), ...Where, ...SetFields }),
@@ -295,7 +295,7 @@ function editAnimation(doc: JsonObject, args: AnimationArgs, { boxes }: CommandC
   }
 }
 
-export const animationEditCommand = defineCommand({
+const animationEditCommand = defineCommand({
   name: 'animation_edit',
   title: 'Editar animación',
   description: DESCRIPTION,

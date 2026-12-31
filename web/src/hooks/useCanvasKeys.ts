@@ -25,7 +25,7 @@ const ZOOM_STEP = 1.25;
 const NEXT_SIDE: Readonly<Record<string, Side>> = { ArrowUp: 'top', ArrowRight: 'right', ArrowDown: 'bottom', ArrowLeft: 'left' };
 
 /** Drawing tools: V select, R rectangle, O ellipse, D diamond, T text, A arrow, C comment. */
-export const TOOL_KEYS: Readonly<Record<string, Tool>> = { v: 'select', r: 'rect', o: 'ellipse', d: 'diamond', t: 'text', a: 'arrow', c: 'comment' };
+const TOOL_KEYS: Readonly<Record<string, Tool>> = { v: 'select', r: 'rect', o: 'ellipse', d: 'diamond', t: 'text', a: 'arrow', c: 'comment' };
 
 const ARROWS: Record<string, Point> = {
   ArrowLeft: { x: -1, y: 0 },

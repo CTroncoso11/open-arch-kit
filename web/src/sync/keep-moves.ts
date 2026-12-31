@@ -22,14 +22,14 @@ interface Move {
 }
 
 /** The moves put back after a merge, and the transaction that did it. */
-export interface KeptMoves {
+interface KeptMoves {
   /** The positions of this tab that lost, as they were inserted (their steps still name them). */
   lost: Y.Map<unknown>[];
   /** What putting them back replaced: the other person's concurrent position. */
   deleted: DeleteSet;
 }
 
-export interface MoveGuard {
+interface MoveGuard {
   /** After this tab's push: remembers the positions it set for the nodes the user moved. */
   note: (moved: readonly MovedNode[]) => void;
   /**

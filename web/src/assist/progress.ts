@@ -35,7 +35,7 @@ function after(progress: Progress, event: AskEvent): Progress {
   }
 }
 
-export interface ProgressFeed {
+interface ProgressFeed {
   take: (event: AskEvent) => void;
   /** Shows nothing more, and gives what there was. */
   end: () => Progress;

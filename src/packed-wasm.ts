@@ -7,7 +7,7 @@ export const WASM_TYPE = 'application/wasm';
 /** For the compressed file and for the plain one, so that a cache does not mix them. */
 export const WASM_VARY = { vary: 'accept-encoding' } as const;
 
-export interface PackedWasm {
+interface PackedWasm {
   encoding: 'br' | 'gzip';
   body: Buffer;
 }

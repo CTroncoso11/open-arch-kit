@@ -18,7 +18,7 @@ import { readSource } from './read-source.js';
 import { foundFormat, foundText } from './write-source.js';
 import type { ArchInput } from './convert/shared.js';
 
-export interface MapResult {
+interface MapResult {
   discovery: Discovery;
   spec: ArchInput;
   /** The spec as file text: .oak when the target ends in .oak, JSON otherwise. */
@@ -26,14 +26,14 @@ export interface MapResult {
   summary: string;
 }
 
-export interface DriftResult {
+interface DriftResult {
   report: DriftReport;
   summary: string;
   /** Set when the diagram was rewritten to match the code. */
   updated?: string;
 }
 
-export function specText(spec: ArchInput, file?: string): string {
+function specText(spec: ArchInput, file?: string): string {
   return foundText(spec, foundFormat(file));
 }
 

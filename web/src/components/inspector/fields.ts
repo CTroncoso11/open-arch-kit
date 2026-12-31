@@ -36,7 +36,7 @@ import { BLUR_MAX, GLOW_MAX } from 'oak-format/engine/model/four/limits.js';
 
 const texts = inspectorTexts();
 
-export type EnumKey =
+type EnumKey =
   | 'status'
   | 'edgeKind'
   | 'edgeMarker'
@@ -176,7 +176,7 @@ export const EDGE_MARKERS: readonly FieldDef[] = [
 ];
 
 /** The numbers that a shadow has when nothing else says them. */
-export type ShadowUsual = Readonly<Partial<Record<'shadowX' | 'shadowY' | 'shadowBlur' | 'shadowOpacity', number>>>;
+type ShadowUsual = Readonly<Partial<Record<'shadowX' | 'shadowY' | 'shadowBlur' | 'shadowOpacity', number>>>;
 
 /** What changes the shadow of a box, over the one it has by name. */
 export const shadowFields = (usual: ShadowUsual = {}): readonly FieldDef[] => [

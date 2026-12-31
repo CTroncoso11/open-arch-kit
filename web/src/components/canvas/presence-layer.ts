@@ -9,7 +9,7 @@ import { traceOutline } from './trace';
 import { seenBox } from './turn';
 import { cursorTrack, dropCursor, followCursor } from '../../store/cursors';
 import type { Size } from 'oak-format/engine/model/edit/placement.js';
-import { middle } from '../../../../src/model/edit/resize.ts';
+import { middle } from 'oak-format/engine/model/edit/placement.js';
 
 /** How long a new agent edit waits for its render before looking for the touched elements in what is shown. */
 export const AGENT_WAIT_MS = 1500;
@@ -114,7 +114,7 @@ interface Wanted {
   idle: boolean;
 }
 
-export interface PresenceView {
+interface PresenceView {
   /** The drawing shown now (read-only views included), if any. */
   svg: () => SVGSVGElement | undefined;
   /** Stage size in iframe client pixels. */

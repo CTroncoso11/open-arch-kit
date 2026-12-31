@@ -18,7 +18,7 @@ export function tripsOf({ actions = [] }: AnimateStep, defined: Defined): Send[]
   return first ? actions.filter((action): action is Send => isTrip(first, action, defined)) : [];
 }
 
-export interface StepSplit {
+interface StepSplit {
   /** 0 when nothing travels. */
   travelMs: number;
   /** When the packet is there: after its `delay` and all its repetitions. */

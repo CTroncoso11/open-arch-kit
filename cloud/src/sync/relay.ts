@@ -30,7 +30,7 @@ interface Behind {
   edits: Uint8Array | undefined;
 }
 
-export function updateMessage(update: Uint8Array): Uint8Array {
+function updateMessage(update: Uint8Array): Uint8Array {
   const encoder = encoding.createEncoder();
   encoding.writeVarUint(encoder, MESSAGE_SYNC);
   syncProtocol.writeUpdate(encoder, update);

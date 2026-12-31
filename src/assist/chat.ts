@@ -1,9 +1,9 @@
 /* What a conversation with a model is made of, the same for every service. */
 
 export const IMAGE_MEDIA = ['image/png', 'image/jpeg', 'image/webp'] as const;
-export type ImageMedia = (typeof IMAGE_MEDIA)[number];
+type ImageMedia = (typeof IMAGE_MEDIA)[number];
 
-export interface TextPart {
+interface TextPart {
   type: 'text';
   text: string;
 }
@@ -31,7 +31,7 @@ export interface ToolAnswer {
   isError?: true;
 }
 
-export interface UserTurn {
+interface UserTurn {
   role: 'user';
   parts: Part[];
 }

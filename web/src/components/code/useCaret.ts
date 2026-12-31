@@ -7,7 +7,7 @@ export interface Caret {
   to: number;
 }
 
-export interface CaretState {
+interface CaretState {
   /** It stays where it was when the text loses the focus. Undefined until someone puts it somewhere. */
   caret: Caret | undefined;
   /** Reads it again from the text area. */

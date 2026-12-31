@@ -10,7 +10,7 @@ import { isLoopbackAddress } from './http-guard.js';
 import { HttpError } from 'oak-format/engine/failure.js';
 import { header, json, readBody, type Routes } from './live-http.js';
 
-export const AgentViewBodySchema = z.object({ file: z.string().min(1).optional(), ids: z.array(z.string().max(500)).max(200).default([]) });
+const AgentViewBodySchema = z.object({ file: z.string().min(1).optional(), ids: z.array(z.string().max(500)).max(200).default([]) });
 
 export interface AgentViewEvent {
   file: string;
@@ -20,7 +20,7 @@ export interface AgentViewEvent {
 /** A named SSE event: tabs showing `file` fit their canvas to `ids` (the whole drawing when empty). */
 export const viewMessage = (event: AgentViewEvent): string => `event: view\ndata: ${JSON.stringify(event)}\n\n`;
 
-export interface AgentRouteContext {
+interface AgentRouteContext {
   root: string;
   /** The file to act on: the given one, else the file open in the last active panel tab. */
   targetFile: (file: string | undefined) => { abs: string; rel: string };

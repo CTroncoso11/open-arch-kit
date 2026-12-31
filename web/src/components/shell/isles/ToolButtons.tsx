@@ -14,7 +14,7 @@ export const isDrawTool = (id: ActionId): boolean => DRAW_IDS.some((tool) => too
 export const CHOSEN = 'text-on-ember! hover:enabled:bg-transparent!';
 
 /** A tool chosen with the mouse leaves the keyboard on the drawing; with the keyboard it stays on the button. */
-export const backToCanvas = (e: MouseEvent): void => {
+const backToCanvas = (e: MouseEvent): void => {
   if (e.detail > 0) activeCanvas()?.focus?.();
 };
 

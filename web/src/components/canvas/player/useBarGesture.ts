@@ -12,7 +12,7 @@ import { sayGone, useTimeline } from './timeline-store';
 import { samePath } from '../../../../../src/model/scene/action-path.ts';
 
 /** What a gesture holds: a bar, its right edge, or the end of a step. */
-export type Grip = { on: 'body' | 'end'; place: ActionPlace } | { on: 'step'; step: number };
+type Grip = { on: 'body' | 'end'; place: ActionPlace } | { on: 'step'; step: number };
 
 interface Gesture {
   grip: Grip;
@@ -59,7 +59,7 @@ export interface BarGesture {
 const REACH_PX = 6;
 
 /** The edges that attract a bar: those of the other bars, of the steps, and the cursor. */
-export function magnetsOf(round: Round, grip: Grip): number[] {
+function magnetsOf(round: Round, grip: Grip): number[] {
   const cursor = useTimeline.getState().atMs;
   const own = (step: number, path: readonly number[]): boolean => grip.on !== 'step' && grip.place.step === step && samePath(path.slice(0, grip.place.path.length), grip.place.path);
   return [
@@ -69,7 +69,7 @@ export function magnetsOf(round: Round, grip: Grip): number[] {
 }
 
 /** What a step needs to last `ms` of the screen; nothing written when it is what its actions take. */
-export function holdFor({ spec, round, defined }: Pick<Scene, 'spec' | 'round' | 'defined'>, step: number, ms: number): number | null {
+function holdFor({ spec, round, defined }: Pick<Scene, 'spec' | 'round' | 'defined'>, step: number, ms: number): number | null {
   const own = spec.steps?.[step];
   const shown = round.steps[step]?.holdMs ?? 0;
   if (!own) return null;

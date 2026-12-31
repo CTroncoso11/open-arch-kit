@@ -33,7 +33,7 @@ function togglePlay(): void {
 }
 
 /** What a key does while something plays: `taken` when it was for the player, `held` when it goes nowhere, `free` when it is of others. */
-export function playerKey(e: KeyboardEvent): 'taken' | 'held' | 'free' {
+function playerKey(e: KeyboardEvent): 'taken' | 'held' | 'free' {
   const el = elementAt(e);
   if (e.key === 'Escape') {
     if (!inPlayer(e) && (isWriting(el) || isOverOpen())) return 'free';

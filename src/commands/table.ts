@@ -6,7 +6,7 @@ import { commandsTexts } from '../i18n/commands.js';
 
 const TABLE_OPS = ['add-row', 'add-column', 'remove-row', 'remove-column', 'set-cell'] as const;
 
-export const tableEditCommand = defineCommand({
+const tableEditCommand = defineCommand({
   name: 'table_edit',
   title: 'Editar tabla',
   description:

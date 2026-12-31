@@ -34,7 +34,7 @@ interface Viewer {
   rescan: boolean;
 }
 
-export interface CursorRoom {
+interface CursorRoom {
   peers: ReadonlyMap<RelaySocket, unknown>;
   /** The socket that `client` belongs to. */
   ownerOf(client: number): RelaySocket | undefined;

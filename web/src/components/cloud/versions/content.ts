@@ -92,7 +92,7 @@ export function replaceQuestion(replaces: readonly ReplacedVersion[]): string {
 
 export const timeLabel = (iso: string): string => new Date(iso).toLocaleTimeString(uiLang(), { timeStyle: 'short' });
 
-export interface VersionDay {
+interface VersionDay {
   label: string;
   versions: Version[];
 }

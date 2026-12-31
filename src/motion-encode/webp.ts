@@ -67,7 +67,7 @@ export function readWebp(file: Uint8Array): WebpImage {
   return image;
 }
 
-export interface WebpOptions extends Pick<ScenePlay, 'once'> {
+interface WebpOptions extends Pick<ScenePlay, 'once'> {
   fps: number;
 }
 

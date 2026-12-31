@@ -15,7 +15,7 @@ export interface TextEdit {
   new_text: string;
 }
 
-export interface CommandsDone {
+interface CommandsDone {
   summary: string;
   detail?: string;
   /** Ids or JSON paths of what the commands changed or made. */

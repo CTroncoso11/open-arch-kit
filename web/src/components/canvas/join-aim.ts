@@ -21,7 +21,7 @@ import { isArrow, joinGroup, shapeEl, shapeGroups } from './shape-dom';
 import { gapTo, inTurned, rectOf, seen, sidePoints, turnedLayer, turnedOf, type Turned } from './turn';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
 import { SIDES } from '../../../../src/model/edit/route.ts';
-import { middle } from '../../../../src/model/edit/resize.ts';
+import { middle } from 'oak-format/engine/model/edit/placement.js';
 
 /** Where a connection being drawn would end. */
 export interface Aim {

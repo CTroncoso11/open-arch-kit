@@ -12,7 +12,7 @@ export type DiagramType = (typeof DIAGRAM_TYPES)[number];
 export const POSITIONED: readonly DiagramType[] = ['flow', 'architecture', 'er', 'class', 'state'];
 
 /** `diagram` runs on the active page view; `file` runs on the whole file (pages ops, replace, raw ops). */
-export type CommandScope = 'diagram' | 'file';
+type CommandScope = 'diagram' | 'file';
 
 export interface CommandAuthor {
   name: string;
@@ -59,9 +59,9 @@ export interface CommandResult {
   instead?: readonly string[];
 }
 
-export type ArgsSchema = z.ZodObject | z.ZodDiscriminatedUnion;
+type ArgsSchema = z.ZodObject | z.ZodDiscriminatedUnion;
 
-export interface CommandDef<T> {
+interface CommandDef<T> {
   name: string;
   title: string;
   description: string;

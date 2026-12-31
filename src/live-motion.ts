@@ -123,7 +123,7 @@ function run(cmd: string, args: readonly string[], input?: readonly Buffer[]): P
 let ffmpeg: Promise<boolean> | undefined;
 
 /** MP4 needs ffmpeg on the PATH; checked once per process. */
-export function hasFfmpeg(): Promise<boolean> {
+function hasFfmpeg(): Promise<boolean> {
   ffmpeg ??= run('ffmpeg', ['-hide_banner', '-version']).then((code) => code === 0);
   return ffmpeg;
 }

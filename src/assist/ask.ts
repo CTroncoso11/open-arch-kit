@@ -83,7 +83,7 @@ export interface AssistResult {
   usage: Usage;
 }
 
-export interface AskLimits {
+interface AskLimits {
   steps: number;
   /** Tokens that the model writes in one request of the person. */
   output: number;
@@ -91,7 +91,7 @@ export interface AskLimits {
 
 const ASK_LIMITS: AskLimits = { steps: 30, output: 120_000 };
 
-export interface AskOptions {
+interface AskOptions {
   onEvent?: (event: AskEvent) => void;
   signal?: AbortSignal;
   limits?: AskLimits;

@@ -7,7 +7,7 @@ const MAX_EVERY_MS = 60;
 /** A pointer this long without moving has stopped: frames are uneven, so one round without news is not enough. */
 const QUIET_MS = 40;
 
-export interface CursorLink {
+interface CursorLink {
   /** Awareness client id of this tab. */
   client: number;
   send: (message: Uint8Array) => void;

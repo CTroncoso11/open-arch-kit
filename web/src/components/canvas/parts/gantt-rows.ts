@@ -8,7 +8,7 @@ import { boxOf, groups, idOf } from '../dom';
 const SECTION = /^sections\.(\d+)$/;
 const GRID_LINE = /^M([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)$/;
 
-export interface TaskRow {
+interface TaskRow {
   path: string;
   index: number;
   box: Box;

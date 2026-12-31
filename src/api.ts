@@ -18,7 +18,7 @@ import type { ExportOptions } from './export-options.js';
 import type { DiagramSpec, PagesSpec, RenderedDiagram } from 'oak-format/engine/types.js';
 
 export const OUT_FORMATS = ['svg', 'png', 'webp', 'pdf', 'html'] as const;
-export type OutFormat = (typeof OUT_FORMATS)[number];
+type OutFormat = (typeof OUT_FORMATS)[number];
 
 /** Animated exports: edges get a dash-flow loop of MOTION.seconds. */
 export const MOTION_FORMATS = ['svg-animated', 'gif', 'webp-animated', 'webm', 'mp4'] as const;
@@ -176,7 +176,7 @@ export async function exportDiagram(input: unknown, outDir: string, name: string
   return { spec, ...(await writeDiagram(spec, rendered, resolve(outDir), name, formats, options)) };
 }
 
-export interface PagesExport {
+interface PagesExport {
   doc: PagesSpec;
   /** One entry per page: its SVG/PNG files are named `<name>-<page id>`. */
   pages: (Omit<DiagramExport, 'spec'> & { id: string; name: string; spec: DiagramSpec })[];

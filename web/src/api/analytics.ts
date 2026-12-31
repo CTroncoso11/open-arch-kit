@@ -1,6 +1,6 @@
 import { useMode } from '../sync/mode';
 
-export type UsageEvent = 'login_viewed' | 'guest_started' | 'signed_up' | 'diagram_created';
+type UsageEvent = 'login_viewed' | 'guest_started' | 'signed_up' | 'diagram_created';
 
 /** PostHog changes this id for a code of the day: no cookie, nothing kept in the browser and no profile. */
 const COOKIELESS_ID = '$posthog_cookieless';

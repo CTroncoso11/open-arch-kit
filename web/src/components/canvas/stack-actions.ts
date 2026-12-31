@@ -9,7 +9,7 @@ import { runUi } from '../../commands/run';
 import { activeCanvas } from './registry';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
 
-export interface StackAction {
+interface StackAction {
   command: StackCommand;
   label: string;
   keys: string;

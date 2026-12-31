@@ -6,7 +6,7 @@ export interface Granted {
   workspace: string | null;
 }
 
-export type ProviderErrorKind = 'expired' | 'noPage' | 'refused' | 'busy' | 'down' | 'unsure';
+type ProviderErrorKind = 'expired' | 'noPage' | 'refused' | 'busy' | 'down' | 'unsure';
 
 /** A refusal of the other place; its message carries only the status and the place's own error code. */
 export class ProviderError extends Error {

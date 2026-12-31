@@ -18,7 +18,7 @@ export interface ClassDiagram {
   spec: ClassInput;
 }
 
-export interface ClassOptions {
+interface ClassOptions {
   /** Above this many classes there is one diagram per top module. Default 40. */
   maxClasses?: number;
   maxFiles?: number;

@@ -30,7 +30,7 @@ interface Options {
 }
 
 /** A colour of the text with its card open. */
-export interface OpenColor {
+interface OpenColor {
   id: number;
   /** The text that `at` and `named` are places of. */
   text: string;

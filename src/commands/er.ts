@@ -13,7 +13,7 @@ import { RefSchema } from './schemas.js';
 import { defineCommand, edited, refuse } from './types.js';
 import { commandsTexts } from '../i18n/commands.js';
 
-export const relationKeyCommand = defineCommand({
+const relationKeyCommand = defineCommand({
   name: 'relation_key',
   title: 'Clave de una relación',
   description:

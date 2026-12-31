@@ -14,7 +14,7 @@ interface Options {
   play: (line: number, target: PlayTarget) => void;
 }
 
-export interface MovedNumber {
+interface MovedNumber {
   number: NumberAtCaret;
   /** As it is read: `500 ms`. */
   said: string;

@@ -7,10 +7,10 @@ import type { Insets } from '../../store/ui';
 import { NO_INSETS } from './view';
 
 const TRANSFORMS = ['none', 'uppercase', 'lowercase', 'capitalize'] as const;
-export type TextTransform = (typeof TRANSFORMS)[number];
+type TextTransform = (typeof TRANSFORMS)[number];
 
 /** How the text being edited is drawn, in file units: the editor multiplies sizes by the zoom. */
-export interface TextBoxLook {
+interface TextBoxLook {
   family: string;
   size: number;
   weight: string;

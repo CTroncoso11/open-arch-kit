@@ -21,7 +21,7 @@ export function focusView(ids: readonly string[]): void {
   } else requestFit();
 }
 
-export function applyAgentView(event: AgentViewEvent): void {
+function applyAgentView(event: AgentViewEvent): void {
   if (event.file === useDoc.getState().file) focusView(event.ids);
 }
 

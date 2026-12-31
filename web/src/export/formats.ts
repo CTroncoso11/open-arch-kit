@@ -12,7 +12,7 @@ import {
 } from '../api/schemas';
 import { panelTexts } from 'oak-format/engine/i18n/panel.js';
 
-export interface FormatInfo {
+interface FormatInfo {
   label: string;
   ext: string;
   /** Raster output: the scale (device pixel ratio) applies. */

@@ -15,7 +15,7 @@ import { registerCommandHelp } from './tools-command-help.js';
 import { registerValidateTool } from './tools-validate.js';
 
 /** The account that a request works on, already identified by the server. */
-export interface RemoteCaller {
+interface RemoteCaller {
   /** The address of the editor for the person: it goes in the links. */
   publicUrl: string;
   /** The same server from inside. */
@@ -28,12 +28,12 @@ export interface RemoteCaller {
   scope: string;
 }
 
-export interface RemoteRequest {
+interface RemoteRequest {
   headers: Record<string, string>;
   body: string;
 }
 
-export interface RemoteReply {
+interface RemoteReply {
   status: number;
   headers: Record<string, string>;
   body: string;
@@ -45,7 +45,7 @@ const RESULT_MAX = 140_000;
 const PATIENCE_MS = 3000;
 
 /** Reaches the server from inside with the addresses that the person sees. */
-export function innerDeps({ publicUrl, innerUrl }: Pick<RemoteCaller, 'publicUrl' | 'innerUrl'>): CloudClientDeps {
+function innerDeps({ publicUrl, innerUrl }: Pick<RemoteCaller, 'publicUrl' | 'innerUrl'>): CloudClientDeps {
   const swap = (url: string, from: string, to: string): string => {
     const base = withSlash(from);
     if (!url.startsWith(base)) throw new Error('La petición salió del servidor.');
@@ -71,7 +71,7 @@ export function innerDeps({ publicUrl, innerUrl }: Pick<RemoteCaller, 'publicUrl
 }
 
 /** The server for an agent that comes over the internet: only the documents of the account and what explains how to draw. */
-export function createRemoteServer({ publicUrl, ticket }: Pick<RemoteCaller, 'publicUrl' | 'ticket'>, deps: CloudDocDeps & { agentStayMs?: number }): McpServer {
+function createRemoteServer({ publicUrl, ticket }: Pick<RemoteCaller, 'publicUrl' | 'ticket'>, deps: CloudDocDeps & { agentStayMs?: number }): McpServer {
   const env = { OAK_SERVER_URL: publicUrl, OAK_TOKEN: ticket };
   const server = new McpServer({ name: 'oak', title: 'Oak', version: packageVersion(), websiteUrl: publicUrl }, { instructions: remoteInstructions(publicUrl) });
   registerCatalogTools(server, { ...FEW_TOOLS, isOnline: true });

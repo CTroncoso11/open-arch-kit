@@ -9,7 +9,7 @@ import { serverTexts } from 'oak-format/engine/i18n/server.js';
 
 export { isPagesInput } from './pages.js';
 
-export interface PageDiagram {
+interface PageDiagram {
   page: Page;
   spec: DiagramSpec;
   rendered: RenderedDiagram;
@@ -27,7 +27,7 @@ export function classifyPages(data: Record<string, unknown>): { kind: 'pages'; t
 }
 
 /** The page with that id, or the first one when the id is missing or unknown. */
-export function pickPage(doc: PagesSpec, id: string | null | undefined): Page {
+function pickPage(doc: PagesSpec, id: string | null | undefined): Page {
   const page = doc.pages.find((p) => p.id === id) ?? doc.pages[0];
   if (!page) throw new Error(serverTexts().live.noPages);
   return page;
