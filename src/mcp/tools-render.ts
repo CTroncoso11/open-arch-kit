@@ -5,6 +5,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { MOTION_FORMATS, RENDER_FORMATS, exportDiagram } from '../api.js';
 import { convertTo } from '../convert-to.js';
+import { CONVERT_TARGETS } from '../convert/targets.js';
 import { SqlDialectSchema } from '../convert/to-sql/dialects.js';
 import { MOTION_PRESETS } from 'oak-format/engine/motion/index.js';
 import { slug } from 'oak-format/engine/names.js';
@@ -66,7 +67,7 @@ export function registerRenderTools(server: McpServer): void {
         'Convierte un diagrama entre formatos: importa Mermaid, D2, Structurizr o Excalidraw (o lee JSON/.oak) y lo devuelve como JSON, texto .oak, Mermaid o SQL CREATE TABLE para diagramas ER en los dialectos postgres, mysql, mariadb, sqlite y sqlserver. Con outPath lo guarda en disco. Indica lo que no se pudo llevar.',
       inputSchema: {
         ...SpecSource,
-        to: z.enum(['json', 'oak', 'mermaid', 'sql']).describe('Formato de salida.'),
+        to: z.enum(CONVERT_TARGETS).describe('Formato de salida.'),
         dialect: SqlDialectSchema.optional().describe('Dialecto SQL para to "sql" (default postgres).'),
         outPath: z.string().optional().describe('Ruta absoluta donde guardar el resultado (opcional).'),
       },

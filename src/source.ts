@@ -1,5 +1,6 @@
 import { inOwnLang } from 'oak-format/engine/i18n/own-lang.js';
 import { ZodError } from 'zod';
+import { isD2Name } from './convert/detect.js';
 import { detectFormat, importDiagram, type ImportFormat } from './convert/index.js';
 import { FIRST_LINE, loadEditable, messageOf, textDiagnostic, tooDeep, tooDeepSource, withoutBom, type LoadedSource } from 'oak-format/engine/editable-source.js';
 import { stoppersIn } from 'oak-format/engine/analysis/issues.js';
@@ -57,8 +58,8 @@ export function sourceFormat(text: string, filename?: string): SourceFormat {
   if (byName) return byName;
   if (detectFormat(text, filename) === 'excalidraw') return 'excalidraw';
   if (text.trimStart().startsWith('{')) return 'json';
-  const first = /^[^\S\n]*([A-Za-z-]+)/m.exec(text.replace(/^[^\S\n]*#.*$/gm, ''))?.[1];
-  if (first && OAK_ONLY.has(first)) return 'oak';
+  const [, first = '', rest = ''] = /^[^\S\n]*([A-Za-z-]+)(.*)/m.exec(text.replace(/^[^\S\n]*#.*$/gm, '')) ?? [];
+  if (OAK_ONLY.has(first) && !isD2Name(rest)) return 'oak';
   return detectFormat(text, filename) ?? 'oak';
 }
 

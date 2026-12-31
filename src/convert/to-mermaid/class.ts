@@ -22,12 +22,12 @@ const ARROWS: Record<ClassRelationKind, { arrow: string; reversed: boolean }> = 
 const card = (c: string | undefined): string => (c ? ` ${quote(c)}` : '');
 /** A brace would close the class before its time. */
 const noBraces = (s: string): string => s.replace(/\{/g, '(').replace(/\}/g, ')');
-const member = (m: string): string => noBraces(m).replace(/\r?\n/g, ' ').replace(/<([^<>]*)>/g, '~$1~');
+const member = (m: string): string => noBraces(m).replace(/<([^<>]*)>/g, '~$1~');
 
 function relationLine(r: ClassRelation, ids: MermaidIds): string {
   const { arrow, reversed } = ARROWS[r.kind];
   const [left, leftCard, rightCard, right] = reversed ? [r.to, r.toCard, r.fromCard, r.from] : [r.from, r.fromCard, r.toCard, r.to];
-  const label = r.label ? ` : ${plain(r.label.replace(/\r?\n/g, ' '))}` : '';
+  const label = r.label ? ` : ${plain(r.label)}` : '';
   return `${ids.get(left)}${card(leftCard)} ${arrow}${card(rightCard)} ${ids.get(right)}${label}`;
 }
 

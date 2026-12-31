@@ -16,6 +16,8 @@ import type { Cardinality, ColumnKey, ErColumn, ErSpec } from 'oak-format/engine
 import { SQL_DIALECT_LABELS, type SqlDialect } from './dialects.js';
 import { convertTexts } from '../../i18n/convert.js';
 import { tablesOnly } from '../er-objects.js';
+import { Losses } from '../losses.js';
+import { UniqueNames } from '../unique-names.js';
 
 export const sqlOnlyErMessage = (): string => convertTexts().toSql.onlyEr;
 
@@ -49,6 +51,8 @@ interface TableDef {
   pkColumns: string[];
   pkName?: string;
   uniques: UniqueDef[];
+  /** The columns of each one of `uniques`. */
+  uniqueKeys: Set<string>;
   fks: FkDef[];
 }
 
@@ -188,18 +192,6 @@ const CONSTRAINT_MAX: Record<SqlDialect, number> = { postgres: 63, mysql: 64, ma
 /** The schema that is always there. */
 const OWN_SCHEMA: Partial<Record<SqlDialect, string>> = { postgres: 'public', sqlite: 'main', sqlserver: 'dbo' };
 
-class SqlLosses {
-  private readonly counts = new Map<string, number>();
-
-  add(message: string): void {
-    this.counts.set(message, (this.counts.get(message) ?? 0) + 1);
-  }
-
-  list(): string[] {
-    return [...this.counts].map(([message, count]) => (count > 1 ? convertTexts().common.repeated(message, count) : message));
-  }
-}
-
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
 function slugIdentifier(raw: string, fallback: string): string {
@@ -230,12 +222,8 @@ function quoteIdentifier(raw: string, dialect: SqlDialect): string {
   return `"${raw.replaceAll('"', '""')}"`;
 }
 
-function uniqueName(base: string, used: Set<string>): string {
-  let candidate = base;
-  for (let n = 2; used.has(candidate.toLowerCase()); n++) candidate = `${base}_${n}`;
-  used.add(candidate.toLowerCase());
-  return candidate;
-}
+/** Names of tables and columns, where capital letters make no difference. */
+const sqlNames = (used: Iterable<string> = []): UniqueNames => new UniqueNames({ separator: '_', ignoreCase: true }, used);
 
 /** What a table name may have in each engine: its database is only written in SQL Server. */
 const NAME_PARTS: Record<SqlDialect, number> = { postgres: 2, mysql: 2, mariadb: 2, sqlite: 1, sqlserver: 3 };
@@ -246,7 +234,7 @@ const NAME = `(?:${WORD}|"${WORD}(?: ${WORD})*"|\`${WORD}(?: ${WORD})*\`|\\[${WO
 const VALUE = `(?:'(?:[^'\\\\]|'')*'|-?\\d+|${WORD}(?: +${WORD})*)`;
 const COLUMN_TYPE = new RegExp(`^${NAME}(?:(?: +|\\.)${NAME})*(?: *\\( *${VALUE}(?: *, *${VALUE})* *\\)(?: +${WORD})*)?(?: *\\[\\d*\\])*$`, 'u');
 
-function mapColumnType(col: ColumnDef, table: TableDef, dialect: SqlDialect, losses: SqlLosses): string {
+function mapColumnType(col: ColumnDef, table: TableDef, dialect: SqlDialect, losses: Losses): string {
   if (col.type === undefined) {
     const fallback = DEFAULTS[dialect];
     losses.add(convertTexts().toSql.untypedColumn(`${table.name}.${col.name}`, fallback));
@@ -272,7 +260,7 @@ function mapColumnType(col: ColumnDef, table: TableDef, dialect: SqlDialect, los
 }
 
 /** The type of a column of a key, which needs a length in some engines. */
-function keyType(type: string, col: ColumnDef, table: TableDef, dialect: SqlDialect, losses: SqlLosses): string {
+function keyType(type: string, col: ColumnDef, table: TableDef, dialect: SqlDialect, losses: Losses): string {
   if (!UNBOUNDED[dialect]?.test(type)) return type;
   const bounded = /blob|binary/i.test(type) ? 'VARBINARY(255)' : DEFAULTS[dialect];
   losses.add(convertTexts().toSql.keyLength(`${table.name}.${col.name}`, type, bounded));
@@ -289,28 +277,74 @@ function baseColumn(col: ErColumn, name: string): ColumnDef {
   return column;
 }
 
+/**
+ * Finds the table that a column without a relation points to, by its name: `user_id`, then the name of the key alone,
+ * then the name of the table. The first table with that name wins.
+ */
+function targetFinder(tables: readonly TableDef[]): (table: TableDef, col: ColumnDef) => TableDef | undefined {
+  const byNameAndKey = new Map<string, TableDef[]>();
+  const byKey = new Map<string, TableDef[]>();
+  const byName = new Map<string, TableDef[]>();
+  const put = (map: Map<string, TableDef[]>, name: string, table: TableDef): void => {
+    const key = normalizeName(name);
+    const same = map.get(key);
+    // Two are enough: the one asking may be the first, and nobody asks for the third.
+    if (!same) map.set(key, [table]);
+    else if (same.length < 2) same.push(table);
+  };
+  for (const table of tables) {
+    const [key, ...others] = table.pkColumns;
+    if (key === undefined || others.length > 0) continue;
+    put(byNameAndKey, `${table.name}_${key}`, table);
+    put(byKey, key, table);
+    put(byName, table.name, table);
+  }
+  return (table, col) => {
+    const name = normalizeName(col.name);
+    const other = (map: Map<string, TableDef[]>): TableDef | undefined => map.get(name)?.find((target) => target !== table);
+    return byNameAndKey.get(name)?.[0] ?? other(byKey) ?? other(byName);
+  };
+}
+
+/** Every table after the ones its keys point to. `onCycle` gets a table and one that it points to which comes later. */
+function inOrderOfKeys(tables: readonly TableDef[], onCycle: (table: TableDef, target: TableDef) => void): TableDef[] {
+  const ordered: TableDef[] = [];
+  const state = new Map<TableDef, 'visiting' | 'done'>();
+  // A list of our own and not recursion: a chain of thousands of tables does not fit in the stack of calls.
+  const open: { table: TableDef; targets: TableDef[] }[] = [];
+  const enter = (table: TableDef): void => {
+    state.set(table, 'visiting');
+    open.push({ table, targets: [...new Set(table.fks.map((fk) => fk.refTable))].sort((a, b) => b.index - a.index) });
+  };
+  for (const root of tables) {
+    if (!state.has(root)) enter(root);
+    for (let at = open.at(-1); at; at = open.at(-1)) {
+      const target = at.targets.pop();
+      if (target === undefined) {
+        state.set(at.table, 'done');
+        ordered.push(at.table);
+        open.pop();
+      } else if (target !== at.table && state.get(target) === 'visiting') onCycle(at.table, target);
+      else if (!state.has(target)) enter(target);
+    }
+  }
+  return ordered;
+}
+
 export function toSql(spec: ErSpec, dialect: SqlDialect): { text: string; losses: string[] } {
   const type = typeof spec === 'object' && spec !== null ? (spec as { type?: unknown }).type : undefined;
   if (type !== 'er') throw new UnsupportedConversionError(sqlOnlyErMessage());
-  const losses = new SqlLosses();
+  const losses = new Losses();
   const quote = (raw: string): string => quoteIdentifier(raw, dialect);
   const tableRef = (table: TableDef): string => table.parts.map(quote).join('.');
-  const constraintNames = new Set<string>();
-  const constraintName = (base: string): string => {
-    const max = CONSTRAINT_MAX[dialect];
-    let candidate = base.slice(0, max);
-    for (let n = 2; constraintNames.has(candidate.toLowerCase()); n++) {
-      const suffix = `_${n}`;
-      candidate = `${base.slice(0, max - suffix.length)}${suffix}`;
-    }
-    constraintNames.add(candidate.toLowerCase());
-    return candidate;
-  };
-  const usedTableNames = new Set<string>();
+  const constraintNames = new UniqueNames({ separator: '_', ignoreCase: true, max: CONSTRAINT_MAX[dialect] });
+  const constraintName = (base: string): string => constraintNames.take(base);
+  const tableNames = sqlNames();
 
   const addUnique = (table: TableDef, columns: string[]): void => {
     const key = columns.map((name) => name.toLowerCase()).join('\u0000');
-    if (table.uniques.some((unique) => unique.columns.map((name) => name.toLowerCase()).join('\u0000') === key)) return;
+    if (table.uniqueKeys.has(key)) return;
+    table.uniqueKeys.add(key);
     table.uniques.push({ name: constraintName(`uq_${table.name}_${columns.join('_')}`), columns: [...columns] });
   };
 
@@ -325,26 +359,18 @@ export function toSql(spec: ErSpec, dialect: SqlDialect): { text: string; losses
       cleanIdentifier(part, convertTexts().toSql.table, (clean) => losses.add(convertTexts().toSql.invalidTable(entity.id, clean))),
     );
     const cleanedId = cleanedParts.join('.');
-    let parts = cleanedParts;
-    let qualified = cleanedId;
-    if (usedTableNames.has(qualified.toLowerCase())) {
-      const base = parts[parts.length - 1] ?? convertTexts().toSql.table;
-      const prefix = parts.slice(0, -1);
-      let n = 2;
-      do {
-        parts = [...prefix, `${base}_${n++}`];
-        qualified = parts.join('.');
-      } while (usedTableNames.has(qualified.toLowerCase()));
-      losses.add(convertTexts().toSql.repeatedTable(cleanedId, qualified));
-    }
-    usedTableNames.add(qualified.toLowerCase());
+    const qualified = tableNames.take(cleanedId);
+    const last = cleanedParts.at(-1) ?? convertTexts().toSql.table;
+    // What makes the name another one goes at its end, so only the last part changes.
+    const parts = [...cleanedParts.slice(0, -1), `${last}${qualified.slice(cleanedId.length)}`];
+    if (qualified !== cleanedId) losses.add(convertTexts().toSql.repeatedTable(cleanedId, qualified));
     const name = parts[parts.length - 1] ?? convertTexts().toSql.table;
-    const usedColumns = new Set<string>();
+    const usedNames = sqlNames();
     const columns: ColumnDef[] = [];
     const columnNames = new Map<string, string>();
     for (const col of entity.columns) {
       const rawName = cleanIdentifier(col.name, convertTexts().toSql.column, (clean) => losses.add(convertTexts().toSql.invalidColumn(col.name, name, clean)));
-      const colName = uniqueName(rawName, usedColumns);
+      const colName = usedNames.take(rawName);
       if (colName !== rawName) losses.add(convertTexts().toSql.repeatedColumn(rawName, name, colName));
       if (!columnNames.has(col.name)) columnNames.set(col.name, colName);
       columns.push(baseColumn(col, colName));
@@ -361,6 +387,7 @@ export function toSql(spec: ErSpec, dialect: SqlDialect): { text: string; losses
       columns,
       pkColumns: columns.filter((col) => col.key === 'pk').map((col) => col.name),
       uniques: [],
+      uniqueKeys: new Set(),
       fks: [],
     };
     if (table.pkColumns.length > 0) table.pkName = constraintName(`pk_${table.name}`);
@@ -386,14 +413,14 @@ export function toSql(spec: ErSpec, dialect: SqlDialect): { text: string; losses
       return;
     }
     const baseName = `${from.name}_${to.name}`;
-    const name = uniqueName(baseName, usedTableNames);
+    const name = tableNames.take(baseName);
     if (name !== baseName) losses.add(convertTexts().toSql.joinExists(baseName, name));
     const columns: ColumnDef[] = [];
-    const usedColumnsInJoin = new Set<string>();
+    const usedNames = sqlNames();
     const joinColumn = (side: TableDef, pkName: string): string => {
       const pk = columnOf(side, pkName);
       const base = `${side.name}_${pkName}`;
-      const colName = uniqueName(base, usedColumnsInJoin);
+      const colName = usedNames.take(base);
       const type = keyColumnType(pk?.type) ?? DEFAULTS[dialect];
       columns.push({ name: colName, type, key: 'pk', autoIncrement: false });
       return colName;
@@ -408,6 +435,7 @@ export function toSql(spec: ErSpec, dialect: SqlDialect): { text: string; losses
       columns,
       pkColumns: [...fromColumns, ...toColumns],
       uniques: [],
+      uniqueKeys: new Set(),
       fks: [],
     };
     table.pkName = constraintName(`pk_${table.name}`);
@@ -565,6 +593,7 @@ export function toSql(spec: ErSpec, dialect: SqlDialect): { text: string; losses
     addRelationFk(parent, child, rel, role.unique, role.parent === 'from' ? rel.fromCard : rel.toCard);
   }
 
+  const inferFkTarget = targetFinder(entityTables);
   for (const table of entityTables) {
     for (const col of table.columns) {
       if (col.key !== 'fk' || isUsed(table, col)) continue;
@@ -586,54 +615,21 @@ export function toSql(spec: ErSpec, dialect: SqlDialect): { text: string; losses
     }
   }
 
-  function inferFkTarget(table: TableDef, col: ColumnDef): TableDef | undefined {
-    const value = normalizeName(col.name);
-    for (const target of entityTables) {
-      if (target.pkColumns.length !== 1) continue;
-      const pkName = target.pkColumns[0];
-      if (pkName !== undefined && value === normalizeName(`${target.name}_${pkName}`)) return target;
-    }
-    for (const target of entityTables) {
-      if (target.pkColumns.length !== 1) continue;
-      const pkName = target.pkColumns[0];
-      if (pkName !== undefined && value === normalizeName(pkName) && target !== table) return target;
-    }
-    for (const target of entityTables) {
-      if (target.pkColumns.length !== 1 || target === table) continue;
-      if (value === normalizeName(target.name)) return target;
-    }
-    return undefined;
-  }
-
   const allTables = [...entityTables, ...joinTables];
-  const flatNames = new Set(allTables.filter(({ parts }) => parts.length === 1).map(({ name }) => name.toLowerCase()));
-  const ordered: TableDef[] = [];
-  const state = new Map<TableDef, 'visiting' | 'done'>();
-  const visit = (table: TableDef): void => {
-    const current = state.get(table);
-    if (current !== undefined) return;
-    state.set(table, 'visiting');
-    const refs = [...new Set(table.fks.map((fk) => fk.refTable))].sort((a, b) => a.index - b.index);
-    for (const ref of refs) {
-      if (ref === table) continue;
-      if (state.get(ref) === 'visiting') {
-        if (dialect !== 'sqlite') for (const fk of table.fks) if (fk.refTable === ref) fk.deferred = true;
-      } else if (state.get(ref) === undefined) visit(ref);
-    }
-    state.set(table, 'done');
-    ordered.push(table);
-  };
-  for (const table of allTables) visit(table);
+  const flatNames = sqlNames(allTables.filter(({ parts }) => parts.length === 1).map(({ name }) => name));
+  const ordered = inOrderOfKeys(allTables, (table, target) => {
+    if (dialect !== 'sqlite') for (const fk of table.fks) if (fk.refTable === target) fk.deferred = true;
+  });
 
   const maxParts = NAME_PARTS[dialect];
   const isLong = (table: TableDef): boolean => dialect !== 'sqlite' && table.parts.length > maxParts;
-  const fullNames = new Set(allTables.filter((table) => !isLong(table)).map(({ parts }) => parts.join('.').toLowerCase()));
+  const fullNames = sqlNames(allTables.filter((table) => !isLong(table)).map(({ parts }) => parts.join('.')));
   const schemas = new Map<string, string>();
   for (const table of allTables) {
     if (isLong(table)) {
       const written = table.parts.join('.');
       const schema = table.parts.slice(-maxParts, -1);
-      const short = uniqueName([...schema, table.name].join('.'), fullNames);
+      const short = fullNames.take([...schema, table.name].join('.'));
       losses.add(convertTexts().toSql.longName(written, short, SQL_DIALECT_LABELS[dialect]));
       table.parts = [...schema, short.slice(schema.join('.').length + 1)];
     }
@@ -642,7 +638,7 @@ export function toSql(spec: ErSpec, dialect: SqlDialect): { text: string; losses
     const isOwn = schema.join('.').toLowerCase() === OWN_SCHEMA[dialect];
     if (dialect === 'sqlite') {
       // A schema of SQLite is another file, and a key cannot go from one to the other.
-      const flat = uniqueName(isOwn ? table.name : table.parts.join('_'), flatNames);
+      const flat = flatNames.take(isOwn ? table.name : table.parts.join('_'));
       if (!isOwn || flat !== table.name) losses.add(convertTexts().toSql.flatSchema(table.parts.join('.'), flat));
       table.parts = [flat];
     } else if (!isOwn) schemas.set(schema.join('.'), schema.map(quote).join('.'));

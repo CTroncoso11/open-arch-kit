@@ -1,10 +1,10 @@
 import * as Effect from 'effect/Effect';
 import { SQL_DIALECT_LABELS, type SqlDialect } from './convert/to-sql/dialects.js';
-import { maskUrl, parseConnection, secretsFrom, sqlitePathFrom, type ConnectionParts } from './discover/db/connection-url.js';
+import { inferDialect, maskUrl, parseConnection, secretsFrom, sqlitePathFrom, type ConnectionParts } from './discover/db/connection-url.js';
 import { catalogToModel, type Catalog } from './discover/db/catalog.js';
 import { loadCatalog, type CatalogFilter, type QueryFn, type QueryRow } from './discover/db/queries.js';
 import { erDiagram, type ErDiagram } from './discover/er.js';
-import { attempt, backoff, closeQuietly, isTransient, messageOf, outsideFailure, type OutsideFailure } from './effects.js';
+import { attempt, backoff, closeQuietly, hasUntrustedCertificate, isTransient, messageOf, outsideFailure, type OutsideFailure } from './effects.js';
 import { convertTexts } from './i18n/convert.js';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
 
@@ -185,7 +185,22 @@ function sanitize(text: string, secrets: readonly string[], url?: string, anyCas
   let result = text;
   if (url) result = result.split(url).join(maskUrl(url));
   for (const secret of secrets) result = result.replace(new RegExp(escapedPattern(secret), anyCase ? 'gi' : 'g'), '***');
-  return result.replace(/([A-Za-z][A-Za-z0-9+.-]*:\/\/[^/\s:@]*:)([^@\s/]+)(@)/g, '$1***$3');
+  // From the `://` and not from the scheme, or a long word would be read again from each of its letters.
+  return result.replace(/(:\/\/[^/\s:@]*:)[^@\s/]+@/g, '$1***@');
+}
+
+/** From here on, no text holds a secret by chance: one of letters alone can be a whole word, and has to be longer. */
+const TELLING_LENGTH = 8;
+const TELLING_LETTERS = 12;
+const isTelling = (secret: string): boolean => secret.length >= (/^\p{L}+$/u.test(secret) ? TELLING_LETTERS : TELLING_LENGTH);
+
+/** The secrets out of a text of the database, where a password such as `app` is also a piece of other words: those stay. */
+function cleanText(text: string, secrets: readonly string[], url?: string): string {
+  let result = sanitize(text, secrets.filter(isTelling), url);
+  for (const secret of secrets) {
+    if (!isTelling(secret)) result = result.replace(new RegExp(`(?<![\\p{L}\\p{N}_-])${escapedPattern(secret)}(?![\\p{L}\\p{N}_-])`, 'gu'), '***');
+  }
+  return result;
 }
 
 /** The parts of a catalog where people write what they like. Names stay, or tables would lose their links. */
@@ -202,31 +217,6 @@ function cleanFreeText(value: object, clean: (text: string) => string): void {
 function timeoutError(timeoutMs: number): Error {
   const seconds = timeoutMs % 1000 === 0 ? String(timeoutMs / 1000) : (timeoutMs / 1000).toFixed(1);
   return new Error(serverTexts().database.timeout(seconds));
-}
-
-function inferDialect(value: string): { dialect?: SqlDialect; scheme?: string } {
-  if (value === '') return {};
-  if (/^[A-Za-z]:[\\/]/.test(value)) return { dialect: 'sqlite' };
-  const match = /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(value);
-  if (!match) return { dialect: 'sqlite' };
-  const scheme = (match[1] ?? '').toLowerCase();
-  switch (scheme) {
-    case 'postgres':
-    case 'postgresql':
-      return { dialect: 'postgres', scheme };
-    case 'mysql':
-      return { dialect: 'mysql', scheme };
-    case 'mariadb':
-      return { dialect: 'mariadb', scheme };
-    case 'mssql':
-    case 'sqlserver':
-      return { dialect: 'sqlserver', scheme };
-    case 'sqlite':
-    case 'file':
-      return { dialect: 'sqlite', scheme };
-    default:
-      return { scheme };
-  }
 }
 
 function resolveSource(src: DbSource): ResolvedSource {
@@ -350,6 +340,10 @@ async function mysqlConnection(dialect: 'mysql' | 'mariadb', url: string, loader
   };
 }
 
+/** A table that is being changed holds its rows of the catalog: this ends the wait well before the time limit does. */
+const LOCK_WAIT_MS = 5000;
+const LOCK_TIMEOUT_ERROR = 1222;
+
 async function sqlServerConnection(url: string, loader: ModuleLoader, timeoutMs: number): Promise<Connection> {
   const ConnectionPool = functionMember<MssqlPoolConstructor>(await loadDriver('sqlserver', loader), 'ConnectionPool');
   if (!ConnectionPool) throw missingDriverError('sqlserver');
@@ -367,9 +361,17 @@ async function sqlServerConnection(url: string, loader: ModuleLoader, timeoutMs:
     ...(parts.database !== '' && { database: parts.database }),
   });
   surviveBreak(pool);
+  const lockWait = Math.max(1, Math.min(LOCK_WAIT_MS, Math.floor(timeoutMs / 3)));
   return {
     open: async () => void (await pool.connect()),
-    query: async (sql) => extractRows(await pool.request().query(sql), 'recordset'),
+    query: async (sql) => {
+      try {
+        // In the batch of the query: the pool may give another session to the next one.
+        return extractRows(await pool.request().query(`SET LOCK_TIMEOUT ${lockWait};\n${sql}`), 'recordset');
+      } catch (error) {
+        throw isRecord(error) && error.number === LOCK_TIMEOUT_ERROR ? new Error(convertTexts().database.locked, { cause: error }) : error;
+      }
+    },
     close: () => pool.close(),
   };
 }
@@ -425,6 +427,20 @@ function connectionTo(resolved: ResolvedSource, loader: ModuleLoader, timeoutMs:
   return mysqlConnection(dialect, url, loader, timeoutMs);
 }
 
+/** What to add to the URL to accept any certificate, as each driver reads it. */
+const TRUST_OPTION: Readonly<Record<DriverDialect, string>> = {
+  postgres: 'sslmode=no-verify',
+  mysql: 'ssl-mode=required',
+  mariadb: 'ssl-mode=required',
+  sqlserver: 'trustServerCertificate=true',
+};
+
+/** The error of a connection that did not open, with what to do when the certificate is the reason. */
+const openingError = (error: unknown, dialect: SqlDialect): unknown =>
+  dialect !== 'sqlite' && hasUntrustedCertificate(error)
+    ? new Error(convertTexts().database.untrustedCertificate(messageOf(error), TRUST_OPTION[dialect]), { cause: error })
+    : error;
+
 /** Reads the catalog; once the time is up it asks for nothing more. */
 const readCatalog = (dialect: SqlDialect, query: QueryFn, filter: CatalogFilter, details: boolean): Effect.Effect<Catalog, OutsideFailure> =>
   attempt((signal) =>
@@ -445,7 +461,11 @@ const readOnce = (resolved: ResolvedSource, loader: ModuleLoader, timeoutMs: num
     attempt(() => connectionTo(resolved, loader, timeoutMs)),
     (connection) =>
       Effect.gen(function* () {
-        yield* attempt(() => connection.open());
+        yield* attempt(() =>
+          connection.open().catch((error: unknown) => {
+            throw openingError(error, resolved.dialect);
+          }),
+        );
         const { readOnly } = connection;
         if (readOnly !== undefined) yield* attempt(() => connection.query(readOnly));
         return yield* readCatalog(resolved.dialect, connection.query, filter, details);
@@ -477,7 +497,7 @@ export async function introspectDatabase(
       ),
     );
     const hide = (text: string): string => sanitize(text, secrets, rawUrl);
-    if (src.full) cleanFreeText(catalog, hide);
+    if (src.full) cleanFreeText(catalog, (text) => cleanText(text, secrets, rawUrl));
     const warnings = [...(catalog.warnings ?? [])];
     const model = catalogToModel(catalog, warnings);
     const diagram = erDiagram(model, options.name !== undefined ? { name: options.name } : {});

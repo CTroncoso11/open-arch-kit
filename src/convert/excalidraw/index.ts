@@ -103,6 +103,8 @@ class Importer {
   private readonly nodes: FlowNodeInput[] = [];
   private readonly edges: EdgeInput[] = [];
   private readonly shapes: ShapeInput[] = [];
+  /** The names of the frames, which nothing in the drawing keeps. */
+  private readonly frames: string[] = [];
   private readonly corners: { id: string; x: number; y: number }[] = [];
 
   constructor(text: string) {
@@ -117,6 +119,7 @@ class Importer {
   run(): Imported {
     this.makeNodes();
     for (const e of this.elements) this.place(e);
+    if (this.frames.length > 0) this.losses.add(convertTexts().excalidraw.frameNames(this.frames.join(', ')));
     this.losses.add(convertTexts().excalidraw.style);
     const data: FlowInput = { type: 'flow', nodes: this.nodes, edges: this.edges };
     this.normalize(data);
@@ -162,9 +165,16 @@ class Importer {
   }
 
   private place(e: ExcalidrawElement): void {
-    if (this.nodeIds.has(e.id)) return;
     const dropped = pick(DROPPED, e.type);
-    if (dropped) return this.losses.add(convertTexts().excalidraw[dropped]);
+    if (dropped) {
+      if (dropped === 'frame' && e.name?.trim()) this.frames.push(`"${oneLine(e.name)}"`);
+      return this.losses.add(convertTexts().excalidraw[dropped]);
+    }
+    if (e.link) this.losses.add(convertTexts().excalidraw.links);
+    if (this.nodeIds.has(e.id)) {
+      if (e.groupIds.length > 0) this.losses.add(convertTexts().excalidraw.groups);
+      return;
+    }
     const outline = outlineOf(e);
     if (outline) return this.addShape(e, { kind: outline, x: e.x, y: e.y, text: this.label(e.id) });
     switch (e.type) {
@@ -191,6 +201,7 @@ class Importer {
       if (e.startBinding || e.endBinding) this.losses.add(convertTexts().excalidraw.dangling);
       return this.addFreeArrow(e);
     }
+    if ((e.points?.length ?? 0) > 2) this.losses.add(convertTexts().excalidraw.edgeBends);
     const start = Boolean(e.startArrowhead);
     const end = Boolean(e.endArrowhead);
     const reversed = start && !end;
@@ -231,6 +242,7 @@ class Importer {
     if (color) shape.color = color;
     if (fill) shape.fill = true;
     const group = e.groupIds[0];
+    if (e.groupIds.length > 1) this.losses.add(convertTexts().excalidraw.innerGroups);
     if (group !== undefined) {
       const name = this.groups.get(group) ?? `g${this.groups.size + 1}`;
       this.groups.set(group, name);
@@ -241,10 +253,19 @@ class Importer {
 
   /** Moves everything so the top-left-most element sits at (MARGIN, MARGIN), in whole pixels. */
   private normalize(data: FlowInput): void {
-    const xs = [...this.corners.map((c) => c.x), ...this.shapes.flatMap((s) => (s.x2 === undefined ? [s.x] : [s.x, s.x2]))];
-    const ys = [...this.corners.map((c) => c.y), ...this.shapes.flatMap((s) => (s.y2 === undefined ? [s.y] : [s.y, s.y2]))];
-    const dx = MARGIN - Math.min(...xs);
-    const dy = MARGIN - Math.min(...ys);
+    // A loop: `Math.min(...all)` takes every number as an argument, and a large drawing has more than a call can have.
+    let left = Infinity;
+    let top = Infinity;
+    for (const c of this.corners) {
+      left = Math.min(left, c.x);
+      top = Math.min(top, c.y);
+    }
+    for (const s of this.shapes) {
+      left = Math.min(left, s.x, s.x2 ?? s.x);
+      top = Math.min(top, s.y, s.y2 ?? s.y);
+    }
+    const dx = MARGIN - left;
+    const dy = MARGIN - top;
     const at = (v: number, d: number): number => Math.round(v + d);
     data.positions = Object.fromEntries(this.corners.map((c) => [c.id, { x: at(c.x, dx), y: at(c.y, dy) }]));
     if (this.shapes.length === 0) return;

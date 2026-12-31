@@ -25,6 +25,8 @@ export interface RawMethod {
   isAbstract: boolean;
   /** Constructors are not drawn; their parameters still count as dependencies. */
   isConstructor?: boolean;
+  /** Declared in one part of its class and written in another one (C#). */
+  isPartial?: boolean;
 }
 
 /** A class, interface or enum as written in one file, before names are resolved to other classes. */
@@ -41,6 +43,8 @@ export interface RawClass {
   methods: RawMethod[];
   /** Enum members. */
   values: string[];
+  /** What the parts of a class written in pieces have in common (C# `partial`): its full name. */
+  partOf?: string;
 }
 
 export function rawClass(name: string, kind: ClassKind, file: string, node: Node): RawClass {

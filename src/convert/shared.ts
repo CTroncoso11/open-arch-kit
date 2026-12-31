@@ -19,6 +19,10 @@ import type {
   StateSpecSchema,
 } from 'oak-format/engine/types.js';
 import { convertTexts } from '../i18n/convert.js';
+import { Losses } from './losses.js';
+import { UniqueNames } from './unique-names.js';
+
+export { Losses };
 
 export type FlowInput = z.input<typeof FlowSpecSchema>;
 export type FlowNodeInput = NonNullable<FlowInput['nodes']>[number];
@@ -40,33 +44,6 @@ export type ChartInput = z.input<typeof ChartSpecSchema>;
 /** The dash of each line in Mermaid, which has only numbers. */
 export const MERMAID_DASH: Record<EdgeLine, string> = { solid: '0', dashed: '6 4', dotted: '2 4' };
 
-/** Nobody reads more notes than these, nor a longer one: it has a name of the text inside. */
-const MOST_NOTES = 500;
-const NOTE_MAX = 1000;
-const cut = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 3)}…` : text);
-
-/** Deduplicated, ordered list of notes, in the editor language, about what a conversion could not carry over. */
-export class Losses {
-  private readonly counts = new Map<string, number>();
-
-  add(message: string): void {
-    const isFull = this.counts.size >= MOST_NOTES;
-    if (isFull && message.length > NOTE_MAX) return;
-    const note = cut(message, NOTE_MAX);
-    const count = this.counts.get(note) ?? 0;
-    if (count > 0 || !isFull) this.counts.set(note, count + 1);
-  }
-
-  /** Notes a source line that could not be read. */
-  skipped(line: string): void {
-    this.add(convertTexts().common.skippedLine(cut(line.trim(), 60)));
-  }
-
-  list(): string[] {
-    return [...this.counts].map(([message, n]) => (n > 1 ? convertTexts().common.repeated(message, n) : message));
-  }
-}
-
 /** `stripMarks` for any text: it sorts the marks of each letter one by one, and no writing has more than 30 in a row. */
 export const withoutMarks = (text: string): string => stripMarks(text.replace(/(\p{M}{30})\p{M}+/gu, '$1'));
 
@@ -80,10 +57,8 @@ export function toId(raw: string, fallback = 'n'): string {
 
 /** Hands out unique ids; the same source key always gets the same id. */
 export class IdPool {
-  private readonly used = new Set<string>();
+  private readonly names = new UniqueNames({ separator: '-' });
   private readonly byKey = new Map<string, string>();
-  /** The number to try next for each base that is taken. */
-  private readonly next = new Map<string, number>();
 
   id(key: string, fallback = 'n'): string {
     const known = this.byKey.get(key);
@@ -98,12 +73,7 @@ export class IdPool {
   }
 
   fresh(base: string): string {
-    let id = base;
-    let n = this.next.get(base) ?? 2;
-    for (; this.used.has(id); n++) id = `${base}-${n}`;
-    if (id !== base) this.next.set(base, n);
-    this.used.add(id);
-    return id;
+    return this.names.take(base);
   }
 }
 

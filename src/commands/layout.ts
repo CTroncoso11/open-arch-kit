@@ -6,7 +6,6 @@ import {
   dropPositions,
   findLane,
   findShape,
-  findZone,
   graphKind,
   GRAPHS,
   groupShapes,
@@ -45,6 +44,7 @@ import { pieceRoles } from 'oak-format/engine/model/look/pieces.js';
 import { isRefusal, resolveRefs, selectionOf, targetRef, type Refusal, type Target } from './refs.js';
 import { RefListSchema } from './schemas.js';
 import { defineCommand, edited, POSITIONED, refuse, type CommandCtx, type CommandResult } from './types.js';
+import { containerFor } from './container.js';
 import { commandsTexts } from '../i18n/commands.js';
 
 const MIN_ALIGN = 2;
@@ -202,21 +202,6 @@ function sameContainer(a: Container, b: Container): boolean {
   if (a.kind !== b.kind) return false;
   if (a.kind === 'root') return true;
   return b.kind !== 'root' && a.id === b.id;
-}
-
-function containerFor(doc: JsonObject, into: string, what: string): Container | Refusal {
-  if (into === 'root') return { kind: 'root' };
-  const texts = commandsTexts().layout;
-  const kind = graphKind(doc);
-  if (kind === undefined) return { refused: `${what}: ${texts.onlyRoot}` };
-  const container = GRAPHS[kind].container;
-  if (container === 'none') return { refused: `${what}: ${texts.noContainers(typeName(doc))}` };
-  if (container === 'lane') {
-    return findLane(doc, into) ? { kind: 'lane', id: into } : { refused: `${what}: ${texts.noLane(into)}` };
-  }
-  if (findZone(doc, into)) return { kind: 'zone', id: into };
-  if (container === 'group') return { refused: `${what}: ${texts.noNamespace(into)}` };
-  return { refused: `${what}: ${kind === 'state' ? texts.noCompositeState(into) : texts.noZone(into)}` };
 }
 
 const ALIGN_MODES = ['left', 'center', 'right', 'top', 'middle', 'bottom'] as const satisfies readonly AlignMode[];

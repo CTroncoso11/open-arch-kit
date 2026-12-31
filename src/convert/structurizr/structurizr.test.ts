@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DiagramSpecSchema, type ArchSpec, type ArchZone } from 'oak-format/engine/types.js';
-import { structureProblems } from '../d2/invariants.js';
+import { structureProblems } from '../invariants.js';
 import { importStructurizr } from './index.js';
 import { readStatements, type StStatement } from './syntax.js';
 
@@ -230,5 +230,36 @@ describe('Structurizr texts', () => {
     const { spec, losses } = load('workspace {\n  model {\n    a = softwareSystem "Shop" "" "constructor"\n    constructor x\n  }\n  views {\n    constructor x\n  }\n}\n');
     expect(spec.nodes[0]?.icon).toBeUndefined();
     expect(losses.join()).not.toContain('native code');
+  });
+});
+
+describe('Structurizr fields without a place', () => {
+  const model = (inside: string): string[] => load(`workspace {\n model {\n a = softwareSystem "Shop" {\n ${inside}\n }\n }\n}`).losses;
+
+  it.each(['url https://example.com', 'properties {\n x y\n }', 'perspectives {\n x y\n }'])('are told: %s', (field) => {
+    expect(model(field)).toEqual([expect.stringContaining(`"${field.split(' ')[0] ?? ''}"`)]);
+    expect(load(`workspace {\n ${field}\n model {\n a = person "Ana"\n }\n}`).losses).toHaveLength(1);
+    expect(load(`workspace {\n model {\n a = person "Ana"\n a -> a "Thinks" {\n ${field}\n }\n }\n}`).losses).toHaveLength(1);
+  });
+
+  it('in a deployment too, where one instance is no news', () => {
+    const node = (rest: string): string[] => load(`workspace {\n model {\n deploymentNode "Server" "" "" "" ${rest}\n }\n}`).losses;
+    expect(node('"4"')).toEqual([expect.stringContaining('"instances"')]);
+    expect(node('"1"')).toEqual([]);
+    expect(node('{\n instances 3\n }')).toHaveLength(1);
+    expect(node('{\n infrastructureNode "Queue" {\n healthCheck "x" "https://example.com"\n }\n }')).toEqual([expect.stringContaining('"healthCheck"')]);
+  });
+
+  it('and the block of a directive says that its relationships are not there', () => {
+    const { losses } = load('workspace {\n model {\n a = person "Ana"\n b = person "Bea"\n !element a {\n a -> b "Calls"\n }\n }\n}');
+    expect(losses).toEqual([expect.stringMatching(/"!element a".*relaciones/)]);
+  });
+
+  it('a group of a deployment is a zone, with what it holds', () => {
+    const { spec, losses } = load('workspace {\n model {\n deploymentEnvironment "Live" {\n group "Europe" {\n deploymentNode "Server" {\n group "Core" {\n infrastructureNode "Queue"\n }\n }\n }\n group "Empty" {\n }\n }\n }\n}');
+    expect(zone(spec.zones, 'Europe').zones.map((z) => z.id)).toEqual(['Server']);
+    expect(zone(spec.zones, 'Core').nodes.map((n) => n.title)).toEqual(['Queue']);
+    expect(spec.zones).toHaveLength(1);
+    expect(losses).toEqual([]);
   });
 });

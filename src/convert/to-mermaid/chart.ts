@@ -16,7 +16,7 @@ function pie(spec: ChartSpec, losses: Losses): string {
   if (spec.series.length > 1) losses.add(convertTexts().toChart.pieSeries);
   const series = spec.series[0];
   statusLoss(series?.status, losses);
-  const header = ['pie', ...(spec.showValues ? ['showData'] : []), ...(spec.title !== undefined ? [`title ${spec.title.replace(/\r?\n/g, ' ')}`] : [])];
+  const header = ['pie', ...(spec.showValues ? ['showData'] : []), ...(spec.title !== undefined ? [`title ${spec.title}`] : [])];
   const out = [header.join(' ')];
   spec.categories.forEach((cat, i) => {
     const value = series?.values[i];

@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import {
   RawOpSchema,
-  applyRawOp,
   atPath,
   findElement,
+  joinSummaries,
   summarizeRawOps,
   POSITIONED_TYPES,
   type DataOp as RawDataOp,
@@ -27,14 +27,6 @@ export const CanvasOpSchema = z.discriminatedUnion('op', [...RawOpSchema.options
 export type CanvasOp = z.infer<typeof CanvasOpSchema>;
 export type DataOp = RawDataOp;
 
-const SUMMARY_MAX = 160;
-
 const describeOp = (op: CanvasOp): string => (op.op === 'command' ? `${op.name}${op.page ? ` (${op.page})` : ''}` : summarizeRawOps([op]));
 
-export function summarize(ops: readonly CanvasOp[]): string {
-  const text = ops.map(describeOp).join('; ');
-  return text.length > SUMMARY_MAX ? `${text.slice(0, SUMMARY_MAX - 1)}…` : text;
-}
-
-/** Applies one data op (set, add, delete, move) to `root` in place, with the implementation of the command core. */
-export const applyOp = applyRawOp;
+export const summarize = (ops: readonly CanvasOp[]): string => joinSummaries(ops.map(describeOp));

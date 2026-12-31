@@ -26,6 +26,9 @@ export function writeFlowchart(title: string | undefined, direction: Direction |
   return joinLines(out);
 }
 
+/** Kinds without a shape here: a box takes their place, and it holds their subtitle. */
+const AS_BOX: ReadonlySet<FlowNode['kind']> = new Set(['document', 'multi-document', 'manual-input', 'manual-operation', 'off-page', 'delay', 'display', 'annotation']);
+
 function nodeDef(n: FlowNode, id: string): string {
   const label = n.label ?? '';
   const blank = (s: string): string => quote(s === '' ? ' ' : s);
@@ -52,15 +55,6 @@ function nodeDef(n: FlowNode, id: string): string {
       return `${id}{{${blank(label)}}}`;
     case 'connector':
       return `${id}((${blank(label)}))`;
-    case 'document':
-    case 'multi-document':
-    case 'manual-input':
-    case 'manual-operation':
-    case 'off-page':
-    case 'delay':
-    case 'display':
-    case 'annotation':
-    case 'action':
     default:
       return `${id}[${blank(n.sub ? `${label}\n${n.sub}` : label)}]`;
   }
@@ -74,7 +68,9 @@ export function flowToMermaid(spec: FlowSpec, losses: Losses, look: MermaidLook)
   for (const n of spec.nodes) {
     if (n.icon !== undefined) losses.add(convertTexts().toMermaid.nodeIcons);
     paintLoss(n, losses, look.mode);
-    if (n.sub !== undefined && n.kind !== 'action') losses.add(convertTexts().toFlow.subtitle);
+    if (AS_BOX.has(n.kind)) losses.add(convertTexts().toFlow.asBox(n.kind));
+    if (n.kind === 'connector') losses.add(convertTexts().toFlow.connector);
+    if (n.sub !== undefined && n.kind !== 'action' && !AS_BOX.has(n.kind)) losses.add(convertTexts().toFlow.subtitle);
     statusLoss(n.status, losses);
     defs.set(n.id, nodeDef(n, ids.get(n.id)));
   }

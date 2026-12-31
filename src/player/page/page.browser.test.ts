@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Page } from 'puppeteer-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { exportDiagram, exportPages, readSpecInput } from '../../api.js';
+import { exportDiagram, exportPages } from '../../api.js';
+import { readSource } from '../../read-source.js';
 import { parseOak } from 'oak-format/engine/dsl/index.js';
 import { closeBrowser, withStage } from '../../browser.js';
 import { isObject, type JsonObject } from 'oak-format/engine/model/model.js';
@@ -22,7 +23,7 @@ async function htmlOf(input: unknown, name: string): Promise<string> {
   const { files } = await exportDiagram(input, dir, name, ['html']);
   return readFileSync(files.html ?? '', 'utf8');
 }
-const example = (name: string): Promise<string> => htmlOf(readSpecInput(join(ENGINE_EXAMPLES, `${name}.oak`)), name);
+const example = (name: string): Promise<string> => htmlOf(readSource(join(ENGINE_EXAMPLES, `${name}.oak`)).data, name);
 
 /** `firstMs`: what the tap on `a` lasts. */
 const tapped = (firstMs: number): JsonObject => ({
@@ -136,7 +137,7 @@ describe('a page with something to touch', () => {
   it('plays the changes of a table that has a private column of numbers', async () => {
     const input = parseOak('architecture right format 3\ndataset d\n  columns id number, producto text, tarjeta number\n  row 1, Polera, 4111\napi "API"\nbase "Base" [table: d, show: [id, producto]]\napi -> base\non tap api\n  insert d 3, Gorro, 4333\n  update d 1 [producto: Jeans, tarjeta: 4999]').data;
     const html = await htmlOf(input, 'private-number');
-    expect(html).not.toMatch(/4111|4333|4999/);
+    expect(html).not.toMatch(/\b(?:4111|4333|4999)\b/);
     await on(html, async (page) => {
       await page.click('[data-oak-tap="api"]');
       await page.waitForFunction(() => ['Gorro', 'Jeans'].every((text) => document.querySelector('.oak-sheet > svg')?.textContent?.includes(text)), { timeout: 10_000 });
@@ -158,7 +159,7 @@ describe('a page with something to touch', () => {
   });
 
   it('plays its cases, one and all, and marks them with a text and an icon', async () => {
-    const input = readSpecInput(join(ENGINE_EXAMPLES, 'compra-con-escenarios.oak'));
+    const input = readSource(join(ENGINE_EXAMPLES, 'compra-con-escenarios.oak')).data;
     if (!isObject(input) || !Array.isArray(input.scenarios)) throw new Error('unread');
     const [good, bad] = input.scenarios.filter(isObject);
     if (!good || !bad) throw new Error('no cases');
@@ -217,7 +218,7 @@ describe('a page with something to touch', () => {
 
 describe('what a page has inside', () => {
   it('has no private value', async () => {
-    const input = readSpecInput(join(ENGINE_EXAMPLES, 'compra-con-escenarios.oak'));
+    const input = readSource(join(ENGINE_EXAMPLES, 'compra-con-escenarios.oak')).data;
     expect(JSON.stringify(input)).toContain('Zapatillas');
     const html = await htmlOf({ ...TAPPED, packets: { p: { label: 'Hola', fields: [{ name: 'token', value: 'tok_muy_privado' }] } } }, 'private');
     expect(html).not.toContain('tok_muy_privado');

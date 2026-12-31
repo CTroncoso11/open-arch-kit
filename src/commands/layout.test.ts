@@ -222,11 +222,11 @@ describe('reparent', () => {
   });
 
   it('refuses non-node refs, unknown containers and types without containers', () => {
-    expect(run(LANES, 'reparent', { ids: ['a'], into: 'nope' }).refused).toMatch(/no existe el carril "nope"/);
+    expect(run(LANES, 'reparent', { ids: ['a'], into: 'nope' }).refused).toMatch(/No existe el elemento "nope"/);
     expect(run(LANES, 'reparent', { ids: ['l1'], into: 'l2' }).refused).toBe('reparent: "l1" no es un nodo.');
     expect(run({ ...LANES, edges: [{ from: 'a', to: 'b' }] }, 'reparent', { ids: ['a->b'], into: 'l2' }).refused).toBe('reparent: "a->b" no es un nodo.');
-    expect(run(ARCH, 'reparent', { ids: ['api'], into: 'nope' }).refused).toMatch(/no existe la zona "nope"/);
-    expect(run({ type: 'er', entities: [{ id: 'u' }], relations: [] }, 'reparent', { ids: ['u'], into: 'z' }).refused).toMatch(/no tiene contenedores/);
+    expect(run(ARCH, 'reparent', { ids: ['api'], into: 'nope' }).refused).toMatch(/No existe el elemento "nope"/);
+    expect(run({ type: 'er', entities: [{ id: 'u' }], relations: [] }, 'reparent', { ids: ['u'], into: 'z' }).refused).toMatch(/no tiene grupos/);
   });
 });
 

@@ -12,7 +12,6 @@ import {
   toId,
   type ArchInput,
   type ArchNodeInput,
-  type ArchZoneInput,
   type ClassInput,
   type EdgeInput,
   type ErInput,
@@ -23,6 +22,7 @@ import {
 } from '../shared.js';
 import { D2Model, keyOf, type D2Shape } from './model.js';
 import { readD2 } from './reader.js';
+import { ZoneTree } from '../zone-tree.js';
 import { withVars } from './vars.js';
 import { convertTexts } from '../../i18n/convert.js';
 import type { StepInput } from '../mermaid/sequence.js';
@@ -206,31 +206,19 @@ function leafNode(ctx: Ctx, n: D2Shape, id: string): ArchNodeInput {
 }
 
 function toArch(ctx: Ctx): ArchInput {
-  const nodeIds = new Set<string>();
-  const firstNodeOf = new Map<string, string | undefined>();
-  const place = (n: D2Shape, nodes: ArchNodeInput[], zones: ArchZoneInput[]): string => {
-    const id = idOf(ctx, n);
-    if (n.children.size === 0) {
-      nodes.push(leafNode(ctx, n, id));
-      nodeIds.add(id);
-      return id;
-    }
-    const inner: ArchNodeInput[] = [];
-    const innerZones: ArchZoneInput[] = [];
-    let first: string | undefined;
-    for (const c of n.children.values()) {
-      const placed = place(c, inner, innerZones);
-      first ??= placed;
-    }
-    if (n.iconUrl || (n.shape && !BOX_SHAPES.has(n.shape))) ctx.losses.add(convertTexts().d2.containerShapes);
-    zones.push({ id, title: ctx.model.displayName(n), nodes: inner, zones: innerZones });
-    firstNodeOf.set(id, first);
-    return first ?? id;
-  };
-  const nodes: ArchNodeInput[] = [];
-  const zones: ArchZoneInput[] = [];
-  for (const root of ctx.model.roots) place(root, nodes, zones);
-  const spec: ArchInput = { type: 'architecture', nodes, zones, edges: redirectContainerEnds(edgeInputs(ctx), nodeIds, firstNodeOf, ctx.losses) };
+  const tree = new ZoneTree<D2Shape>({
+    idOf: (shape) => idOf(ctx, shape),
+    isZone: (shape) => shape.children.size > 0,
+    childrenOf: (shape) => shape.children.values(),
+    leaf: (shape, id) => leafNode(ctx, shape, id),
+    zone: (shape) => {
+      if (shape.iconUrl || (shape.shape && !BOX_SHAPES.has(shape.shape))) ctx.losses.add(convertTexts().d2.containerShapes);
+      return { title: ctx.model.displayName(shape) };
+    },
+  });
+  for (const root of ctx.model.roots) tree.add(root);
+  const { nodes, zones } = tree;
+  const spec: ArchInput = { type: 'architecture', nodes, zones, edges: redirectContainerEnds(edgeInputs(ctx), tree.nodeIds, tree.firstNodeOf, ctx.losses) };
   const dir = direction(ctx);
   if (dir) spec.direction = dir;
   return spec;

@@ -6,7 +6,7 @@ import type { DataModelSource, ModelReader, RawEntity, RawModel, RawRelation } f
 import { readOrmModel } from './parse/er-orm-ts.js';
 import { readPrismaModel } from './parse/er-prisma.js';
 import { readSqlModel } from './parse/er-sql.js';
-import { isSchemaFile, listRepoFiles, readRepo, readTextFile } from './walk.js';
+import { isSchemaFile, listRepoFiles, readTextFile } from './walk.js';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
 import { convertTexts } from '../i18n/convert.js';
 import type { ErInput } from '../convert/shared.js';
@@ -24,7 +24,6 @@ export interface ErDiagram {
 interface ErOptions {
   /** Shown in the title. */
   name?: string;
-  maxFiles?: number;
 }
 
 /** First family that finds entities wins: an ORM schema over the SQL it generates. */
@@ -218,10 +217,4 @@ export function erDiagram(model: RawModel, opts: ErOptions = {}): ErDiagram {
 export async function erDiagramOfFiles(files: SourceFile[], opts: ErOptions = {}): Promise<ErDiagram | undefined> {
   const model = await readDataModel(files);
   return model ? erDiagram(model, opts) : undefined;
-}
-
-/** Reads the repository at `dir` and returns its ER diagram, or undefined when it has no data model. */
-export async function extractEr(dir: string, opts: ErOptions = {}): Promise<ErDiagram | undefined> {
-  const [read, schema] = await Promise.all([readRepo(dir, { maxFiles: opts.maxFiles }), readSchemaFiles(dir)]);
-  return erDiagramOfFiles([...read.files, ...schema], opts);
 }

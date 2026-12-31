@@ -995,3 +995,44 @@ describe('toSql that the engine accepts', () => {
     expect(losses.filter((loss) => loss.includes('"db.sales.users"'))).toHaveLength(dialect === 'sqlserver' ? 0 : 1);
   });
 });
+
+describe('a large diagram', () => {
+  const id = { name: 'id', type: 'int', key: 'pk' as const };
+  const quickly = (input: unknown): { text: string; losses: string[] } => {
+    const spec = er(input);
+    const start = performance.now();
+    const done = toSql(spec, 'postgres');
+    expect(performance.now() - start).toBeLessThan(700);
+    return done;
+  };
+
+  it('is written in the time of its size, whatever its keys and names', () => {
+    const chain = Array.from({ length: 5000 }, (_, i) => ({ id: `t${i}`, columns: [id, ...(i < 4999 ? [{ name: `t${i + 1}_id`, type: 'int', key: 'fk' }] : [])] }));
+    const { text, losses } = quickly({ type: 'er', entities: chain });
+    expect(losses).toEqual([]);
+    // Each table goes after the one it points to, and no key has to wait for the end.
+    expect([...text.matchAll(/CREATE TABLE "t(\d+)"/g)].map((found) => Number(found[1]))).toEqual(chain.map((_, i) => 4999 - i));
+    expect(text).not.toContain('ALTER TABLE');
+    expect(quickly({ type: 'er', entities: [{ id: 'a', columns: Array.from({ length: 10_000 }, () => ({ name: 'x', type: 'int' })) }] }).text).toContain('"x_10000"');
+    expect(quickly({ type: 'er', entities: [{ id: 'a', columns: Array.from({ length: 5000 }, (_, i) => ({ name: `x${i}`, type: 'int', key: 'uk' })) }] }).text.match(/ UNIQUE /g)).toHaveLength(5000);
+  });
+
+  it('says how many notes did not fit', () => {
+    const { losses } = quickly({ type: 'er', entities: [{ id: 'a', columns: Array.from({ length: 600 }, (_, i) => ({ name: `x${i}` })) }] });
+    expect(losses).toHaveLength(501);
+    expect(losses.at(-1)).toContain('100');
+  });
+});
+
+it('guesses the table of a key by its name, and the first one wins', () => {
+  const id = { name: 'id', type: 'int', key: 'pk' as const };
+  const target = (column: string, tables: string[]): string | undefined => {
+    const { text } = toSql(er({ type: 'er', entities: [{ id: 'child', columns: [{ name: 'code', type: 'int', key: 'pk' }, { name: column, type: 'int', key: 'fk' }] }, ...tables.map((name) => ({ id: name, columns: [id] }))] }), 'postgres');
+    return /REFERENCES (\S+)/.exec(text)?.[1];
+  };
+  expect(target('user_id', ['other', 'a.user', 'b.user'])).toBe('"a"."user"');
+  expect(target('id', ['first', 'second'])).toBe('"first"');
+  expect(target('second', ['first', 'second'])).toBe('"second"');
+  // Its own key has the same name as the column, so the next table with it is the one.
+  expect(target('Code', ['first'])).toBeUndefined();
+});

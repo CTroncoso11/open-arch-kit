@@ -6,7 +6,7 @@ import { DiagramSpecSchema, type ArchSpec, type ArchZone, type DiagramSpec } fro
 import { detect } from '../detect.js';
 import { toSql } from '../to-sql/index.js';
 import { importD2, techFromIconUrl } from './index.js';
-import { structureProblems } from './invariants.js';
+import { structureProblems } from '../invariants.js';
 
 const FIXTURES = join(import.meta.dirname, '..', 'fixtures', 'd2');
 

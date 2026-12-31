@@ -10,7 +10,7 @@ import type {
 import type { DetailPart } from 'oak-format/engine/discover/db/detail-part.js';
 import type { DetailContext, ServerReader } from './reader.js';
 import { flagValue, findField, numberAt, sameNameIgnoringCase, tableKey, textAt, type QueryRow } from './rows.js';
-import { parenPairs, tokensOf, usesFinder, type KnownObject, type SqlToken } from './uses.js';
+import { parenPairs, tokensOf, usesFinder, wordOf, type KnownObject, type SqlToken } from './uses.js';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
 
 /** Leaves out what ships with the server and what its tools add, such as the diagram support of Management Studio. */
@@ -311,10 +311,6 @@ function sqlServerType(row: QueryRow): string {
 }
 
 const tokens = (sql: string): SqlToken[] => tokensOf(sql, { brackets: true });
-
-/** A keyword or symbol in lower case; empty for a quoted name or a string, which are never keywords. */
-const wordOf = (token: SqlToken | undefined): string =>
-  token?.kind === 'word' || token?.kind === 'symbol' ? token.text.toLowerCase() : '';
 
 /** The engine writes `((-5))` for a default of -5: the parentheses around the whole expression say nothing. */
 function unwrap(expression: string): string {

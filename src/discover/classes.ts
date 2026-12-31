@@ -5,7 +5,7 @@ import type { ClassReader, RawClass, RawField, RawMethod, Visibility } from './p
 import { readCSharpClasses, readJavaClasses } from './parse/classes-java-cs.js';
 import { readPythonClasses } from './parse/classes-py.js';
 import { readJavaScriptClasses, readTsxClasses, readTypeScriptClasses } from './parse/classes-ts.js';
-import { isProductionSource, readRepo } from './walk.js';
+import { isProductionSource } from './walk.js';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
 import type { ClassInput } from '../convert/shared.js';
 import type { ClassItemInput, RelationInput, NamespaceInput } from '../convert/mermaid/class.js';
@@ -21,7 +21,6 @@ export interface ClassDiagram {
 interface ClassOptions {
   /** Above this many classes there is one diagram per top module. Default 40. */
   maxClasses?: number;
-  maxFiles?: number;
   /** Shown in the titles. */
   name?: string;
 }
@@ -49,6 +48,38 @@ const IDENT = /[A-Za-z_$][\w$]*/g;
 
 const readerOf = (path: string): ClassReader | undefined => READERS.find(([re]) => re.test(path))?.[1];
 
+const DOTNET_PROJECT = /\.csproj$/i;
+
+/** The folder of the project a file is in: two projects may have each its own class with the same full name. */
+function projectOf(path: string, projects: ReadonlySet<string>): string {
+  let dir = dirOf(path);
+  // The folder of a root is the root itself.
+  while (!projects.has(dir) && dirOf(dir) !== dir) dir = dirOf(dir);
+  return dir;
+}
+
+const signatureOf = (m: RawMethod): string => `${m.name}(${m.params.map((p) => p.type).join()})`;
+
+/** One class for all the parts of a C# `partial` one, in the place of the first part. */
+function joinParts(classes: RawClass[], projects: ReadonlySet<string>): RawClass[] {
+  const whole = new Map<string, RawClass>();
+  return classes.filter((part) => {
+    if (part.partOf === undefined) return true;
+    const key = `${projectOf(part.file, projects)}\u0000${part.partOf}`;
+    const first = whole.get(key);
+    if (!first) {
+      whole.set(key, part);
+      return true;
+    }
+    first.isAbstract ||= part.isAbstract;
+    first.bases.push(...part.bases.filter((name) => !first.bases.includes(name)));
+    first.fields.push(...part.fields);
+    const declared = new Set(first.methods.filter((m) => m.isPartial).map(signatureOf));
+    first.methods.push(...part.methods.filter((m) => !m.isPartial || !declared.has(signatureOf(m))));
+    return false;
+  });
+}
+
 /** Every class, interface and enum of the production sources, sorted by file and line. */
 export async function readClasses(files: SourceFile[]): Promise<RawClass[]> {
   const out: RawClass[] = [];
@@ -57,7 +88,11 @@ export async function readClasses(files: SourceFile[]): Promise<RawClass[]> {
     const read = isProductionSource(path) ? readerOf(path) : undefined;
     if (read) out.push(...((await read(path, file.content)) ?? []));
   }
-  return out.sort((a, b) => byText(a.file, b.file) || a.line - b.line);
+  const projects = new Set(files.filter((file) => DOTNET_PROJECT.test(file.path)).map((file) => dirOf(toPosix(file.path))));
+  return joinParts(
+    out.sort((a, b) => byText(a.file, b.file) || a.line - b.line),
+    projects,
+  );
 }
 
 interface Entry {
@@ -220,10 +255,4 @@ export function classDiagrams(classes: RawClass[], opts: ClassOptions = {}): Cla
 /** Class diagrams of in-memory files. */
 export async function classDiagramsOfFiles(files: SourceFile[], opts: ClassOptions = {}): Promise<ClassDiagram[]> {
   return classDiagrams(await readClasses(files), opts);
-}
-
-/** Reads the repository at `dir` and returns its class diagrams. */
-export async function extractClasses(dir: string, opts: ClassOptions = {}): Promise<ClassDiagram[]> {
-  const read = await readRepo(dir, { maxFiles: opts.maxFiles });
-  return classDiagramsOfFiles(read.files, opts);
 }

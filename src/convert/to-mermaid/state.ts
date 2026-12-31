@@ -40,7 +40,9 @@ export function stateToMermaid(spec: StateSpec, losses: Losses, look: MermaidLoo
   const byScope = new Map<string | undefined, Transition[]>();
   for (const t of spec.transitions) {
     const scope = scopeOf(t);
-    byScope.set(scope, [...(byScope.get(scope) ?? []), t]);
+    const inScope = byScope.get(scope);
+    if (inScope) inScope.push(t);
+    else byScope.set(scope, [t]);
   }
   const ref = (id: string): string => (pseudo(id) ? '[*]' : ids.get(id));
 

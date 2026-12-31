@@ -1,9 +1,12 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parseDiagram, renderDiagram } from 'oak-format/engine/render/index.js';
-import { erDiagram, erDiagramOfFiles, extractEr, type ErDiagram } from './er.js';
+import { erDiagram, erDiagramOfFiles, readSchemaFiles, type ErDiagram } from './er.js';
+import { readRepo } from './walk.js';
 import type { ErInput } from '../convert/shared.js';
 
+const extractEr = async (dir: string, opts?: Parameters<typeof erDiagramOfFiles>[1]): Promise<ErDiagram | undefined> =>
+  erDiagramOfFiles([...(await readRepo(dir)).files, ...(await readSchemaFiles(dir))], opts);
 const here = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url));
 /** Outside src/ so neither tsc nor discovering this repository reads them as code. */
 const FIXTURES = here('../../test/fixtures/er');

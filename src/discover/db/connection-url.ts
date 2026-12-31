@@ -1,3 +1,5 @@
+import type { SqlDialect } from '../../convert/to-sql/dialects.js';
+
 /**
  * Connection URLs: what they say, and how to write them without their password. People paste them with a password that
  * is not encoded, and `new URL` then takes a part of it for the server name, which would go to the DNS in plain text.
@@ -203,4 +205,30 @@ export function sqlitePathFrom(input: string): string {
   const url = /^(?:sqlite|file):(?:\/\/)?([^?]*)/i.exec(trimmed)?.[1];
   if (url === undefined) return trimmed;
   return safeDecode(/^\/[A-Za-z]:\//.test(url) ? url.slice(1) : url);
+}
+
+/** The engine a URL or the path of a file is for; only the scheme when no engine has it. */
+export function inferDialect(value: string): { dialect?: SqlDialect; scheme?: string } {
+  if (value === '') return {};
+  if (/^[A-Za-z]:[\\/]/.test(value)) return { dialect: 'sqlite' };
+  const match = /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(value);
+  if (!match) return { dialect: 'sqlite' };
+  const scheme = (match[1] ?? '').toLowerCase();
+  switch (scheme) {
+    case 'postgres':
+    case 'postgresql':
+      return { dialect: 'postgres', scheme };
+    case 'mysql':
+      return { dialect: 'mysql', scheme };
+    case 'mariadb':
+      return { dialect: 'mariadb', scheme };
+    case 'mssql':
+    case 'sqlserver':
+      return { dialect: 'sqlserver', scheme };
+    case 'sqlite':
+    case 'file':
+      return { dialect: 'sqlite', scheme };
+    default:
+      return { scheme };
+  }
 }

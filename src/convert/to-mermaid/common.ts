@@ -1,6 +1,7 @@
 import { hasManualPath, type PathFields } from 'oak-format/engine/render/route.js';
 import type { Direction, EdgeMotion, EdgeRoute, EdgeStyle, Effects, NodePaint, TextStyle } from 'oak-format/engine/types.js';
-import type { Losses } from '../shared.js';
+import type { Losses } from '../losses.js';
+import { UniqueNames } from '../unique-names.js';
 import { convertTexts } from '../../i18n/convert.js';
 import type { Point } from 'oak-format/engine/model/model.js';
 
@@ -13,20 +14,15 @@ export class MermaidIds {
 
   constructor(ids: Iterable<string>, reserved: readonly string[] = []) {
     const all = [...new Set(ids)];
-    const used = new Set<string>();
     const keep = (id: string): boolean => SAFE_ID.test(id) && !reserved.includes(id);
-    for (const id of all) {
-      if (!keep(id)) continue;
-      this.map.set(id, id);
-      used.add(id);
-    }
+    const kept = all.filter(keep);
+    for (const id of kept) this.map.set(id, id);
+    const names = new UniqueNames({ separator: '_' }, kept);
     for (const id of all) {
       if (keep(id)) continue;
       let base = reserved.includes(id) ? `${id}_` : id.replace(/[^A-Za-z0-9_]/g, '_');
       if (!/^[A-Za-z_]/.test(base)) base = `n${base}`;
-      let next = base;
-      for (let n = 2; used.has(next); n++) next = `${base}_${n}`;
-      used.add(next);
+      const next = names.take(base);
       this.map.set(id, next);
       this.renamed.push(`${id} → ${next}`);
     }
@@ -106,7 +102,7 @@ export function statusLoss(status: string | undefined, losses: Losses): void {
 export const indent = (depth: number): string => '  '.repeat(depth);
 
 /** Double-quoted attribute value; inner double quotes become single quotes. */
-export const str = (s: string): string => `"${s.replace(/"/g, "'").replace(/\r?\n/g, ' ')}"`;
+export const str = (s: string): string => `"${s.replace(/"/g, "'")}"`;
 
 export function routeLoss(route: EdgeRoute | undefined, losses: Losses, mode: LookMode): void {
   if (mode !== 'styles' && route !== undefined && route !== 'ortho') losses.add(convertTexts().toMermaid.route);

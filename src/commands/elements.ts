@@ -106,6 +106,7 @@ import {
 import { RefListSchema, RefSchema } from './schemas.js';
 import { defineCommand, edited, POSITIONED, refuse, type CommandResult } from './types.js';
 import { newProblem } from './wrongs.js';
+import { containerFor } from './container.js';
 import { commandsTexts } from '../i18n/commands.js';
 import { lookTexts } from 'oak-format/engine/i18n/look.js';
 import { dslTexts } from 'oak-format/engine/i18n/dsl.js';
@@ -121,19 +122,6 @@ const KIND_HELP = [
 ].join(' · ');
 
 const COPY_OFFSET = 24;
-
-/** The container a ref names for new or pasted nodes: a flow lane, an architecture zone, a composite state or a class namespace. */
-function containerFor(doc: JsonObject, ref: string | undefined, what: string): Container | Refusal {
-  if (ref === undefined) return { kind: 'root' };
-  const kind = graphKind(doc);
-  if (!kind || GRAPHS[kind].container === 'none') return { refused: `${what}: ${commandsTexts().elements.noGroups(kind)}` };
-  const t = resolveRef(doc, ref);
-  if (isRefusal(t)) return t;
-  const lanes = GRAPHS[kind].container === 'lane';
-  if (lanes && t.kind === 'lane') return { kind: 'lane', id: t.id };
-  if (!lanes && t.kind === 'zone') return { kind: 'zone', id: t.id };
-  return { refused: `${what}: ${commandsTexts().elements.notGroup(ref, commandsTexts().elements.groupNoun[kind])}` };
-}
 
 function unpin(doc: JsonObject, id: string): JsonObject {
   if (!isObject(doc.positions) || !Object.hasOwn(doc.positions, id)) return doc;

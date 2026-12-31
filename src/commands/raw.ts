@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isObject, type Json, type JsonObject } from 'oak-format/engine/model/model.js';
+import { NOTE_SUFFIX } from 'oak-format/engine/model/kinds.js';
 import { toJson } from '../json-value.js';
 import { JsonObjectSchema } from './schemas.js';
 import { defineCommand, edited, POSITIONED, refuse } from './types.js';
@@ -41,7 +42,6 @@ export const POSITIONED_TYPES: ReadonlySet<string> = new Set(POSITIONED);
 const ID_LIST_KEYS = new Set(['nodes', 'classes']);
 const REFERENCE_KEYS = ['from', 'to'] as const;
 const SUMMARY_MAX = 160;
-const NOTE_SUFFIX = '__note';
 
 function safeKey(key: string): string {
   if (UNSAFE_KEYS.has(key)) throw new Error(commandsTexts().raw.unsafeKey(key));
@@ -164,13 +164,19 @@ function applyDelete(root: Json, refs: readonly string[]): string[] {
   return found.flatMap((f) => touchedRef(f.target, f.ref));
 }
 
+/** Whether `id` is the note of a state, which has a box of its own. Not `attachedOwner` of the engine: it loads what draws, and the cloud server runs this. */
+function isNoteOfState(root: JsonObject, id: string): boolean {
+  if (root.type !== 'state' || !id.endsWith(NOTE_SUFFIX)) return false;
+  const note = findById(root, id.slice(0, -NOTE_SUFFIX.length))?.note;
+  return typeof note === 'string' && note !== '';
+}
+
 /** Writes a rounded position; an existing `locked` flag stays. */
 function applyMove(root: Json, id: string, x: number, y: number): string[] {
   if (!isObject(root) || typeof root.type !== 'string' || !POSITIONED_TYPES.has(root.type)) {
     throw new Error(commandsTexts().raw.noPositions([...POSITIONED_TYPES].join(', ')));
   }
-  const owner = id.endsWith(NOTE_SUFFIX) ? id.slice(0, -NOTE_SUFFIX.length) : id;
-  if (!findById(root, owner)) throw new Error(commandsTexts().common.noElement(id));
+  if (!findById(root, id) && !isNoteOfState(root, id)) throw new Error(commandsTexts().common.noElement(id));
   const positions = isObject(root.positions) ? root.positions : {};
   const old = positions[safeKey(id)];
   const next: JsonObject = { x: Math.round(x), y: Math.round(y) };
@@ -197,10 +203,13 @@ function describeOp(op: RawOp): string {
   }
 }
 
-export function summarizeRawOps(ops: readonly RawOp[]): string {
-  const text = ops.map(describeOp).join('; ');
+/** What several ops say, on one short line. */
+export function joinSummaries(summaries: readonly string[]): string {
+  const text = summaries.join('; ');
   return text.length > SUMMARY_MAX ? `${text.slice(0, SUMMARY_MAX - 1)}…` : text;
 }
+
+export const summarizeRawOps = (ops: readonly RawOp[]): string => joinSummaries(ops.map(describeOp));
 
 /** Applies one data op to `root` in place and returns the ids (or JSON paths) it changed; throws an error when it cannot. */
 export function applyRawOp(root: Json, op: DataOp): string[] {

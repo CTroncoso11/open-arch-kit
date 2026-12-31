@@ -8,13 +8,21 @@ import { convertTexts } from '../../i18n/convert.js';
 const LEFT: Record<Cardinality, string> = { one: '||', 'zero-one': '|o', many: '}|', 'zero-many': '}o', none: '||' };
 const RIGHT: Record<Cardinality, string> = { one: '||', 'zero-one': 'o|', many: '|{', 'zero-many': 'o{', none: '||' };
 
+/** `<T>` is written `~T~`; the grammar has no place for quotes, slashes and other signs. */
+function mermaidType(type: string): string {
+  const clean = type.replace(/<([^<>]*)>/g, '~$1~').replace(/\s+/g, '_').replace(/[^\w\u00C0-\uFFFF.,()[\]*~-]+/g, '');
+  return clean === '' ? 'string' : clean.replace(/^(?![A-Za-z_*\u00C0-\uFFFF])/, '_');
+}
+
 function column(c: ErColumn, losses: Losses): string {
   let type = c.type?.trim();
   if (!type) {
     type = 'string';
     losses.add(convertTexts().toEr.columnType);
   }
-  type = type.replace(/[{}";]/g, '').replace(/\s+/g, '_') || 'string';
+  const written = mermaidType(type);
+  if (written !== type) losses.add(convertTexts().toEr.columnTypes);
+  type = written;
   let name = c.name.trim();
   if (!/^[A-Za-z_*][\w-]*$/.test(name)) {
     name = name.replace(/[^\w-]+/g, '_');
@@ -48,6 +56,7 @@ export function erToMermaid(diagram: ErSpec, losses: Losses, look: MermaidLook):
   }
   for (const r of spec.relations) {
     statusLoss(r.status, losses);
+    if (r.fromCard === 'none' || r.toCard === 'none') losses.add(convertTexts().toEr.noneCard);
     const line = r.identifying ? '--' : '..';
     out.push(`${indent(1)}${ids.get(r.from)} ${LEFT[r.fromCard]}${line}${RIGHT[r.toCard]} ${ids.get(r.to)} : ${quote(r.label ?? '')}`);
   }

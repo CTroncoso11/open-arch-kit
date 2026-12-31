@@ -42,10 +42,14 @@ function looksLikeExcalidraw(text: string): boolean {
   }
 }
 
+/** Whether what follows the first word of a line makes it the name of a D2 shape, and not a word of another language. */
+export const isD2Name = (rest: string): boolean => /^\s*(?:<->|->|<-|--|:|\.)/.test(rest);
+
 function looksLikeMermaidHeader(line: string): boolean {
   const m = MERMAID_HEADER.exec(line);
   if (!m) return false;
   const rest = line.slice(m[0].length);
+  if (isD2Name(rest)) return false;
   return /^gitGraph/i.test(line) || !(/:/.test(rest.split(';')[0] ?? '') || /\{\s*$/.test(rest));
 }
 

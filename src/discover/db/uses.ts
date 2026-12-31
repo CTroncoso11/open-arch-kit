@@ -37,6 +37,10 @@ export interface SqlToken {
   end: number;
 }
 
+/** The keyword or symbol of a token in lower case; empty for names in quotes, strings and past the end. */
+export const wordOf = (token: SqlToken | undefined): string =>
+  token && (token.kind === 'word' || token.kind === 'symbol') ? token.text.toLowerCase() : '';
+
 interface TokenOptions {
   mysql?: boolean;
   /** `[` always opens a quoted name, also right after a word, where other engines index an array. */
@@ -239,10 +243,7 @@ export function usesFinder(known: readonly KnownObject[], options: Omit<UsesOpti
 
     const tokens = tokensOf(sql, { mysql, brackets });
     const pairs = parenPairs(tokens);
-    const word = (i: number): string => {
-      const token = tokens[i];
-      return token && (token.kind === 'word' || token.kind === 'symbol') ? token.text.toLowerCase() : '';
-    };
+    const word = (i: number): string => wordOf(tokens[i]);
     const nameAt = (i: number): SqlToken | undefined => {
       const token = tokens[i];
       return token && (token.kind === 'word' || token.kind === 'quoted') ? token : undefined;

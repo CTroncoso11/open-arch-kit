@@ -63,6 +63,12 @@ const VIEW_NAMES: Readonly<Record<string, string>> = {
   styles: 'styles', theme: 'themes', themes: 'themes', branding: 'branding', terminology: 'terminology', properties: 'properties',
 };
 
+/** Directives whose block changes what is already in the model. */
+const CHANGES = /^!(?:elements?|extend|ref|relationships?)$/;
+
+/** Fields that an architecture has no place for. */
+const LOST_FIELDS: ReadonlySet<string> = new Set(['url', 'properties', 'perspectives', 'instances', 'healthcheck', 'metadata']);
+
 const ARROW = /^(?:->|--([\w.-]+)->)$/;
 
 const splitTags = (s: string | undefined): string[] => (s ?? '').split(',').map((t) => t.trim()).filter(Boolean);
@@ -112,7 +118,9 @@ export class StModel {
       if (name && value !== undefined) this.constants.set(name, value);
     } else if (word === '!include') this.losses.add(convertTexts().structurizr.includes);
     else if (word === '!docs' || word === '!adrs' || word === '!decisions') this.losses.add(convertTexts().structurizr.docs);
-    else if (word !== '!impliedrelationships') this.losses.add(convertTexts().structurizr.directive(s.tokens[0]?.value ?? word));
+    else if (CHANGES.test(word) && s.children.length > 0) {
+      this.losses.add(convertTexts().structurizr.directiveBlock(s.tokens.map((t) => t.value).join(' ')));
+    } else if (word !== '!impliedrelationships') this.losses.add(convertTexts().structurizr.directive(s.tokens[0]?.value ?? word));
     return true;
   }
 
@@ -127,6 +135,7 @@ export class StModel {
       if (word === 'name' && !this.title) this.title = this.str(s.tokens[1]);
       else if (word === 'model') this.model(s.children, undefined, []);
       else if (word === 'views') this.readViews(s.children);
+      else if (LOST_FIELDS.has(word)) this.losses.add(convertTexts().structurizr.field(s.tokens[0]?.value ?? word));
     }
   }
 
@@ -161,7 +170,10 @@ export class StModel {
         continue;
       }
       if (parent && this.property(parent, word, tokens.slice(1), s)) continue;
-      if (word === 'properties' || word === 'perspectives') continue;
+      if (LOST_FIELDS.has(word)) {
+        this.losses.add(convertTexts().structurizr.field(tokens[0]?.value ?? word));
+        continue;
+      }
       if (word === 'views') {
         this.readViews(s.children);
         continue;
@@ -175,8 +187,10 @@ export class StModel {
     else if (word === 'technology') el.technology = this.str(args[0]);
     else if (word === 'tags' || word === 'tag') el.tags.push(...args.flatMap((t) => splitTags(this.str(t))));
     else if (word === 'location') el.external ||= (args[0]?.value.toLowerCase() ?? '') === 'external';
-    else if (word === 'url' || word === 'properties' || word === 'perspectives' || word === 'instances' || word === 'healthcheck' || word === 'metadata') return true;
-    else return s.tokens.length === 0;
+    else if (LOST_FIELDS.has(word)) {
+      // One instance is what a node is when it says nothing.
+      if (word !== 'instances' || this.str(args[0]) !== '1') this.losses.add(convertTexts().structurizr.field(s.tokens[0]?.value ?? word));
+    } else return s.tokens.length === 0;
     return true;
   }
 
@@ -219,7 +233,7 @@ export class StModel {
     const values = args.map((t) => this.str(t));
     const el: StElement = { index: this.elements.length, kind, name: '', tags: this.taken(archetype?.tags), external: false, children: [], scope };
     if (archetype?.technology) el.technology = archetype.technology;
-    const [a, b, c, d] = values;
+    const [a, b, c, d, instances] = values;
     if (kind === 'containerInstance' || kind === 'softwareSystemInstance') {
       el.instanceOf = args[0]?.value ?? '';
       el.name = el.instanceOf;
@@ -229,6 +243,7 @@ export class StModel {
       if (b) el.description = b;
       if (c) el.technology = c;
       el.tags.push(...splitTags(d));
+      if (kind === 'deploymentNode' && instances && instances !== '1') this.losses.add(convertTexts().structurizr.field('instances'));
     } else if (kind === 'element') {
       el.name = a ?? '';
       if (b) el.technology = b;
@@ -283,6 +298,8 @@ export class StModel {
       if (word === 'description') rel.description = this.str(c.tokens[1]);
       else if (word === 'technology') rel.technology = this.str(c.tokens[1]);
       else if (word === 'tags' || word === 'tag') rel.tags.push(...c.tokens.slice(1).flatMap((t) => splitTags(this.str(t))));
+      else if (LOST_FIELDS.has(word)) this.losses.add(convertTexts().structurizr.field(c.tokens[0]?.value ?? word));
+      else if (word) this.losses.add(convertTexts().structurizr.statement(c.tokens[0]?.value ?? word));
     }
     this.relations.push(rel);
   }

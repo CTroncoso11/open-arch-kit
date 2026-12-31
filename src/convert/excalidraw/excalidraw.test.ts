@@ -191,3 +191,27 @@ describe('Excalidraw → flow', () => {
 it('takes no word of the language for a kind of element', () => {
   expect(() => importExcalidraw(scene([box('a', 'constructor', 0, 0), box('b', 'rectangle', 200, 0), label('l', 'b', 'Box')]))).not.toThrow();
 });
+
+describe('Excalidraw fields without a place', () => {
+  const arrow = (extra: object = {}): object => ({ id: 'x', type: 'arrow', x: 120, y: 30, width: 80, height: 0, startBinding: { elementId: 'a' }, endBinding: { elementId: 'b' }, endArrowhead: 'arrow', ...extra });
+  const pair = (extra: Record<string, unknown> = {}): object[] => [box('a', 'rectangle', 0, 0, extra), box('b', 'rectangle', 200, 0)];
+  const plain = flow(scene([...pair(), arrow()])).losses;
+  const added = (elements: object[]): string[] => flow(scene(elements)).losses.filter((loss) => !plain.includes(loss));
+
+  it('says each one: links, groups, bends and the names of the frames', () => {
+    expect(added([...pair({ link: 'https://example.com' }), arrow()])).toEqual(['Enlaces de los elementos no conservados']);
+    expect(added([...pair({ groupIds: ['g'] }), arrow()])).toEqual(['Grupos de las figuras convertidas en nodos no conservados']);
+    expect(added([...pair(), arrow({ points: [[0, 0], [40, 40], [80, 0]] })])).toEqual([expect.stringMatching(/^Puntos intermedios de una conexión/)]);
+    expect(added([...pair(), arrow(), box('f', 'rectangle', 0, 200, { groupIds: ['in', 'out'] })])).toEqual([expect.stringMatching(/^Grupos dentro de otros/)]);
+    expect(added([...pair(), arrow(), box('f', 'frame', 0, 0, { name: 'Billing' }), box('g', 'frame', 0, 0, { name: 'Sales' }), box('h', 'frame', 0, 0, { name: null })])).toEqual([
+      'Marcos (frames) omitidos: se pierde su agrupación (3 veces)',
+      'Nombres de los marcos omitidos: "Billing", "Sales"',
+    ]);
+  });
+
+  it('opens a drawing with more shapes than a call has arguments', () => {
+    const many = Array.from({ length: 130_000 }, (_, i) => box(`r${i}`, 'rectangle', i - 5, i - 7));
+    const { data } = importExcalidraw(scene([...pair(), arrow(), ...many]));
+    expect((data as FlowSpec).positions).toEqual({ n1: { x: 25, y: 27 }, n2: { x: 225, y: 27 } });
+  });
+});

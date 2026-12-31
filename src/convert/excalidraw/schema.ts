@@ -28,6 +28,8 @@ export const ExcalidrawElementSchema = z
     backgroundColor: z.string().optional(),
     strokeStyle: z.string().optional(),
     strokeWidth: z.number().optional(),
+    link: z.string().nullish().catch(undefined),
+    name: z.string().nullish().catch(undefined),
     isDeleted: z.boolean().optional(),
     groupIds: z.array(z.string()).default([]),
     text: z.string().optional(),

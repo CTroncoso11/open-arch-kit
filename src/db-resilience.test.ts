@@ -67,6 +67,49 @@ describe('introspectDatabase when the database fails', () => {
     expect(pg).toMatchObject({ clients: 1, ended: 1 });
   });
 
+  it.each([
+    ['postgres', 'DEPTH_ZERO_SELF_SIGNED_CERT', 'self-signed certificate', 'sslmode=no-verify'],
+    ['mysql', 'HANDSHAKE_SSL_ERROR', 'self-signed certificate in certificate chain', 'ssl-mode=required'],
+    ['sqlserver', 'ESOCKET', 'Failed to connect to db.test:1433 - self-signed certificate', 'trustServerCertificate=true'],
+  ])('does not insist when the certificate of %s is not trusted, and says what to do', async (engine, code, reason, option) => {
+    let tries = 0;
+    const refuse = async (): Promise<never> => {
+      tries++;
+      throw Object.assign(new Error(reason), { code }, engine === 'sqlserver' && { originalError: Object.assign(new Error(reason), { code, cause: coded('DEPTH_ZERO_SELF_SIGNED_CERT') }) });
+    };
+    class Refused {
+      connect = refuse;
+      async end(): Promise<void> {}
+      async close(): Promise<void> {}
+    }
+    const loadModule = async (): Promise<unknown> => ({ Client: Refused, ConnectionPool: Refused, createConnection: refuse });
+    const failure = await readEnglish({ url: `${engine}://ana:s3cret@db.test/shop` }, { loadModule }).then(String, String);
+    expect(tries).toBe(1);
+    expect(failure).toContain(reason);
+    expect(failure).toContain(`add ${option} to the URL`);
+  });
+
+  it('puts a limit to the locks of SQL Server in the batch of each query, and says who holds the catalog', async () => {
+    const asked: string[] = [];
+    class ConnectionPool {
+      async connect(): Promise<void> {}
+      request(): object {
+        return {
+          query: async (sql: string) => {
+            asked.push(sql);
+            if (asked.length > 1) throw Object.assign(new Error('Lock request time out period exceeded.'), { number: 1222, code: 'EREQUEST' });
+            return { recordset: [{ db: 'dbo' }] };
+          },
+        };
+      }
+      async close(): Promise<void> {}
+    }
+    const read = readEnglish({ url: 'sqlserver://ana:s3cret@db.test/shop' }, { loadModule: async () => ({ ConnectionPool }), timeoutMs: 6000 });
+    await expect(read).rejects.toThrow('Another session is changing this database');
+    expect(asked).toHaveLength(2);
+    expect(asked.every((sql) => sql.startsWith('SET LOCK_TIMEOUT 2000;\n'))).toBe(true);
+  });
+
   it('gives up after three more tries with the reason of the last one', async () => {
     const pg = fakePg(async (n) => {
       throw coded('ECONNREFUSED', `try ${n}`);

@@ -1,3 +1,4 @@
+import { NESTING_MAX } from 'oak-format/engine/model/limits.js';
 import { ZodError } from 'zod';
 import { describe, expect, it } from 'vitest';
 import { parseOak, toOak } from 'oak-format/engine/dsl/index.js';
@@ -164,11 +165,11 @@ describe('sizes that nobody writes by hand', () => {
 
   const nestedLines = Array.from({ length: 3000 }, (_, i) => `${' '.repeat(i + 1)}zone z${i}`).join('\n');
   it.each([
-    ['lines', `architecture\nzone z\n${nestedLines}\n`, 203],
+    ['lines', `architecture\nzone z\n${nestedLines}\n`, NESTING_MAX + 3],
     ['lists', `flow format 2\na [fill: ${'['.repeat(5000)}${']'.repeat(5000)}]\n`, 2],
     ['objects in a set line', `flow\nset x: ${'{a: '.repeat(5000)}1${'}'.repeat(5000)}\na\n`, 2],
   ])('says on its line that %s nest too much', (_name, text, line) => {
-    expect(parseOak(text).errors).toEqual([expect.objectContaining({ line, message: dslTexts().source.tooDeep(200) })]);
+    expect(parseOak(text).errors).toEqual([expect.objectContaining({ line, message: dslTexts().source.tooDeep(NESTING_MAX) })]);
   });
 
   it('refuses data that nests too much with a normal error', () => {

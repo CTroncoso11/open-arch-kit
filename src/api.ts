@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { encodeVp8, htmlToFrames, htmlToPdf, htmlToPng, type ImageType } from './browser.js';
 import { encodeGif, encodeMp4, muxWebp, writeWebm } from './live-motion.js';
 import { applyMotion, timelineDurationMs, type MotionOptions } from 'oak-format/engine/motion/index.js';
@@ -33,11 +33,6 @@ const SUFFIX: Record<RenderFormat, string> = {
   webm: '.webm',
   mp4: '.mp4',
 };
-
-/** Spec input from any supported file: .json, .oak, or an imported .mmd/.d2/.dsl. */
-export function readSpecInput(path: string): unknown {
-  return readSource(path).data;
-}
 
 export interface DiagramExport {
   spec: DiagramSpec;
@@ -215,8 +210,4 @@ export async function exportPages(
     await htmlToPdf(lookHtml(pagesHtml(doc.title, rendered), pagesLook), files.pdf);
   }
   return { doc, pages, files };
-}
-
-export function resolveFrom(base: string, path: string): string {
-  return resolve(dirname(base), path);
 }

@@ -2,6 +2,8 @@ export const convertEs = {
   database: {
     unsafeUrl: 'La URL de conexión no se puede leer sin riesgo de mostrar la contraseña, así que no se conectó a nada. Escríbela como motor://usuario:contraseña@servidor:puerto/base. Si la contraseña tiene @ : / ? # % o ;, escríbelos con su código: @ es %40, / es %2F, # es %23.',
     brokenDriver: (name: string, reason: string) => `El driver ${name} está instalado, pero no se pudo cargar: ${reason}`,
+    untrustedCertificate: (reason: string, option: string) => `El servidor da un certificado en el que este equipo no confía: ${reason}. Si el certificado es de tu propia autoridad, pon su archivo en la variable NODE_EXTRA_CA_CERTS. Si conoces el servidor y la red, agrega ${option} a la URL: la conexión sigue cifrada, pero nadie comprueba qué servidor responde.`,
+    locked: 'Otra sesión está cambiando esta base y retiene una parte de su catálogo. Intenta de nuevo cuando ese cambio termine.',
     walFolder: 'La base usa WAL y su carpeta no deja escribir los archivos de apoyo que SQLite necesita para leerla. Copia el archivo, junto con el que termina en -wal si existe, a una carpeta donde puedas escribir, y lee la copia.',
     hiddenTarget: (table: string, key: string) => `La clave foránea ${key} de ${table} no se dibuja: este usuario no puede ver la tabla a la que apunta.`,
     noTables: (schemas: string) => `Ninguna tabla corresponde a lo pedido. Estos esquemas tienen tablas: ${schemas}. Pide uno de ellos por su nombre.`,
@@ -15,6 +17,7 @@ export const convertEs = {
     linkCut: (files: number) => `Aviso: el repositorio tiene muchos archivos y se leyeron solo ${files}. Se agrega lo nuevo, pero nada se quita ni se marca como perdido.`,
   },
   common: {
+    moreNotes: (count: number) => `Y ${count} notas más, que no caben en esta lista.`,
     erObjects: (names: string) => `Las vistas y rutinas no son tablas y quedaron fuera: ${names}.`,
     repeated: (message: string, count: number) => `${message} (${count} veces)`,
     skippedLine: (line: string) => `Línea no reconocida, omitida: "${line}"`,
@@ -23,12 +26,6 @@ export const convertEs = {
     redirected: (end: string, first: string) => `Conexión hacia el grupo "${end}" redirigida a su primer nodo "${first}".`,
     endNotNode: (from: string, to: string) => `Conexión ${from} → ${to} omitida: un extremo no es un nodo.`,
     sameGroup: (from: string, to: string) => `Conexión ${from} → ${to} omitida: queda dentro del mismo grupo.`,
-  },
-  invariants: {
-    repeatedId: (id: string) => `id repetido: ${id}`,
-    laneMissingNode: (lane: string, id: string) => `carril ${lane}: no existe ${id}`,
-    nodeInTwoLanes: (id: string) => `nodo en dos carriles: ${id}`,
-    edgeEndNotNode: (from: string, to: string, end: string) => `conexión ${from} → ${to}: ${end} no es un nodo`,
   },
   d2: {
     noShapes: 'D2: no hay ninguna forma para importar. Escribe al menos una, por ejemplo "a -> b".',
@@ -86,6 +83,11 @@ export const convertEs = {
     invalidJson: 'Excalidraw: el archivo no es JSON válido.',
     notScene: 'Excalidraw: falta "type": "excalidraw" o la lista "elements".',
     unknownElement: (type: string) => `Elemento de tipo "${type}" omitido`,
+    frameNames: (names: string) => `Nombres de los marcos omitidos: ${names}`,
+    links: 'Enlaces de los elementos no conservados',
+    groups: 'Grupos de las figuras convertidas en nodos no conservados',
+    innerGroups: 'Grupos dentro de otros grupos: solo se conserva el más interno',
+    edgeBends: 'Puntos intermedios de una conexión omitidos: su recorrido se dibuja de nuevo',
   },
   structurizr: {
     noElements: 'Structurizr: el modelo no tiene elementos.',
@@ -107,6 +109,8 @@ export const convertEs = {
     repeatedIdentifier: (key: string) => `Identificador Structurizr repetido: "${key}".`,
     unknownArchetype: (name: string) => `Arquetipo de relación Structurizr desconocido: "${name}".`,
     incompleteRelation: (line: number) => `Relación Structurizr incompleta en la línea ${line}.`,
+    field: (name: string) => `"${name}" de Structurizr no tiene lugar en el diagrama y se omitió.`,
+    directiveBlock: (name: string) => `Se omitió el bloque Structurizr "${name}", con las relaciones y los cambios que contiene.`,
   },
   mermaid: {
     unsupportedType: (header: string) =>
@@ -290,6 +294,8 @@ export const convertEs = {
     columnNames: 'Nombres de columna ajustados para Mermaid (espacios y símbolos → "_").',
     nullable: 'Mermaid no admite "nullable" en columnas; se omitió.',
     keyColumns: 'Mermaid no admite las columnas de clave de una relación; se omitieron.',
+    columnTypes: 'Tipos de columna ajustados para Mermaid (espacios → "_", sin los signos que no admite).',
+    noneCard: 'Mermaid no admite un extremo de relación sin cardinalidad ("none"); se exportó como exactamente uno.',
   },
   toFlow: {
     proposed: 'Las conexiones propuestas ("prop") se exportan punteadas, sin color.',
@@ -297,7 +303,9 @@ export const convertEs = {
     async: 'Las conexiones asíncronas ("async") se exportan como conexiones normales.',
     message: 'Las conexiones de mensaje se exportan como conexiones punteadas.',
     ownColor: (kind: string) => `Las conexiones "${kind}" se exportan sin su color propio.`,
-    subtitle: 'El subtítulo ("sub") solo se exporta en nodos de acción.',
+    subtitle: 'El subtítulo ("sub") solo se exporta en los nodos que se dibujan como caja.',
+    asBox: (kind: string) => `Los nodos "${kind}" se exportan como una caja simple, sin su forma.`,
+    connector: 'Los nodos "connector" se exportan como un círculo, igual que un inicio.',
   },
   toGantt: {
     reservedChars: 'Los caracteres ":" y "#" en nombres de tareas se reemplazaron por "-".',

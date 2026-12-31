@@ -47,6 +47,20 @@ const CONNECTION_LOST = new Set([
   'ESOCKET',
 ]);
 
+/** The other side answered with a certificate that is not trusted: the answer is the same however many times it is asked. */
+const UNTRUSTED_CERTIFICATE = new Set([
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'UNABLE_TO_GET_ISSUER_CERT',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'CERT_HAS_EXPIRED',
+  'CERT_NOT_YET_VALID',
+  'CERT_UNTRUSTED',
+  'CERT_REVOKED',
+  'ERR_TLS_CERT_ALTNAME_INVALID',
+]);
+
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
 /** An error and those it wraps: `cause`, `originalError` (mssql) and the `errors` of an AggregateError. */
@@ -62,7 +76,13 @@ const hasCode = (error: unknown, codes: ReadonlySet<string>): boolean => [...cha
 
 export const neverSent = (error: unknown): boolean => hasCode(error, NEVER_SENT);
 
-export const isTransient = (error: unknown): boolean => (error instanceof OutsideFailure ? error.transient : hasCode(error, CONNECTION_LOST));
+export const hasUntrustedCertificate = (error: unknown): boolean =>
+  hasCode(error, UNTRUSTED_CERTIFICATE) ||
+  // The MySQL driver writes its own code over the one of the certificate.
+  [...chain(error)].some((e) => e.code === 'HANDSHAKE_SSL_ERROR' && typeof e.message === 'string' && /certificate/i.test(e.message));
+
+export const isTransient = (error: unknown): boolean =>
+  error instanceof OutsideFailure ? error.transient : hasCode(error, CONNECTION_LOST) && !hasUntrustedCertificate(error);
 
 export const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 

@@ -425,6 +425,28 @@ describe('introspectDatabase errors and warnings', () => {
     expect(diagram.spec.entities[0]?.columns?.[0]?.note).not.toMatch(/pass=o/);
   });
 
+  it('leaves alone the words that only hold a password of letters or a short one', async () => {
+    const commentWith = async (password: string, comment: string): Promise<string | undefined> => {
+      const row = { schema_name: 'public', table_name: 'users', column_name: 'name', column_type: 'text', is_nullable: 'NO' };
+      const query: QueryFn = async (sql) => {
+        if (sql.includes('AS expression') && sql.includes('AS serial')) return [{ ...row, comment }];
+        return sql.includes('AS column_type') ? [row] : [];
+      };
+      const { catalog } = await readEnglish({ url: `postgres://app:${password}@host/db`, full: true }, { query });
+      return catalog.tables[0]?.columns[0]?.comment;
+    };
+    expect(await commentWith('app', 'happy apps, snapped by app_user with pass=app; app')).toBe('happy apps, snapped by app_user with pass=***; ***');
+    expect(await commentWith('superuser', 'the superusers, not superuser')).toBe('the superusers, not ***');
+    expect(await commentWith('a.b1', 'a.b1 is not a.b12 nor axb1')).toBe('*** is not a.b12 nor axb1');
+    // One that no word holds by chance goes from any place.
+    expect(await commentWith('kP93xQ71', 'prekP93xQ71post')).toBe('pre***post');
+    expect(await commentWith('correcthorsebattery', 'mycorrecthorsebatterykey')).toBe('my***key');
+    const long = 'app'.repeat(16_666);
+    const started = performance.now();
+    expect(await commentWith('app', long)).toBe(long);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
   it('times out a hanging query without exposing the password', async () => {
     const hanging: QueryFn = () => new Promise(() => undefined);
     let message = '';

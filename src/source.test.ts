@@ -37,6 +37,15 @@ describe('formatOf', () => {
 });
 
 describe('sourceFormat', () => {
+  it('reads a D2 text whose first name is a word of the .oak language', () => {
+    for (const word of ['topic', 'state', 'class', 'flow', 'pages']) for (const rest of [' -> api', ': Name\nx -> api', '.shape: circle\nx -> api', ' <-> api']) expect(sourceFormat(`${word}${rest}\n`), word + rest).toBe('d2');
+    expect(sourceFormat('flow right\na -> b\n')).toBe('oak');
+    const start = performance.now();
+    sourceFormat(`flow${' '.repeat(50_000)}x`);
+    sourceFormat(`${' '.repeat(50_000)}# x`);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   it('trusts the file name over the content', () => {
     expect(sourceFormat('{ "type": "flow" }', 'x.oak')).toBe('oak');
     expect(sourceFormat('flow\n', 'x.MMD')).toBe('mermaid');

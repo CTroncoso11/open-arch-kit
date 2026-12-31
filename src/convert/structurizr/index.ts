@@ -10,10 +10,10 @@ import {
   toId,
   type ArchInput,
   type ArchNodeInput,
-  type ArchZoneInput,
   type EdgeInput,
 } from '../shared.js';
 import { STATIC_KINDS, StModel, type StElement, type StRelation } from './model.js';
+import { ZoneTree } from '../zone-tree.js';
 import { readStatements } from './syntax.js';
 import { convertTexts } from '../../i18n/convert.js';
 
@@ -35,8 +35,6 @@ interface Build {
   losses: Losses;
   pool: IdPool;
   ids: Map<StElement, string>;
-  nodeIds: Set<string>;
-  firstNodeOf: Map<string, string | undefined>;
 }
 
 export function importStructurizr(text: string): Imported {
@@ -46,7 +44,7 @@ export function importStructurizr(text: string): Imported {
   const statics = model.elements.filter((e) => STATIC_KINDS.has(e.kind));
   const deployment = model.elements.filter((e) => e.kind === 'deploymentNode' || e.kind === 'infrastructureNode');
   if (statics.length === 0 && deployment.length === 0) throw new Error(convertTexts().structurizr.noElements);
-  const b: Build = { model, losses, pool: new IdPool(), ids: new Map(), nodeIds: new Set(), firstNodeOf: new Map() };
+  const b: Build = { model, losses, pool: new IdPool(), ids: new Map() };
   const resolved = resolveRelations(model, losses);
   const spec = statics.length > 0 ? staticSpec(b, resolved) : deploymentSpec(b, resolved);
   if (model.title) spec.title = model.title;
@@ -99,9 +97,8 @@ function iconFor(el: StElement): LocalIcon | undefined {
   return undefined;
 }
 
-function leaf(b: Build, el: StElement, source: StElement = el): ArchNodeInput {
-  const id = idFor(b, el);
-  const title = source.name || el.name || id;
+function leaf(id: string, source: StElement, ownName = source.name): ArchNodeInput {
+  const title = source.name || ownName || id;
   const icon = iconFor(source);
   const node = archNode(id, title, { techText: [source.technology, ...source.tags], ...(icon ? { icon } : {}), ...(source.description ? { lines: [short(source.description)] } : {}) });
   const precise = guessTech(source.technology);
@@ -111,7 +108,6 @@ function leaf(b: Build, el: StElement, source: StElement = el): ArchNodeInput {
   }
   if (source.technology) node.stereotype = source.technology;
   if (source.external || source.tags.some((t) => EXTERNAL_TAGS.has(t.toLowerCase()))) node.variant = 'ext';
-  b.nodeIds.add(id);
   return node;
 }
 
@@ -133,26 +129,14 @@ function isZone(el: StElement): boolean {
   return answer;
 }
 
-function placeStatic(b: Build, el: StElement, nodes: ArchNodeInput[], zones: ArchZoneInput[]): string | undefined {
-  if (!isZone(el)) {
-    const node = leaf(b, el);
-    nodes.push(node);
-    return node.id;
-  }
-  const id = idFor(b, el);
-  const inner: ArchNodeInput[] = [];
-  const innerZones: ArchZoneInput[] = [];
-  let first: string | undefined;
-  for (const c of renderedKids(el)) {
-    const placed = placeStatic(b, c, inner, innerZones);
-    first ??= placed;
-  }
-  const zone: ArchZoneInput = { id, title: el.name || id, kind: 'plain', nodes: inner, zones: innerZones };
-  if (el.kind === 'container' && el.technology) zone.note = el.technology;
-  zones.push(zone);
-  b.firstNodeOf.set(id, first);
-  return first;
-}
+const staticTree = (b: Build): ZoneTree<StElement> =>
+  new ZoneTree({
+    idOf: (el) => idFor(b, el),
+    isZone,
+    childrenOf: renderedKids,
+    leaf: (el, id) => leaf(id, el),
+    zone: (el, id) => ({ title: el.name || id, kind: 'plain', ...(el.kind === 'container' && el.technology && { note: el.technology }) }),
+  });
 
 function within(el: StElement, ancestor: StElement): boolean {
   for (let e: StElement | undefined = el; e; e = e.parent) if (e === ancestor) return true;
@@ -188,9 +172,8 @@ function detailFinder(relations: readonly Resolved[]): (relation: Resolved) => b
 function staticSpec(b: Build, resolved: Resolved[]): ArchInput {
   const { model, losses } = b;
   const roots = model.elements.filter((e) => (STATIC_KINDS.has(e.kind) || (e.kind === 'group' && hasStatic(e))) && (!e.parent || (!STATIC_KINDS.has(e.parent.kind) && e.parent.kind !== 'group')));
-  const nodes: ArchNodeInput[] = [];
-  const zones: ArchZoneInput[] = [];
-  for (const el of roots) placeStatic(b, el, nodes, zones);
+  const tree = staticTree(b);
+  for (const el of roots) tree.add(el);
   if (model.elements.some((e) => (e.kind === 'softwareSystem' || e.kind === 'container') && isZone(e))) {
     losses.add(convertTexts().structurizr.detailLevel);
   }
@@ -213,7 +196,7 @@ function staticSpec(b: Build, resolved: Resolved[]): ArchInput {
     edges.push(edge);
   }
   if (dropped > 0) losses.add(convertTexts().structurizr.droppedRelations(dropped));
-  return { type: 'architecture', nodes, zones, edges: dedupe(redirectContainerEnds(edges, b.nodeIds, b.firstNodeOf, losses)) };
+  return { type: 'architecture', nodes: tree.nodes, zones: tree.zones, edges: dedupe(redirectContainerEnds(edges, tree.nodeIds, tree.firstNodeOf, losses)) };
 }
 
 function dedupe(edges: EdgeInput[]): EdgeInput[] {
@@ -228,33 +211,26 @@ function dedupe(edges: EdgeInput[]): EdgeInput[] {
 
 /* ---------- deployment-only model ---------- */
 
-function placeDeployment(b: Build, el: StElement, nodes: ArchNodeInput[], zones: ArchZoneInput[]): string | undefined {
-  if (el.kind === 'containerInstance' || el.kind === 'softwareSystemInstance') {
-    const target = b.model.lookup(el.instanceOf ?? '', { from: '', to: '', scope: el.scope, tags: [] });
-    const node = leaf(b, el, target ?? el);
-    nodes.push(node);
-    return node.id;
-  }
-  const kids = el.children.filter((c) => c.kind === 'deploymentNode' || c.kind === 'infrastructureNode' || c.kind === 'containerInstance' || c.kind === 'softwareSystemInstance');
-  if (el.kind === 'infrastructureNode' || kids.length === 0) {
-    const node = leaf(b, el);
-    nodes.push(node);
-    return node.id;
-  }
-  const id = idFor(b, el);
-  const inner: ArchNodeInput[] = [];
-  const innerZones: ArchZoneInput[] = [];
-  let first: string | undefined;
-  for (const c of kids) {
-    const placed = placeDeployment(b, c, inner, innerZones);
-    first ??= placed;
-  }
-  const zone: ArchZoneInput = { id, title: el.name || id, kind: 'plain', nodes: inner, zones: innerZones };
-  if (el.technology) zone.note = el.technology;
-  zones.push(zone);
-  b.firstNodeOf.set(id, first);
-  return first;
+const DEPLOYED: ReadonlySet<StElement['kind']> = new Set(['deploymentNode', 'infrastructureNode', 'containerInstance', 'softwareSystemInstance']);
+
+/** What is drawn inside of a deployment node or of a group of them. */
+const deployedKids = (el: StElement): StElement[] => el.children.filter((c) => DEPLOYED.has(c.kind) || hasDeployed(c));
+
+function hasDeployed(el: StElement): boolean {
+  return el.kind === 'group' && el.children.some((c) => DEPLOYED.has(c.kind) || hasDeployed(c));
 }
+
+const deploymentTree = (b: Build): ZoneTree<StElement> =>
+  new ZoneTree({
+    idOf: (el) => idFor(b, el),
+    isZone: (el) => (el.kind === 'deploymentNode' || el.kind === 'group') && deployedKids(el).length > 0,
+    childrenOf: deployedKids,
+    leaf: (el, id) => {
+      const target = el.instanceOf === undefined ? undefined : b.model.lookup(el.instanceOf, { from: '', to: '', scope: el.scope, tags: [] });
+      return leaf(id, target ?? el, el.name);
+    },
+    zone: (el, id) => ({ title: el.name || id, kind: 'plain', ...(el.technology && { note: el.technology }) }),
+  });
 
 function deploymentSpec(b: Build, resolved: Resolved[]): ArchInput {
   const { model, losses } = b;
@@ -262,10 +238,9 @@ function deploymentSpec(b: Build, resolved: Resolved[]): ArchInput {
   const env = envs[0];
   if (envs.length > 1) losses.add(convertTexts().structurizr.oneEnvironment(env?.name ?? '', envs.slice(1).map((e) => `"${e.name}"`).join(', ')));
   const inEnv = (e: StElement): boolean => !env || within(e, env);
-  const roots = model.elements.filter((e) => (e.kind === 'deploymentNode' || e.kind === 'infrastructureNode') && inEnv(e) && (!e.parent || e.parent.kind === 'deploymentEnvironment' || e.parent.kind === 'group'));
-  const nodes: ArchNodeInput[] = [];
-  const zones: ArchZoneInput[] = [];
-  for (const el of roots) placeDeployment(b, el, nodes, zones);
+  const roots = model.elements.filter((e) => (e.kind === 'deploymentNode' || e.kind === 'infrastructureNode' || hasDeployed(e)) && inEnv(e) && (!e.parent || e.parent.kind === 'deploymentEnvironment'));
+  const tree = deploymentTree(b);
+  for (const el of roots) tree.add(el);
   const edges: EdgeInput[] = [];
   for (const r of resolved) {
     if (!b.ids.has(r.from) || !b.ids.has(r.to)) continue;
@@ -274,5 +249,5 @@ function deploymentSpec(b: Build, resolved: Resolved[]): ArchInput {
     if (label) edge.label = label;
     edges.push(edge);
   }
-  return { type: 'architecture', nodes, zones, edges: dedupe(redirectContainerEnds(edges, b.nodeIds, b.firstNodeOf, losses)) };
+  return { type: 'architecture', nodes: tree.nodes, zones: tree.zones, edges: dedupe(redirectContainerEnds(edges, tree.nodeIds, tree.firstNodeOf, losses)) };
 }

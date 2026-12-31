@@ -1,7 +1,7 @@
 import { basename, extname } from 'node:path';
 import { SQL_DIALECT_LABELS, type SqlDialect } from '../convert/to-sql/dialects.js';
 import type { DbSource } from '../db-introspect.js';
-import { maskPath, maskUrl, parseConnection, sqlitePathFrom } from './db/connection-url.js';
+import { inferDialect, maskPath, maskUrl, parseConnection, sqlitePathFrom } from './db/connection-url.js';
 import type {
   Catalog,
   CatalogColumn,
@@ -35,13 +35,7 @@ function rawSource(src: DbSource): string | undefined {
   return src.sqlitePath;
 }
 
-function isSqliteSource(src: DbSource, raw: string): boolean {
-  if (src.sqlitePath !== undefined) return true;
-  if (src.dialect === 'sqlite') return true;
-  if (/^(sqlite|file):/i.test(raw)) return true;
-  if (/^[A-Za-z][A-Za-z0-9+.-]*:\/\//.test(raw)) return false;
-  return !/^[A-Za-z][A-Za-z0-9+.-]*:/.test(raw) || /^[A-Za-z]:[\\/]/.test(raw);
-}
+const isSqliteSource = (src: DbSource, raw: string): boolean => src.sqlitePath !== undefined || (src.dialect ?? inferDialect(raw).dialect) === 'sqlite';
 
 function nameFromPath(path: string): string {
   const base = basename(path.trim().replace(/[\\/]+$/, ''));

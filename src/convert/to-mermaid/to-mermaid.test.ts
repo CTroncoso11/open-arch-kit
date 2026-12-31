@@ -617,3 +617,56 @@ describe('text that tries to be an instruction', () => {
     expect(JSON.stringify(importMermaid(text))).toContain('save; link a: x');
   });
 });
+
+describe('what Mermaid has no place for is told', () => {
+  it('a flowchart shape that becomes a box or a circle', () => {
+    const kinds = ['document', 'multi-document', 'manual-input', 'manual-operation', 'off-page', 'delay', 'display', 'annotation'] as const;
+    const { text, losses } = exportMermaid(parse({ type: 'flow', nodes: [...kinds.map((kind, i) => ({ id: `n${i}`, kind, label: 'Label', sub: 'Below' })), { id: 'c', kind: 'connector', label: 'A' }], edges: [] }));
+    for (const kind of kinds) expect(losses.join('\n')).toContain(`"${kind}"`);
+    expect(losses.join('\n')).toContain('"connector"');
+    // These kinds do write their subtitle, so it is not a loss.
+    expect(text.match(/Label<br\/>Below/g)).toHaveLength(kinds.length);
+    expect(losses.join('\n')).not.toContain('"sub"');
+    expect(exportMermaid(parse({ type: 'flow', nodes: [{ id: 'a', kind: 'decision', label: 'A', sub: 'Below' }], edges: [] })).losses.join()).toContain('"sub"');
+  });
+
+  it('a relation end without cardinality', () => {
+    const relation = (toCard: 'none' | 'one') => exportMermaid(parse({ type: 'er', entities: [{ id: 'A' }, { id: 'B' }], relations: [{ from: 'A', to: 'B', fromCard: 'one', toCard }] })).losses.join();
+    expect(relation('none')).toContain('"none"');
+    expect(relation('one')).toBe('');
+  });
+
+  it('the signs of a column type that its grammar refuses', () => {
+    const typed = (type: string) => {
+      const { text, losses } = exportMermaid(parse({ type: 'er', entities: [{ id: 'A', columns: [{ name: 'c', type }] }], relations: [] }));
+      return [lines(text)[2], losses.length];
+    };
+    expect(typed('decimal(10,2)')).toEqual(['decimal(10,2) c', 0]);
+    expect(typed("enum('a','b')")).toEqual(['enum(a,b) c', 1]);
+    expect(typed('array<string>')).toEqual(['array~string~ c', 1]);
+    expect(typed('2d/x')).toEqual(['_2dx c', 1]);
+    for (const part of ['<', '<a', '~', "'", ' ']) {
+      const start = performance.now();
+      typed(`a${part.repeat(50_000 / part.length)}!`);
+      expect(performance.now() - start).toBeLessThan(500);
+    }
+  });
+
+  it('a task whose id is a tag of Mermaid keeps its dependencies', () => {
+    const ids = ['done', 'active', 'crit', 'milestone', 'vert'];
+    const tasks = ids.map((id, i) => ({ id, name: `Task ${i}`, duration: '2d', ...(i === 0 ? { start: '2026-01-05' } : { after: ids[i - 1] ?? '' }) }));
+    const { text, losses } = exportMermaid(parse({ type: 'gantt', sections: [{ title: 'S', tasks }] }));
+    expect(text).toContain('Task 1 :active_, after done_, 2d');
+    expect(losses.join()).toContain('done → done_');
+    const back = parse(importMermaid(text).data as DiagramSpecInput);
+    expect(back.type === 'gantt' && back.sections[0]?.tasks.map(({ id, status, after }) => [id, status, after])).toEqual(ids.map((id, i) => [id, 'planned', ids[i - 1]]));
+  });
+});
+
+it('writes a state diagram in the time of its size', () => {
+  const states = Array.from({ length: 10 }, (_, i) => ({ id: `s${i}` }));
+  const spec = parse({ type: 'state', states, transitions: Array.from({ length: 40_000 }, (_, i) => ({ from: `s${i % 10}`, to: `s${(i + 1) % 10}` })) });
+  const start = performance.now();
+  expect(lines(exportMermaid(spec).text).filter((line) => line.includes('-->'))).toHaveLength(40_000);
+  expect(performance.now() - start).toBeLessThan(800);
+});

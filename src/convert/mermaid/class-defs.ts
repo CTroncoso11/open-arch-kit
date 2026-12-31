@@ -88,7 +88,7 @@ function declarations(css: string): [name: string, value: string][] {
   return out.map(([name, value]) => [name, value.replace('!important', '').trim()]);
 }
 
-const NAME_MAX = 40;
+const STYLE_NAME_MAX = 40;
 const STATEMENT = /^(classDef|class|cssClass|style|linkStyle)\s+(\S.*)$/s;
 /** `a, b rest`: a list of names and what they get. */
 const LIST = /^((?:[^\s,]+\s*,\s*)*[^\s,]+)\s+(\S.*)$/s;
@@ -204,8 +204,8 @@ export class MermaidStyles {
       .filter(Boolean)
       .join('-');
     const base = plain === '' ? 'c' : /^[a-z]/.test(plain) ? plain : `c-${plain}`;
-    const name = base.length > NAME_MAX ? undefined : this.names.fresh(base);
-    return name !== undefined && name.length <= NAME_MAX ? name : this.names.fresh(base.slice(0, NAME_MAX - 4));
+    const name = base.length > STYLE_NAME_MAX ? undefined : this.names.fresh(base);
+    return name !== undefined && name.length <= STYLE_NAME_MAX ? name : this.names.fresh(base.slice(0, STYLE_NAME_MAX - 4));
   }
 
   private readLinks(targets: string[], text: string): void {

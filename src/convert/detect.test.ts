@@ -65,4 +65,12 @@ describe('detectFormat', () => {
     expect(detectFormat('{"type": "flow"}')).toBeUndefined();
     expect(detectFormat('Hola, esto es un párrafo de texto.\nOtra línea normal.')).toBeUndefined();
   });
+
+  it('takes a first word with an arrow, a colon or a point after it for a D2 name', () => {
+    for (const word of ['graph', 'timeline', 'gantt', 'pie']) for (const rest of [' -> api', ' <- api', ' -- api', '.x -> api', ': Name\nx -> api']) expect(detectFormat(`${word}${rest}\n`), word + rest).toBe('d2');
+    expect(detectFormat('graph TD\n a --> b')).toBe('mermaid');
+    const start = performance.now();
+    detectFormat(`graph${' '.repeat(50_000)}x`);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
 });

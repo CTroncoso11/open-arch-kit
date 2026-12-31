@@ -1,9 +1,8 @@
 import type { Problem } from 'oak-format/engine/analysis/types.js';
 import { formatError } from 'oak-format/engine/names.js';
-import * as packs from 'oak-format/engine/model/four/pack.js';
-import { wrongIn } from 'oak-format/engine/read-diagram.js';
+import { Batch, FILE_READERS, type BatchReport } from '../command-batch.js';
 import { commandByName, commandRunner, type CommandCall } from '../commands/index.js';
-import { serialize, unreadable } from '../doc-text.js';
+import { serialize } from '../doc-text.js';
 import { activePage, isObject, isPagesDoc, viewOf, type JsonObject } from '../model/index.js';
 import { loadSource } from '../source.js';
 import type { AskDeps, AskInput } from './ask.js';
@@ -15,11 +14,7 @@ export interface TextEdit {
   new_text: string;
 }
 
-interface CommandsDone {
-  summary: string;
-  detail?: string;
-  /** Ids or JSON paths of what the commands changed or made. */
-  touched: string[];
+interface CommandsDone extends BatchReport {
   changed: boolean;
 }
 
@@ -125,18 +120,14 @@ export class WorkingCopy {
     if (!before || !this.load().isWhole) throw new RefusedChange(`The commands need a text that reads well.\n${problemReport(await this.problems(), text)}`);
     let doc = before;
     const runCommand = commandRunner(this.deps.boxes);
-    const touched = new Set<string>();
-    const summaries: string[] = [];
-    const details: string[] = [];
+    const batch = new Batch();
     for (const [i, own] of calls.entries()) {
       const call = onPage(doc, own, this.place.page);
       const result = await runCommand(doc, call, {
         now: this.deps.now(),
         author: this.deps.author,
         icons: this.deps.icons(),
-        unreadable,
-        packs,
-        refusal: wrongIn,
+        ...FILE_READERS,
       });
       if (result.refused !== undefined) {
         const named = `${call.name}: `;
@@ -145,12 +136,10 @@ export class WorkingCopy {
         throw new RefusedChange(`#${i + 1} ${named}${reason}${insteadText(result.instead)}${others}`, reason);
       }
       doc = result.doc ?? doc;
-      for (const id of result.touched) touched.add(id);
-      summaries.push(result.summary);
-      if (result.detail !== undefined) details.push(result.detail);
+      batch.add(result);
     }
     if (doc !== before) this.current = this.written(doc, text);
-    return { summary: summaries.join('; '), ...(details.length > 0 ? { detail: details.join('\n') } : {}), touched: [...touched], changed: this.current !== text };
+    return { ...batch.report(), changed: this.current !== text };
   }
 
   /** Changes pieces of the text, each one of them there once when its turn comes. */

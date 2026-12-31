@@ -6,8 +6,9 @@ import type { AgentEditResult } from '../canvas.js';
 import { agentName } from '../agent-identity.js';
 import { isJsonObject, summarize, toJson, type CanvasOp, type JsonObject, type JsonValue } from '../canvas-ops.js';
 import { commandByName, commandRunner, type Command, type CommandCall, type CommandResult } from '../commands/index.js';
+import { Batch, FILE_READERS, type BatchReport } from '../command-batch.js';
 import type { RefBase } from '../diagram-ref.js';
-import { serialize, unreadable, type Doc } from '../doc-text.js';
+import { serialize, type Doc } from '../doc-text.js';
 import { closeQuietly } from '../effects.js';
 import { nodeIconCatalog } from 'oak-format/engine/icon-libs.js';
 import { isErrno } from '../live-http.js';
@@ -15,8 +16,7 @@ import { checkPages } from '../live-pages.js';
 import { activePage, isPagesDoc } from '../model/index.js';
 import { formatError } from 'oak-format/engine/names.js';
 import { isPagesInput } from '../pages.js';
-import * as packs from 'oak-format/engine/model/four/pack.js';
-import { checkDiagram, wrongIn } from 'oak-format/engine/read-diagram.js';
+import { checkDiagram } from 'oak-format/engine/read-diagram.js';
 import { parseDiagram, renderDiagram } from 'oak-format/engine/render/index.js';
 import type { SourceFormat } from '../source.js';
 import { DOC_FORMATS } from '../sync/doc-formats.js';
@@ -71,16 +71,10 @@ export async function checkDoc(doc: Pick<Doc, 'data' | 'check'> & { fail: (err: 
 
 export const describeChecked = (c: CheckedDoc): string => `${c.type}${c.title ? ` · "${c.title}"` : ''}${c.plays ? ` · ${c.plays}` : ''}`;
 
-export interface OpsOutcome {
+export interface OpsOutcome extends BatchReport {
   /** The new text, without mistakes that the analysis or the reader see. */
   text: string;
   doc: Doc;
-  /** Ids or JSON paths of what the ops changed or made. */
-  touched: string[];
-  /** What the commands report, in order: each command's own Spanish summary. */
-  summary: string;
-  /** Extra lines the commands add after the summary. */
-  detail?: string;
   /** Page of a pages document the last command ran on. */
   page?: string;
 }
@@ -106,9 +100,7 @@ async function runCall(root: JsonObject, call: CommandCall, runCommand: ReturnTy
     now: new Date().toISOString(),
     author: { name: agentName(process.env.OAK_AGENT_NAME), agent: true },
     icons: nodeIconCatalog,
-    unreadable,
-    packs,
-    refusal: wrongIn,
+    ...FILE_READERS,
   };
   const result = await runCommand(root, cmd && isJsonObject(call.args) ? { ...call, args: commandArgs(cmd, call.args) } : call, ctx);
   if (result.refused !== undefined) throw new Error(`${result.refused}${insteadNote(result.instead)}`);
@@ -133,16 +125,14 @@ export async function runOps(doc: Doc, ops: readonly CanvasOp[], boxes: BoxesPro
   }
   let current = doc.text;
   let data: JsonValue | undefined;
-  const touched = new Set<string>();
-  const summaries: string[] = [];
-  const details: string[] = [];
+  const batch = new Batch();
   let page: string | undefined;
   const runCommand = commandRunner(boxes);
   for (const [i, op] of ops.entries()) {
     if (op.op === 'replace') {
       current = await replacement(op.text, doc);
       data = undefined;
-      summaries.push(summarize([op]));
+      batch.add({ summary: summarize([op]), touched: [] });
       continue;
     }
     let root = data ?? toJson(openText(current, doc.name, doc.format).data);
@@ -151,9 +141,7 @@ export async function runOps(doc: Doc, ops: readonly CanvasOp[], boxes: BoxesPro
       const call = callOf(op);
       const result = await runCall(root, call, runCommand);
       root = result.doc ?? root;
-      for (const id of result.touched) touched.add(id);
-      summaries.push(result.summary);
-      if (result.detail !== undefined) details.push(result.detail);
+      batch.add(result);
       page = isPagesDoc(root) ? (activePage(root, call.page)?.id ?? page) : page;
     } catch (err) {
       throw new Error(`op ${i + 1} (${op.op === 'command' ? `command ${op.name}` : op.op}): ${formatError(err)}`);
@@ -166,9 +154,7 @@ export async function runOps(doc: Doc, ops: readonly CanvasOp[], boxes: BoxesPro
   return {
     text,
     doc: next,
-    touched: [...touched],
-    summary: summaries.join('; '),
-    ...(details.length > 0 ? { detail: details.join('\n') } : {}),
+    ...batch.report(),
     ...(page === undefined ? {} : { page }),
   };
 }

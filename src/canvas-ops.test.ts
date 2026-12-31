@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CanvasOpSchema, applyOp, atPath, findElement, summarize, toJson, type CanvasOp, type DataOp, type JsonValue } from './canvas-ops.js';
+import { CanvasOpSchema, atPath, findElement, summarize, toJson, type CanvasOp, type DataOp, type JsonValue } from './canvas-ops.js';
+import { applyRawOp } from './commands/raw.js';
 
 const flow = (): JsonValue =>
   toJson({
@@ -15,7 +16,7 @@ const flow = (): JsonValue =>
   });
 
 function run(doc: JsonValue, ...ops: DataOp[]): JsonValue {
-  for (const op of ops) applyOp(doc, op);
+  for (const op of ops) applyRawOp(doc, op);
   return doc;
 }
 
@@ -31,7 +32,7 @@ describe('findElement', () => {
   });
 });
 
-describe('applyOp', () => {
+describe('applyRawOp', () => {
   it('set merges fields and null deletes them', () => {
     const doc = run(flow(), { op: 'set', id: 'a', fields: { label: 'Alfa', sub: null, status: 'prop' } }, { op: 'set', id: '.', fields: { title: 'T' } });
     expect(findElement(doc, 'a')).toEqual({ id: 'a', label: 'Alfa', status: 'prop' });
@@ -75,7 +76,7 @@ describe('applyOp', () => {
     ['the root', { op: 'delete', ids: ['.'] }, /raíz/],
     ['moving an unknown node', { op: 'move', id: 'zz', x: 0, y: 0 }, /No existe/],
   ])('rejects %s', (_label, op, message) => {
-    expect(() => applyOp(flow(), op)).toThrow(message);
+    expect(() => applyRawOp(flow(), op)).toThrow(message);
   });
 });
 

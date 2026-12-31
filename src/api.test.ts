@@ -1,10 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
-import { exportDiagram, exportPages, OUT_FORMATS, readSpecInput, resolveFrom } from './api.js';
+import { exportDiagram, exportPages, OUT_FORMATS } from './api.js';
 import { convertTo } from './convert-to.js';
 import { formatError, nameFrom, slug } from 'oak-format/engine/names.js';
+import { readSource } from './read-source.js';
 import { closeBrowser } from './browser.js';
 import { parseDiagram, renderDiagram } from 'oak-format/engine/render/index.js';
 import { STARTERS } from './live-data.js';
@@ -39,15 +40,11 @@ describe('slug', () => {
   });
 });
 
-describe('nameFrom and resolveFrom', () => {
+describe('nameFrom', () => {
   it('strips the directory and last extension', () => {
     expect(nameFrom('docs/arq/pagos.json')).toBe('pagos');
     expect(nameFrom('x.tar.gz')).toBe('x.tar');
     expect(nameFrom('sin-extension')).toBe('sin-extension');
-  });
-
-  it('resolves a path relative to the directory of the base file', () => {
-    expect(resolveFrom('/proj/docs/main.json', '../diagrams/a.json')).toBe(resolve('/proj/diagrams/a.json'));
   });
 });
 
@@ -114,7 +111,7 @@ describe('convertTo', () => {
   });
 });
 
-describe('readSpecInput and exportDiagram', () => {
+describe('readSource and exportDiagram', () => {
   let dir: TempDir;
   beforeAll(() => {
     dir = tempDir('oak-api-');
@@ -127,8 +124,8 @@ describe('readSpecInput and exportDiagram', () => {
   it('reads spec input from .json and .oak files', () => {
     const json = dir.file('a.json', JSON.stringify(FLOW));
     const oak = dir.file('a.oak', convertTo(FLOW, 'oak').text);
-    expect(readSpecInput(json)).toEqual(FLOW);
-    expect(parseDiagram(readSpecInput(oak))).toEqual(parseDiagram(FLOW));
+    expect(readSource(json).data).toEqual(FLOW);
+    expect(parseDiagram(readSource(oak).data)).toEqual(parseDiagram(FLOW));
   });
 
   it('exports SVG and HTML without route metadata, with the theme inlined', async () => {

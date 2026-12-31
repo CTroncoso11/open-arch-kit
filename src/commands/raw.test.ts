@@ -83,6 +83,8 @@ describe('applyRawOp', () => {
     expect(() => run(toJson({ type: 'gantt', sections: [] }), { op: 'move', id: 'a', x: 0, y: 0 })).toThrow(/no guarda posiciones/);
     const state = toJson({ type: 'state', states: [{ id: 's', note: 'n' }], transitions: [] });
     expect(atPath(run(state, { op: 'move', id: 's__note', x: 5, y: 6 }), 'positions.s__note')).toEqual({ x: 5, y: 6 });
+    // Only a state has a note with a box of its own: in another place nothing would draw the position.
+    expect(() => run({ type: 'state', states: [{ id: 's' }], transitions: [] }, { op: 'move', id: 's__note', x: 5, y: 6 })).toThrow(/s__note/);
   });
 
   it.each<[string, DataOp, RegExp]>([

@@ -84,6 +84,7 @@ function readMember(member: Node, owner: RawClass, d: Dialect): void {
         isStatic,
         isAbstract: words.has('abstract') || (inInterface && !hasBody && !isStatic),
         ...(isConstructor && { isConstructor }),
+        ...(words.has('partial') && { isPartial: true }),
       });
       return;
     }
@@ -102,12 +103,35 @@ function recordFields(node: Node, d: Dialect): RawField[] {
   }));
 }
 
+const TYPE_PARAMETERS = 'type_parameter_list';
+const NAMESPACES = new Set(['namespace_declaration', 'file_scoped_namespace_declaration']);
+
+/** The name of a C# type with all that makes it another type: its namespace, the types it is in, its kind and its number of type parameters. */
+function fullName(node: Node): string {
+  const names: string[] = [];
+  let top = node;
+  for (let at: Node | null = node; at; at = at.parent) {
+    top = at;
+    const name = at.childForFieldName('name');
+    if (NAMESPACES.has(at.type)) names.unshift(name?.text ?? '');
+    else if (name && CSHARP.kinds[at.type]) {
+      const generics = at.namedChildren.find((c) => c.type === TYPE_PARAMETERS)?.namedChildren.length ?? 0;
+      names.unshift(`${at.type} ${name.text}/${generics}`);
+    }
+  }
+  // `namespace X;` stands beside the types it holds.
+  const beside = top.namedChildren.find((c) => c.type === 'file_scoped_namespace_declaration' && c.endIndex <= node.startIndex);
+  return [...(beside ? [beside.childForFieldName('name')?.text ?? ''] : []), ...names].join('.');
+}
+
 function readDecl(node: Node, file: string, d: Dialect): RawClass | undefined {
   const name = node.childForFieldName('name')?.text;
   const kind = d.kinds[node.type];
   if (name === undefined || kind === undefined) return undefined;
   const owner = rawClass(name, kind, file, node);
-  owner.isAbstract = keywordsOf(node, d.modifiers).has('abstract');
+  const words = keywordsOf(node, d.modifiers);
+  owner.isAbstract = words.has('abstract');
+  if (d === CSHARP && words.has('partial')) owner.partOf = fullName(node);
   d.readParents(node, owner);
   if (node.type === 'record_declaration') owner.fields.push(...recordFields(node, d));
   for (const member of membersOf(node.childForFieldName('body'))) {

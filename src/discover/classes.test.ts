@@ -1,9 +1,11 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parseDiagram, renderDiagram } from 'oak-format/engine/render/index.js';
-import { classDiagramsOfFiles, extractClasses, readClasses, type ClassDiagram } from './classes.js';
+import { classDiagramsOfFiles, readClasses, type ClassDiagram } from './classes.js';
+import { readRepo } from './walk.js';
 import type { ClassInput } from '../convert/shared.js';
 
+const extractClasses = async (dir: string, opts?: Parameters<typeof classDiagramsOfFiles>[1]): Promise<ClassDiagram[]> => classDiagramsOfFiles((await readRepo(dir)).files, opts);
 const here = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url));
 /** Outside src/ so neither tsc nor discovering this repository reads them as code. */
 const FIXTURES = here('../../test/fixtures/classes');
@@ -113,6 +115,28 @@ describe('class extractor', () => {
       ['b.Item', 'Item'],
     ]);
     expect(rel(spec)).toEqual(['Box composition a.Item *']);
+  });
+
+  it('joins the parts of a C# partial class into one, and nothing else', async () => {
+    const files = [
+      { path: 'shop/Shop.csproj', content: '<Project />' },
+      { path: 'shop/Order.cs', content: 'namespace Shop;\npublic abstract partial class Order : Entity {\n  public Item First { get; set; }\n  partial void Changed(int by);\n  public void Pay() {}\n}' },
+      { path: 'shop/Order.Rules.cs', content: 'namespace Shop {\n  partial class Order : IRule {\n    public Client Owner { get; set; }\n    partial void Changed(int by) {}\n    public void Pay(int cents) {}\n  }\n}' },
+      { path: 'shop/Parts.cs', content: 'namespace Shop;\npublic class Entity {}\npublic interface IRule {}\npublic class Item {}\npublic class Client {}' },
+      // Other classes with the same name: type parameters, namespace, containing type, project.
+      { path: 'shop/Others.cs', content: 'namespace Shop {\n  partial class Order<T> { }\n  class Outer { partial class Order { } }\n}\nnamespace Shop.Old {\n  partial class Order { }\n}' },
+      { path: 'admin/Admin.csproj', content: '<Project />' },
+      { path: 'admin/Order.cs', content: 'namespace Shop;\npartial class Order { public int Admin; }' },
+    ];
+    const classes = await readClasses(files);
+    const orders = classes.filter((c) => c.name === 'Order');
+    expect(orders.map((c) => [c.file, c.line])).toEqual([['admin/Order.cs', 2], ['shop/Order.Rules.cs', 2], ['shop/Others.cs', 2], ['shop/Others.cs', 3], ['shop/Others.cs', 6]]);
+    const order = orders[1];
+    expect(order).toMatchObject({ isAbstract: true, bases: ['IRule', 'Entity'] });
+    expect(order?.fields.map((f) => f.name)).toEqual(['Owner', 'First']);
+    expect(order?.methods.map((m) => `${m.name}/${m.params.length}`)).toEqual(['Changed/1', 'Pay/1', 'Pay/0']);
+    const spec = only(await classDiagramsOfFiles(files.slice(0, 4)));
+    expect(rel(spec)).toEqual(['Order association Client', 'Order inheritance Entity', 'Order implementation IRule', 'Order association Item']);
   });
 
   it('returns no diagram when there are no classes', async () => {

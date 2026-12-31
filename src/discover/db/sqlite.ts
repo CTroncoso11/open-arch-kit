@@ -13,7 +13,7 @@ import type {
 import type { CatalogFilter, DetailContext, QueryFn } from './reader.js';
 import { flagValue, numberAt, sameNameIgnoringCase, textAt, type QueryRow } from './rows.js';
 import { onlyNotNull } from './not-null-filter.js';
-import { parenPairs, tokensOf, usesFinder, type KnownObject, type SqlToken } from './uses.js';
+import { parenPairs, tokensOf, usesFinder, wordOf, type KnownObject, type SqlToken } from './uses.js';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
 
 const SCHEMA = 'main';
@@ -221,10 +221,7 @@ interface Statement {
 function statementOf(sql: string): Statement {
   const tokens = tokensOf(sql, { brackets: true });
   const pairs = parenPairs(tokens);
-  const word = (i: number): string => {
-    const token = tokens[i];
-    return token && (token.kind === 'word' || token.kind === 'symbol') ? token.text.toLowerCase() : '';
-  };
+  const word = (i: number): string => wordOf(tokens[i]);
   const close = (i: number): number => pairs.get(i) ?? tokens.length;
   return {
     tokens,

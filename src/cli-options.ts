@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CONVERT_TARGETS } from './convert/targets.js';
 import { SQL_DIALECTS, SqlDialectSchema, type SqlDialect } from './convert/to-sql/dialects.js';
 import { RENDER_FORMATS, type ExportOptions, type RenderFormat } from './export-options.js';
 import type { DbSource } from './db-introspect.js';
@@ -8,7 +9,7 @@ import { DRAW_LANGS, type DrawLang } from 'oak-format/engine/model/kinds.js';
 import { MOTION_PRESETS } from 'oak-format/engine/motion/index.js';
 import { EXPORT_BACKGROUNDS, EXPORT_THEMES } from 'oak-format/engine/theme.js';
 
-export const ConvertTargetSchema = z.enum(['json', 'oak', 'mermaid', 'sql']);
+export const ConvertTargetSchema = z.enum(CONVERT_TARGETS);
 const DepthSchema = z.enum(['packages', 'modules']);
 const LookSchema = z.object({
   theme: z.enum(EXPORT_THEMES).optional(),

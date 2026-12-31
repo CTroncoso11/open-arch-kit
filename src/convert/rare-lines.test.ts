@@ -41,7 +41,9 @@ describe('rare lines of Structurizr', () => {
       'workspace {\n model {\n  properties {\n   "a" "b"\n  }\n  perspectives {\n  }\n  tienda = softwareSystem "Tienda" {\n   url "https://tienda.test"\n   properties {\n    "a" "b"\n   }\n   caja = container "Caja"\n  }\n }\n views {\n  systemContext tienda\n  !script algo\n }\n}',
     );
     expect(spec.zones.map((z) => [z.id, z.nodes.map((n) => n.id)])).toEqual([['tienda', ['caja']]]);
-    expect(losses).toEqual([convertTexts().structurizr.views('systemContext'), convertTexts().structurizr.detailLevel].sort((a, b) => losses.indexOf(a) - losses.indexOf(b)));
+    expect(losses).toHaveLength(5);
+    expect(losses).toEqual(expect.arrayContaining([convertTexts().structurizr.views('systemContext'), convertTexts().structurizr.detailLevel]));
+    for (const word of ['properties', 'perspectives', 'url']) expect(losses.filter((loss) => loss.includes(`"${word}"`)), word).toHaveLength(1);
   });
 });
 
