@@ -97,7 +97,7 @@ export function markFresh(ids: readonly string[]): void {
   for (const id of ids) fresh.add(id);
 }
 
-/** The title strip of a zone or lane: as wide as its title when that is longer, never wider than the box; it hides the title and its subtitle. */
+/** The title strip of a zone or lane: as wide as its title when that is longer, never wider than the box; it hides the title and fades its subtitle. */
 function titleStrip(svg: SVGSVGElement, g: Element, text: string): TextArea {
   const b = boxOf(g);
   const strip = { x: b.x, y: b.y, w: Math.min(b.w, TITLE_W), h: Math.min(b.h, TITLE_H) };
@@ -106,7 +106,7 @@ function titleStrip(svg: SVGSVGElement, g: Element, text: string): TextArea {
   const texts = drawn.length > 0 ? drawn : groupLabelTexts(g, text);
   const title = textsBox(texts);
   const box = title ? { ...strip, w: Math.min(b.w, Math.max(strip.w, title.x + title.w + (title.x - b.x) - b.x)) } : strip;
-  return { box, texts, hide: inStrip.length > 0 ? inStrip : texts };
+  return { box, texts, around: inStrip };
 }
 
 /** An edge label is edited in a band at least `EDGE_W` wide around its middle, growing as its lines wrap. */
@@ -117,7 +117,7 @@ function edgeArea(mid: Point, label: Element | null, text: string): TextArea {
   return {
     box: { x: mid.x - w / 2, y: mid.y - h / 2, w, h },
     texts: label ? groupLabelTexts(label, text) : [],
-    hide: label ? textsIn(label) : [],
+    around: label ? textsIn(label) : [],
     grow: EDGE_LINE * EDGE_MAX_LINES,
   };
 }
@@ -144,7 +144,7 @@ function elementPartArea(svg: SVGSVGElement, id: string, part: string): TextArea
   const body = turnedOf(node);
   const at = placeIn(node).toSeen({ x: b.x - PART_PAD, y: b.y - 1, w: Math.max(b.w + 2 * PART_PAD, PART_W), h: b.h + 2 });
   const mid = toPage(middle(at), body);
-  return { box: { x: mid.x - at.w / 2, y: mid.y - at.h / 2, w: at.w, h: at.h, ...(body.turn ? { turn: body.turn } : {}) }, texts, hide: texts, grow: EDGE_LINE * EDGE_MAX_LINES };
+  return { box: { x: mid.x - at.w / 2, y: mid.y - at.h / 2, w: at.w, h: at.h, ...(body.turn ? { turn: body.turn } : {}) }, texts, around: textsIn(node), grow: EDGE_LINE * EDGE_MAX_LINES };
 }
 
 /** The text of an element under the pointer that the box can say. */
@@ -166,7 +166,7 @@ function partArea(svg: SVGSVGElement, path: string, text: string): TextArea | un
   const g = groupOf(svg, 'oak-node', path);
   if (!g) return undefined;
   const texts = partTexts(svg, path, text);
-  if (!hasLooseText(svg, path)) return { box: turnedOf(g), texts, hide: textsIn(g) };
+  if (!hasLooseText(svg, path)) return { box: turnedOf(g), texts, around: textsIn(g) };
   const b = textsBox(texts);
   const own = boxOf(g);
   const mid = b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : { x: own.x + own.w / 2, y: own.y + own.h / 2 };
@@ -175,17 +175,17 @@ function partArea(svg: SVGSVGElement, path: string, text: string): TextArea | un
   // A text that is tied to a side grows from there.
   const anchor = b && (texts[0]?.getAttribute('text-anchor') ?? 'start');
   const x = b && anchor === 'start' ? b.x - PART_PAD : b && anchor === 'end' ? b.x + b.w + PART_PAD - w : mid.x - w / 2;
-  return { box: { x, y: mid.y - h / 2, w, h }, texts, hide: texts, grow: EDGE_LINE * EDGE_MAX_LINES };
+  return { box: { x, y: mid.y - h / 2, w, h }, texts, around: [], grow: EDGE_LINE * EDGE_MAX_LINES };
 }
 
-/** Where the label of `t` is edited: the element's box, the lines of `text` in it and every text it hides. */
+/** Where the label of `t` is edited: the element's box, the lines of `text` in it and the texts around them. */
 function targetArea(svg: SVGSVGElement, t: LabelTarget, text: string): TextArea | undefined {
   switch (t.kind) {
     case 'part':
       return partArea(svg, t.path, text);
     case 'node': {
       const g = groupOf(svg, 'oak-node', t.id);
-      return g ? { box: turnedOf(g), texts: groupLabelTexts(g, text), hide: textsIn(g) } : undefined;
+      return g ? { box: turnedOf(g), texts: groupLabelTexts(g, text), around: textsIn(g) } : undefined;
     }
     case 'zone':
     case 'lane': {

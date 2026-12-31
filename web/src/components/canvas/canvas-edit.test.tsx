@@ -214,20 +214,20 @@ describe('rename in place', () => {
     expect(frame?.className).not.toMatch(/(^|\s)(border|shadow|bg-|ring)/);
   });
 
-  it('hides every text of the element, again after a re-render, and puts them back when closed', async () => {
+  it('hides the text that is written and fades the others of the element, again after a re-render, and puts them back when closed', async () => {
     const body = `${LOOKED}<g class="oak-node" data-id="b" data-x="300" data-y="0" data-w="100" data-h="50"><text>B</text></g>`;
     st = stage(FLOW, body);
     labelDoubleClick(st.svg, { target: hit(st.svg, 'text.t-lbl'), clientX: 0, clientY: 0 });
-    const hidden = (): (string | null)[] => [...st.svg.querySelectorAll('g.oak-node[data-id="a"] text')].map((t) => (t as SVGTextElement).style.visibility);
-    expect(hidden()).toEqual(['hidden', 'hidden']);
+    const seen = (): string[] => [...st.svg.querySelectorAll<SVGTextElement>('g.oak-node[data-id="a"] text')].map((t) => t.style.visibility || t.style.opacity);
+    expect(seen()).toEqual(['hidden', '0.35']);
     expect(hit(st.svg, 'g.oak-node[data-id="b"] text').getAttribute('style')).toBeNull();
     st.svg.innerHTML = body;
     relayoutLabelEditor(st.svg);
-    expect(hidden()).toEqual(['hidden', 'hidden']);
+    expect(seen()).toEqual(['hidden', '0.35']);
     render(<LabelEditor />);
     await userEvent.setup().type(screen.getByRole('textbox', { name: 'Renombrar' }), '{Escape}');
     expect(useLabelEdit.getState().edit).toBeUndefined();
-    expect(hidden()).toEqual(['', '']);
+    expect(seen()).toEqual(['', '']);
   });
 
   it('edits an edge label in a transparent band at least 160 wide around it, growing around its middle as lines wrap', () => {

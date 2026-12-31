@@ -39,11 +39,11 @@ export interface Inplace {
   maxHeight?: number;
 }
 
-/** Where an element's text is edited: its box, the lines of the label (they give the look) and every text it hides. */
+/** Where an element's text is edited: its box, the lines of the label (they give the look, and hide under the editor) and the other texts of the element, which fade. */
 export interface TextArea {
   box: Turned;
   texts: readonly SVGTextElement[];
-  hide: readonly SVGTextElement[];
+  around: readonly SVGTextElement[];
   /** Height (file units) the editor may grow to as lines wrap. */
   grow?: number;
 }
@@ -54,7 +54,7 @@ const INK = '#1e1a16';
 
 const squash = (s: string): string => s.replace(/\s+/g, '');
 
-/** The run of consecutive `<text>` lines that spells `label` (the renderer wraps it into one `<text>` per line). */
+/** The run of consecutive `<text>` lines that spells `label` (the renderer wraps it into one `<text>` per line, and cuts with `…` what does not fit). */
 export function labelTexts(candidates: readonly SVGTextElement[], label: string): SVGTextElement[] {
   const want = squash(label);
   if (want === '') return [];
@@ -62,7 +62,7 @@ export function labelTexts(candidates: readonly SVGTextElement[], label: string)
     let acc = '';
     for (let j = i; j < candidates.length; j++) {
       acc += squash(candidates[j]?.textContent ?? '');
-      if (acc === want) return candidates.slice(i, j + 1);
+      if (acc === want || (acc.length > 1 && acc.endsWith('…') && want.startsWith(acc.slice(0, -1)))) return candidates.slice(i, j + 1);
       if (!want.startsWith(acc)) break;
     }
   }
@@ -196,12 +196,14 @@ export function measureLook(svg: SVGSVGElement, texts: readonly SVGTextElement[]
 /** Upside down nobody can write: past a quarter turn the editor stays upright, over the middle of its element. */
 const readable = (turn: number): boolean => turn <= 90 || turn >= 270;
 
-/** The editor over the area's box, turned with it, in the look of its label lines; `mask` hides every text of the area while it is open. */
+/** The editor over the area's box, turned with it, in the look of its label lines; `mask` hides those lines while it is open, and fades the rest. */
 export function layOver(svg: SVGSVGElement, mask: TextMask, area: TextArea, style: TextStyle): { box: Box; place: Inplace } | undefined {
-  const { box: { turn = 0, ...box }, texts, hide, grow } = area;
+  const { box: { turn = 0, ...box }, texts, around, grow } = area;
   const screen = screenRect(svg, box);
   if (!screen) return undefined;
-  mask.hide(hide);
+  // With no line known as the one that is written, any of them can be under the editor.
+  if (texts.length > 0) mask.hide(texts, around);
+  else mask.hide(around);
   const look = measureLook(svg, texts, box, style);
   return { box, place: { ...screen, ...(turn !== 0 && readable(turn) ? { turn } : {}), look, ...(grow === undefined ? {} : { maxHeight: Math.max(box.h, grow) * screen.zoom }) } };
 }
@@ -215,19 +217,34 @@ export const samePlace = (a: { box: Box; place: Inplace }, b: { box: Box; place:
   return sameFlat(a.box, b.box) && sameFlat(a.place.rect, b.place.rect) && a.place.zoom === b.place.zoom && a.place.turn === b.place.turn && a.place.maxHeight === b.place.maxHeight && sameFlat(la, lb) && sameFlat(ia, ib) && ha?.color === hb?.color && ha?.width === hb?.width;
 };
 
-/** Hides the rendered lines of the text being edited, so only the editor shows it; `show` puts them back. */
-export class TextMask {
-  private hidden: SVGTextElement[] = [];
+/** The texts around the one that is written: seen, but behind it. */
+const FADED = '0.35';
 
-  hide(texts: readonly SVGTextElement[]): void {
-    if (texts.length === this.hidden.length && texts.every((t, i) => t === this.hidden[i])) return;
+interface Masked {
+  el: SVGTextElement;
+  /** Its own opacity, when it is only faded. */
+  opacity: string | undefined;
+}
+
+/** Hides the rendered lines of the text being edited, so only the editor shows it, and fades the texts around it; `show` puts them back. */
+export class TextMask {
+  private masked: Masked[] = [];
+
+  hide(texts: readonly SVGTextElement[], around: readonly SVGTextElement[] = []): void {
+    const faded = around.filter((t) => !texts.includes(t));
+    const all = [...texts, ...faded];
+    if (all.length === this.masked.length && all.every((t, i) => t === this.masked[i]?.el && (i >= texts.length) === (this.masked[i]?.opacity !== undefined))) return;
     this.show();
     for (const t of texts) t.style.visibility = 'hidden';
-    this.hidden = [...texts];
+    this.masked = [...texts.map((el) => ({ el, opacity: undefined })), ...faded.map((el) => ({ el, opacity: el.style.opacity }))];
+    for (const t of faded) t.style.opacity = FADED;
   }
 
   show(): void {
-    for (const t of this.hidden) t.style.removeProperty('visibility');
-    this.hidden = [];
+    for (const { el, opacity } of this.masked) {
+      if (opacity === undefined) el.style.removeProperty('visibility');
+      else el.style.opacity = opacity;
+    }
+    this.masked = [];
   }
 }

@@ -80,4 +80,19 @@ describe('inline editor in place', () => {
     mask.show();
     expect(texts(svg).map((t) => t.style.visibility)).toEqual(['', '', '']);
   });
+
+  it('fades the lines around, and gives each its own opacity back', () => {
+    const svg = sheet('<text>a</text><text style="opacity:0.8">b</text><text>c</text>');
+    const [a] = texts(svg);
+    const mask = new TextMask();
+    mask.hide(a ? [a] : [], texts(svg));
+    expect(texts(svg).map((t) => [t.style.visibility, t.style.opacity])).toEqual([['hidden', ''], ['', '0.35'], ['', '0.35']]);
+    mask.show();
+    expect(texts(svg).map((t) => [t.style.visibility, t.style.opacity])).toEqual([['', ''], ['', '0.8'], ['', '']]);
+  });
+
+  it('knows the line of a label that was cut', () => {
+    const svg = sheet('<text>…</text><text>Payment orches…</text><text>Kotlin</text>');
+    expect(labelTexts(texts(svg), 'Payment orchestrator').map((t) => t.textContent)).toEqual(['Payment orches…']);
+  });
 });

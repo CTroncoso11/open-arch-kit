@@ -22,7 +22,7 @@ function placeOver(svg: SVGSVGElement, id: string, fallback: Box): { box: Box; p
   const shape = doc ? findShape(doc, id) : undefined;
   const g = shapeEl(svg, id) ?? null;
   const style = { ...shapeTextAlign(typeof shape?.kind === 'string' ? shape.kind : ''), ...textStyleOf(shape) };
-  return layOver(svg, mask, { box: g ? turnedOf(g) : fallback, texts: groupLabelTexts(g, textOf(shape)), hide: g ? textsIn(g) : [] }, style);
+  return layOver(svg, mask, { box: g ? turnedOf(g) : fallback, texts: groupLabelTexts(g, textOf(shape)), around: g ? textsIn(g) : [] }, style);
 }
 
 /** Opens the inline text editor of shape `id` exactly over `b` (diagram units). */

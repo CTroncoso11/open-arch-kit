@@ -170,7 +170,7 @@ describe('a turned element on the canvas', () => {
   });
 
   it('its text is edited turned with it while it can be read, else upright over it', () => {
-    const area = { box: { x: 100, y: 100, w: 100, h: 20 }, texts: [], hide: [] };
+    const area = { box: { x: 100, y: 100, w: 100, h: 20 }, texts: [], around: [] };
     const over = (turn: number) => layOver(st.svg, new TextMask(), { ...area, box: { ...area.box, turn } }, {})?.place;
     expect(over(30)).toMatchObject({ turn: 30, rect: { left: 100, top: 100, width: 100, height: 20 } });
     expect(over(180)).toBeDefined();

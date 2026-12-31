@@ -200,7 +200,7 @@ export function InlineTextEditor({ text, place, label, multiline, box, onDone }:
           ...(look.halo ? { WebkitTextStroke: `${look.halo.width * zoom}px ${look.halo.color}`, paintOrder: 'stroke fill' } : {}),
           textAlign: look.align,
         }}
-        className="m-0 block w-full shrink-0 resize-none overflow-y-auto border-0 bg-transparent p-0 break-words shadow-none outline-none [scrollbar-width:none] focus:outline-none [&::-webkit-scrollbar]:hidden"
+        className="m-0 block w-full shrink-0 resize-none overflow-y-auto border-0 bg-transparent selection:bg-ember/30 selection:text-inherit p-0 break-words shadow-none outline-none [scrollbar-width:none] focus:outline-none [&::-webkit-scrollbar]:hidden"
       />
       {isOffering && <ConstantList constants={constants} field={field} />}
     </div>
