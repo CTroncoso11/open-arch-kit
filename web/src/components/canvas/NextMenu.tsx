@@ -35,6 +35,7 @@ const TILES = 4;
 const GAP = 10;
 const EDGE = 8;
 const MORE_TECH = 24;
+const NO_TECH: readonly TechEntry[] = [];
 const COLS: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3' };
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-navy';
 
@@ -245,17 +246,15 @@ function moreCatalog(kind: PaletteKind, query: string, exclude: ReadonlySet<stri
   });
 }
 
-function moreTech(kind: PaletteKind, tech: readonly TechEntry[], doc: JsonObject | undefined, from: string, query: string): Choice[] {
-  if (kind !== 'architecture') return [];
-  return rankTech(tech, doc, from)
+/** `ranked` is the order of `rankTech`, or none for a diagram without technologies. */
+function moreTech(kind: PaletteKind, tech: readonly TechEntry[], doc: JsonObject | undefined, ranked: readonly TechEntry[], query: string): Choice[] {
+  return ranked
     .filter((t) => matchesSearch(`${t.key} ${t.title} ${t.category}`, query))
     .slice(0, MORE_TECH)
     .map((t) => describe(kind, { type: 'tech', key: t.key, title: t.title }, tech, inBrand(doc)));
 }
 
-function hasMore(kind: PaletteKind, tech: readonly TechEntry[], doc: JsonObject | undefined, from: string, exclude: ReadonlySet<string>): boolean {
-  return moreCatalog(kind, '', exclude).length > 0 || moreTech(kind, tech, doc, from, '').length > 0;
-}
+const hasMore = (kind: PaletteKind, tech: readonly TechEntry[], exclude: ReadonlySet<string>): boolean => (kind === 'architecture' && tech.length > 0) || moreCatalog(kind, '', exclude).length > 0;
 
 interface MoreProps {
   kind: PaletteKind;
@@ -267,12 +266,14 @@ interface MoreProps {
 }
 
 function MoreShapes({ kind, tech, doc, from, text, exclude }: MoreProps) {
+  // It asks what each box of the diagram is: too much for each key.
+  const ranked = useMemo(() => (kind === 'architecture' ? rankTech(tech, doc, from) : []), [kind, tech, doc, from]);
   const [query, setQuery] = useState(() => {
     const typed = text.trim();
-    return kind === 'architecture' && typed && (moreCatalog(kind, typed, exclude).length > 0 || moreTech(kind, tech, doc, from, typed).length > 0) ? typed : '';
+    return kind === 'architecture' && typed && (moreCatalog(kind, typed, exclude).length > 0 || moreTech(kind, tech, doc, ranked, typed).length > 0) ? typed : '';
   });
   const sections = moreCatalog(kind, query, exclude);
-  const techChoices = moreTech(kind, tech, doc, from, query);
+  const techChoices = moreTech(kind, tech, doc, ranked, query);
   const first = sections[0]?.entries[0];
   const onSearchKey = (e: KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'Escape') {
@@ -346,7 +347,7 @@ function MoreShapes({ kind, tech, doc, from, text, exclude }: MoreProps) {
 
 function MenuBody({ menu }: { menu: Menu }) {
   const doc = useParsedDoc();
-  const tech = useWorkspace((s) => s.vocab?.tech) ?? [];
+  const tech = useWorkspace((s) => s.vocab?.tech) ?? NO_TECH;
   const titleId = useId();
   const ref = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -366,7 +367,7 @@ function MenuBody({ menu }: { menu: Menu }) {
   const tiles = kind ? items.slice(0, TILES).map((i) => describe(kind, i, tech, inBrand(doc))) : [];
   const own = doc && kind ? itemLike(doc, menu.id) : undefined;
   const tileKeys = new Set(tiles.map((c) => itemKey(c.item)));
-  const showMore = kind !== undefined && hasMore(kind, tech, doc, menu.id, tileKeys);
+  const showMore = kind !== undefined && hasMore(kind, tech, tileKeys);
 
   useLayoutEffect(() => {
     const el = ref.current;

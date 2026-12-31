@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { JsonObject } from 'oak-format/engine/model/model.js';
 import { errorText } from '../../api/errors';
 import { drawing } from '../../drawing/index';
+import { CLS } from '../canvas/svg-names';
 
 /* The drawing of one element, made by the engine that draws the diagrams. */
 
@@ -54,9 +55,11 @@ export interface SvgBox {
   h: number;
 }
 
+const FIRST_BOX = new RegExp(`<g [^>]*\\bclass="[^"]*\\b${CLS.node}\\b[^>]*>`);
+
 /** Where the box of the element is in its drawing. */
 export function boxIn(svg: string): SvgBox | undefined {
-  const tag = /<g [^>]*\bclass="[^"]*\boak-node\b[^>]*>/.exec(svg)?.[0];
+  const tag = FIRST_BOX.exec(svg)?.[0];
   const read = (key: string): number => Number(new RegExp(`\\bdata-${key}="(-?[\\d.]+)"`).exec(tag ?? '')?.[1] ?? NaN);
   const box = { x: read('x'), y: read('y'), w: read('w'), h: read('h') };
   return Object.values(box).every(Number.isFinite) ? box : undefined;

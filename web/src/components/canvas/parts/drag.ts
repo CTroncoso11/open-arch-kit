@@ -1,7 +1,9 @@
 import type { Point } from 'oak-format/engine/model/model.js';
-import { groups, idOf, inBox } from '../dom';
+import { groups, idOf, smallestAt } from '../dom';
 import { layer } from '../overlay';
 import { seenBox } from '../turn';
+import { CLS } from '../svg-names';
+import { resetTransform, shifted } from '../shifted';
 
 export interface Lifted {
   el: SVGGElement;
@@ -17,25 +19,23 @@ export class Lift {
     els: readonly SVGGElement[],
   ) {
     this.items = els.map((el) => ({ el, transform: el.getAttribute('transform') }));
-    for (const it of this.items) it.el.classList.add('oak-moving');
+    for (const it of this.items) it.el.classList.add(CLS.moving);
   }
 
   shift(dx: number, dy: number): void {
-    const tr = `translate(${dx} ${dy})`;
-    for (const it of this.items) it.el.setAttribute('transform', it.transform ? `${it.transform} ${tr}` : tr);
-    layer(this.svg, 'sel').setAttribute('transform', tr);
+    for (const it of this.items) it.el.setAttribute('transform', shifted(it.transform, dx, dy));
+    layer(this.svg, 'sel').setAttribute('transform', shifted(null, dx, dy));
   }
 
   /** Ends the drag look; the transforms stay until the re-rendered sheet replaces them. */
   drop(): void {
-    for (const it of this.items) it.el.classList.remove('oak-moving');
+    for (const it of this.items) it.el.classList.remove(CLS.moving);
   }
 
   restore(): void {
     for (const it of this.items) {
-      it.el.classList.remove('oak-moving');
-      if (it.transform) it.el.setAttribute('transform', it.transform);
-      else it.el.removeAttribute('transform');
+      it.el.classList.remove(CLS.moving);
+      resetTransform(it.el, it.transform);
     }
     layer(this.svg, 'sel').removeAttribute('transform');
   }
@@ -43,16 +43,7 @@ export class Lift {
 
 /** Smallest part group seen under `p` whose path passes `accept`. */
 export function partAt(svg: SVGSVGElement, p: Point, accept: (path: string) => boolean): SVGGElement | undefined {
-  let best: SVGGElement | undefined;
-  let area = Infinity;
-  for (const g of groups(svg, 'oak-node')) {
-    const b = seenBox(g);
-    if (inBox(p, b) && b.w * b.h < area && accept(idOf(g))) {
-      best = g;
-      area = b.w * b.h;
-    }
-  }
-  return best;
+  return smallestAt(groups(svg, CLS.node), p, (g) => accept(idOf(g)), seenBox);
 }
 
 /** Index where a dragged item lands among sibling boxes laid out along one axis (by their centres). */

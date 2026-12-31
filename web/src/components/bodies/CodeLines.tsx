@@ -5,10 +5,10 @@ import { shownLine } from './body-view';
 import { ShowMore } from './ShowMore';
 
 const COLOURS: Readonly<Record<BodyToken['kind'], string>> = {
-  key: 'text-[#8c3a12] dark:text-[#ff9a66]',
-  string: 'text-[#2c6a1e] dark:text-[#92d277]',
-  number: 'text-[#00607a] dark:text-[#6fc7e0]',
-  word: 'text-[#7b3f8f] dark:text-[#d59be6]',
+  key: 'text-code-key',
+  string: 'text-code-string',
+  number: 'text-code-number',
+  word: 'text-code-word',
   punct: '',
   comment: 'text-muted italic',
   plain: '',

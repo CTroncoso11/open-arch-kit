@@ -4,6 +4,7 @@ import { nodeIds } from 'oak-format/engine/model/ops.js';
 import { groupOf } from './dom';
 import { shapeEl } from './shape-dom';
 import { seenBox } from './turn';
+import { CLS } from './svg-names';
 
 const MAX_TRIES = 3;
 
@@ -60,7 +61,7 @@ export class ViewFollow {
     if (!svg) return;
     this.pending = this.pending.filter((p) => {
       const boxes = p.ids.flatMap((id) => {
-        const g = groupOf(svg, 'oak-node', id) ?? shapeEl(svg, id);
+        const g = groupOf(svg, CLS.node, id) ?? shapeEl(svg, id);
         return g ? [seenBox(g)] : [];
       });
       if (boxes.length < p.ids.length && ++p.tries < MAX_TRIES) return true;

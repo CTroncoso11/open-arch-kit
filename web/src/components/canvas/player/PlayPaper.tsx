@@ -14,10 +14,9 @@ import { fadeAway } from './ghost';
 import { placeIn, zoomedAt } from './place';
 import { usePlayer } from './store';
 import type { Size } from 'oak-format/engine/model/edit/placement.js';
+import { wheelFactor } from '../wheel';
 
 const GLIDE_MS = 500;
-const WHEEL_ZOOM = 0.002;
-const LINE_PX = 16;
 /** A press that moves less than this is a press on a piece. */
 const DRAG_PX = 5;
 
@@ -157,9 +156,8 @@ export function PlayPaper({ frame, isReady, covered = 0, drawn, children }: Play
     });
     const onWheel = (e: WheelEvent): void => {
       e.preventDefault();
-      const unit = e.deltaMode === 1 ? LINE_PX : e.deltaMode === 2 ? el.clientHeight : 1;
       const point = placeOf(e.clientX, e.clientY);
-      zoomAt(Math.exp(-e.deltaY * unit * WHEEL_ZOOM), point.x, point.y);
+      zoomAt(wheelFactor(e, el.clientHeight), point.x, point.y);
     };
     const onDown = (e: PointerEvent): void => {
       if (!touch.down(e) && !isRightButton(e)) press = { x: e.clientX, y: e.clientY, moved: false };

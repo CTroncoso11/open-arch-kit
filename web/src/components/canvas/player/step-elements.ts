@@ -13,6 +13,7 @@ import { refElements } from '../presence-layer';
 import { traceOutline } from '../trace';
 import { type Selection, selectionParts } from '../../../store/selected';
 import { linesOf } from './targets';
+import { CLS } from '../svg-names';
 
 const { panel, actions } = animationTexts();
 
@@ -24,7 +25,7 @@ export function animateOf(block: Json | undefined): AnimateSpec {
   return parsed.success ? parsed.data : {};
 }
 
-const drawnNode = (svg: SVGSVGElement | undefined, key: string): Element | undefined => svg && refElements(svg, key).find((el) => el.classList.contains('oak-node'));
+const drawnNode = (svg: SVGSVGElement | undefined, key: string): Element | undefined => svg && refElements(svg, key).find((el) => el.classList.contains(CLS.node));
 
 /** What a new step made from the canvas selection holds: its nodes (those of a zone or lane too), and its connections with the boxes that they join. */
 export function elementsOf(doc: JsonObject, sel: Selection): StepElements | undefined {

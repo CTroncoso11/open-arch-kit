@@ -113,7 +113,7 @@ export function PointsEditor({ id, name, durationMs, frames, colors, level, plac
         </Field>
       </div>
       {children}
-      <Section title={texts.track}>
+      <Section id="motionTrack" title={texts.track}>
         <div className="flex flex-col gap-2">
           <FrameTrack key={lost} label={texts.track} frames={shown} selected={selected} onSelect={choose} onDrag={drag} onDrop={drop} onStep={(i, by) => put(stepFrame(frames, i, by))} />
           <p className="m-0 text-[11px] leading-4 text-muted">{t.trackHint}</p>
@@ -163,7 +163,7 @@ export function PointsEditor({ id, name, durationMs, frames, colors, level, plac
               </Field>
             )}
           </div>
-          <Section title={t.changes}>
+          <Section id="motionChanges" title={t.changes}>
             <FrameEditor frames={shown} index={selected} onChange={(next, mode) => void set({ frames: next }, mode)} />
           </Section>
         </Fragment>

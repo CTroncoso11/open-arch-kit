@@ -16,6 +16,7 @@ import { Lift, partAt } from './drag';
 import { bandAt, dayAt, ganttLayout, rowAt, slotAt, timelineLeft, type RowSlot, type SectionBand } from './gantt-rows';
 import type { PartDrag, PartGesture, PartPress } from './types';
 import { canvasTexts } from '../../../../../src/i18n/canvas.ts';
+import { CLS, SEL } from '../svg-names';
 
 const MARKER = /^markers\.\d+$/;
 const EDGE_PX = 6;
@@ -216,7 +217,7 @@ function grip(l: SVGGElement, path: string, kind: 'link' | 'progress', attrs: Re
 /** Handles of a single selected task: the link circle right of it and, on bars, the progress dot under the bar. */
 function decorate(svg: SVGSVGElement, l: SVGGElement, ids: readonly string[]): void {
   const path = ids.length === 1 ? ids[0] : undefined;
-  const g = path !== undefined && TASK.test(path) ? groupOf(svg, 'oak-node', path) : null;
+  const g = path !== undefined && TASK.test(path) ? groupOf(svg, CLS.node, path) : null;
   if (!g || path === undefined) return;
   const b = seenBox(g);
   const right = b.x + b.w;
@@ -231,7 +232,7 @@ function decorate(svg: SVGSVGElement, l: SVGGElement, ids: readonly string[]): v
 const FOLD = '.g-fold, .g-caret';
 
 function click(target: Element): boolean {
-  const section = closestIn(target, FOLD) && closestIn(target, 'g.oak-node');
+  const section = closestIn(target, FOLD) && closestIn(target, SEL.node);
   return section ? runUi('gantt_edit', { action: 'collapse', section: idOf(section) }).changed : false;
 }
 
@@ -239,7 +240,7 @@ function click(target: Element): boolean {
 function doubleClick(svg: SVGSVGElement, target: Element, p: Point): boolean {
   // Its two clicks have already done something.
   if (closestIn(target, FOLD)) return true;
-  if (closestIn(target, '.g-load, .oak-ov, g.oak-node')) return false;
+  if (closestIn(target, `.g-load, .${CLS.overlay}, ${SEL.node}`)) return false;
   if (p.x < timelineLeft(svg)) return false;
   const band = bandAt(ganttLayout(svg), p.y);
   const day = band && dayAt(svg, p.x);

@@ -3,6 +3,7 @@ import type { Point } from 'oak-format/engine/model/model.js';
 import { SVGNS } from './dom';
 import { toPage, turnedOf, type Turned } from './turn';
 import { clearLayer } from './overlay';
+import { CLS } from './svg-names';
 
 interface PinFilter {
   unresolvedOnly: boolean;
@@ -10,7 +11,7 @@ interface PinFilter {
 }
 
 const anchorEl = (svg: SVGSVGElement, id: string): Element | undefined =>
-  [...svg.querySelectorAll(`[data-id="${CSS.escape(id)}"][data-x]`)].find((el) => !el.closest('.oak-ov'));
+  [...svg.querySelectorAll(`[data-id="${CSS.escape(id)}"][data-x]`)].find((el) => !el.closest(`.${CLS.overlay}`));
 
 /** The top-right corner of an element, where its small marks sit. */
 export const cornerOf = (b: Turned): Point => toPage({ x: b.x + b.w, y: b.y }, b);

@@ -24,6 +24,8 @@ export interface SourceRequest {
 export interface SourceDrawing {
   html: string;
   meta: PreviewMeta;
+  /** The drawing without what never stops in it, made for the editor. */
+  drawn?: RenderedDiagram;
 }
 
 function read(abs: string, text: string): LoadedSource {
@@ -74,7 +76,7 @@ export async function diagramOf(
 
 async function drawData(req: SourceRequest, refs: RefBase, data: unknown): Promise<SourceDrawing> {
   const { spec, rendered, notices } = await diagramOf(refs, req.file, data, req.page, true);
-  return { html: diagramPageHtml(spec, req.still ? rendered : movingAlone(spec, rendered)), meta: diagramMeta(spec, rendered, notices) };
+  return { html: diagramPageHtml(spec, req.still ? rendered : movingAlone(spec, rendered)), meta: diagramMeta(spec, rendered, notices), drawn: rendered };
 }
 
 export const drawSource = (req: SourceRequest, refs: RefBase): Promise<SourceDrawing> => guarded(req.file, req.text, (data) => drawData(req, refs, data));

@@ -15,6 +15,7 @@ import { ALONE_PX, GROUP_PX, drawKnob } from './rotate-handle';
 import { isCanvasEditable } from './shape-dom';
 import { snapMove } from './snap';
 import { seen, seenBox, toPage, turnedOf } from './turn';
+import { CLS } from './svg-names';
 
 /*
  * The pieces of the drawings that are laid out from their content go anywhere by their look (`shiftX`, `shiftY`), and their lines
@@ -35,7 +36,7 @@ export function shiftable(svg: SVGSVGElement, sel: Selection): string[] {
   return !doc || sel.kind !== 'node' || traitsOf(svg).isPlaced || !isCanvasEditable() ? [] : sel.ids.filter((id) => canShift(svg, doc, id));
 }
 
-const elementsOf = (svg: SVGSVGElement, ids: readonly string[]): SVGGElement[] => ids.flatMap((id) => groupOf(svg, 'oak-node', id) ?? []);
+const elementsOf = (svg: SVGSVGElement, ids: readonly string[]): SVGGElement[] => ids.flatMap((id) => groupOf(svg, CLS.node, id) ?? []);
 
 /** The round handle that takes the selected pieces anywhere. */
 export function drawMoveHandle(svg: SVGSVGElement, l: SVGGElement, sel: Selection): void {
@@ -64,7 +65,7 @@ function shiftDrag(svg: SVGSVGElement, p0: Point, repaint: (svg: SVGSVGElement, 
   if (!box) return undefined;
   const moved = new Set(ids);
   // Its own place is one more thing to align with, so it goes back easily.
-  const others: Box[] = [...groups(svg, 'oak-node').filter((el) => !moved.has(idOf(el))).map(seenBox), ...els.map(boxOf)];
+  const others: Box[] = [...groups(svg, CLS.node).filter((el) => !moved.has(idOf(el))).map(seenBox), ...els.map(boxOf)];
   const sel = layer(svg, 'sel');
   let d: Point = { x: 0, y: 0 };
   const args = () => ({ ids, dx: d.x, dy: d.y });

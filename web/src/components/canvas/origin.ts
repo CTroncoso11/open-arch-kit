@@ -1,4 +1,5 @@
 import type { Point } from 'oak-format/engine/model/model.js';
+import { CLS } from './svg-names';
 
 /** Where SVG user point (0,0) lands in the frame, and how many screen pixels one user unit takes. */
 export interface ScreenOrigin {
@@ -8,7 +9,7 @@ export interface ScreenOrigin {
 }
 
 export function originOnScreen(doc: Document): ScreenOrigin | undefined {
-  const svg = doc.querySelector<SVGSVGElement>('.oak-sheet svg[viewBox]');
+  const svg = doc.querySelector<SVGSVGElement>(`.${CLS.sheet} svg[viewBox]`);
   const vb = svg?.viewBox.baseVal;
   const rect = svg?.getBoundingClientRect();
   if (!vb || !rect || vb.width === 0 || rect.width === 0) return undefined;

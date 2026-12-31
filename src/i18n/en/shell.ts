@@ -227,7 +227,6 @@ export const shellEn: typeof shellEs = {
     button: 'Export',
     preview: 'Export preview',
     generating: 'Creating preview…',
-    noChromium: 'the server has no Chromium to draw PNG, PDF or video. Download .svg or .json.',
     downloadFailed: (what, reason) => `Could not download ${what}: ${reason}`,
     failed: (what, reason) => `Could not export ${what}: ${reason}`,
     downloaded: (what) => `${what} downloaded`,

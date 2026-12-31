@@ -641,7 +641,7 @@ describe('routing', () => {
       failureOfRun(() => drawSource({ file: 'deep.json', text }, dir)),
     ])) {
       expect(failure.status).toBe(422);
-      expect(failure.error).toMatch(/anida más de 200 niveles/);
+      expect(failure.error).toMatch(/anida más de 500 niveles/);
     }
   });
 

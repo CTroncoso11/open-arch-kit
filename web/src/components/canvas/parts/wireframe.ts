@@ -7,6 +7,7 @@ import { editParts } from '../part-actions';
 import { seenBox } from '../turn';
 import { Lift, partAt, slotAmong } from './drag';
 import type { PartGesture } from './types';
+import { CLS } from '../svg-names';
 
 const MARK = 6;
 
@@ -44,7 +45,7 @@ function marker(axis: string, kids: readonly Piece[], index: number, frame: Box)
 
 /** Innermost screen or container under `p` (never `dragged` or its descendants) and the slot among its children. */
 export function wireDropAt(svg: SVGSVGElement, dragged: string, p: Point): WireDrop | undefined {
-  const all = groups(svg, 'oak-node');
+  const all = groups(svg, CLS.node);
   const containers = new Set(all.filter((g) => g.hasAttribute('data-axis')).map(idOf));
   const hit = partAt(svg, p, (path) => containers.has(path) && path !== dragged && !isInside(path, dragged));
   if (!hit) return undefined;

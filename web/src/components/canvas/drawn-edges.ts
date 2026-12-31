@@ -1,12 +1,13 @@
 import { type EdgeId, edgePlace, edgesIn, edgesNow } from '../../store/edge-trail';
 import { traitsOf } from './kinds';
+import { SEL } from './svg-names';
 
 /*
  * A drawing names its connections by their place in the list of the text it was made from, and the diagram may have
  * changed since. The places written in it are brought to those of now, so what looks for a line finds the right one.
  */
 
-const PIECES = 'g.oak-edge, g.oak-elabel, g.oak-eend, g.oak-ecard';
+const PIECES = `${SEL.edge}, ${SEL.label}, ${SEL.end}, ${SEL.card}`;
 const PLACE = 'data-index';
 
 interface Drawing {

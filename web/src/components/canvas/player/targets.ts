@@ -15,6 +15,7 @@ import { clearLayer } from '../overlay';
 import { refElements } from '../presence-layer';
 import { traceOutline } from '../trace';
 import { type Selection, selectionParts } from '../../../store/selected';
+import { CLS, SEL } from '../svg-names';
 
 /* The pieces that the actions name: from the selection of the canvas, by their names, and outlined on the drawing. */
 
@@ -179,7 +180,7 @@ export function outlineTargets(svg: SVGSVGElement, targets: readonly ActionTarge
     if (typeof target === 'string') for (const el of refElements(svg, target).slice(0, 1)) traceOutline(l, svg, el, 'tgt');
     else {
       const group = `[data-index="${found.message ?? found.path.at(-1)}"]`;
-      const d = svg.querySelector(`:is(g.oak-edge, g.oak-msg)${group} path:not(.oak-hit)`)?.getAttribute('d');
+      const d = svg.querySelector(`:is(${SEL.edge}, ${SEL.message})${group} path:not(.${CLS.hit})`)?.getAttribute('d');
       if (d) shape(l, 'path', { d, class: 'tgt' });
     }
   }

@@ -65,12 +65,12 @@ import { GestureSession } from './gesture-session';
 import type { GestureFrame } from '../../../../src/gesture.ts';
 import { publishGesture } from '../../sync/gesture-port';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
+import { CLS, SEL } from './svg-names';
+import { wheelFactor } from './wheel';
 
 const DRAG_THRESHOLD = 4;
 const TOUCH_THRESHOLD = 10;
 const FIT_MARGIN = 16;
-const WHEEL_ZOOM = 0.002;
-const LINE_PX = 16;
 /** Renders skipped in a row while a new node lands on its spot; the next one is drawn whatever it shows. */
 const MAX_HOLDS = 2;
 
@@ -103,14 +103,14 @@ interface Sheet {
 }
 
 const boxUnder = (target: EventTarget | null): string | undefined => {
-  const box = closestIn(target, 'g.oak-node');
+  const box = closestIn(target, SEL.node);
   return box ? idOf(box) : undefined;
 };
 
 /** The sheet of a page. All that goes before it, such as its styles, is not read: only the sheet is changed. */
 function sheetIn(html: string): Element | null {
-  const start = html.indexOf('<div class="oak-sheet', Math.max(0, html.indexOf('</head>')));
-  return new DOMParser().parseFromString(start < 0 ? html : `<!DOCTYPE html>${html.slice(start)}`, 'text/html').querySelector('.oak-sheet');
+  const start = html.indexOf(`<div class="${CLS.sheet}`, Math.max(0, html.indexOf('</head>')));
+  return new DOMParser().parseFromString(start < 0 ? html : `<!DOCTYPE html>${html.slice(start)}`, 'text/html').querySelector(`.${CLS.sheet}`);
 }
 
 const movesSome = (frame: GestureFrame): boolean => frame.sets.some((set) => set.attr === 'transform');
@@ -483,7 +483,7 @@ export class CanvasController implements CanvasHandle {
   /** Replaces only the .oak-sheet of the visible document, so pan/zoom and scripts stay untouched. */
   private swap({ html, source, isInstead }: Sheet): boolean {
     const doc = this.doc();
-    const old = doc?.querySelector('.oak-sheet');
+    const old = doc?.querySelector(`.${CLS.sheet}`);
     if (!doc || !old) return false;
     const sheet = sheetIn(html);
     if (!sheet) return false;
@@ -607,7 +607,7 @@ export class CanvasController implements CanvasHandle {
   }
 
   private markView(doc: Document): void {
-    doc.body.classList.toggle('oak-free', !useUi.getState().pageView);
+    doc.body.classList.toggle(CLS.free, !useUi.getState().pageView);
   }
 
   private markPan(): void {
@@ -741,8 +741,7 @@ export class CanvasController implements CanvasHandle {
   private wheel(e: WheelEvent): void {
     e.preventDefault();
     closeContextMenu();
-    const unit = e.deltaMode === 1 ? LINE_PX : e.deltaMode === 2 ? this.stage.clientHeight : 1;
-    this.changeLive(() => this.view.zoomAt(Math.exp(-e.deltaY * unit * WHEEL_ZOOM), e.clientX, e.clientY));
+    this.changeLive(() => this.view.zoomAt(wheelFactor(e, this.stage.clientHeight), e.clientX, e.clientY));
   }
 
   private doubleClick(e: PointerAt): boolean {
@@ -761,7 +760,7 @@ export class CanvasController implements CanvasHandle {
     const svg = this.svg();
     if (press.gesture && svg) restoreGesture(svg, press.gesture);
     this.endGesture();
-    this.doc()?.body.classList.remove('oak-drag');
+    this.doc()?.body.classList.remove(CLS.dragging);
     this.flushDeferred();
   }
 
@@ -834,7 +833,7 @@ export class CanvasController implements CanvasHandle {
         press.gesture = startGesture(svg, press.plan);
         if (press.gesture) this.session.begin('drag', svg);
       }
-      if (!press.gesture) doc.body.classList.add('oak-drag');
+      if (!press.gesture) doc.body.classList.add(CLS.dragging);
     }
     if (press.gesture) {
       if (svg) moveGesture(svg, press.gesture, e, this.pointerAt);
@@ -858,7 +857,7 @@ export class CanvasController implements CanvasHandle {
       if (cancel) restoreGesture(svg, press.gesture);
       else finishGesture(svg, press.gesture);
       this.endGesture();
-    } else if (press.moved) doc.body.classList.remove('oak-drag');
+    } else if (press.moved) doc.body.classList.remove(CLS.dragging);
     else if (!cancel && !press.pan) {
       const { selection: before } = useSelection.getState();
       this.click(e);
@@ -897,7 +896,7 @@ export class CanvasController implements CanvasHandle {
       drawHandles(svg, undefined);
       return;
     }
-    const node = closestIn(e.target, 'g.oak-node');
+    const node = closestIn(e.target, SEL.node);
     const id = node ? idOf(node) : joinAt(svg, e.target, toSvgPoint(svg, e.clientX, e.clientY));
     if (id === this.hoverId) return;
     this.hoverId = id;
@@ -915,16 +914,16 @@ export class CanvasController implements CanvasHandle {
     }
     const s = useSelection.getState();
     if (onEdgeHandle(e.target)) return e.shiftKey && s.selection.kind === 'edge' ? s.toggleEdge(s.selection.index) : undefined;
-    const index = placeOf(closestIn(e.target, 'g.oak-edge, g.oak-elabel'));
+    const index = placeOf(closestIn(e.target, `${SEL.edge}, ${SEL.label}`));
     if (index !== undefined) {
       return e.shiftKey && traitsOf(svg).hasLines ? s.toggleEdge(index) : s.select({ kind: 'edge', index });
     }
-    const node = closestIn(e.target, 'g.oak-node, .hdl');
+    const node = closestIn(e.target, `${SEL.node}, .hdl`);
     if (node && shapeEl(svg, idOf(node))) return pickShape(idOf(node), e.shiftKey);
     if (node) return e.shiftKey ? s.toggleNode(idOf(node)) : s.select({ kind: 'node', ids: [idOf(node)] });
-    const zone = closestIn(e.target, 'g.oak-zone');
+    const zone = closestIn(e.target, SEL.zone);
     if (zone) return e.shiftKey ? s.toggleZone(idOf(zone)) : s.select({ kind: 'zone', id: idOf(zone) });
-    const lane = closestIn(e.target, 'g.oak-lane');
+    const lane = closestIn(e.target, SEL.lane);
     if (lane) return s.select({ kind: 'lane', id: idOf(lane) });
     if (!e.shiftKey) s.clear();
   }

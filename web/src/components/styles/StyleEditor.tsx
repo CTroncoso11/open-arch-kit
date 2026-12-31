@@ -138,13 +138,13 @@ export function StyleEditor({ item: { selector, rule }, level, paged, colors, ki
           <BaseField own={selector.slice(1)} bases={bases} styles={definitions.styles} onChange={setBases} />
         </div>
       )}
-      <Section title={texts.paint}>{grid(paintFields(selector))}</Section>
-      {keys.includes('opacity') && <Section title={texts.border}>{grid(selector === 'node' || selector === 'zone' ? BORDER_FIELDS : [...LINE_FIELDS, RADIUS_FIELD])}</Section>}
+      <Section id="stylePaint" title={texts.paint}>{grid(paintFields(selector))}</Section>
+      {keys.includes('opacity') && <Section id="styleBorder" title={texts.border}>{grid(selector === 'node' || selector === 'zone' ? BORDER_FIELDS : [...LINE_FIELDS, RADIUS_FIELD])}</Section>}
       {selector !== 'page' && keys.includes('textColor') && <TextStyleSection objs={[rule]} set={set} aligns={keys.includes('align')} />}
       {keys.includes('shadow') && <EffectsSection objs={[rule]} turns={false} set={set} inStyle />}
       {selector !== 'page' && keys.includes('glow') && selector !== 'edge' && <DressSection objs={[rule]} set={set} keys={keys} inStyle />}
       {keys.includes('corner') && <DressSection objs={[rule]} set={set} keys={isClass ? keys.filter((key) => key !== 'glow' && key !== 'glowColor') : keys} line inStyle />}
-      {keys.includes('route') && <Section title={texts.connections}>{grid([ROUTE_FIELD, ...EDGE_MARKERS])}</Section>}
+      {keys.includes('route') && <Section id="styleConnections" title={texts.connections}>{grid([ROUTE_FIELD, ...EDGE_MARKERS])}</Section>}
       {keys.includes('speed') ? (
         <MotionSection objs={[rule]} set={set} definitions={definitions} roles={PIECES[selector]} carries={keys.includes('carry')} inStyle />
       ) : (

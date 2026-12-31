@@ -114,6 +114,7 @@ function ColorSection({ ids, own, inherited }: { ids: readonly string[]; own: Js
   };
   return (
     <Section
+      id="color"
       title={texts.common.color}
       note={inherited && <LookNote field={texts.common.color} own={own !== undefined} inherited={inherited} onClear={() => set(undefined, false)} />}
     >
@@ -203,13 +204,13 @@ export function ShapeInspector({ doc, ids }: { doc: JsonObject; ids: string[] })
       {kind === 'table' && <LiveTableSection id={id} obj={first} rowsKey="tableRows" />}
       {kind !== 'arrow' && <TapSection id={id} />}
       {grouped && (
-        <Section title={texts.common.group}>
+        <Section id="group" title={texts.common.group}>
           <Note>{texts.shape.inGroup(String(first.group).replaceAll('/', ' › '))}</Note>
         </Section>
       )}
       <OrderSection />
       <GroupActions grouped={grouped} many={false} next={kind !== 'arrow'} />
-      <Section title={texts.common.shortcuts}>
+      <Section id="shortcuts" title={texts.common.shortcuts}>
         <Note>{texts.shape.gestures}</Note>
       </Section>
     </Shell>

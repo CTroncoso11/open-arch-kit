@@ -1,5 +1,5 @@
 import { isGraphKind } from 'oak-format/engine/model/graph-keys.js';
-import type { PartKind, VisualKind } from 'oak-format/engine/model/model.js';
+import type { PartDiagramType, VisualKind } from 'oak-format/engine/model/model.js';
 import { isPartKind } from '../../spec/parts';
 
 /*
@@ -7,7 +7,7 @@ import { isPartKind } from '../../spec/parts';
  * something new works in all of them, or says here in which ones it does not.
  */
 
-export type DrawnKind = VisualKind | PartKind;
+export type DrawnKind = VisualKind | PartDiagramType;
 
 /** How a piece gets another size: its box, with the text inside as it was, or all of it, by its look. */
 type Sizing = 'box' | 'scale';

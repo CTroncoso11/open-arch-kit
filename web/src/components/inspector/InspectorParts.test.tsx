@@ -8,10 +8,10 @@ import { Section } from './InspectorParts';
 setupDom();
 afterEach(() => useUi.setState({ closedSections: [] }));
 
-const show = (): void => {
+const show = (title = 'Sombra'): void => {
   render(
     <fieldset disabled>
-      <Section title="Sombra">
+      <Section id="effects" title={title}>
         <p>dentro</p>
       </Section>
     </fieldset>,
@@ -29,5 +29,16 @@ describe('a section of a panel', () => {
     expect(screen.queryByText('dentro')).toBeNull();
     fireEvent.click(screen.getByRole('heading', { name: 'Sombra' }));
     expect(screen.getByText('dentro')).toBeTruthy();
+  });
+
+  it('stays closed when its title changes, and closes no other one with the same title', () => {
+    show();
+    fireEvent.click(screen.getByRole('heading', { name: 'Sombra' }));
+    cleanup();
+    show('Shadow');
+    expect(screen.queryByText('dentro')).toBeNull();
+    cleanup();
+    render(<Section id="text" title="Sombra">other</Section>);
+    expect(screen.getByText('other')).toBeTruthy();
   });
 });

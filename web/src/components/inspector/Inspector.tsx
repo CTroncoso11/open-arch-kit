@@ -1,6 +1,6 @@
 import { Fragment, lazy, Suspense, useEffect, type ReactNode } from 'react';
 import type { Json, JsonObject, SelectionParts, VisualKind } from 'oak-format/engine/model/model.js';
-import { attachedOwner, edgeEnds, findNode, graphKind, isLocked } from 'oak-format/engine/model/ops.js';
+import { attachedOwner, edgeEnds, graphKind, isLocked, lockTest } from 'oak-format/engine/model/ops.js';
 import { findShape, shapeKind } from 'oak-format/engine/model/shapes.js';
 import { fieldSetFor, isStyleField } from '../../../../src/model/fields.ts';
 import { isGraphKind } from 'oak-format/engine/model/graph-keys.js';
@@ -41,7 +41,7 @@ import { OrderSection } from './OrderSection';
 import { PartInspector } from './PartInspector';
 import { TemplateField } from './TemplateField';
 import { boxPath } from '../elements/box-parts';
-import { refNamer } from './refs';
+import { boxFinder, refNamer } from './refs';
 import { BoxPartsFields } from '../elements/BoxPartsFields';
 import { boxParts, portNames } from 'oak-format/engine/model/four/box-parts.js';
 import { ShapeInspector } from './ShapeInspector';
@@ -104,8 +104,9 @@ const DISTRIBUTE_BUTTONS = [
 
 /** `boxes`: every selected element with a shadow and a turn, free shapes included. `styled`: these and the free arrows, which take a style too. */
 function MultiSelection({ doc, ids, boxes, styled = boxes }: { doc: JsonObject; ids: string[]; boxes: readonly JsonObject[]; styled?: readonly JsonObject[] }) {
-  const locked = ids.every((id) => isLocked(doc, id));
-  const nodes = ids.map((id) => findNode(doc, id)).filter((n): n is JsonObject => n !== undefined);
+  const isHeld = lockTest(doc);
+  const locked = ids.every(isHeld);
+  const nodes = ids.map(boxFinder(doc)).filter((n): n is JsonObject => n !== undefined);
   const first = nodes[0];
   const kind = typeof doc.type === 'string' ? doc.type : undefined;
   const inherited = useInherited(first, 'node');
@@ -118,7 +119,7 @@ function MultiSelection({ doc, ids, boxes, styled = boxes }: { doc: JsonObject; 
   };
   return (
     <>
-      <Section title={texts.inspector.align}>
+      <Section id="align" title={texts.inspector.align}>
         <div className="grid grid-cols-3 gap-1.5">
           {ALIGN_BUTTONS.map(([mode, icon, label]) => (
             <Button key={mode} onClick={() => runUi('align', { ids, mode }, { keepSelection })} className="px-1">
@@ -128,7 +129,7 @@ function MultiSelection({ doc, ids, boxes, styled = boxes }: { doc: JsonObject; 
           ))}
         </div>
       </Section>
-      <Section title={texts.inspector.distribute}>
+      <Section id="distribute" title={texts.inspector.distribute}>
         <div className="grid grid-cols-2 gap-1.5">
           {DISTRIBUTE_BUTTONS.map(([axis, icon, label]) => (
             <Button
@@ -145,7 +146,7 @@ function MultiSelection({ doc, ids, boxes, styled = boxes }: { doc: JsonObject; 
         </div>
       </Section>
       {first && (
-        <Section title={texts.common.color}>
+        <Section id="color" title={texts.common.color}>
           <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">
             {(isGraphKind(kind) ? fieldsForNodes(NODE_LOOK, kind, nodes) : NODE_LOOK).map((def) => (
               <FieldControl key={def.k} def={def} obj={first} vocab={undefined} refs={[]} inherited={inherited} set={setField} rename={() => undefined} />
@@ -155,10 +156,10 @@ function MultiSelection({ doc, ids, boxes, styled = boxes }: { doc: JsonObject; 
       )}
       {styled.length > 0 && <ClassField ids={styled.map(idOf)} objs={styled} />}
       <TextStyleSection ids={ids} objs={nodes} inherited={inherited} />
-      <EffectsSection ids={boxes.map(idOf)} objs={boxes} inherited={inherited} locked={boxes.every((o) => isLocked(doc, idOf(o)))} />
+      <EffectsSection ids={boxes.map(idOf)} objs={boxes} inherited={inherited} locked={boxes.every((o) => isHeld(idOf(o)))} />
       <DressSection ids={ids} objs={nodes} inherited={inherited} keys={lookKeys('node')} turned />
       <BoxMotionSection ids={boxes.map(idOf)} objs={boxes} inherited={inherited} roles={rolesIn(doc, boxes)} />
-      <Section title={texts.inspector.position}>
+      <Section id="position" title={texts.inspector.position}>
         <LockToggle ids={ids} checked={locked} label={texts.inspector.lockMany} />
       </Section>
       <OrderSection />
@@ -172,10 +173,13 @@ const idOf = (o: JsonObject): string => String(o.id);
 /** The selected nodes and free shapes, without the arrows: they turn by moving their ends. */
 function boxesOf(doc: JsonObject, sel: Pick<SelectionParts, 'nodes' | 'shapes'>): JsonObject[] {
   const shapes = sel.shapes.map((id) => findShape(doc, id)).filter((s) => s !== undefined && shapeKind(s) !== 'arrow');
-  return [...sel.nodes.map((id) => findNode(doc, id)), ...shapes].filter((o) => o !== undefined);
+  return [...sel.nodes.map(boxFinder(doc)), ...shapes].filter((o) => o !== undefined);
 }
 
-const rolesIn = (doc: JsonObject, boxes: readonly JsonObject[]): AnimatedRole[] => boxes.map((o) => (findNode(doc, idOf(o)) ? 'node' : 'shape'));
+function rolesIn(doc: JsonObject, boxes: readonly JsonObject[]): AnimatedRole[] {
+  const boxOf = boxFinder(doc);
+  return boxes.map((o) => (boxOf(idOf(o)) ? 'node' : 'shape'));
+}
 
 const counted = (n: number, say: (n: number) => string): string[] => (n === 0 ? [] : [say(n)]);
 
@@ -188,7 +192,7 @@ function MixedSelection({ doc, sel, tools }: { doc: JsonObject; sel: SelectedPar
     ...counted(sel.edges.length, canvasTexts().several.edges),
   ].join(', ');
   const boxes = boxesOf(doc, tools ? sel : { nodes: [], shapes: sel.shapes });
-  const nodes = tools ? sel.nodes.map((id) => findNode(doc, id)) : [];
+  const nodes = tools ? sel.nodes.map(boxFinder(doc)) : [];
   const styled = [...nodes, ...sel.shapes.map((id) => findShape(doc, id))].filter((o) => o !== undefined);
   const first = boxes[0];
   const inherited = useInherited(first, tools && sel.nodes.length > 0 ? 'node' : 'shape');
@@ -215,7 +219,7 @@ function MixedSelection({ doc, sel, tools }: { doc: JsonObject; sel: SelectedPar
       ) : (
         <>
           <ClassField ids={styled.map(idOf)} objs={styled} />
-          <EffectsSection ids={boxes.map(idOf)} objs={boxes} inherited={inherited} locked={boxes.every((o) => isLocked(doc, idOf(o)))} />
+          <EffectsSection ids={boxes.map(idOf)} objs={boxes} inherited={inherited} locked={boxes.map(idOf).every(lockTest(doc))} />
           <BoxMotionSection ids={boxes.map(idOf)} objs={boxes} inherited={inherited} roles={rolesIn(doc, boxes)} />
           <OrderSection />
           <NodeActions />
@@ -357,7 +361,7 @@ function TargetEditor({ doc, kind, target, obj, set, canNext }: TargetEditorProp
           <BoxData id={target.id} />
         </Suspense>
       )}
-      {looks.length > 0 && <Section title={target.kind === 'edge' ? texts.inspector.lineLook : texts.inspector.boxLook}>{gridOf(looks)}</Section>}
+      {looks.length > 0 && <Section id={target.kind === 'edge' ? 'lineLook' : 'boxLook'} title={target.kind === 'edge' ? texts.inspector.lineLook : texts.inspector.boxLook}>{gridOf(looks)}</Section>}
       {looks.length > 0 && <div className="px-3.5 pt-5">{gridOf(fields.slice(lookAt + looks.length))}</div>}
       {set === 'flowNode' && obj.kind === 'connector' && (
         <div className="px-3.5 pt-2">
@@ -418,7 +422,7 @@ function TargetEditor({ doc, kind, target, obj, set, canNext }: TargetEditorProp
       )}
       {target.kind === 'root' && <PageLookSections />}
       {target.kind === 'root' && (
-        <Section title={texts.common.shortcuts}>
+        <Section id="shortcuts" title={texts.common.shortcuts}>
           <ShortcutList />
         </Section>
       )}

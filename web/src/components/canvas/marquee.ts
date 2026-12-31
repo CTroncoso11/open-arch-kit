@@ -14,6 +14,7 @@ import { clearLayer } from './overlay';
 import type { PartDrag } from './parts/types';
 import { shapeGroups } from './shape-dom';
 import { inTurned, rectOf, seen, toLocal, turnedOf, type Turned } from './turn';
+import { CLS } from './svg-names';
 
 const between = (a: Point, b: Point): Box => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) });
 
@@ -40,7 +41,7 @@ interface Candidate {
 
 function candidates(svg: SVGSVGElement): Candidate[] {
   const of = (part: Part, els: readonly SVGGElement[]): Candidate[] => els.map((el) => ({ part, id: idOf(el), box: turnedOf(el) })).filter((c) => c.id !== '');
-  return [...of('nodes', groups(svg, 'oak-node')), ...of('zones', groups(svg, 'oak-zone')), ...of('shapes', shapeGroups(svg))];
+  return [...of('nodes', groups(svg, CLS.node)), ...of('zones', groups(svg, CLS.zone)), ...of('shapes', shapeGroups(svg))];
 }
 
 interface Line {

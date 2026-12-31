@@ -7,6 +7,7 @@ import { drawing } from '../drawing/index';
 import { useDoc } from './doc';
 import { useWorkspace } from './workspace';
 import { errorsOf, problemOf } from '../../../src/problems.ts';
+import type { RenderedDiagram } from 'oak-format/engine/types.js';
 import type { Problem } from 'oak-format/engine/analysis/types.js';
 import { panelTexts } from 'oak-format/engine/i18n/panel.js';
 import { fourPanelTexts } from '../../../src/i18n/four-panel.ts';
@@ -54,6 +55,8 @@ interface PreviewState {
   html: string | undefined;
   /** The text `html` is the whole drawing of; undefined for a partial one, where nothing may be measured to write it in the document. */
   source: string | undefined;
+  /** The drawing of `source` as who looks sees it, for the review. */
+  drawn: RenderedDiagram | undefined;
   file: string | undefined;
   /** Page of a pages document the html shows ('' for other files). */
   page: string;
@@ -110,7 +113,7 @@ export const usePreview = create<PreviewState>()((set, get) => {
       if (useDoc.getState().file === file && turn > shown) {
         shown = turn;
         lostInARow = 0;
-        const { html, meta, problems, isPartial = false } = out;
+        const { html, meta, problems, drawn, isPartial = false } = out;
         const isInstead = instead !== undefined;
         set((s) => ({
           html,
@@ -119,6 +122,7 @@ export const usePreview = create<PreviewState>()((set, get) => {
           isInstead,
           ...(isInstead ? {} : listsOf(problems, text)),
           source: isPartial || isInstead ? undefined : text,
+          drawn: isPartial || isInstead ? undefined : drawn,
           file,
           page: page ?? '',
           error: undefined,
@@ -149,6 +153,7 @@ export const usePreview = create<PreviewState>()((set, get) => {
     isInstead: false,
     html: undefined,
     source: undefined,
+    drawn: undefined,
     file: undefined,
     page: '',
     meta: undefined,

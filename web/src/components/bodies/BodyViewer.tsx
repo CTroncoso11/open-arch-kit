@@ -103,7 +103,7 @@ export function BodyViewer({ body, name, level, onChange, compareWith }: BodyVie
       <header ref={head} className="flex min-w-0 flex-col gap-1.5 border-b border-line p-2">
         {body.title !== undefined && <h3 className="m-0 text-[13px] font-bold break-words">{body.title}</h3>}
         <p data-head className="m-0 font-mono text-[11px] leading-4 break-words">
-          <span className="text-[#8c3a12] dark:text-[#ff9a66]">Content-Type:</span> {contentTypeOf(body)}
+          <span className="text-code-key">Content-Type:</span> {contentTypeOf(body)}
           <span className="text-muted"> · {texts.bytes(byteSize(body.text).toLocaleString(uiLang()))}</span>
         </p>
         <div className="flex flex-wrap gap-1.5">

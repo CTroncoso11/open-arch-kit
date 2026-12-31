@@ -1,6 +1,7 @@
 import { useId, useMemo } from 'react';
 import { dataEditorTexts } from '../../../../src/i18n/data-editor.ts';
 import { inspectorTexts } from '../../../../src/i18n/inspector.ts';
+import { NEW_PACKET } from '../../../../src/i18n/new-data.ts';
 import { packetsPanelTexts } from '../../../../src/i18n/packets-panel.ts';
 import type { PacketShape } from 'oak-format/engine/model/kinds.js';
 import { PACKET_SIZE, PACKET_SIZE_MAX, PACKET_SIZE_MIN } from 'oak-format/engine/model/limits.js';
@@ -51,8 +52,8 @@ const EXAMPLES: readonly { label: string; packet: PacketDefinition }[] = [
 ];
 const NOTHING = {};
 
-/** A name that nobody chose. */
-const isGiven = (name: string): boolean => new RegExp(`^${dataEditorTexts().newNames.packet}(-\\d+)?$`).test(name);
+/** A name that nobody chose, in any language of the editor. */
+const isGiven = (name: string): boolean => Object.values(NEW_PACKET).includes(name.replace(/-\d+$/, ''));
 
 /** The packets that are already dressed, for one that is still plain. */
 function PacketExamples({ onPick }: { onPick: (label: string, packet: PacketDefinition) => void }) {
@@ -131,12 +132,12 @@ export function PacketEditor({ name, packet, file, level, colors, icons, bodies,
           </div>
           {/* A section has its own room at its sides. */}
           <div className="-mx-3.5">
-            <Section title={texts.content}>
+            <Section id="packetContent" title={texts.content}>
               <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">{fields(CONTENT)}</div>
             </Section>
             <PacketFields packet={packet} onChange={change} />
             <CarriedBody value={packet.body} bodies={bodies} {...(level.level === 'file' ? { level: level.level } : {})} onChange={(body) => set('body', body, false)} />
-            <Section title={texts.paint}>
+            <Section id="packetPaint" title={texts.paint}>
               <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">
                 {fields(PAINT)}
                 <Field label={texts.size} htmlFor={`${id}-size`}>

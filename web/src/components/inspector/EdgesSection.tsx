@@ -24,7 +24,7 @@ export function EdgesSection({ targets }: { targets: EdgeTargets }) {
   const set = fieldSetter(setterFor(refs));
   return (
     <>
-      <Section title={inspectorTexts().inspector.lineLook}>
+      <Section id="lineLook" title={inspectorTexts().inspector.lineLook}>
         <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">
           {FIELDS[fieldSetFor(kind, 'edge')]
             .filter(({ k }) => isLookKey(k))

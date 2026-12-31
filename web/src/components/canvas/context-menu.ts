@@ -8,6 +8,7 @@ import { closestIn, idOf, toSvgPoint, type PointerAt } from './dom';
 import { traitsOf } from './kinds';
 import { placeOf } from './drawn-edges';
 import { anchorUnder } from './shape-gestures';
+import { CLS, SEL } from './svg-names';
 
 /** A menu opened by a right click (or a long press) on the canvas, in stage pixels. */
 export interface ContextMenu {
@@ -36,12 +37,12 @@ export function closeContextMenu(): void {
 
 /** The piece under the pointer; a lane is none. */
 function pieceUnder(target: EventTarget | null): Selection | undefined {
-  const edge = closestIn(target, 'g.oak-edge, g.oak-elabel');
+  const edge = closestIn(target, `${SEL.edge}, ${SEL.label}`);
   const index = placeOf(edge);
   if (index !== undefined) return { kind: 'edge', index };
-  const box = closestIn(target, 'g.oak-node, g.oak-shape');
-  if (box) return { kind: box.classList.contains('oak-shape') ? 'shape' : 'node', ids: [idOf(box)] };
-  const zone = closestIn(target, 'g.oak-zone');
+  const box = closestIn(target, `${SEL.node}, ${SEL.shape}`);
+  if (box) return { kind: box.classList.contains(CLS.shape) ? 'shape' : 'node', ids: [idOf(box)] };
+  const zone = closestIn(target, SEL.zone);
   return zone ? { kind: 'zone', id: idOf(zone) } : undefined;
 }
 

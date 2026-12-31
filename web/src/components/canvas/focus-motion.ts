@@ -3,14 +3,15 @@ import type { Motion } from '../../store/ui';
 import { SVGNS } from './dom';
 import { traitsOf } from './kinds';
 import { NO_SELECTION, type Selection } from '../../store/selected';
+import { CLS, SEL } from './svg-names';
 
 type Focus = { kind: 'node'; ids: readonly string[] } | { kind: 'edge'; index: number } | { kind: 'several'; ids: readonly string[]; edges: readonly number[] };
 
 const ON = 'oak-on';
 const BOTH = 'oak-both';
 const FOCUS = 'oak-focus';
-const MARCH = 'oak-march';
-export const VISIBLE_PATH = `:scope > path:not(.oak-hit):not(.${MARCH})`;
+const MARCH = CLS.march;
+export const VISIBLE_PATH = `:scope > path:not(.${CLS.hit}):not(.${MARCH})`;
 
 export function focusOf(sel: Selection): Focus | undefined {
   if (sel.kind === 'node' && sel.ids.length > 0) return { kind: 'node', ids: sel.ids };
@@ -22,7 +23,7 @@ export function focusOf(sel: Selection): Focus | undefined {
 const isMarching = (svg: SVGSVGElement): boolean => svg.classList.contains(FOCUS);
 
 function nodeEl(svg: SVGSVGElement, id: string): Element | undefined {
-  return [...svg.querySelectorAll('g.oak-node')].find((el) => (el.getAttribute('data-id') ?? el.getAttribute('data-path')) === id);
+  return [...svg.querySelectorAll(SEL.node)].find((el) => (el.getAttribute('data-id') ?? el.getAttribute('data-path')) === id);
 }
 
 function mark(el: Element | null | undefined): void {
@@ -46,7 +47,7 @@ function focusEdge(svg: SVGSVGElement, edge: Element): void {
   if (edge.getAttribute('data-kind') === 'both') edge.classList.add(BOTH);
   march(edge);
   const index = placeOf(edge);
-  if (index !== undefined) for (const label of svg.querySelectorAll('g.oak-elabel')) if (placeOf(label) === index) mark(label);
+  if (index !== undefined) for (const label of svg.querySelectorAll(SEL.label)) if (placeOf(label) === index) mark(label);
   for (const id of [edge.getAttribute('data-from'), edge.getAttribute('data-to')]) if (id) mark(nodeEl(svg, id));
 }
 
@@ -64,7 +65,7 @@ export function applyFocus(svg: SVGSVGElement, focus: Focus | undefined): void {
   const nodes = new Set(ids);
   placeEdges(svg);
   const chosen = new Set(edges);
-  const drawn = [...svg.querySelectorAll('g.oak-edge')];
+  const drawn = [...svg.querySelectorAll(SEL.edge)];
   const isChosen = (edge: Element): boolean => chosen.has(placeOf(edge) ?? -1);
   const found = ids.map((id) => nodeEl(svg, id)).filter((el): el is Element => el !== undefined);
   if (found.length === 0 && !drawn.some(isChosen)) return;

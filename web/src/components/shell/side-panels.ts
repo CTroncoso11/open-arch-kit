@@ -1,3 +1,4 @@
+import { create } from 'zustand';
 import { useComments } from '../../store/comments';
 import { readTab, writeTab } from '../../store/browser-storage';
 import { layoutOf, useUi } from '../../store/ui';
@@ -14,7 +15,8 @@ import { useStylesPanel } from '../styles/store';
 /** The library of the file, one tab for each. */
 export const LOOK_TABS = ['styles', 'motions', 'data', 'constants', 'templates', 'packages'] as const;
 export type LookTab = (typeof LOOK_TABS)[number];
-export type SidePanel = 'comments' | 'review' | 'animation' | LookTab;
+const SIDE_PANELS = ['comments', 'review', 'animation', ...LOOK_TABS] as const;
+export type SidePanel = (typeof SIDE_PANELS)[number];
 
 interface OpenState {
   open: boolean;
@@ -36,23 +38,31 @@ const STORES: Readonly<Record<SidePanel, PanelStore>> = {
   templates: useTemplatesPanel,
   packages: usePackagesPanel,
 };
-const stores = Object.values(STORES);
 
-/** Closes the open panel, unless it is `except`; false when there is none. */
-export function closeSidePanels(except?: PanelStore): boolean {
-  const open = stores.filter((store) => store !== except && store.getState().open);
-  for (const store of open) store.getState().setOpen(false);
-  return open.length > 0;
+/** The one that is open. Each panel opens with its own store too, and this follows it. */
+const useSide = create<{ panel: SidePanel | undefined }>()(() => ({ panel: SIDE_PANELS.find((name) => STORES[name].getState().open) }));
+
+/** Closes the open panel; false when there is none. */
+export function closeSidePanels(): boolean {
+  const { panel } = useSide.getState();
+  if (panel) STORES[panel].getState().setOpen(false);
+  return panel !== undefined;
 }
 
 export const openSidePanel = (panel: SidePanel): void => STORES[panel].getState().setOpen(true);
 
-for (const store of stores) {
-  store.subscribe((state, before) => {
-    if (state.open && !before.open) {
-      closeSidePanels(store);
+for (const panel of SIDE_PANELS) {
+  STORES[panel].subscribe((state, before) => {
+    if (state.open === before.open) return;
+    const { panel: shown } = useSide.getState();
+    if (state.open) {
+      useSide.setState({ panel });
+      if (shown && shown !== panel) STORES[shown].getState().setOpen(false);
       useUi.getState().setSide(true);
-    } else if (!state.open && before.open && !stores.some((other) => other.getState().open)) useUi.getState().setSide(false);
+    } else if (shown === panel) {
+      useSide.setState({ panel: undefined });
+      useUi.getState().setSide(false);
+    }
   });
 }
 
@@ -83,7 +93,7 @@ const KEPT = 'oak-kept-panel';
 
 /** Remembers the open panel over a reload of this tab. */
 export function keepSidePanel(): void {
-  writeTab(KEPT, Object.entries(STORES).find(([, store]) => store.getState().open)?.[0]);
+  writeTab(KEPT, useSide.getState().panel);
 }
 
 if (typeof window !== 'undefined') window.addEventListener('pagehide', keepSidePanel);
@@ -98,29 +108,11 @@ export function openKeptPanel(): void {
   if (kept === undefined || layoutOf(useUi.getState()).mobile) return;
   const kind = Object.hasOwn(OLD_PANELS, kept) ? OLD_PANELS[kept] : undefined;
   if (kind) return openData(kind);
-  Object.entries(STORES).find(([panel]) => panel === kept)?.[1].getState().setOpen(true);
+  const panel = SIDE_PANELS.find((name) => name === kept);
+  if (panel) openSidePanel(panel);
 }
 
 export const isLookTab = (panel: string | undefined): panel is LookTab => LOOK_TABS.some((tab) => tab === panel);
 
 /** The open panel; undefined while the properties are there. */
-export function useSidePanel(): SidePanel | undefined {
-  const comments = useComments((s) => s.open);
-  const review = useReview((s) => s.open);
-  const animation = useAnimationPanel((s) => s.open);
-  const styles = useStylesPanel((s) => s.open);
-  const motions = useMotionPanel((s) => s.open);
-  const data = useDataPanel((s) => s.open);
-  const constants = useConstantsPanel((s) => s.open);
-  const templates = useTemplatesPanel((s) => s.open);
-  const packages = usePackagesPanel((s) => s.open);
-  if (comments) return 'comments';
-  if (review) return 'review';
-  if (animation) return 'animation';
-  if (styles) return 'styles';
-  if (motions) return 'motions';
-  if (data) return 'data';
-  if (constants) return 'constants';
-  if (templates) return 'templates';
-  return packages ? 'packages' : undefined;
-}
+export const useSidePanel = (): SidePanel | undefined => useSide((s) => s.panel);

@@ -10,7 +10,7 @@ import { Button } from '../ui/Button';
 /** The authors that cannot publish, with the way back for each one. `turn` changes when a decision may have blocked another. */
 export function BlockedAuthors({ turn }: { turn: number }) {
   const t = communityTexts().review;
-  const [blocks, setBlocks] = useState<PackageBlock[]>([]);
+  const [blocks, setBlocks] = useState<PackageBlock[]>();
   const { busy, error, setError, run } = useAction();
 
   useEffect(() => {
@@ -31,7 +31,7 @@ export function BlockedAuthors({ turn }: { turn: number }) {
   const unblock = (owner: string): void => {
     void run(async () => {
       await packages.unblock(owner);
-      setBlocks((all) => all.filter((block) => block.owner !== owner));
+      setBlocks((all) => all?.filter((block) => block.owner !== owner));
       useUi.getState().notify(t.unblocked(owner));
     });
   };
@@ -39,9 +39,8 @@ export function BlockedAuthors({ turn }: { turn: number }) {
   return (
     <section aria-label={t.blocksTitle} className="flex flex-col gap-1.5">
       <h3 className="text-xs font-bold text-navy">{t.blocksTitle}</h3>
-      {blocks.length === 0 ? (
-        <p className="text-xs text-muted">{t.noBlocks}</p>
-      ) : (
+      {blocks?.length === 0 && <p className="text-xs text-muted">{t.noBlocks}</p>}
+      {blocks !== undefined && blocks.length > 0 && (
         <ul className="flex flex-col rounded-md border border-line bg-white">
           {blocks.map(({ owner, reason, createdAt }) => (
             <li key={owner} className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2 text-xs last:border-b-0">

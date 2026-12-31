@@ -9,6 +9,8 @@ import type { Straights } from './snap';
 import { placeDrawnAt } from './drawn-edges';
 import { pathPoints } from './edge-geometry';
 import { PointSchema } from '../../api/schemas';
+import { CLS, SEL } from './svg-names';
+import { resetTransform, shifted } from './shifted';
 
 const SizeSchema = z.object({ width: z.number(), height: z.number() });
 const BoxSchema = SizeSchema.extend({ x: z.number(), y: z.number() });
@@ -92,7 +94,7 @@ function pathView(el: SVGPathElement, full: readonly Point[]): PathView {
 const isSquare = (d: string): boolean => !d.includes('Q') && pathPoints(d).length > 2;
 const pathOf = (points: Point[], { square }: EdgeView): string => roundedPathData(points, square ? 0 : undefined);
 
-export function readContext(svg: SVGSVGElement, meta: 'oak-route' | 'oak-arrows' = 'oak-route'): RouteContext | undefined {
+export function readContext(svg: SVGSVGElement, meta: typeof CLS.route | typeof CLS.arrows = CLS.route): RouteContext | undefined {
   const raw = svg.querySelector(`metadata.${meta}`)?.textContent;
   if (!raw) return undefined;
   let json: unknown;
@@ -103,7 +105,7 @@ export function readContext(svg: SVGSVGElement, meta: 'oak-route' | 'oak-arrows'
   }
   const parsed = RouteContextSchema.safeParse(json);
   if (!parsed.success) return undefined;
-  if (meta === 'oak-arrows') return parsed.data;
+  if (meta === CLS.arrows) return parsed.data;
   const { edges, tidy } = parsed.data;
   return {
     ...parsed.data,
@@ -122,16 +124,6 @@ type Router = (ctx: RouteContext) => ReadonlyMap<string, LaidEdge>;
 
 /** The router of a drawing, which depends on its kind and on whether its file has a `format`. The free arrows have no kind. */
 const routerOf = (svg: SVGSVGElement, kind = svg.getAttribute('data-oak')): Router => (ctx) => routeDrawing(ctx, kind, svg.hasAttribute('data-format'));
-
-const translated = (transform: string | null, dx: number, dy: number): string => {
-  const tr = `translate(${dx} ${dy})`;
-  return transform ? `${transform} ${tr}` : tr;
-};
-
-function resetTransform(el: Element, transform: string | null): void {
-  if (transform) el.setAttribute('transform', transform);
-  else el.removeAttribute('transform');
-}
 
 function endTexts(cards: readonly Element[], points: readonly Point[]): EndText[] {
   const first = points[0];
@@ -200,13 +192,13 @@ export class LiveRoute {
     const ctx = readContext(svg);
     if (!ctx) return arrows;
     const views = new Map<string, EdgeView>();
-    const [lines, labels, cards] = [byPlace(svg, 'g.oak-edge'), byPlace<SVGGElement>(svg, 'g.oak-elabel'), byPlace(svg, 'g.oak-ecard')];
+    const [lines, labels, cards] = [byPlace(svg, SEL.edge), byPlace<SVGGElement>(svg, SEL.label), byPlace(svg, SEL.card)];
     for (const e of ctx.edges) {
       const index = e.id.slice(1);
       const g = lines.get(index)?.[0];
       if (!g) continue;
       const lab = labels.get(index)?.[0];
-      const hit = g.querySelector('path.oak-hit')?.getAttribute('d') ?? '';
+      const hit = g.querySelector(`path.${CLS.hit}`)?.getAttribute('d') ?? '';
       const full = pathPoints(hit);
       views.set(e.id, {
         square: isSquare(hit),
@@ -220,11 +212,11 @@ export class LiveRoute {
   }
 
   private static readArrows(svg: SVGSVGElement): LiveRoute | undefined {
-    const ctx = readContext(svg, 'oak-arrows');
+    const ctx = readContext(svg, CLS.arrows);
     if (!ctx) return undefined;
     const views = new Map<string, EdgeView>();
     for (const e of ctx.edges) {
-      const g = svg.querySelector(`g.oak-shape[data-id="${CSS.escape(e.id)}"]`);
+      const g = svg.querySelector(`${SEL.shape}[data-id="${CSS.escape(e.id)}"]`);
       if (!g) continue;
       const lab = g.querySelector<SVGGElement>('g.oak-arrow-label');
       const [x1, y1, x2, y2] = (g.getAttribute('data-ends') ?? '').split(',').map(Number);
@@ -362,12 +354,12 @@ export class LiveRoute {
       if (!view || !laid || laid.points.length < 2) continue;
       const whole = pathOf(laid.points, view);
       for (const { el, short } of view.paths) el.setAttribute('d', short ? pathOf(shortenLine(laid.points, short.start, short.end).points, view) : whole);
-      if (view.label && laid.label) view.label.el.setAttribute('transform', translated(view.label.transform, laid.label.x - view.label.x, laid.label.y - view.label.y));
+      if (view.label && laid.label) view.label.el.setAttribute('transform', shifted(view.label.transform, laid.label.x - view.label.x, laid.label.y - view.label.y));
       const first = laid.points[0];
       const last = laid.points[laid.points.length - 1];
       for (const t of view.ends) {
         const p = t.atStart ? first : last;
-        if (p) t.el.setAttribute('transform', translated(t.transform, p.x - t.end.x, p.y - t.end.y));
+        if (p) t.el.setAttribute('transform', shifted(t.transform, p.x - t.end.x, p.y - t.end.y));
       }
     }
   }

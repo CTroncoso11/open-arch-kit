@@ -1,18 +1,18 @@
 import type { ReactNode } from 'react';
 import type { FileKind } from '../../api/schemas';
-import type { FlowShape, ZoneKind } from 'oak-format/engine/model/model.js';
+import type { FlowShape, PaletteZoneKind } from 'oak-format/engine/model/model.js';
 import type { PartThumb } from '../../spec/parts/types';
 
-export type ThumbKind = 'box' | FlowShape | `zone-${ZoneKind}` | 'entity' | 'class' | 'interface' | 'state' | 'composite' | PartThumb;
+export type ThumbKind = 'box' | FlowShape | `zone-${PaletteZoneKind}` | 'entity' | 'class' | 'interface' | 'state' | 'composite' | PartThumb;
 
-const ZONE: Record<`zone-${ZoneKind}`, { fill: string; line: string }> = {
+const ZONE: Record<`zone-${PaletteZoneKind}`, { fill: string; line: string }> = {
   'zone-gcp': { fill: '#fdf3ea', line: '#A3978A' },
   'zone-country': { fill: '#F6F4EF', line: '#BFB59E' },
   'zone-store': { fill: '#F1F8EC', line: '#A6D18F' },
   'zone-plain': { fill: '#faf6f1', line: '#CFC6BC' },
 };
 
-const isZone = (k: ThumbKind): k is `zone-${ZoneKind}` => Object.hasOwn(ZONE, k);
+const isZone = (k: ThumbKind): k is `zone-${PaletteZoneKind}` => Object.hasOwn(ZONE, k);
 
 const NODE = { fill: '#FFFFFF', stroke: 'var(--thumb-line, #7a3b1c)', strokeWidth: 1.4 } as const;
 const INK = { stroke: 'var(--thumb-line, #7a3b1c)', strokeWidth: 1.3, fill: 'none' } as const;

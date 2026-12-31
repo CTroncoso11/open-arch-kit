@@ -168,7 +168,7 @@ function PanelBody({ file, view, page, locked }: OpenFile) {
             </DefinitionLevels>
             {levels.some(({ styles }) => styles.length > 1) && <p className="m-0 text-[11px] leading-4 text-muted">{texts.orderHint}</p>}
           </div>
-          <Section title={texts.colors}>
+          <Section id="fileColors" title={texts.colors}>
             <fieldset disabled={locked} className="m-0 flex min-w-0 flex-col gap-2.5 border-0 p-0">
               <p className="m-0 text-xs leading-[1.55] text-muted">{texts.colorsHint}</p>
               {levels

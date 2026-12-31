@@ -80,6 +80,8 @@ export function ConnectorsTab({ docId, startAt, onSeeLink }: ConnectorsTabProps)
   const [site, setSite] = useState<Site>(() => SITES.find((item) => item.id === startAt) ?? FIRST_SITE);
   const [detail, setDetail] = useState(startAt !== undefined);
   const [link, setLink] = useState<ConnectorLink | undefined>(undefined);
+  /** Why the links could not be read; then nobody knows whether there is one already. */
+  const [linksError, setLinksError] = useState<string>();
   const [outcome, setOutcome] = useState<Outcome>({});
   const [opened, setOpened] = useState(false);
   /** What a screen reader hears when the place changes and the focus stays in the list. */
@@ -97,12 +99,15 @@ export function ConnectorsTab({ docId, startAt, onSeeLink }: ConnectorsTabProps)
 
   useEffect(() => {
     let stale = false;
+    setLinksError(undefined);
     cloud.links(docId).then(
       (all) => {
         const found = all.find((item) => item.sites);
         if (!stale && found?.sites) setLink({ token: found.token, url: linkUrl(found), sites: found.sites });
       },
-      () => undefined,
+      (err: unknown) => {
+        if (!stale) setLinksError(errorText(err));
+      },
     );
     return () => {
       stale = true;
@@ -235,6 +240,8 @@ export function ConnectorsTab({ docId, startAt, onSeeLink }: ConnectorsTabProps)
 
   const copyLabel = (action: Action, label: string): string => (copied === action ? t.copied : busy === action ? t.copying : label);
   const isBusy = busy !== undefined;
+  const isLinkUnknown = linksError !== undefined && link === undefined && !guest;
+  const alert = outcome.alert ?? (isLinkUnknown && takesLink(id) ? t.linksFailed(linksError) : undefined);
 
   let notice: ReactNode;
   let actions: ReactNode;
@@ -250,7 +257,7 @@ export function ConnectorsTab({ docId, startAt, onSeeLink }: ConnectorsTabProps)
         </a>
       </>
     ) : (
-      <LinkNotice exists={link !== undefined} first={t.publicRest} onSeeLink={onSeeLink} />
+      <LinkNotice exists={link !== undefined} first={isLinkUnknown ? '' : t.publicRest} onSeeLink={onSeeLink} />
     );
     actions = (
       <>
@@ -359,7 +366,7 @@ export function ConnectorsTab({ docId, startAt, onSeeLink }: ConnectorsTabProps)
             copy={{
               label: copyLabel('link', t.copyLink),
               busy: isBusy,
-              alert: outcome.alert,
+              alert,
               refused: outcome.refused,
               start: () => copyLink('notion'),
               reset: leave,
@@ -378,7 +385,7 @@ export function ConnectorsTab({ docId, startAt, onSeeLink }: ConnectorsTabProps)
             failed={Boolean(preview.error)}
           />
         ) : (
-          <PanelFrame key={id} label={t.names[id]} alert={outcome.alert} status={status} notice={notice} actions={actions}>
+          <PanelFrame key={id} label={t.names[id]} alert={alert} status={status} notice={notice} actions={actions}>
             <SiteHeading site={id} compact={compact} onBack={back} headingRef={headingRef} />
             <p className="text-xs leading-normal text-muted">{t.how[id]}</p>
             {id === 'confluence' && <p className={`rounded-md border border-line bg-soft px-2.5 py-2 ${NOTE}`}>{t.confluenceNote}</p>}

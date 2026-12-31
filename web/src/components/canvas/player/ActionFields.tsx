@@ -65,7 +65,7 @@ function TimeField({ label, value, usual, min = 0, onChange }: TimeFieldProps) {
           if (text.trim() === '') return onChange(null);
           const ms = Math.round(Number(text) * 1000);
           if (ms >= min && ms <= SCENE_MAX_MS) return onChange(ms === usual ? null : ms);
-          useUi.getState().notify(texts.outOfTime(label.replace(/ \(s\)$/, ''), limitText(min), limitText(SCENE_MAX_MS)), 'bad');
+          useUi.getState().notify(texts.outOfTime(label, limitText(min), limitText(SCENE_MAX_MS)), 'bad');
         }}
       />
     </Field>

@@ -5,6 +5,7 @@ import { turnedRoom, middle } from 'oak-format/engine/model/edit/placement.js';
 import type { Box as Rect } from 'oak-format/engine/render/geometry.js';
 import { landing } from 'oak-format/engine/render/turn.js';
 import { boxOf, inBox, shape } from './dom';
+import { CLS } from './svg-names';
 
 /** The box of an element before its turn, and the degrees it is turned around its centre (none: upright). */
 export interface Turned extends Box {
@@ -18,7 +19,7 @@ export const rectOf = (b: Box): Rect => ({ x: b.x, y: b.y, width: b.w, height: b
 export const turnOf = (el: Element): number => normalizeAngle(Number(el.getAttribute('data-rotate')) || 0);
 
 /** The layers that an animation puts around what a piece draws. */
-const OVER_DRESS = ['oak-ground', 'oak-own'];
+const OVER_DRESS = [CLS.ground, CLS.own];
 
 /** The layer that takes a piece to where its look says; its group keeps the place where it was laid out. */
 export function dressOf(el: Element): Element | undefined {

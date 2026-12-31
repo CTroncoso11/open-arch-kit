@@ -150,7 +150,7 @@ describe('las acciones de un paso', () => {
     for (const wrong of ['0', '61']) {
       await user.type(screen.getByLabelText('Viaje (s)'), wrong);
       await user.tab();
-      expect(useUi.getState().toast).toBe('Viaje: de 0,001 a 60 s.');
+      expect(useUi.getState().toast).toBe('Viaje (s): de 0,001 a 60 s.');
     }
     expect(actions()).toEqual([SEND]);
   });

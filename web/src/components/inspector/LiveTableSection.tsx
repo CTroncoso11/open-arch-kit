@@ -30,7 +30,7 @@ export function LiveTableSection({ id, obj, rowsKey }: { id: string; obj: JsonOb
   };
   const open = (): void => openData('table');
   return (
-    <Section title={texts.title} empty={name === undefined}>
+    <Section id="liveTable" title={texts.title} empty={name === undefined}>
       <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">
         {Object.keys(datasets).length === 0 && name === undefined ? (
           <div className="col-span-2 flex flex-col gap-1">

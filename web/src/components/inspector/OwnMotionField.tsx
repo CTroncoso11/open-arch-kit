@@ -59,7 +59,7 @@ export function BoxMotionSection({ ids, objs, inherited, set = setterFor(ids), d
   const own = first.motion !== undefined;
   const change = (name: string | undefined): void => void set({ motion: name ?? null });
   return (
-    <Section title={texts.motion.title}>
+    <Section id="motion" title={texts.motion.title}>
       <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">
         <OwnMotionField
           value={first.motion ?? from?.value}

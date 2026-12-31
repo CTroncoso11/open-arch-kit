@@ -1,17 +1,32 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useState, type RefCallback } from 'react';
 import { motionIsFull, useUi } from '../store/ui';
 
-/** Whether a sample moves: while it can be seen, and never with reduced motion. */
-export function useInSight<T extends Element>(): { ref: RefObject<T | null>; playing: boolean } {
-  const ref = useRef<T>(null);
-  const [isSeen, setSeen] = useState(typeof IntersectionObserver === 'undefined');
+interface Sight<T extends Element> {
+  /** A callback ref: the element may show up after the first render. */
+  ref: RefCallback<T>;
+  /** Was inside the screen at least once: what is drawn once stays drawn. */
+  seen: boolean;
+  /** Inside the screen and the person asked for full motion. */
+  playing: boolean;
+}
+
+/** Whether a sample or a card is in sight: it moves only then, and never with reduced motion. */
+export function useInSight<T extends Element>(): Sight<T> {
+  const [element, setElement] = useState<T | null>(null);
+  const fallback = typeof IntersectionObserver === 'undefined';
+  const [inSight, setInSight] = useState(fallback);
+  const [seen, setSeen] = useState(fallback);
   const full = motionIsFull(useUi((s) => s.motion));
+  const ref = useCallback((node: T | null) => setElement(node), []);
   useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const sight = new IntersectionObserver((entries) => setSeen(entries.at(-1)?.isIntersecting === true));
-    sight.observe(el);
+    if (!element || typeof IntersectionObserver === 'undefined') return;
+    const sight = new IntersectionObserver((entries) => {
+      const visible = entries.at(-1)?.isIntersecting === true;
+      setInSight(visible);
+      if (visible) setSeen(true);
+    });
+    sight.observe(element);
     return () => sight.disconnect();
-  }, []);
-  return { ref, playing: isSeen && full };
+  }, [element]);
+  return { ref, seen, playing: inSight && full };
 }

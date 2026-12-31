@@ -4,9 +4,9 @@ import type { DiagramType } from '../../../api/schemas';
 import { pagesOf } from 'oak-format/engine/model/pages.js';
 import { runUi } from '../../../commands/run';
 import { currentFileDoc, useDoc, watchPlace } from '../../../store/doc';
-import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { Field } from '../../ui/Field';
+import { FormEnd } from '../../ui/FormEnd';
 import { INPUT } from '../../ui/TextInput';
 import { KindPicker } from '../KindPicker';
 import { asPages } from '../../../../../src/model/one-page.ts';
@@ -61,15 +61,7 @@ export function AddPageDialog({ open, onClose }: { open: boolean; onClose: () =>
           <input id="pagename" autoFocus autoComplete="off" placeholder={fallback} value={name} onChange={(e) => setName(e.target.value)} className={INPUT} />
         </Field>
         <KindPicker id="pagetype" value={type} onChange={setType} />
-        <p role="alert" className="col-span-2 min-h-4 text-xs text-risk">
-          {error}
-        </p>
-        <div className="col-span-2 flex justify-end gap-2">
-          <Button onClick={close}>{shellTexts().common.cancel}</Button>
-          <Button type="submit" variant="primary" disabled={busy}>
-            {busy ? t.adding : t.add}
-          </Button>
-        </div>
+        <FormEnd error={error} cancel={shellTexts().common.cancel} onCancel={close} submit={busy ? t.adding : t.add} disabled={busy} />
       </form>
     </Dialog>
   );

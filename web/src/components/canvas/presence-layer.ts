@@ -10,6 +10,7 @@ import { seenBox } from './turn';
 import { cursorTrack, dropCursor, followCursor } from '../../store/cursors';
 import type { Size } from 'oak-format/engine/model/edit/placement.js';
 import { middle } from 'oak-format/engine/model/edit/placement.js';
+import { CLS, edgeSelector } from './svg-names';
 
 /** How long a new agent edit waits for its render before looking for the touched elements in what is shown. */
 export const AGENT_WAIT_MS = 1500;
@@ -23,7 +24,7 @@ const TAG_PAD = 6;
 const CHAR_W = 6.4;
 const EDGE_REF = /^([A-Za-z]+)\.(\d+)$/;
 
-const drawn = (el: Element): boolean => el.closest('.oak-ov') === null;
+const drawn = (el: Element): boolean => el.closest(`.${CLS.overlay}`) === null;
 
 /** Canvas groups an element reference points at: data-path, then data-id, then "edges.N" as the N-th edge. */
 export function refElements(svg: SVGSVGElement, ref: string): Element[] {
@@ -35,7 +36,7 @@ export function refElements(svg: SVGSVGElement, ref: string): Element[] {
   const edge = EDGE_REF.exec(ref);
   const kind = svg.getAttribute('data-oak') ?? undefined;
   if (!edge || !isGraphKind(kind) || GRAPHS[kind].edges !== edge[1]) return [];
-  return [...svg.querySelectorAll(`g.oak-edge[data-index="${edge[2]}"]`)].filter(drawn);
+  return [...svg.querySelectorAll(edgeSelector(edge[2] ?? ''))].filter(drawn);
 }
 
 function elementBox(el: Element): Box | undefined {
@@ -252,7 +253,7 @@ export class PresencePainter {
     const items = this.peers.filter((p) => !p.agent && p.selection.length > 0).map((p) => ({ color: p.color, refs: p.selection, flash: false }));
     if (flash) items.push({ color: flash.color, refs: flash.refs, flash: true });
     const key = JSON.stringify(items);
-    const current = svg.querySelector('.oak-ov > .ov-peers');
+    const current = svg.querySelector(`.${CLS.overlay} > .ov-peers`);
     if (key === this.outlines && current) return;
     this.outlines = key;
     const l = clearLayer(svg, 'peers');

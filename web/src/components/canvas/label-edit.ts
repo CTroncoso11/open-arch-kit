@@ -13,7 +13,7 @@ import { showProperties } from '../shell/side-panels';
 import { inheritedOf } from '../styles/look';
 import { fillPart, partsOfNode } from '../elements/box-parts';
 import { withPackages } from '../styles/seen';
-import { boxAt, boxOf, closestIn, groupOf, idOf, toSvgPoint, type PointerAt } from './dom';
+import { boxAt, boxOf, closestIn, groupOf, idOf, toSvgPoint, type GroupClass, type PointerAt } from './dom';
 import { placeOf } from './drawn-edges';
 import { edgePoints, midpoint } from './edge-geometry';
 import { groupLabelTexts, labelTexts, layOver, pieceTexts, samePlace, TextMask, textsBox, textsIn, textsWithin, type Inplace, type TextArea } from './inplace';
@@ -26,6 +26,7 @@ import { isCanvasEditable } from './shape-dom';
 import { middle } from 'oak-format/engine/model/edit/placement.js';
 import { placeIn, toPage, turnedOf } from './turn';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
+import { CLS, labelSelector, SEL } from './svg-names';
 
 export interface LabelEdit {
   target: LabelTarget;
@@ -133,11 +134,11 @@ function partTexts(svg: SVGSVGElement, path: string, text: string): SVGTextEleme
 }
 
 /** The group of a part inside the element of a box. */
-const partGroup = (svg: SVGSVGElement, id: string, part: string): Element | null => groupOf(svg, 'oak-node', id)?.querySelector(`.oak-part[data-part="${CSS.escape(part)}"]`) ?? null;
+const partGroup = (svg: SVGSVGElement, id: string, part: string): Element | null => groupOf(svg, CLS.node, id)?.querySelector(`.${CLS.part}[data-part="${CSS.escape(part)}"]`) ?? null;
 
 /** Over the letters of a part, with room to write more. */
 function elementPartArea(svg: SVGSVGElement, id: string, part: string): TextArea | undefined {
-  const [node, g] = [groupOf(svg, 'oak-node', id), partGroup(svg, id, part)];
+  const [node, g] = [groupOf(svg, CLS.node, id), partGroup(svg, id, part)];
   const texts = g ? textsIn(g) : [];
   const b = textsBox(texts);
   if (!node || !b) return undefined;
@@ -155,7 +156,7 @@ function partUnder(svg: SVGSVGElement, e: PointerAt, id: string): string | undef
   };
   return partsOfNode(id).find(({ name, kind }) => {
     const g = kind === 'text' ? partGroup(svg, id, name) : null;
-    return g !== null && (closestIn(e.target, '.oak-part') === g || inPart(g));
+    return g !== null && (closestIn(e.target, `.${CLS.part}`) === g || inPart(g));
   })?.name;
 }
 
@@ -163,7 +164,7 @@ function partUnder(svg: SVGSVGElement, e: PointerAt, id: string): string | undef
 const hasLooseText = (svg: SVGSVGElement, path: string): boolean => traitsOf(svg).hasLooseText || !isPiece(currentDoc() ?? {}, path);
 
 function partArea(svg: SVGSVGElement, path: string, text: string): TextArea | undefined {
-  const g = groupOf(svg, 'oak-node', path);
+  const g = groupOf(svg, CLS.node, path);
   if (!g) return undefined;
   const texts = partTexts(svg, path, text);
   if (!hasLooseText(svg, path)) return { box: turnedOf(g), texts, around: textsIn(g) };
@@ -184,16 +185,16 @@ function targetArea(svg: SVGSVGElement, t: LabelTarget, text: string): TextArea 
     case 'part':
       return partArea(svg, t.path, text);
     case 'node': {
-      const g = groupOf(svg, 'oak-node', t.id);
+      const g = groupOf(svg, CLS.node, t.id);
       return g ? { box: turnedOf(g), texts: groupLabelTexts(g, text), around: textsIn(g) } : undefined;
     }
     case 'zone':
     case 'lane': {
-      const g = groupOf(svg, t.kind === 'zone' ? 'oak-zone' : 'oak-lane', t.id);
+      const g = groupOf(svg, t.kind === 'zone' ? CLS.zone : CLS.lane, t.id);
       return g ? titleStrip(svg, g, text) : undefined;
     }
     case 'edge': {
-      const label = svg.querySelector(`g.oak-elabel[data-index="${t.index}"]`);
+      const label = svg.querySelector(labelSelector(t.index));
       const b = label && boxOf(label);
       const mid = b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : midpoint(edgePoints(svg, t.index));
       return mid && edgeArea(mid, label, text);
@@ -281,7 +282,7 @@ export function finishLabel(edit: LabelEdit, text: string | undefined): void {
 }
 
 /** The zone or lane whose title strip is under `p` (titles may be drawn outside their group). */
-function titleAt(svg: SVGSVGElement, target: EventTarget | null, cls: 'oak-zone' | 'oak-lane', p: Point): string | undefined {
+function titleAt(svg: SVGSVGElement, target: EventTarget | null, cls: GroupClass, p: Point): string | undefined {
   const hit = closestIn(target, `g.${cls}`);
   const id = hit ? idOf(hit) : boxAt(svg, cls, p);
   const g = id === undefined ? null : groupOf(svg, cls, id);
@@ -294,7 +295,7 @@ function labelUnder(svg: SVGSVGElement, x: number, y: number): Element | undefin
   if (typeof doc.elementsFromPoint !== 'function') return undefined;
   return doc
     .elementsFromPoint(x, y)
-    .map((el) => el.closest('g.oak-elabel'))
+    .map((el) => el.closest(SEL.label))
     .find((el): el is Element => el !== null);
 }
 
@@ -304,24 +305,24 @@ function edgeTarget(el: Element): LabelTarget | undefined {
 }
 
 function targetAt(svg: SVGSVGElement, e: PointerAt): LabelTarget | undefined {
-  if (closestIn(e.target, '.oak-ov')) {
+  if (closestIn(e.target, `.${CLS.overlay}`)) {
     const label = labelUnder(svg, e.clientX, e.clientY);
     return label && edgeTarget(label);
   }
-  const node = closestIn(e.target, 'g.oak-node');
+  const node = closestIn(e.target, SEL.node);
   if (traitsOf(svg).key === 'data-path') {
     const at = toSvgPoint(svg, e.clientX, e.clientY);
     const path = node ? idOf(node) : at && gestureOf(svg)?.textAt?.(svg, at);
     return path === undefined ? undefined : { kind: 'part', path };
   }
-  const edge = closestIn(e.target, 'g.oak-edge, g.oak-elabel');
+  const edge = closestIn(e.target, `${SEL.edge}, ${SEL.label}`);
   if (edge) return edgeTarget(edge);
   if (node) return { kind: 'node', id: idOf(node) };
   const p = toSvgPoint(svg, e.clientX, e.clientY);
   if (!p) return undefined;
-  const zone = titleAt(svg, e.target, 'oak-zone', p);
+  const zone = titleAt(svg, e.target, CLS.zone, p);
   if (zone !== undefined) return { kind: 'zone', id: zone };
-  const lane = titleAt(svg, e.target, 'oak-lane', p);
+  const lane = titleAt(svg, e.target, CLS.lane, p);
   return lane === undefined ? undefined : { kind: 'lane', id: lane };
 }
 
@@ -346,7 +347,7 @@ export function elementDoubleClick(svg: SVGSVGElement, e: PointerAt): boolean {
   const t = targetAt(svg, e);
   const box = t?.kind === 'node' ? t.id : t?.kind === 'part' && !hasLooseText(svg, t.path) ? t.path : undefined;
   if (!t || box === undefined) return labelDoubleClick(svg, e);
-  if (onText(e, t.kind === 'part' ? pieceTexts(svg, box) : textsIn(groupOf(svg, 'oak-node', box) ?? svg)) && labelDoubleClick(svg, e)) return true;
+  if (onText(e, t.kind === 'part' ? pieceTexts(svg, box) : textsIn(groupOf(svg, CLS.node, box) ?? svg)) && labelDoubleClick(svg, e)) return true;
   if (!isCanvasEditable()) return false;
   useSelection.getState().select(selectionFor(t));
   showProperties();

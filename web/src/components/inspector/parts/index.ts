@@ -1,4 +1,4 @@
-import type { PartKind } from 'oak-format/engine/model/model.js';
+import type { PartDiagramType } from 'oak-format/engine/model/model.js';
 import { chartViews } from './chart';
 import { sankeyViews, topicViews } from './flows';
 import { ganttViews } from './gantt';
@@ -8,7 +8,7 @@ import { sequenceViews } from './sequence';
 import type { PartViews } from './types';
 import { wireframeViews } from './wireframe';
 
-export const PART_VIEWS: Record<PartKind, PartViews> = {
+export const PART_VIEWS: Record<PartDiagramType, PartViews> = {
   sequence: sequenceViews,
   mindmap: mindmapViews,
   gantt: ganttViews,

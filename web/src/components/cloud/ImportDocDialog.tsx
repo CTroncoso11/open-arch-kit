@@ -1,9 +1,10 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import type { NewDoc } from '../../api/cloud';
 import { codecFor, formatOf, isEditableFormat, stripExtension } from '../../spec/codec';
-import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
+import { FileInput } from '../ui/FileInput';
+import { FormEnd } from '../ui/FormEnd';
 import { INPUT } from '../ui/TextInput';
 import { errorText } from '../../api/errors';
 import { createDoc, freeTitle } from './state';
@@ -33,9 +34,7 @@ export function ImportDocDialog({ open, onClose }: { open: boolean; onClose: () 
     onClose();
   };
 
-  const pick = async (e: ChangeEvent<HTMLInputElement>): Promise<void> => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const pick = async (file: File): Promise<void> => {
     setError('');
     setPicked(undefined);
     try {
@@ -65,26 +64,12 @@ export function ImportDocDialog({ open, onClose }: { open: boolean; onClose: () 
         </h2>
         <p className="col-span-2 text-xs leading-normal text-muted">{t.help}</p>
         <Field label={t.file} htmlFor="impdocfile">
-          <input
-            id="impdocfile"
-            type="file"
-            accept=".json,.oak"
-            onChange={(e) => void pick(e)}
-            className="text-xs text-muted file:mr-2 file:cursor-pointer file:rounded file:border file:border-line file:bg-white file:px-2.5 file:py-1 file:text-xs file:text-blue hover:file:bg-soft"
-          />
+          <FileInput id="impdocfile" accept=".json,.oak" onFile={(file) => void pick(file)} />
         </Field>
         <Field label={t.docTitle} htmlFor="impdoctitle">
           <input id="impdoctitle" required autoComplete="off" value={title} onChange={(e) => setTitle(e.target.value)} className={INPUT} />
         </Field>
-        <p role="alert" className="col-span-2 min-h-4 text-xs text-risk">
-          {error}
-        </p>
-        <div className="col-span-2 flex justify-end gap-2">
-          <Button onClick={close}>{common.cancel}</Button>
-          <Button type="submit" variant="primary" disabled={busy || !picked || !title.trim()}>
-            {busy ? t.importing : t.submit}
-          </Button>
-        </div>
+        <FormEnd error={error} cancel={common.cancel} onCancel={close} submit={busy ? t.importing : t.submit} disabled={busy || !picked || !title.trim()} />
       </form>
     </Dialog>
   );

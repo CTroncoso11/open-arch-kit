@@ -158,6 +158,13 @@ describe('ConnectorsTab', () => {
     expect(seeLink).toHaveBeenCalledTimes(1);
   });
 
+  it('says why when the links cannot be read', async () => {
+    stubFetch(() => json({ error: 'no luck' }, 500));
+    render(<ConnectorsTab docId="d1" onSeeLink={seeLink} />);
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(t.linksFailed('no luck')));
+    expect(screen.queryByText(t.publicRest)).toBeNull();
+  });
+
   it('says before the first copy that a link without expiry will be made', async () => {
     server();
     render(<ConnectorsTab docId="d1" onSeeLink={seeLink} />);

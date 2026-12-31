@@ -1,5 +1,6 @@
 import { SVGNS } from './dom';
 import type { Point, Box } from 'oak-format/engine/model/model.js';
+import { CLS, SEL } from './svg-names';
 
 export const EASE_OUT = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const MOVE_MS = 200;
@@ -11,7 +12,7 @@ const REDUCED_MS = 120;
 /** Past this many changes the redraw is a new drawing, not an edit: it jumps. */
 const MAX_CHANGES = 160;
 const SAME_PX = 0.5;
-const GROUPS = 'g.oak-node, g.oak-zone, g.oak-lane';
+const GROUPS = `${SEL.node}, ${SEL.zone}, ${SEL.lane}`;
 
 interface Keyed {
   el: SVGGElement;
@@ -41,7 +42,7 @@ export function reducedMotion(): boolean {
 
 const canAnimate = (el: Element): boolean => typeof el.animate === 'function';
 
-const sheetOf = (svg: SVGSVGElement): HTMLElement | null => svg.closest<HTMLElement>('.oak-sheet');
+const sheetOf = (svg: SVGSVGElement): HTMLElement | null => svg.closest<HTMLElement>(`.${CLS.sheet}`);
 
 const sheetParts = (sheet: HTMLElement): HTMLElement[] => [...sheet.children].filter((el): el is HTMLElement => 'offsetWidth' in el && typeof el.className === 'string' && el.className !== '');
 
@@ -66,7 +67,7 @@ const same = (a: Box, b: Box): boolean =>
 
 const groupKey = (el: Element): string => `${el.getAttribute('class')?.split(' ').find((c) => c.startsWith('oak-')) ?? ''}:${el.getAttribute('data-path') ?? el.getAttribute('data-id') ?? ''}`;
 
-const linePath = (g: Element): SVGPathElement | null => g.querySelector<SVGPathElement>('path:not(.oak-hit):not(.oak-march)');
+const linePath = (g: Element): SVGPathElement | null => g.querySelector<SVGPathElement>(`path:not(.${CLS.hit}):not(.${CLS.march})`);
 
 const edgeKey = (g: Element): string => linePath(g)?.getAttribute('d') ?? '';
 
@@ -79,13 +80,13 @@ export function snapshotSheet(svg: SVGSVGElement | undefined): SheetSnapshot | u
   const groups = new Map<string, Keyed>();
   for (const el of svg.querySelectorAll<SVGGElement>(GROUPS)) if (outermost(el)) groups.set(groupKey(el), { el, rect: rectOf(el) });
   const edges = new Map<string, SVGGElement>();
-  const edgeEls = [...svg.querySelectorAll<SVGGElement>('g.oak-edge')];
+  const edgeEls = [...svg.querySelectorAll<SVGGElement>(SEL.edge)];
   for (const el of edgeEls) edges.set(edgeKey(el), el);
   const labels = new Map<string, Keyed>();
-  for (const el of svg.querySelectorAll<SVGGElement>('g.oak-elabel')) labels.set(`${el.getAttribute('data-index')}:${el.textContent}`, { el, rect: rectOf(el) });
+  for (const el of svg.querySelectorAll<SVGGElement>(SEL.label)) labels.set(`${el.getAttribute('data-index')}:${el.textContent}`, { el, rect: rectOf(el) });
   const sheet = sheetOf(svg);
   if (sheet) clearPaper(sheet);
-  for (const old of svg.ownerDocument.querySelectorAll('.oak-paper')) old.remove();
+  for (const old of svg.ownerDocument.querySelectorAll(`.${CLS.paper}`)) old.remove();
   const parts = new Map<string, Box>();
   if (sheet) for (const el of sheetParts(sheet)) parts.set(el.className, rectOf(el));
   return { svg, ctm, groups, edges, edgeCount: edgeEls.length, labels, paper: sheet ? { w: sheet.offsetWidth, h: sheet.offsetHeight, screen: rectOf(sheet) } : undefined, parts };
@@ -97,7 +98,7 @@ function ghost(layer: SVGGElement, el: Element, ms: number, easing: string): Ani
   for (const node of [copy, ...copy.querySelectorAll('*')]) {
     for (const attr of ['data-id', 'data-path', 'data-index', 'data-series']) node.removeAttribute(attr);
   }
-  for (const hit of copy.querySelectorAll('.oak-hit, .oak-march')) hit.remove();
+  for (const hit of copy.querySelectorAll(`.${CLS.hit}, .${CLS.march}`)) hit.remove();
   layer.appendChild(copy);
   return copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing, fill: 'forwards' });
 }
@@ -142,7 +143,7 @@ function resizePaper(sheet: HTMLElement, from: { w: number; h: number; screen: B
   if (w === 0 || h === 0 || (!resized && Math.abs(dx) < SAME_PX && Math.abs(dy) < SAME_PX)) return;
   const look = getComputedStyle(sheet);
   const paper = sheet.ownerDocument.createElement('div');
-  paper.className = 'oak-paper';
+  paper.className = CLS.paper;
   paper.setAttribute('aria-hidden', 'true');
   Object.assign(paper.style, {
     position: 'absolute',
@@ -262,7 +263,7 @@ export function morphSheet(before: SheetSnapshot | undefined, svg: SVGSVGElement
     }
     const now = rectOf(el);
     if (same(old.rect, now)) continue;
-    if (el.classList.contains('oak-node') && !el.hasAttribute('transform')) {
+    if (el.classList.contains(CLS.node) && !el.hasAttribute('transform')) {
       const { dx, dy } = shiftOf(old, { el, rect: now });
       if (Math.abs(dx) >= SAME_PX || Math.abs(dy) >= SAME_PX) moves.push({ el, dx: dx / unit, dy: dy / unit });
     } else {
@@ -273,7 +274,7 @@ export function morphSheet(before: SheetSnapshot | undefined, svg: SVGSVGElement
   for (const [key, old] of before.groups) if (!seen.has(key)) exits.push(old.el);
 
   const keptEdges = new Set<string>();
-  for (const el of svg.querySelectorAll<SVGGElement>('g.oak-edge')) {
+  for (const el of svg.querySelectorAll<SVGGElement>(SEL.edge)) {
     const key = edgeKey(el);
     if (before.edges.has(key)) {
       keptEdges.add(key);
@@ -285,7 +286,7 @@ export function morphSheet(before: SheetSnapshot | undefined, svg: SVGSVGElement
   for (const [key, old] of before.edges) if (!keptEdges.has(key)) rerouted.push(old);
 
   const keptLabels = new Set<string>();
-  for (const el of svg.querySelectorAll<SVGGElement>('g.oak-elabel')) {
+  for (const el of svg.querySelectorAll<SVGGElement>(SEL.label)) {
     if (isNew()) return morphPage(before, svg);
     const key = `${el.getAttribute('data-index')}:${el.textContent}`;
     const old = before.labels.get(key);

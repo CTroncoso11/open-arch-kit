@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { FixResult } from 'oak-format/engine/visual-lint/fixes.js';
+import type { FinishedDrawing } from 'oak-format/engine/visual-lint/lint.js';
 import type { Finding, Report } from 'oak-format/engine/visual-lint/types.js';
 import { activePage, isPagesDoc } from 'oak-format/engine/model/pages.js';
 import { reviewTexts } from '../../../../src/i18n/review-panel.ts';
@@ -71,6 +72,13 @@ function placeNow(): Place | undefined {
 const isSame = (a: Place | undefined, b: Place | undefined): boolean => a?.file === b?.file && a?.page === b?.page && a?.text === b?.text;
 const reviewedOf = ({ file: _file, ...rest }: Place): Reviewed => rest;
 
+/** The drawing on the canvas, when it is the one of this place. */
+function drawnOf({ file, text, page }: Place): FinishedDrawing | undefined {
+  const { drawn, source, file: ofFile, page: ofPage } = usePreview.getState();
+  if (!drawn || source !== text || ofFile !== file || ofPage !== (useDoc.getState().page ?? '')) return undefined;
+  return { text, ...(page === undefined ? {} : { page }), rendered: drawn };
+}
+
 const NOTHING = { status: 'none', report: undefined, isStale: false, error: undefined, focus: undefined } as const;
 
 let seen: Place | undefined;
@@ -99,7 +107,8 @@ export const useReview = create<ReviewState>()((set, get) => ({
     looking = mine;
     set({ status: 'checking', error: undefined });
     try {
-      const report = await reviewer.review(reviewedOf(place), mine.signal);
+      const drawn = drawnOf(place);
+      const report = await reviewer.review({ ...reviewedOf(place), ...(drawn ? { drawn } : {}) }, mine.signal);
       // A look at a text that changed says nothing of this one: who changed it asked for another.
       if (mine.signal.aborted || !isSame(place, placeNow())) return;
       seen = place;

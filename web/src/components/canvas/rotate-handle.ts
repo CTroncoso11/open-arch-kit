@@ -19,6 +19,8 @@ import { activeCanvas } from './registry';
 import { isArrow, isCanvasEditable, shapeEl } from './shape-dom';
 import { turnable } from './trace';
 import { dressOf, rotation, seen, toPage, turnedLayer, turnedOf, type Turned } from './turn';
+import { CLS } from './svg-names';
+import { resetTransform } from './shifted';
 
 /** Each stop of the handle and each press of the key, in degrees. */
 export const TURN_STEP = 15;
@@ -45,7 +47,7 @@ function bodiesOf(svg: SVGSVGElement, sel: Selection): Body[] {
   if (!doc || !isCanvasEditable()) return [];
   const { nodes, shapes } = selectionParts(sel);
   const els = [
-    ...unlocked(doc, nodes).filter((id) => canTurn(svg, doc, id)).map((id) => ({ id, el: groupOf(svg, 'oak-node', id) })),
+    ...unlocked(doc, nodes).filter((id) => canTurn(svg, doc, id)).map((id) => ({ id, el: groupOf(svg, CLS.node, id) })),
     ...shapes.map((id) => ({ id, el: shapeEl(svg, id) })).filter(({ el }) => el && !isArrow(el)),
   ];
   return els.flatMap(({ id, el }) => (el ? [{ id, el, box: turnedOf(el) }] : []));
@@ -117,7 +119,7 @@ class Turning {
   constructor(readonly body: Body) {
     const dress = dressOf(body.el);
     this.layers = turnable(body.el).map((el) => ({ el, box: el !== dress && dress?.contains(el) ? boxOf(body.el) : body.box, transform: el.getAttribute('transform') }));
-    body.el.classList.add('oak-moving');
+    body.el.classList.add(CLS.moving);
   }
 
   show(angle: number): void {
@@ -129,17 +131,14 @@ class Turning {
 
   /** The drawing that comes says the same: until then the element counts as turned. */
   keep(angle: number): void {
-    this.body.el.classList.remove('oak-moving');
+    this.body.el.classList.remove(CLS.moving);
     if (angle === 0) this.body.el.removeAttribute('data-rotate');
     else this.body.el.setAttribute('data-rotate', String(angle));
   }
 
   restore(): void {
-    this.body.el.classList.remove('oak-moving');
-    for (const { el, transform } of this.layers) {
-      if (transform === null) el.removeAttribute('transform');
-      else el.setAttribute('transform', transform);
-    }
+    this.body.el.classList.remove(CLS.moving);
+    for (const { el, transform } of this.layers) resetTransform(el, transform);
   }
 }
 

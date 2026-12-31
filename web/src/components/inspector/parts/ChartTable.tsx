@@ -42,7 +42,7 @@ export function ChartTable({ doc, path }: PartExtraProps) {
   const col = at && at.role !== 'series' ? at.c : undefined;
 
   return (
-    <Section title={texts.chart.data}>
+    <Section id="chartData" title={texts.chart.data}>
       <div className="overflow-x-auto rounded border border-line">
         <table aria-label={texts.chart.dataTable} className="border-collapse text-xs">
           <thead>

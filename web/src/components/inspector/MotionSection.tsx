@@ -122,7 +122,7 @@ export function MotionSection({ ids, objs, inherited, set = setterFor(ids), defi
   const goes = motion === 'dashes' || motion === 'dot' || carry !== undefined;
   const touched = objs.some((o) => MOTION_KEYS.some((key) => o[key] !== undefined));
   return (
-    <Section title={texts.motion.title}>
+    <Section id="motion" title={texts.motion.title}>
       <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">
         <Row title={texts.motion.motion} note={!own && note('motion', texts.motion.motion)}>
           <ToggleGroup

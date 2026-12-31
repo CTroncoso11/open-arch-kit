@@ -6,6 +6,7 @@ import { edgePoints, segmentsOf } from '../canvas/edge-geometry';
 import { clearLayer } from '../canvas/overlay';
 import { useOverDrawing } from '../canvas/over-drawing';
 import { seenBox } from '../canvas/turn';
+import { labelSelector, SEL } from '../canvas/svg-names';
 
 /* The time of each call beside its arrow, in the layer of the editor over the drawing: never in the file nor in what is exported. */
 
@@ -59,7 +60,7 @@ const PAD = 7;
 /** The drawing can be small on a phone, and its numbers are still read. */
 const MOST = 1.7;
 
-const TEXTS = 'g.oak-zone > text, g.oak-lane > text, g.oak-ecard text';
+const TEXTS = `${SEL.zone} > text, ${SEL.lane} > text, ${SEL.card} text`;
 
 /** The text of a line that says its time, as the drawing writes it. */
 const TIMED = /^(.* · )?\S+ ms$/;
@@ -72,14 +73,14 @@ interface Written {
 
 /** The label that the drawing already gives to a line with its time: the new one goes over it, not beside it. */
 function writtenOn(svg: SVGSVGElement, edge: number): Written | undefined {
-  const label = svg.querySelector(`g.oak-elabel[data-index="${edge}"][data-x]`);
+  const label = svg.querySelector(`${labelSelector(edge)}[data-x]`);
   const texts = label ? [...label.querySelectorAll('text')] : [];
   const parts = texts.length === 1 ? TIMED.exec(texts[0]?.textContent ?? '') : null;
   return label && parts ? { box: seenBox(label), name: parts[1] ?? '' } : undefined;
 }
 
 function takenIn(svg: SVGSVGElement): Box[] {
-  const boxes = [...svg.querySelectorAll('g.oak-node, g.oak-elabel[data-x]')].map(seenBox);
+  const boxes = [...svg.querySelectorAll(`${SEL.node}, ${SEL.label}[data-x]`)].map(seenBox);
   const texts = [...svg.querySelectorAll(TEXTS)].filter(hasBBox).map((el) => {
     const { x, y, width, height } = el.getBBox();
     return { x, y, w: width, h: height };
@@ -87,7 +88,7 @@ function takenIn(svg: SVGSVGElement): Box[] {
   return [...boxes, ...texts];
 }
 
-const strokesIn = (svg: SVGSVGElement): Segment[] => [...svg.querySelectorAll('g.oak-edge')].flatMap((g) => segmentsOf(edgePoints(svg, Number(g.getAttribute('data-index')))));
+const strokesIn = (svg: SVGSVGElement): Segment[] => [...svg.querySelectorAll(SEL.edge)].flatMap((g) => segmentsOf(edgePoints(svg, Number(g.getAttribute('data-index')))));
 
 const LOOK = {
   decides: 'fill:color-mix(in srgb,var(--oak-brand) 20%,var(--oak-paper));stroke:var(--oak-brand)',

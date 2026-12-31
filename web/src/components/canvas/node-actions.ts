@@ -25,6 +25,7 @@ import { joinGroup } from './shape-dom';
 import { activeCanvas } from './registry';
 import { editShapeText } from './shape-text';
 import { edgeRef, runUi } from '../../commands/run';
+import { SEL } from './svg-names';
 
 interface NextChoice {
   /** What to create; none: a node like the one it comes from. */
@@ -108,7 +109,7 @@ function echoLast(svg: SVGSVGElement, from: string, to: string, port: string = f
   const doc = currentDoc();
   if (!doc || !joinGroup(svg, to)) return;
   echoJoin(svg, port, to);
-  const g = [...svg.querySelectorAll('g.oak-edge, g.oak-shape')].filter((e) => e.getAttribute('data-from') === from && e.getAttribute('data-to') === to).pop();
+  const g = [...svg.querySelectorAll(`${SEL.edge}, ${SEL.shape}`)].filter((e) => e.getAttribute('data-from') === from && e.getAttribute('data-to') === to).pop();
   const tied = tieBetween(doc, from, to)?.id;
   if (g?.hasAttribute('data-index')) g.setAttribute('data-index', String(findEdge(doc, port, to)));
   else if (typeof tied === 'string') g?.setAttribute('data-id', tied);

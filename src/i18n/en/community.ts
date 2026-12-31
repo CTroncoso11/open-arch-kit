@@ -15,7 +15,6 @@ export const communityEn: typeof communityEs = {
     cancel: 'Cancel',
     loading: 'Loading.',
     use: 'Use',
-    signInNeeded: 'Sign in with your Google account to do this. As a guest you can look, try and download.',
   },
   kinds: {
     all: 'All',

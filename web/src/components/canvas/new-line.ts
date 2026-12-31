@@ -14,6 +14,7 @@ import { border } from 'oak-format/engine/size/read.js';
 import { DashSchema, EdgeLineSchema, EdgeMarkerSchema, EdgeRouteSchema, EdgeWeightSchema, HeadSizeSchema, OpacitySchema, PaintSchema } from 'oak-format/engine/specs/style.js';
 import { currentDefinitions, currentDoc, currentResolved } from '../../store/doc';
 import type { ArrowEnd } from './shape-dom';
+import { CLS } from './svg-names';
 
 const LineLookSchema = z.object({
   route: EdgeRouteSchema.optional(),
@@ -100,7 +101,7 @@ export function drawConnection(points: Point[], from: string, to: string, look: 
   const { defs, marks } = heads(ends, 'oak-echo', paintHex(look.color) ?? KIND_COLOR[kind], look, width, line);
   const own = paint.style.replace(/^ style="|"$/g, '');
   const cls = [relation ?? 'e-flow', paint.cls].filter(Boolean).join(' ');
-  return `<path class="${cls}"${styleOf([...(own ? [own] : []), ...marks])} d="${linePath(line.points, false)}"${opacityAttr(look.opacity)}/><path class="oak-hit" d="${linePath(points, false)}"/>${defsOf((paint.marker?.svg ?? '') + defs)}`;
+  return `<path class="${cls}"${styleOf([...(own ? [own] : []), ...marks])} d="${linePath(line.points, false)}"${opacityAttr(look.opacity)}/><path class="${CLS.hit}" d="${linePath(points, false)}"/>${defsOf((paint.marker?.svg ?? '') + defs)}`;
 }
 
 /** A new free arrow: the look of its group and what is inside. */

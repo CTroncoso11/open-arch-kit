@@ -1,4 +1,4 @@
-import type { JsonObject, PartKind } from 'oak-format/engine/model/model.js';
+import type { JsonObject, PartDiagramType } from 'oak-format/engine/model/model.js';
 import { objectAt } from 'oak-format/engine/model/path.js';
 import { chart } from 'oak-format/engine/model/parts/chart.js';
 import { gantt } from './gantt.js';
@@ -10,11 +10,11 @@ import { topic } from './topic.js';
 import type { PartDescriptor } from 'oak-format/engine/model/parts/types.js';
 import { wireframe } from './wireframe.js';
 
-export const PARTS: Record<PartKind, PartDescriptor> = { sequence, mindmap, gantt, gitgraph, chart, wireframe, sankey, topic };
+export const PARTS: Record<PartDiagramType, PartDescriptor> = { sequence, mindmap, gantt, gitgraph, chart, wireframe, sankey, topic };
 
-export const isPartKind = (kind: string | undefined): kind is PartKind => kind !== undefined && Object.hasOwn(PARTS, kind);
+export const isPartKind = (kind: string | undefined): kind is PartDiagramType => kind !== undefined && Object.hasOwn(PARTS, kind);
 
-export function partKind(doc: JsonObject): PartKind | undefined {
+export function partKind(doc: JsonObject): PartDiagramType | undefined {
   const t = doc.type;
   return typeof t === 'string' && isPartKind(t) ? t : undefined;
 }

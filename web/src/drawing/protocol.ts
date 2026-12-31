@@ -4,8 +4,10 @@ import type { ExportOptions } from '../../../src/export-options.ts';
 import type { Problem } from 'oak-format/engine/analysis/types.js';
 import type { Failure } from 'oak-format/engine/failure.js';
 import type { FixResult } from 'oak-format/engine/visual-lint/fixes.js';
+import type { FinishedDrawing } from 'oak-format/engine/visual-lint/lint.js';
 import type { Report } from 'oak-format/engine/visual-lint/types.js';
 import type { Lang } from 'oak-format/engine/i18n/lang.js';
+import type { RenderedDiagram } from 'oak-format/engine/types.js';
 import type { PlayedTimeline } from 'oak-format/engine/motion/types.js';
 import type { BriefThing } from '../../../src/scene/brief.ts';
 import type { SourceFormat } from '../../../src/source.ts';
@@ -23,6 +25,15 @@ export interface Reviewed {
   page?: string;
 }
 
+export interface ReviewJob extends Reviewed {
+  kind: 'review';
+  /** The drawing that the canvas shows, so the review does not make it again. */
+  drawn?: FinishedDrawing;
+}
+
+/** `drawn`: the drawing as who looks sees it, only when the job asked for it and it is of the whole text. */
+export type Preview = SourcePreview & { drawn?: RenderedDiagram };
+
 export interface FixJob extends Reviewed {
   kind: 'fix';
   /** The keys of the findings to put right; all of them without this. */
@@ -32,11 +43,11 @@ export interface FixJob extends Reviewed {
 }
 
 export type Job =
-  | { kind: 'preview'; file: string; text: string; page?: string; still?: true; fileRefs: FileRefs }
+  | { kind: 'preview'; file: string; text: string; page?: string; still?: true; /** The review will look at it. */ withDrawn?: true; fileRefs: FileRefs }
   | { kind: 'convert'; text: string; file?: string; from?: SourceFormat; to: ConvertTarget; dialect?: SqlDialect }
   | { kind: 'sheet'; file: string; text: string; page?: string; fileRefs: FileRefs; format: ExportFormat; options: ExportOptions }
   | { kind: 'validate'; text: string; format: DocFormat }
-  | ({ kind: 'review' } & Reviewed)
+  | ReviewJob
   | FixJob;
 
 export interface SheetResult {
@@ -56,7 +67,7 @@ export interface SheetResult {
 }
 
 export type JobResult =
-  | ({ kind: 'preview' } & SourcePreview)
+  | ({ kind: 'preview' } & Preview)
   | { kind: 'convert'; text: string; losses: string[]; from: SourceFormat }
   | SheetResult
   | { kind: 'validate'; /** All that stops the drawing, with what puts it right. */ errors: Problem[] }

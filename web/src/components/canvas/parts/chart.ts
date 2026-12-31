@@ -26,6 +26,7 @@ import { boxOf, groupOf, shape, svgUnit } from '../dom';
 import { clearLayer } from '../overlay';
 import type { PartDrag, PartGesture, PartPress } from './types';
 import { canvasTexts } from '../../../../../src/i18n/canvas.ts';
+import { CLS } from '../svg-names';
 
 const TICK_BASELINE = 10 * 0.35;
 const LABEL_GAP_PX = 8;
@@ -235,7 +236,7 @@ const turnDiff = (a: number, b: number): number => {
 };
 
 function handleAt(svg: SVGSVGElement, path: string, grip: string): Element | null {
-  return [...svg.querySelectorAll('.oak-ov [data-grip]')].find((h) => h.getAttribute('data-path') === path && h.getAttribute('data-grip') === grip) ?? null;
+  return [...svg.querySelectorAll(`.${CLS.overlay} [data-grip]`)].find((h) => h.getAttribute('data-path') === path && h.getAttribute('data-grip') === grip) ?? null;
 }
 
 /** Drag a boundary between two slices around the pie: the one it grows gains what the other loses (never below 0). */
@@ -251,7 +252,7 @@ function splitDrag(svg: SVGSVGElement, press: PartPress, kind: ChartKind): PartD
   const total = pieTotal(values);
   if (va === undefined || vb === undefined || !(va > 0) || !(vb > 0)) return undefined;
   const [snap, slack] = [pieStep(total, hasOnlyIntegers(doc)), freeStep(total / 1000)];
-  const paths = new Map([at.a, at.b].map((i) => [i, groupOf(svg, 'oak-node', `series.${part.s}.values.${i}`)?.querySelector('path.ch-slice') ?? null]));
+  const paths = new Map([at.a, at.b].map((i) => [i, groupOf(svg, CLS.node, `series.${part.s}.values.${i}`)?.querySelector('path.ch-slice') ?? null]));
   const originals = new Map([...paths].map(([i, el]) => [i, el?.getAttribute('d') ?? '']));
   const handle0 = handleAt(svg, press.path, press.grip);
   const spot0 = handle0 && [handle0.getAttribute('cx'), handle0.getAttribute('cy')];

@@ -1,5 +1,6 @@
 import { SVGNS } from '../dom';
 import { playableSvg } from './stage';
+import { CLS } from '../svg-names';
 
 /* The animated drawing over the one of the canvas, stopped at any instant. It is the same file that the export writes, so what is seen is what comes out. */
 
@@ -8,8 +9,8 @@ export const PLAYED_CLASS = 'oak-played';
 const HOST_CLASS = 'oak-scene';
 
 export const SCENE_CSS =
-  `.oak-sheet:has(>.${HOST_CLASS}){position:relative}.${HOST_CLASS}{position:absolute;z-index:0;pointer-events:none}` +
-  `svg.${PLAYED_CLASS}{position:relative;z-index:1}svg.${PLAYED_CLASS}>:not(.oak-ov,defs,style){opacity:0!important}` +
+  `.${CLS.sheet}:has(>.${HOST_CLASS}){position:relative}.${HOST_CLASS}{position:absolute;z-index:0;pointer-events:none}` +
+  `svg.${PLAYED_CLASS}{position:relative;z-index:1}svg.${PLAYED_CLASS}>:not(.${CLS.overlay},defs,style){opacity:0!important}` +
   // The drawing that plays has the data of its case already.
   `svg.${PLAYED_CLASS} .ov-data{display:none}`;
 

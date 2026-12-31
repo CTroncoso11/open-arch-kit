@@ -624,7 +624,7 @@ describe('createDrawing', () => {
     refs = 'refuse';
     const preview = h.drawing.preview('pages.json', '{}', 'one');
     const previewJob = jobs(worker)[2];
-    expect(previewJob?.job).toEqual({ kind: 'preview', file: 'pages.json', text: '{}', page: 'one', fileRefs: 'refuse' });
+    expect(previewJob?.job).toEqual({ kind: 'preview', file: 'pages.json', text: '{}', page: 'one', withDrawn: true, fileRefs: 'refuse' });
     if (!previewJob) throw new Error('No preview job');
     worker.receive(previewDone(previewJob.id));
     await expect(preview).resolves.toEqual(drawn());

@@ -147,7 +147,7 @@ export function EffectEditor({ name, value: { actions }, level, paged, at, place
       <div className="px-3.5 pt-1">
         <DefinitionName id="effect-name" label={texts.name} value={name} onRename={(to) => onRename(to, defineEffect({ action: 'rename', name, to, ...at }))} />
       </div>
-      <Section title={texts.actions}>
+      <Section id="effectActions" title={texts.actions}>
         {actions.length === 0 && <p className="m-0 pb-2 text-xs leading-[1.55] text-muted">{texts.emptyActions}</p>}
         <ol ref={list} tabIndex={-1} aria-label={texts.actions} className="-mx-1.5 mt-0 mb-2 flex min-w-0 list-none flex-col gap-1 p-0 outline-none">
           {walkActions(actions).map(({ action, path }) => (

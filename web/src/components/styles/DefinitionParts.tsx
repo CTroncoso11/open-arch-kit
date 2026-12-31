@@ -60,7 +60,7 @@ export function DefinitionName({ id, label, value, onRename }: NameFieldProps) {
 /** Where a definition is in use, at the end of its editor. */
 export function UsedIn({ title, places, none }: { title: string; places: readonly string[]; none: string }) {
   return (
-    <Section title={title}>
+    <Section id="usedIn" title={title}>
       <p className="m-0 text-xs leading-[1.55] break-words text-muted">{places.length > 0 ? places.join(', ') : none}</p>
     </Section>
   );

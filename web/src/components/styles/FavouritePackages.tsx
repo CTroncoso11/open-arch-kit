@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { fourPanelTexts } from '../../../../src/i18n/four-panel.ts';
 import { errorText } from '../../api/errors';
 import { packages, type PackageSummary } from '../../api/packages';
@@ -19,21 +19,39 @@ export function FavouritePackages() {
   const [isLoading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState<Loaded>({ items: [], cursor: null });
   const [error, setError] = useState<string>();
+  /** The package that is on its way to the file. */
+  const [using, setUsing] = useState<string>();
+  /** Grows with each load and when the list closes: an answer of an older turn is of no use. */
+  const turn = useRef(0);
+  useEffect(
+    () => () => {
+      turn.current++;
+    },
+    [],
+  );
   const load = async (cursor?: string): Promise<void> => {
+    const mine = ++turn.current;
     setLoading(true);
     setError(undefined);
     try {
       const page = await packages.search({ list: 'favourites', order: 'newest', ...(cursor === undefined ? {} : { cursor }) });
-      setLoaded((now) => ({ items: [...(cursor === undefined ? [] : now.items), ...page.items], cursor: page.cursor }));
+      if (mine === turn.current) setLoaded((now) => ({ items: [...(cursor === undefined ? [] : now.items), ...page.items], cursor: page.cursor }));
     } catch (err) {
-      setError(errorText(err));
+      if (mine === turn.current) setError(errorText(err));
     } finally {
-      setLoading(false);
+      if (mine === turn.current) setLoading(false);
     }
   };
   const toggle = (): void => {
     setOpen(!isOpen);
-    if (!isOpen) void load();
+    if (!isOpen) return void load();
+    turn.current++;
+    setLoading(false);
+  };
+  const use = async (owner: string, name: string): Promise<void> => {
+    setUsing(`${owner}/${name}`);
+    await bringPublished(owner, name);
+    setUsing(undefined);
   };
   const { items, cursor } = loaded;
   return (
@@ -61,7 +79,7 @@ export function FavouritePackages() {
                   {available && title} <span className="text-muted">{`${owner}/${name}`}</span>
                 </span>
                 {available ? (
-                  <Button aria-label={texts.useNamed(title)} onClick={() => void bringPublished(owner, name)}>
+                  <Button aria-label={texts.useNamed(title)} disabled={using !== undefined} onClick={() => void use(owner, name)}>
                     {texts.use}
                   </Button>
                 ) : (

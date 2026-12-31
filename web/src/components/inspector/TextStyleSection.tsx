@@ -85,7 +85,7 @@ export function TextStyleSection({ ids, objs, inherited, set: apply = setterFor(
   const note = (key: TextKey, field: string) => from(key) && <LookNote field={field} own={!implied(key)} inherited={from(key)} onClear={() => set(key, undefined)} />;
   const touched = objs.some((o) => TEXT_KEYS.some((k) => o[k] !== undefined));
   return (
-    <Section title={texts.common.text}>
+    <Section id="text" title={texts.common.text}>
       <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">
         <Row title={texts.textStyle.color} note={note('textColor', texts.textStyle.color)}>
           <PaintPicker label={texts.textStyle.color} value={str(shown('textColor'))} swatches={STROKE_SWATCHES} none={texts.textStyle.autoColor} onChange={(c, typing) => set('textColor', c, typing)} />

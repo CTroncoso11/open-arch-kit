@@ -4,6 +4,7 @@ import { fontFaceCss } from './fonts';
 import { flattenPrintGrey } from './print-grey';
 import { cleanSheetHtml, createSheetFrame, loadImage, scopeSvgStyles, svgDataUrl } from './sheet-image';
 import { throwIfAborted } from './abort';
+import { CLS } from '../../components/canvas/svg-names';
 
 export interface FrameOptions {
   scale: 1 | 2 | 3;
@@ -137,7 +138,7 @@ export async function* frames(
     scopeSvgStyles(frame.doc);
     await frame.doc.fonts?.ready;
     throwIfAborted(signal);
-    const sheet = frame.doc.querySelector('.oak-sheet');
+    const sheet = frame.doc.querySelector(`.${CLS.sheet}`);
     if (!sheet) throw new Error(panelTexts().export.sheetMissing);
     const box = sheet.getBoundingClientRect();
     const width = Math.ceil(box.width);

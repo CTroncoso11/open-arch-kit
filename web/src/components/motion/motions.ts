@@ -7,6 +7,7 @@ import { FORMAT_STYLES, type Definitions } from 'oak-format/engine/specs/look.js
 import type { HistoryMode } from '../../store/doc';
 import type { Json } from 'oak-format/engine/model/model.js';
 import { runUi, runUiAll, type UiRun, type UiRunOptions } from '../../commands/run';
+import { freeId } from '../../spec/free-id';
 import { setAtPath } from '../../store/four-commands';
 import { isNameTaken, type PanelLevel } from '../styles/look';
 
@@ -26,12 +27,9 @@ export const isMotionTaken = (levels: readonly PanelLevel[], name: string): bool
 
 /** The name, or with a number after it when it is taken. */
 export function freeName(levels: readonly PanelLevel[], name: string): string {
+  const isTaken = (id: string): boolean => isMotionTaken(levels, id);
   const base = name.replace(/-\d+$/, '');
-  for (let n = 2, next = name; ; n++) {
-    if (!isMotionTaken(levels, next)) return next;
-    const end = `-${n}`;
-    next = `${base.slice(0, NAME_MAX - end.length)}${end}`;
-  }
+  return isTaken(name) ? freeId(base, (id) => id === base || isTaken(id), { max: NAME_MAX }) : name;
 }
 
 export const defineMotion = (args: MotionDefineArgs, options: UiRunOptions = {}): UiRun => runUi('motion_define', args, { keepSelection: true, ...options });

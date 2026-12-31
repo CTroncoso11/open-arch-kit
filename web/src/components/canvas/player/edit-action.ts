@@ -9,6 +9,7 @@ import { pieceIndex } from 'oak-format/engine/model/scene/targets.js';
 import type { ActionPath } from 'oak-format/engine/model/scene/walk.js';
 import type { Definitions } from 'oak-format/engine/specs/look.js';
 import { runUi, runUiAll } from '../../../commands/run';
+import { freeId } from '../../../spec/free-id';
 import { currentDefinitions, currentDoc, type HistoryMode } from '../../../store/doc';
 import { NO_DEFINITIONS } from 'oak-format/engine/model/look/definitions.js';
 import { EXAMPLES } from '../../motion/examples';
@@ -66,20 +67,13 @@ export function followSlot({ step, under }: ActionSlot): () => ActionSlot | unde
   };
 }
 
-/** A name that is not taken: `latido`, `latido-2`… */
-function freeName(base: string, taken: Readonly<Record<string, unknown>> = {}): string {
-  let name = base;
-  for (let n = 2; Object.hasOwn(taken, name); n++) name = `${base}-${n}`;
-  return name;
-}
-
 /** An animation of the file that can be seen in that kind of piece, else a ready one to start from. */
 function motionFor(role: AnimatedRole, { motions = {} }: Definitions): { name: string; made?: MotionDefinition } | undefined {
   const isSeen = ({ frames }: MotionDefinition): boolean => isSeenIn(role, frames);
   const known = Object.entries(motions).find(([, motion]) => isSeen(motion));
   if (known) return { name: known[0] };
   const example = EXAMPLES.find(({ motion }) => isSeen(motion));
-  return example && { name: freeName(example.name, motions), made: example.motion };
+  return example && { name: freeId(example.name, (name) => Object.hasOwn(motions, name)), made: example.motion };
 }
 
 /** What `set` does first: something that is seen at once and that the person then changes. */

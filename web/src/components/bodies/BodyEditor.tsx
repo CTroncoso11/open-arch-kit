@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useDeferredValue, useMemo, useRef } from 'react';
 import { bodiesPanelTexts } from '../../../../src/i18n/bodies-panel.ts';
 import { readBody } from 'oak-format/engine/model/data/body/read.js';
 import type { Body } from 'oak-format/engine/model/data/types.js';
@@ -18,13 +18,19 @@ interface BodyEditorProps {
   onCancel: () => void;
 }
 
+/** The numbers of the lines from `first` to `last`, one below the other. */
+const numbers = (first: number, last: number): string => Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => first + i).join('\n');
+
 /** The raw text of a body with line numbers; what is wrong is said at its line. A broken body can be saved: the file keeps what was written. */
 export function BodyEditor({ body, text: draft, isOvertaken, onText, onChoose, onSave, onCancel }: BodyEditorProps) {
   const texts = bodiesPanelTexts();
-  const gutter = useRef<HTMLDivElement>(null);
-  const view = useMemo(() => readBody({ ...body, text: draft }), [body, draft]);
+  const gutter = useRef<HTMLPreElement>(null);
+  // A long body takes a while to read: what is typed shows first.
+  const checked = useDeferredValue(draft);
+  const view = useMemo(() => readBody({ ...body, text: checked }), [body, checked]);
   const problem = 'problem' in view ? view : undefined;
   const count = draft.split('\n').length;
+  const bad = problem?.line !== undefined && problem.line <= count ? problem.line : undefined;
   return (
     <div
       className="flex flex-col gap-2 p-2"
@@ -36,13 +42,17 @@ export function BodyEditor({ body, text: draft, isOvertaken, onText, onChoose, o
       }}
     >
       <div className={`flex h-72 overflow-hidden rounded border bg-white font-mono text-xs ${problem ? 'border-risk' : 'border-line'}`}>
-        <div ref={gutter} aria-hidden className="w-11 flex-none overflow-hidden border-r border-line bg-soft py-1.5 text-right select-none">
-          {Array.from({ length: count }, (_, i) => (
-            <div key={i} data-gutter={i + 1} style={{ height: LINE_HEIGHT, lineHeight: `${LINE_HEIGHT}px` }} className={`pr-1.5 ${problem?.line === i + 1 ? 'bg-risk font-bold text-on-action' : 'text-muted'}`}>
-              {i + 1}
-            </div>
-          ))}
-        </div>
+        <pre ref={gutter} aria-hidden style={{ lineHeight: `${LINE_HEIGHT}px` }} className="m-0 w-11 flex-none overflow-hidden border-r border-line bg-soft py-1.5 pr-1.5 text-right text-muted select-none">
+          {numbers(1, bad === undefined ? count : bad - 1)}
+          {bad !== undefined && (
+            <>
+              <span data-gutter={bad} className="-mr-1.5 block bg-risk pr-1.5 font-bold text-on-action">
+                {bad}
+              </span>
+              {numbers(bad + 1, count)}
+            </>
+          )}
+        </pre>
         <textarea
           aria-label={texts.editor}
           aria-invalid={problem !== undefined}

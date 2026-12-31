@@ -1,10 +1,11 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import type { SourceFormat } from '../../api/schemas';
 import { formatOf, stripExtension } from '../../spec/codec';
 import { useUi } from '../../store/ui';
-import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
+import { FileInput } from '../ui/FileInput';
+import { FormEnd } from '../ui/FormEnd';
 import { Select } from '../ui/Select';
 import { INPUT } from '../ui/TextInput';
 import { convertToNewFile } from './convert';
@@ -51,9 +52,7 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
     onClose();
   };
 
-  const pick = async (e: ChangeEvent<HTMLInputElement>): Promise<void> => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const pick = async (file: File): Promise<void> => {
     setText(await file.text());
     const excalidraw = EXCALIDRAW.test(file.name);
     setName(excalidraw ? file.name.replace(EXCALIDRAW, '') : stripExtension(file.name));
@@ -85,13 +84,7 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
           {TEXTS.description}
         </p>
         <Field label={TEXTS.file} htmlFor="impfile">
-          <input
-            id="impfile"
-            type="file"
-            accept={`${ACCEPTED_EXTENSIONS},.excalidraw`}
-            onChange={(e) => void pick(e)}
-            className="text-xs text-muted file:mr-2 file:cursor-pointer file:rounded file:border file:border-line file:bg-white file:px-2.5 file:py-1 file:text-xs file:text-blue hover:file:bg-soft"
-          />
+          <FileInput id="impfile" accept={`${ACCEPTED_EXTENSIONS},.excalidraw`} onFile={(file) => void pick(file)} />
         </Field>
         <Field label={TEXTS.text} htmlFor="imptext">
           <textarea
@@ -112,15 +105,7 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
           <input id="impname" required autoComplete="off" placeholder={TEXTS.defaultName} value={name} onChange={(e) => setName(e.target.value)} className={INPUT} />
         </Field>
         <FormatToggle value={format} onChange={useUi.getState().setNewFormat} />
-        <p role="alert" className="col-span-2 min-h-4 text-xs whitespace-pre-wrap text-risk">
-          {error}
-        </p>
-        <div className="col-span-2 flex justify-end gap-2">
-          <Button onClick={close}>{shellTexts().common.cancel}</Button>
-          <Button type="submit" variant="primary" disabled={busy || !text.trim() || !name.trim()}>
-            {busy ? TEXTS.busy : TEXTS.submit}
-          </Button>
-        </div>
+        <FormEnd error={error} cancel={shellTexts().common.cancel} onCancel={close} submit={busy ? TEXTS.busy : TEXTS.submit} disabled={busy || !text.trim() || !name.trim()} />
       </form>
     </Dialog>
   );

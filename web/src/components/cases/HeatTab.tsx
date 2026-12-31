@@ -3,7 +3,7 @@ import { casesPanelTexts } from '../../../../src/i18n/cases-panel.ts';
 import { uiLang } from 'oak-format/engine/i18n/lang.js';
 import { heatAt } from 'oak-format/engine/model/data/heat.js';
 import { heatProblems } from 'oak-format/engine/model/data/heat-rules.js';
-import type { Heat } from 'oak-format/engine/model/data/types.js';
+import type { Dataset, Heat } from 'oak-format/engine/model/data/types.js';
 import type { Json, JsonObject } from 'oak-format/engine/model/model.js';
 import { runUi } from '../../commands/run';
 import { useUi } from '../../store/ui';
@@ -26,6 +26,12 @@ const FIELDS =
 const isHeat = (v: unknown): v is Heat => heatProblems(v).length === 0;
 const change = (args: Readonly<Record<string, Json>>): boolean => runUi('heat_set', args, { keepSelection: true }).changed;
 
+/** The highest number of all the moments, which is the darkest colour while nobody says another. */
+function highestOf(set: Dataset, { max: _max, ...heat }: Heat): number {
+  const { moments } = heatAt(set, heat);
+  return Math.max(0, ...(moments.length > 0 ? moments : [undefined]).map((moment) => heatAt(set, heat, moment).max));
+}
+
 /** The boxes painted by a column of a data table. */
 export function HeatTab({ doc, locked }: { doc: JsonObject; locked: boolean }) {
   const t = casesPanelTexts().heat;
@@ -33,13 +39,13 @@ export function HeatTab({ doc, locked }: { doc: JsonObject; locked: boolean }) {
   const { index, names, definitions } = usePieces();
   const [bare, setBare] = useState<string>();
   const datasets = definitions.datasets ?? {};
-  const heat = isHeat(doc.heat) ? doc.heat : undefined;
+  const heat = useMemo(() => (isHeat(doc.heat) ? doc.heat : undefined), [doc.heat]);
   const set = heat && Object.hasOwn(datasets, heat.data) ? datasets[heat.data] : undefined;
   const boxes = useMemo(() => index.ids.filter((name) => index.piece(name)?.role === 'node' && !index.piece(name)?.path.includes('endpoints')).map((name) => ({ id: name, title: names.piece(name) })), [index, names]);
   const labelOf = (name: string): string => datasets[name]?.title ?? name;
-  const result = set && heat ? heatAt(set, heat) : undefined;
+  const result = useMemo(() => (set && heat ? heatAt(set, heat) : undefined), [set, heat]);
   const painted = result ? boxes.filter((box) => result.values.has(box.id) || result.values.has(box.title)).length : 0;
-  const highest = set && heat ? Math.max(0, ...(result?.moments.length ? result.moments : [undefined]).map((moment) => heatAt(set, { metric: heat.metric, data: heat.data, on: heat.on, ...(heat.time === undefined ? {} : { time: heat.time }) }, moment).max)) : 0;
+  const highest = useMemo(() => (set && heat ? highestOf(set, heat) : 0), [set, heat]);
 
   const choose = (data: string): void => {
     const next = Object.hasOwn(datasets, data) ? datasets[data] : undefined;

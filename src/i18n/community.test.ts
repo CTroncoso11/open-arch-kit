@@ -22,6 +22,5 @@ describe('community texts', () => {
     expect(communityEn.lists.favourites).toBe('Favourites');
     expect(communityEs.card.official).toBe('Hecho por Oak');
     expect(communityEn.card.official).toBe('Made by Oak');
-    expect(communityEs.common.signInNeeded).not.toBe(communityEn.common.signInNeeded);
   });
 });

@@ -72,7 +72,7 @@ export function MotionEditor({ name, motion, file, level, paged, onRename, onBac
       onRename={(to) => defineMotion({ action: 'rename', name, to, ...place }).changed && onRename(to)}
       set={(change, mode = 'push') => defineMotion({ action: 'set', name, ...change, ...place }, { mode }).changed}
     >
-      <Section title={four.title}>
+      <Section id="motionMore" title={four.title}>
         <p className="m-0 pb-2 text-[11px] leading-4 text-muted">{four.hint}</p>
         <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">
           {SPARKS.map((def) => (

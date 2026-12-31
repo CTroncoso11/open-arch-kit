@@ -5,7 +5,7 @@ import type { PieceIndex, PieceTarget } from 'oak-format/engine/model/scene/targ
 import { runCommands } from '../../../../src/commands/index.ts';
 import { runUi, runUiAll, withoutName, type UiRun } from '../../commands/run';
 import { currentFileDoc, useDoc } from '../../store/doc';
-import { freeId } from '../cases/case-edit';
+import { freeId } from '../../spec/free-id';
 import type { StyleLevel } from '../styles/look';
 
 /* What the editors of the data write, each change through the commands and as one undo step. */

@@ -5,6 +5,7 @@ import { growsBack, movedPart, pickedPart, portSpot, resizedPart } from '../../.
 import { elementsTexts } from '../../../../src/i18n/elements.ts';
 import type { HistoryMode } from '../../store/doc';
 import { boxIn, framed, type SvgBox } from './element-svg';
+import { SEL } from '../canvas/svg-names';
 
 const { editor: texts, sampleFailed } = elementsTexts();
 
@@ -14,7 +15,7 @@ const MARGIN = 70;
 const GRIP = 'absolute size-3 rounded-full border-2 border-brand bg-white pointer-coarse:size-5';
 const STEPS: Readonly<Record<string, Point>> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
 
-const drawnPart = (root: ParentNode, name: string): SVGGElement | null => root.querySelector<SVGGElement>(`g.oak-part[data-part="${CSS.escape(name)}"], g.oak-part[data-port="${CSS.escape(name)}"]`);
+const drawnPart = (root: ParentNode, name: string): SVGGElement | null => root.querySelector<SVGGElement>(`${SEL.part}[data-part="${CSS.escape(name)}"], ${SEL.part}[data-port="${CSS.escape(name)}"]`);
 
 /** Where each part was drawn. One that shows nothing here has no box. */
 function partBoxes(root: ParentNode, names: readonly string[]): Record<string, SvgBox> {

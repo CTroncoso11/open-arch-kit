@@ -87,7 +87,7 @@ export function BodyTree({ tree, revealed }: { tree: BodyNode; revealed: boolean
                 <span aria-hidden className="w-3 flex-none text-muted">
                   {row.expandable && <Glyph name="chevron" className={`size-3 ${row.open ? '' : '-rotate-90'}`} />}
                 </span>
-                <span className="flex-none text-[#8c3a12] dark:text-[#ff9a66]">{row.node.key ?? (row.depth === 0 ? texts.root : `${row.id.slice(row.id.lastIndexOf('/') + 1)}`)}</span>
+                <span className="flex-none text-code-key">{row.node.key ?? (row.depth === 0 ? texts.root : `${row.id.slice(row.id.lastIndexOf('/') + 1)}`)}</span>
                 <span aria-hidden className="text-muted">
                   :
                 </span>

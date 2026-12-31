@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { Json, JsonObject, PartKind } from 'oak-format/engine/model/model.js';
+import type { Json, JsonObject, PartDiagramType } from 'oak-format/engine/model/model.js';
 import { PARTS } from '../../spec/parts';
 import { getAt, objectAt, patchAt, joinPath } from 'oak-format/engine/model/path.js';
 import { runUi } from '../../commands/run';
@@ -19,7 +19,7 @@ const texts = inspectorTexts();
 
 interface PartInspectorProps {
   doc: JsonObject;
-  kind: PartKind;
+  kind: PartDiagramType;
   fallback: string;
 }
 
@@ -34,7 +34,7 @@ function PartActions({ duplicable }: { duplicable: boolean }) {
   );
 }
 
-function PartEditor({ doc, kind, path, obj }: { doc: JsonObject; kind: PartKind; path: string; obj: JsonObject }) {
+function PartEditor({ doc, kind, path, obj }: { doc: JsonObject; kind: PartDiagramType; path: string; obj: JsonObject }) {
   const vocab = useWorkspace((s) => s.vocab);
   const parts = PARTS[kind];
   const view = PART_VIEWS[kind][parts.role(doc, path) ?? 'root'] ?? PART_VIEWS[kind].root;
@@ -72,7 +72,7 @@ function PartEditor({ doc, kind, path, obj }: { doc: JsonObject; kind: PartKind;
       {path === '' && <PageLookSections />}
       {path !== '' && <PartActions duplicable={view.duplicable !== false} />}
       {view.hint && (
-        <Section title={texts.common.shortcuts}>
+        <Section id="shortcuts" title={texts.common.shortcuts}>
           <Note>{view.hint}</Note>
         </Section>
       )}

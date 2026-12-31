@@ -12,6 +12,7 @@ import { activeCanvas } from './registry';
 import { isArrow } from './shape-dom';
 import { stackIds } from './stack-actions';
 import { seenBox } from './turn';
+import { SEL } from './svg-names';
 
 /** Room kept clear above the selection for the round handle that turns it and, over a lone element, for its "+" handle. */
 const HANDLE_GAP = 70;
@@ -53,7 +54,7 @@ function edgeMiddles(svg: SVGSVGElement, edges: readonly number[]): Box[] {
 /** None for zones and lanes, for free arrows alone (their box is mostly what they join) nor for parts. */
 function selectionRect(svg: SVGSVGElement, sel: Selection): ScreenRect | undefined {
   const chosen = new Set(stackIds(sel));
-  const boxes = chosen.size === 0 ? [] : [...svg.querySelectorAll('g.oak-node:not([data-path]), g.oak-shape')].filter((el) => chosen.has(el.getAttribute('data-id') ?? '') && !isArrow(el)).map(seenBox);
+  const boxes = chosen.size === 0 ? [] : [...svg.querySelectorAll(`${SEL.node}:not([data-path]), ${SEL.shape}`)].filter((el) => chosen.has(el.getAttribute('data-id') ?? '') && !isArrow(el)).map(seenBox);
   const held = boxes.length > 0 ? boxes : edgeMiddles(svg, selectionParts(sel).edges);
   return held.length > 0 ? screenRect(svg, held) : undefined;
 }

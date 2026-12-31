@@ -11,16 +11,17 @@ import { sidePoints } from './turn';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
 import { useCanvas } from '../../store/canvas';
 import type { Selection } from '../../store/selected';
+import { CLS, edgeSelector, labelSelector, SEL } from './svg-names';
 
 export type LayerName = 'diff' | 'drop' | 'peers' | 'gestures' | 'guides' | 'locks' | 'times' | 'sel' | 'data' | 'review' | 'handles' | 'wire' | 'pins' | 'cursors';
 
 const LAYERS: LayerName[] = ['diff', 'drop', 'peers', 'gestures', 'guides', 'locks', 'times', 'sel', 'data', 'review', 'handles', 'wire', 'pins', 'cursors'];
 
 function root(svg: SVGSVGElement): SVGGElement {
-  let ov = svg.querySelector<SVGGElement>(':scope > g.oak-ov');
+  let ov = svg.querySelector<SVGGElement>(`:scope > ${SEL.overlay}`);
   if (!ov) {
     ov = svg.ownerDocument.createElementNS(SVGNS, 'g');
-    ov.setAttribute('class', 'oak-ov');
+    ov.setAttribute('class', CLS.overlay);
     for (const name of LAYERS) {
       const g = svg.ownerDocument.createElementNS(SVGNS, 'g');
       g.setAttribute('class', `ov-${name}`);
@@ -55,8 +56,8 @@ function traceAll(svg: SVGSVGElement, l: SVGGElement, cls: GroupClass, ids: read
 }
 
 function drawBoxes(svg: SVGSVGElement, l: SVGGElement, { nodes, shapes, zones }: SelectionParts): void {
-  traceAll(svg, l, 'oak-zone', zones, 'sel box');
-  traceAll(svg, l, 'oak-node', nodes, 'sel');
+  traceAll(svg, l, CLS.zone, zones, 'sel box');
+  traceAll(svg, l, CLS.node, nodes, 'sel');
   for (const g of shapeGroups(svg)) if (shapes.includes(g.getAttribute('data-id') ?? '')) traceOutline(l, svg, g, 'sel');
 }
 
@@ -64,17 +65,17 @@ export function drawSelection(svg: SVGSVGElement, sel: Selection): void {
   placeEdges(svg);
   const l = clearLayer(svg, 'sel');
   l.removeAttribute('transform');
-  for (const g of svg.querySelectorAll('.oak-sel')) g.classList.remove('oak-sel');
+  for (const g of svg.querySelectorAll(`.${CLS.selected}`)) g.classList.remove(CLS.selected);
   rescaleOverlay(svg);
   const u = svgUnit(svg);
   switch (sel.kind) {
     case 'none':
       return;
     case 'edge':
-      for (const g of svg.querySelectorAll(`g.oak-edge[data-index="${sel.index}"], g.oak-elabel[data-index="${sel.index}"]`)) g.classList.add('oak-sel');
+      for (const g of svg.querySelectorAll(`${edgeSelector(sel.index)}, ${labelSelector(sel.index)}`)) g.classList.add(CLS.selected);
       return;
     case 'node':
-      return traceAll(svg, l, 'oak-node', sel.ids, 'sel');
+      return traceAll(svg, l, CLS.node, sel.ids, 'sel');
     case 'mixed':
       return drawBoxes(svg, l, sel);
     case 'several':
@@ -87,7 +88,7 @@ export function drawSelection(svg: SVGSVGElement, sel: Selection): void {
       return drawShapeSelection(svg, l, sel.ids, u);
     case 'zone':
     case 'lane': {
-      const g = groupOf(svg, sel.kind === 'zone' ? 'oak-zone' : 'oak-lane', sel.id);
+      const g = groupOf(svg, sel.kind === 'zone' ? CLS.zone : CLS.lane, sel.id);
       if (g) traceOutline(l, svg, g, 'sel box');
     }
   }
@@ -125,7 +126,7 @@ export function drawGhost(svg: SVGSVGElement, b: Box | undefined): void {
 
 export function drawTarget(svg: SVGSVGElement, id: string | undefined): void {
   const l = clearLayer(svg, 'drop');
-  const g = id === undefined ? undefined : (joinGroup(svg, id) ?? groupOf(svg, 'oak-node', id));
+  const g = id === undefined ? undefined : (joinGroup(svg, id) ?? groupOf(svg, CLS.node, id));
   if (g) traceOutline(l, svg, g, 'tgt');
 }
 

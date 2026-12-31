@@ -1,6 +1,5 @@
 import type { ConvertResult, ConvertTarget } from '../api/schemas';
 import type { SqlDialect } from '../../../src/convert/to-sql/dialects.ts';
-import type { SourcePreview } from '../../../src/draw-preview.ts';
 import { errorsOf } from '../../../src/problems.ts';
 import type { Problem } from 'oak-format/engine/analysis/types.js';
 import type { Failure } from 'oak-format/engine/failure.js';
@@ -10,7 +9,7 @@ import type { FixResult } from 'oak-format/engine/visual-lint/fixes.js';
 import type { Report } from 'oak-format/engine/visual-lint/types.js';
 import { ApiError } from '../api/client';
 import { NETWORK_ERROR } from '../api/errors';
-import type { FileRefs, FixJob, FromWorker, Job, JobResult, Reviewed } from './protocol';
+import type { FileRefs, FixJob, FromWorker, Job, JobResult, Preview, ReviewJob } from './protocol';
 import { JobQueue } from './queue';
 import type { DocFormat } from '../../../src/sync/json-yjs.ts';
 
@@ -52,12 +51,12 @@ export interface DrawingDeps {
 type PreviewUse = 'canvas' | 'live' | 'thumbnail';
 
 export interface Drawing {
-  preview(file: string, text: string, page?: string, signal?: AbortSignal, use?: PreviewUse): Promise<SourcePreview>;
+  preview(file: string, text: string, page?: string, signal?: AbortSignal, use?: PreviewUse): Promise<Preview>;
   convert(text: string, to: ConvertTarget | 'sql', file?: string, dialect?: SqlDialect): Promise<ConvertResult>;
   sheet(request: Omit<Extract<Job, { kind: 'sheet' }>, 'kind' | 'fileRefs'>, signal?: AbortSignal): Promise<Extract<JobResult, { kind: 'sheet' }>>;
   validate(text: string, format: DocFormat, signal?: AbortSignal): Promise<Problem[]>;
   /** What a person would see wrong in the finished drawing. A newer request takes the place of one that waits. */
-  review(what: Reviewed, signal?: AbortSignal): Promise<Report>;
+  review(what: Omit<ReviewJob, 'kind'>, signal?: AbortSignal): Promise<Report>;
   /** Looks for changes of the text that leave fewer things wrong; the text stays as it is. */
   fix(what: Omit<FixJob, 'kind'>, signal?: AbortSignal): Promise<FixResult>;
   /** Creates the worker before the first job needs it. */
@@ -364,13 +363,13 @@ export function createDrawing(deps: DrawingDeps): Drawing {
     },
 
     async preview(file, text, page, signal, use = 'canvas') {
-      const job: Job = { kind: 'preview', file, text, ...(page ? { page } : {}), ...(use === 'thumbnail' ? { still: true } : {}), fileRefs: deps.fileRefs() };
+      const job: Job = { kind: 'preview', file, text, ...(page ? { page } : {}), ...(use === 'thumbnail' ? { still: true } : use === 'canvas' ? { withDrawn: true } : {}), fileRefs: deps.fileRefs() };
       const priority = use === 'thumbnail' ? THUMBNAIL_PRIORITY : CANVAS_PRIORITY;
       const key = use === 'thumbnail' ? undefined : previewKey(use, file, page);
       const result = await request(job, priority, key, signal);
       if (result.kind !== 'preview') throw new Error('Unexpected drawing result');
-      const { html, meta, problems, isPartial } = result;
-      return { html, meta, problems, ...(isPartial ? { isPartial } : {}) };
+      const { kind: _kind, ...out } = result;
+      return out;
     },
 
     async convert(text, to, file, dialect) {

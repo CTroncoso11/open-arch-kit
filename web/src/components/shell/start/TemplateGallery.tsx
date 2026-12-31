@@ -8,6 +8,7 @@ import { KindThumb } from '../ShapeThumb';
 import { useTemplatePreview, useTemplates } from './templates';
 import { shellTexts } from '../../../../../src/i18n/shell.ts';
 import type { Box } from 'oak-format/engine/model/model.js';
+import { CLS } from '../../canvas/svg-names';
 
 /** It comes with the canvas, which this screen does without: only a worker that cannot draw needs it here. */
 const ErrorBanner = lazy(() => import('../../canvas/CanvasOverlays').then((m) => ({ default: m.ErrorBanner })));
@@ -23,7 +24,7 @@ const MARGIN = 0.86;
 /** Bounds of the rendered sheet (title, diagram, legend), else of the diagrams; the whole page when they cannot be measured. */
 function contentBox(e: SyntheticEvent<HTMLIFrameElement>): Box {
   const doc = e.currentTarget.contentDocument;
-  const sheets = doc?.querySelectorAll('.oak-sheet');
+  const sheets = doc?.querySelectorAll(`.${CLS.sheet}`);
   const parts = [...(sheets?.length ? sheets : (doc?.querySelectorAll('svg[data-oak]') ?? []))].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
   if (parts.length === 0) return PAGE;
   const x = Math.min(...parts.map((r) => r.left));

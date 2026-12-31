@@ -127,7 +127,7 @@ export function ClassField({ ids, objs, role, set, definitions }: ClassFieldProp
   const change = (next: (names: readonly string[]) => readonly string[]): void => (set ? set(next(namesOf(first))) : setClasses(ids, objs, next));
   const missing = [...new Set(objs.flatMap(namesOf))].filter((name) => !Object.hasOwn(styles, `.${name}`));
   return (
-    <Section title={texts.title}>
+    <Section id="classes" title={texts.title}>
       <div className="flex flex-col gap-2">
         {known.length + missing.length === 0 ? (
           <p className="m-0 text-xs leading-[1.55] text-muted">{texts.hint}</p>

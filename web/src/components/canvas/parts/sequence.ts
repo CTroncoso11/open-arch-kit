@@ -10,6 +10,7 @@ import { editParts } from '../part-actions';
 import { placeIn } from '../turn';
 import { Lift, slotAmong } from './drag';
 import type { PartDrag, PartGesture, PartPress } from './types';
+import { CLS } from '../svg-names';
 
 const GAP = 8;
 
@@ -29,7 +30,7 @@ function bottomOf(svg: SVGSVGElement, boxes: readonly Box[]): number {
 
 /** Participant head boxes, in list order. */
 function headBoxes(svg: SVGSVGElement): Box[] {
-  return groups(svg, 'oak-node')
+  return groups(svg, CLS.node)
     .filter((g) => isParticipantPath(idOf(g)))
     .sort((a, b) => (splitPath(idOf(a))?.index ?? 0) - (splitPath(idOf(b))?.index ?? 0))
     .map(boxOf);
@@ -48,7 +49,7 @@ const round = (v: number): number => Math.round(v * 100) / 100;
 
 /** The two ends of the line of a message, and whether it comes back: only that one has more than one level part. */
 function wayOf(message: SVGGElement): { x1: number; x2: number; y: number; isSelf: boolean } | undefined {
-  const d = message.querySelector('path.oak-hit')?.getAttribute('d') ?? '';
+  const d = message.querySelector(`path.${CLS.hit}`)?.getAttribute('d') ?? '';
   const start = /^M(-?[\d.]+) (-?[\d.]+)/.exec(d);
   const xs = [...d.matchAll(/[HL](-?[\d.]+)/g)].map((m) => Number(m[1]));
   const last = xs.at(-1);

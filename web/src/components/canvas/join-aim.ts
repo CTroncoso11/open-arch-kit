@@ -23,6 +23,7 @@ import { gapTo, inTurned, rectOf, seen, sidePoints, turnedLayer, turnedOf, type 
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
 import { SIDES } from '../../../../src/model/edit/route.ts';
 import { middle } from 'oak-format/engine/model/edit/placement.js';
+import { CLS, SEL } from './svg-names';
 
 /** Where a connection being drawn would end. */
 export interface Aim {
@@ -62,7 +63,7 @@ export function joinables(svg: SVGSVGElement): Joinable[] {
     const id = g.getAttribute('data-id') ?? '';
     return { id, ...(g.classList.contains(ROW_CLASS) ? { owner: boxOfRow(id) } : {}), box: bodyOf(g), free };
   };
-  const nodes = [...svg.querySelectorAll('g.oak-node[data-id]')].map((g) => of(g, false));
+  const nodes = [...svg.querySelectorAll(`${SEL.node}[data-id]`)].map((g) => of(g, false));
   return [...nodes, ...shapeGroups(svg).filter((g) => !isArrow(g)).map((g) => of(g, true))];
 }
 
@@ -117,7 +118,7 @@ export function joinRoute(svg: SVGSVGElement, from: string, to: string, side: Si
   const [start = from, stop = to] = ports.map((port) => port?.box);
   const ends = [start, stop].map((id) => ({ id, free: shapeEl(svg, id), g: joinGroup(svg, id) }));
   const free = ends.some((e) => e.free);
-  const read = readContext(svg, free ? 'oak-arrows' : 'oak-route') ?? EMPTY;
+  const read = readContext(svg, free ? CLS.arrows : CLS.route) ?? EMPTY;
   const nodes = Object.fromEntries(Object.entries(useCanvas.getState().nodeBoxes).map(([id, b]) => [id, rectOf(b)]));
   const leaves = { ...nodes, ...read.leaves };
   const turns: Turns = { ...readContext(svg)?.turns, ...read.turns };

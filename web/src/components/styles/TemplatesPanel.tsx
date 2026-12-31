@@ -74,7 +74,7 @@ function TemplateEditor({ name, value: template, level, paged, at, places, kind,
           </Button>
         </div>
       )}
-      <Section title={texts.fields}>
+      <Section id="templateFields" title={texts.fields}>
         <p className="m-0 pb-2 text-[11px] leading-4 text-muted">{texts.fieldsHint}</p>
         <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">
           {FIELDS[fieldSetFor(kind, 'node')]
@@ -103,7 +103,7 @@ function RowPicture({ name, template, kind }: { name: string; template: Template
 function ReadySet({ kind }: { kind: VisualKind }) {
   const { set } = elements;
   return (
-    <Section title={set.title}>
+    <Section id="readyElements" title={set.title}>
       <p className="m-0 pb-2 text-xs leading-[1.55] text-muted">{set.hint}</p>
       <ul aria-label={set.title} className="m-0 grid list-none grid-cols-2 gap-1.5 p-0">
         {ARCHITECTURE_ELEMENTS.map((name, i) => {

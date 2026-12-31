@@ -1,5 +1,6 @@
 import { panelTexts } from 'oak-format/engine/i18n/panel.js';
 import { flattenPrintGrey } from './print-grey';
+import { CLS } from '../../components/canvas/svg-names';
 
 interface SheetImage {
   image: HTMLImageElement;
@@ -140,7 +141,7 @@ export async function sheetImage(html: string, css?: string): Promise<SheetImage
   const frame = createSheetFrame(cleaned);
   try {
     await frame.doc.fonts?.ready;
-    const sheet = frame.doc.querySelector('.oak-sheet');
+    const sheet = frame.doc.querySelector(`.${CLS.sheet}`);
     if (!sheet) throw new Error(panelTexts().export.sheetMissing);
     const box = sheet.getBoundingClientRect();
     const width = Math.ceil(box.width);

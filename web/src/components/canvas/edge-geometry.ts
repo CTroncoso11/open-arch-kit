@@ -1,8 +1,9 @@
-import { pointAlong } from 'oak-format/engine/render/route-manual.js';
+import { closestOnSegment, pointAlong } from 'oak-format/engine/render/route-manual.js';
 import type { Segment } from 'oak-format/engine/model/edit/placement.js';
 import type { Point } from 'oak-format/engine/model/model.js';
 import { traitsOf } from './kinds';
 import { placeEdges, placeOf } from './drawn-edges';
+import { CLS, edgeSelector, SEL } from './svg-names';
 
 const TOKENS = /[MLHVQCZmlhvqcz]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g;
 const ARITY: Record<string, number> = { M: 2, L: 2, H: 1, V: 1, Q: 4, C: 6, Z: 0 };
@@ -57,31 +58,26 @@ export const segmentsOf = (points: readonly Point[]): Segment[] =>
     return a ? [{ a, b }] : [];
   });
 
-function edgePath(svg: SVGSVGElement, index: number): Element | null {
-  const g = svg.querySelector(`g.oak-edge[data-index="${index}"]`);
-  return g?.querySelector('path.oak-hit') ?? g?.querySelector('path') ?? null;
-}
+/** The corners of a drawn connection, read from the wide line to press it when it has one. */
+const pressedPoints = (g: Element | null): Point[] => pathPoints((g?.querySelector(`path.${CLS.hit}`) ?? g?.querySelector('path'))?.getAttribute('d') ?? '');
+
+export const segmentDistance = (p: Point, a: Point, b: Point): number => closestOnSegment(a, b, p).dist;
 
 /** The places of the connections that are drawn. */
 export function drawnEdges(svg: SVGSVGElement): number[] {
   if (!traitsOf(svg).hasLines) return [];
   placeEdges(svg);
-  return [...svg.querySelectorAll('g.oak-edge')].flatMap((g) => placeOf(g) ?? []);
+  return [...svg.querySelectorAll(SEL.edge)].flatMap((g) => placeOf(g) ?? []);
 }
 
 /** The line of a connection as it is seen. */
-export const edgeLine = (svg: SVGSVGElement, index: number): SVGPathElement | null => svg.querySelector<SVGPathElement>(`g.oak-edge[data-index="${index}"] path:not(.oak-hit)`);
+export const edgeLine = (svg: SVGSVGElement, index: number): SVGPathElement | null => svg.querySelector<SVGPathElement>(`${edgeSelector(index)} path:not(.${CLS.hit})`);
 
-export function edgePoints(svg: SVGSVGElement, index: number): Point[] {
-  return pathPoints(edgePath(svg, index)?.getAttribute('d') ?? '');
-}
+export const edgePoints = (svg: SVGSVGElement, index: number): Point[] => pressedPoints(svg.querySelector(edgeSelector(index)));
 
 /** Every drawn edge as straight segments (for keeping new nodes off the lines). */
 export function edgeSegments(svg: SVGSVGElement): Segment[] {
-  return [...svg.querySelectorAll('g.oak-edge')].flatMap((g) => {
-    const path = g.querySelector('path.oak-hit') ?? g.querySelector('path');
-    return segmentsOf(pathPoints(path?.getAttribute('d') ?? ''));
-  });
+  return [...svg.querySelectorAll(SEL.edge)].flatMap((g) => segmentsOf(pressedPoints(g)));
 }
 
 /** Point halfway along a polyline. */

@@ -228,7 +228,6 @@ export const shellEs = {
     button: 'Exportar',
     preview: 'Vista previa de la exportación',
     generating: 'Generando vista previa…',
-    noChromium: 'el servidor no tiene Chromium para dibujar PNG, PDF ni video. Descarga .svg o .json.',
     downloadFailed: (what: string, reason: string) => `No se pudo descargar ${what}: ${reason}`,
     failed: (what: string, reason: string) => `No se pudo exportar ${what}: ${reason}`,
     downloaded: (what: string) => `${what} descargado`,

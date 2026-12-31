@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { KEYS, keptFields } from './browser-storage';
+import { isSection, type SectionId } from './sections';
 import type { EditableFormat } from '../api/schemas';
 import { FAMILY_ORDER, type PaletteKind, type ShapeFamily } from 'oak-format/engine/model/catalog.js';
 import { ICON_LIB_IDS, type IconLibId } from 'oak-format/engine/model/icons/types.js';
@@ -300,8 +301,8 @@ interface UiState {
   inspectorWidth: number;
   /** Shows the sheet a diagram is exported on, instead of the free canvas. */
   pageView: boolean;
-  /** Titles of the sections of the panels that the person closed. */
-  closedSections: string[];
+  /** The sections of the panels that the person closed. */
+  closedSections: SectionId[];
   theme: Theme;
   motion: Motion;
   /** Window width the layout is computed for. */
@@ -331,7 +332,7 @@ interface UiState {
   setSide: (open: boolean) => void;
   setSheet: (sheet: SheetSize) => void;
   togglePageView: () => void;
-  toggleSection: (title: string) => void;
+  toggleSection: (id: SectionId) => void;
   closeFiles: () => void;
   toggleFilesOpen: () => void;
   setPaletteOpen: (id: string, open: boolean) => void;
@@ -372,7 +373,7 @@ interface PersistedUi {
   inspectorWidth: number;
   newFormat: EditableFormat;
   pageView: boolean;
-  closedSections: string[];
+  closedSections: SectionId[];
   theme: Theme;
   motion: Motion;
 }
@@ -425,7 +426,7 @@ function migrateUi(persisted: unknown, version = CANVAS_FIRST): PersistedUi {
     inspectorWidth: typeof rest.inspectorWidth === 'number' ? rest.inspectorWidth : 300,
     newFormat: rest.newFormat === 'json' ? 'json' : 'oak',
     pageView: rest.pageView === true,
-    closedSections: Array.isArray(rest.closedSections) ? rest.closedSections.filter((title): title is string => typeof title === 'string') : [],
+    closedSections: Array.isArray(rest.closedSections) ? rest.closedSections.filter(isSection) : [],
     theme,
     motion,
   };
@@ -489,7 +490,7 @@ export const useUi = create<UiState>()(
         toggleSide: () => setSide(!get().showSide),
         setSide,
         setSheet: (sheet) => set({ sheet }),
-        toggleSection: (title) => set((s) => ({ closedSections: s.closedSections.includes(title) ? s.closedSections.filter((t) => t !== title) : [...s.closedSections, title] })),
+        toggleSection: (id) => set((s) => ({ closedSections: s.closedSections.includes(id) ? s.closedSections.filter((other) => other !== id) : [...s.closedSections, id] })),
         togglePageView: () => set((s) => ({ pageView: !s.pageView })),
         closeFiles: () => set({ filesOpen: false }),
         toggleFilesOpen: () => set((s) => ({ filesOpen: !s.filesOpen, ...(!s.filesOpen && layoutOf(s).mobile ? { drawer: undefined, showSide: false } : {}) })),

@@ -9,7 +9,7 @@ import { useUi } from '../../store/ui';
 import { setupDom } from '../../test/setup-dom';
 import { openDatum, openedNow, press, undoSteps, write } from '../data/editor-fixture';
 import { docNow } from '../inspector/parts/test-utils';
-import { BODY_STARTS } from './commands';
+import { bodyStarts } from './commands';
 
 setupDom();
 
@@ -19,7 +19,7 @@ const DOC: JsonObject = {
   format: 3,
   nodes: [{ id: 'a' }, { id: 'b' }],
   edges: [{ from: 'a', to: 'b', body: 'pedido' }],
-  bodies: { pedido: { format: 'json', text: '{"id":1}' }, otro: { format: 'json', text: '{"id":5}' }, nuevo: { format: 'json', text: BODY_STARTS.json }, hondo: { format: 'json', type: 'application/problem+json', text: NESTED }, roto: { format: 'json', type: 'application/json', text: '<a>1</a>' } },
+  bodies: { pedido: { format: 'json', text: '{"id":1}' }, otro: { format: 'json', text: '{"id":5}' }, nuevo: { format: 'json', text: bodyStarts().json }, hondo: { format: 'json', type: 'application/problem+json', text: NESTED }, roto: { format: 'json', type: 'application/json', text: '<a>1</a>' } },
 };
 const turnTo = (format: string): Promise<void> => userEvent.selectOptions(screen.getByLabelText('Formato'), format);
 const open = (name = 'pedido'): void => openDatum(DOC, { kind: 'body', name, level: 'file' });
@@ -54,7 +54,7 @@ describe('a body', () => {
   it('that nobody wrote starts again in the new format', async () => {
     open('nuevo');
     await userEvent.selectOptions(screen.getByLabelText('Formato'), 'sql');
-    expect(body('nuevo')).toEqual({ format: 'sql', text: BODY_STARTS.sql });
+    expect(body('nuevo')).toEqual({ format: 'sql', text: bodyStarts().sql });
   });
 
   it('goes to the new format when it can be read, and else keeps its text', async () => {

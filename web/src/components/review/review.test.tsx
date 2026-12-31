@@ -125,6 +125,21 @@ describe('the review by itself', () => {
     stop();
   });
 
+  it('sends the drawing of the canvas only when it is the one of this text and page', async () => {
+    const drawn = { svg: '<svg/>', width: 1, height: 1, legend: '' };
+    const sent = async (): Promise<unknown> => {
+      await act(() => useReview.getState().run());
+      return worker.review.mock.lastCall?.[0];
+    };
+    act(() => usePreview.setState({ drawn, source: TEXT, file: 'f.json', page: '' }));
+    expect(await sent()).toEqual({ text: TEXT, format: 'json', drawn: { text: TEXT, rendered: drawn } });
+    for (const other of [{ source: FIXED }, { file: 'g.json' }, { page: 'p' }, { drawn: undefined }]) {
+      act(() => usePreview.setState({ drawn, source: TEXT, file: 'f.json', page: '', ...other }));
+      expect(await sent()).toEqual({ text: TEXT, format: 'json' });
+    }
+    act(() => usePreview.setState(usePreview.getInitialState(), true));
+  });
+
   it('drops what it says of a text that changed meanwhile', async () => {
     let answer: (r: Report) => void = () => undefined;
     worker.review.mockReturnValueOnce(new Promise<Report>((resolve) => (answer = resolve)));

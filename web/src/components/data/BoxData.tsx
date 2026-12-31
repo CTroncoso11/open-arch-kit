@@ -33,7 +33,7 @@ export function BoxData({ id }: { id: string }) {
     useDataPanel.getState().setAdding(true, true);
   };
   return (
-    <Section title={t.title}>
+    <Section id="boxData" title={t.title}>
       <div className="flex min-w-0 flex-col gap-2">
         {rows.length === 0 ? <p className={NOTE}>{t.none(names.piece(id))}</p> : <DataRows rows={rows} editing={opened?.key} onEdit={setEditing} locked={locked} label={t.title} />}
         {!locked && (

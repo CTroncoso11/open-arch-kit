@@ -6,13 +6,14 @@ import { ROW_CLASS } from 'oak-format/engine/render/boxes.js';
 import { idOf } from './dom';
 import { seenBox } from './turn';
 import type { Selection } from '../../store/selected';
+import { CLS, SEL } from './svg-names';
 
 export interface FindHit {
   selection: Selection;
   box: Box;
 }
 
-const GROUPS = `g.oak-node:not(.${ROW_CLASS}), g.oak-zone, g.oak-lane, g.oak-shape`;
+const GROUPS = `${SEL.node}:not(.${ROW_CLASS}), ${SEL.zone}, ${SEL.lane}, ${SEL.shape}`;
 const TEXT_FIELDS = ['title', 'label', 'name', 'text', 'sub', 'stereotype', 'message', 'note'] as const;
 
 export const normalize = (s: string): string =>
@@ -24,9 +25,9 @@ export const normalize = (s: string): string =>
 type GroupKind = 'node' | 'zone' | 'lane' | 'shape';
 
 function kindOf(el: Element): GroupKind {
-  if (el.classList.contains('oak-shape')) return 'shape';
-  if (el.classList.contains('oak-zone')) return 'zone';
-  if (el.classList.contains('oak-lane')) return 'lane';
+  if (el.classList.contains(CLS.shape)) return 'shape';
+  if (el.classList.contains(CLS.zone)) return 'zone';
+  if (el.classList.contains(CLS.lane)) return 'lane';
   return 'node';
 }
 
@@ -55,7 +56,7 @@ export function findInCanvas(svg: SVGSVGElement, doc: JsonObject | undefined, qu
   const q = normalize(query.trim());
   if (q === '') return [];
   return [...svg.querySelectorAll(GROUPS)]
-    .filter((el) => !el.closest('.oak-ov') && (el.hasAttribute('data-id') || el.hasAttribute('data-path')))
+    .filter((el) => !el.closest(`.${CLS.overlay}`) && (el.hasAttribute('data-id') || el.hasAttribute('data-path')))
     .flatMap((el) => {
       const id = idOf(el);
       const kind = kindOf(el);

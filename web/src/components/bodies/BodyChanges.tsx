@@ -7,7 +7,7 @@ import { ShowMore } from './ShowMore';
 const PAGE = 100;
 
 const MARKS: Readonly<Record<BodyChange['kind'], { sign: string; tone: string }>> = {
-  new: { sign: '+', tone: 'bg-[#eef7ea] text-[#3f7a2b]' },
+  new: { sign: '+', tone: 'bg-ok-soft text-ok-ink' },
   gone: { sign: '−', tone: 'bg-risk-soft text-risk' },
   other: { sign: '~', tone: 'bg-prop-soft text-prop' },
 };

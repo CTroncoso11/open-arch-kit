@@ -1,5 +1,5 @@
 import { GRAPH_KEYS } from 'oak-format/engine/model/graph-keys.js';
-import { overParts, PARTS_MAX, PORT_SIDES, PORTS_MAX, type Part, type PartKind, type PartPlace, type Parts, type PortSide } from 'oak-format/engine/model/four/parts.js';
+import { overParts, PARTS_MAX, PORT_SIDES, PORTS_MAX, type Part, type TemplatePartKind, type PartPlace, type Parts, type PortSide } from 'oak-format/engine/model/four/parts.js';
 import type { Template } from 'oak-format/engine/model/four/types.js';
 import { FORMAT_SIX } from 'oak-format/engine/model/look/rules.js';
 import { isObject, type Box, type Json, type JsonObject, type Point, type VisualKind } from 'oak-format/engine/model/model.js';
@@ -69,7 +69,7 @@ export function portSpot(box: Box, p: Point): { side: PortSide; along: number } 
   return { side, along: Math.round(Math.min(0.95, Math.max(0.05, along)) * 100) / 100 };
 }
 
-const FIRST: Readonly<Record<PartKind, { name: string; part: Part }>> = {
+const FIRST: Readonly<Record<TemplatePartKind, { name: string; part: Part }>> = {
   text: { name: 'text', part: { kind: 'text', at: 'center' } },
   icon: { name: 'symbol', part: { kind: 'icon', at: 'top-right', icon: 'server' } },
   figure: { name: 'figure', part: { kind: 'figure', at: 'center', w: 48, h: 24 } },
@@ -79,7 +79,7 @@ const FIRST: Readonly<Record<PartKind, { name: string; part: Part }>> = {
 };
 
 /** A new part of a kind with a free name; undefined when the element is full. */
-export function newPart(parts: Parts, kind: PartKind, sample: string): { name: string; part: Part } | undefined {
+export function newPart(parts: Parts, kind: TemplatePartKind, sample: string): { name: string; part: Part } | undefined {
   const ports = Object.values(parts).filter((part) => part.kind === 'port').length;
   if (kind === 'port' ? ports >= PORTS_MAX : Object.keys(parts).length - ports >= PARTS_MAX) return undefined;
   const { name: start, part } = FIRST[kind];
@@ -157,7 +157,7 @@ export function partsOfBox(box: JsonObject): Parts {
   } satisfies Parts;
 }
 
-const FILLS: Readonly<Partial<Record<PartKind, 'label' | 'icon' | 'state'>>> = { text: 'label', icon: 'icon', status: 'state' };
+const FILLS: Readonly<Partial<Record<TemplatePartKind, 'label' | 'icon' | 'state'>>> = { text: 'label', icon: 'icon', status: 'state' };
 const OWN: ReadonlySet<string> = new Set(['title', 'sub', 'icon']);
 
 export interface FilledPart {

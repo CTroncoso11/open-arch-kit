@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react';
-import type { PartKind, Parts } from 'oak-format/engine/model/four/parts.js';
+import type { TemplatePartKind, Parts } from 'oak-format/engine/model/four/parts.js';
 import { PART_KINDS } from 'oak-format/engine/model/four/parts.js';
 import type { Template } from 'oak-format/engine/model/four/types.js';
 import { definitionsIn } from 'oak-format/engine/model/look/definitions.js';
@@ -29,7 +29,7 @@ import { closeElement, useElementEditor } from './store';
 
 const all = elementsTexts();
 const texts = all.editor;
-const GLYPHS: Readonly<Record<PartKind, GlyphName>> = { text: 'text', icon: 'star', figure: 'rect', line: 'minus', status: 'pulse', port: 'target' };
+const GLYPHS: Readonly<Record<TemplatePartKind, GlyphName>> = { text: 'text', icon: 'star', figure: 'rect', line: 'minus', status: 'pulse', port: 'target' };
 /** What the whole element has here; the panel has the rest. */
 const WHOLE_FIELDS: ReadonlySet<string> = new Set(['fill', 'stroke', 'radius', 'shadow', 'textColor']);
 const CARD = 'min-h-0 overflow-y-auto rounded-2xl border border-line bg-white p-3';
@@ -94,7 +94,7 @@ function EditorBody({ name, level, template, paged, titleId }: EditorProps) {
     if (one === undefined) return setPicked([]);
     setPicked(!add ? [one] : chosen.includes(one) ? chosen.filter((name) => name !== one) : [...chosen, one]);
   };
-  const add = (what: PartKind): void => {
+  const add = (what: TemplatePartKind): void => {
     const made = newPart(parts, what, all.sampleText);
     if (!made) return useUi.getState().notify(texts.full, 'bad');
     if (saveParts({ ...parts, [made.name]: made.part })) setPicked([made.name]);

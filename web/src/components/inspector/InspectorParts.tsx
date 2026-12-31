@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { diagramLocked, useDoc } from '../../store/doc';
+import type { SectionId } from '../../store/sections';
 import { useUi } from '../../store/ui';
 import { CaptionLine } from '../ui/Field';
 import { Kbd } from '../ui/Kbd';
@@ -36,9 +37,9 @@ export function Shell({ tag, name, children }: { tag: string; name: string; chil
 }
 
 /** A part of a panel that can be closed; it stays so for all the elements, also the next time. An empty one starts closed, and opening it is not kept. */
-export function Section({ title, note, empty = false, children }: { title: string; note?: ReactNode; empty?: boolean; children: ReactNode }) {
+export function Section({ id, title, note, empty = false, children }: { id: SectionId; title: string; note?: ReactNode; empty?: boolean; children: ReactNode }) {
   const [shown, setShown] = useState(false);
-  const stored = useUi((s) => s.closedSections.includes(title));
+  const stored = useUi((s) => s.closedSections.includes(id));
   const closed = empty ? !shown : stored;
   // A `details` can be opened in a file that is only to look at, where every button is disabled.
   return (
@@ -47,7 +48,7 @@ export function Section({ title, note, empty = false, children }: { title: strin
         onClick={(e) => {
           e.preventDefault();
           if (empty) setShown(!shown);
-          else useUi.getState().toggleSection(title);
+          else useUi.getState().toggleSection(id);
         }}
         className="cursor-pointer list-none rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden"
       >

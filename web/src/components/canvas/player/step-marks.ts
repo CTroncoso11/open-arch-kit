@@ -9,6 +9,7 @@ import { nameTag, refElements } from '../presence-layer';
 import { traceOutline } from '../trace';
 import { seenBox } from '../turn';
 import { useMarks } from './pick-hooks';
+import { CLS } from '../svg-names';
 
 /* The boxes that can be pressed, each one with the numbers of the steps where it is. */
 
@@ -39,7 +40,7 @@ export function drawStepMarks(svg: SVGSVGElement, steps: Steps, index: PieceInde
   const layer = clearLayer(svg, 'drop');
   const unit = svgUnit(svg);
   const onScreen = ({ x, y, w, h }: Box): Box => ({ x: x / unit, y: y / unit, w: w / unit, h: h / unit });
-  const taken = groups(svg, 'oak-node').map((el) => onScreen(seenBox(el)));
+  const taken = groups(svg, CLS.node).map((el) => onScreen(seenBox(el)));
   for (const id of index.ids) {
     const [el] = index.piece(id)?.role === 'node' ? refElements(svg, id) : [];
     if (!el) continue;

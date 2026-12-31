@@ -8,6 +8,7 @@ import { zOf, type StackCommand, type StackEntry } from 'oak-format/engine/stack
 import { runUi } from '../../commands/run';
 import { activeCanvas } from './registry';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
+import { CLS, SEL } from './svg-names';
 
 interface StackAction {
   command: StackCommand;
@@ -36,10 +37,10 @@ export function stackKey(e: Pick<KeyboardEvent, 'ctrlKey' | 'metaKey' | 'shiftKe
 /** Nodes and shapes of the drawing from the back to the front, as painted. */
 export function stackEntries(svg: SVGSVGElement, doc: JsonObject): StackEntry[] {
   const out: StackEntry[] = [];
-  for (const el of svg.querySelectorAll('g.oak-node, g.oak-shape')) {
+  for (const el of svg.querySelectorAll(`${SEL.node}, ${SEL.shape}`)) {
     const id = el.getAttribute('data-id');
     if (id === null) continue;
-    const obj = el.classList.contains('oak-shape') ? findShape(doc, id) : findNode(doc, id);
+    const obj = el.classList.contains(CLS.shape) ? findShape(doc, id) : findNode(doc, id);
     if (obj) out.push({ id, z: zOf(obj) });
   }
   return out;

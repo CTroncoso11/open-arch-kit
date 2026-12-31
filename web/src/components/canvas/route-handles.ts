@@ -13,7 +13,7 @@ import { boxOf, closestIn, svgUnit } from './dom';
 import { traitsOf } from './kinds';
 import { placeOf } from './drawn-edges';
 import { edgeEndPoints, endBox, nearestSide } from './edge-handles';
-import { edgePoints, segmentsOf } from './edge-geometry';
+import { edgePoints, segmentDistance, segmentsOf } from './edge-geometry';
 import { readContext } from './live-route';
 import { clearLayer, layer } from './overlay';
 import type { PartDrag } from './parts/types';
@@ -22,6 +22,8 @@ import type { BeginDrag } from './shape-gestures';
 import { rectOf, seen, sidePoints, type Turned } from './turn';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
 import { distance } from './geometry';
+import { edgeSelector, SEL } from './svg-names';
+import { resetTransform, shifted } from './shifted';
 
 const MIN_SEGMENT_PX = 32;
 /** Screen size of a grip's hit target: a midpoint needs one of them of room on each side, two beside an edge end. */
@@ -50,8 +52,6 @@ interface EdgeLine {
 }
 
 const isVertical = (a: Point, b: Point): boolean => Math.abs(b.x - a.x) < Math.abs(b.y - a.y);
-
-const segmentDistance = (p: Point, a: Point, b: Point): number => closestOnSegment(a, b, p).dist;
 
 const lengthOf = (points: readonly Point[]): number => segmentsOf(points).reduce((sum, s) => sum + distance(s.a, s.b), 0);
 
@@ -274,7 +274,7 @@ class Preview {
     line: EdgeLine,
   ) {
     const index = placeNow(line) ?? -1;
-    this.paths = [...svg.querySelectorAll(`g.oak-edge[data-index="${index}"] path`)].map((el) => ({ el, d: el.getAttribute('d') }));
+    this.paths = [...svg.querySelectorAll(`${edgeSelector(index)} path`)].map((el) => ({ el, d: el.getAttribute('d') }));
     this.sel = layer(svg, 'sel');
   }
 
@@ -364,23 +364,18 @@ function labelDrag(svg: SVGSVGElement, line: EdgeLine, label: Element): PartDrag
   const transform = label.getAttribute('transform');
   let share: number | undefined;
   let grab: Point | undefined;
-  const reset = (): void => {
-    if (transform) label.setAttribute('transform', transform);
-    else label.removeAttribute('transform');
-  };
   return {
     move(p) {
       grab ??= { x: p.x - (box.x + box.w / 2), y: p.y - (box.y + box.h / 2) };
       share = shareOnPath(line.points, { x: p.x - grab.x, y: p.y - grab.y });
       const at = labelBoxAt(line.points, share, { width: box.w, height: box.h }, clearOf);
-      const tr = `translate(${at.x - box.x} ${at.y - box.y})`;
-      label.setAttribute('transform', transform ? `${transform} ${tr}` : tr);
+      label.setAttribute('transform', shifted(transform, at.x - box.x, at.y - box.y));
     },
     finish() {
       const s = share;
       return s !== undefined && commitEdge(line, { labelAt: s });
     },
-    restore: reset,
+    restore: () => resetTransform(label, transform),
   };
 }
 
@@ -394,7 +389,7 @@ export function routePlan(svg: SVGSVGElement, target: EventTarget | null): Begin
   const index = selectedEdge(svg);
   if (index === undefined) return undefined;
   const grip = closestIn(target, GRIPS);
-  const label = grip ? null : closestIn(target, 'g.oak-elabel');
+  const label = grip ? null : closestIn(target, SEL.label);
   if (!grip && placeOf(label) !== index) return undefined;
   const line = lineOf(svg, index);
   if (!line) return undefined;

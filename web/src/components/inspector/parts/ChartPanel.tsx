@@ -96,7 +96,7 @@ export function ChartPanel({ doc, path }: PartExtraProps) {
       </div>
       {table && <ChartTable doc={doc} path={path} />}
       {path === '' && (
-        <Section title={t.settings}>
+        <Section id="chartSettings" title={t.settings}>
           <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">
             {SETTINGS.map((def) => (
               <FieldControl key={def.k} def={def} obj={doc} vocab={undefined} refs={[]} set={set} rename={() => undefined} />

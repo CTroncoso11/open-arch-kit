@@ -1,4 +1,3 @@
-import { closestOnSegment } from 'oak-format/engine/render/route-manual.js';
 import type { Point } from 'oak-format/engine/model/model.js';
 import type { Side } from '../../../../src/model/edit/route.ts';
 import { codecFor } from '../../spec/codec';
@@ -7,6 +6,8 @@ import { closestIn, isElement, shape, svgUnit } from './dom';
 import { traitsOf } from './kinds';
 import { traceOutline } from './trace';
 import { inTurned, toLocal, turnedLayer, turnedOf, type Turned } from './turn';
+import { SEL } from './svg-names';
+import { segmentDistance } from './edge-geometry';
 
 /** An end of a free arrow. */
 export type ArrowEnd = 'start' | 'end';
@@ -27,7 +28,7 @@ export interface Ends {
   b: Point;
 }
 
-export const shapeGroups = (svg: SVGSVGElement): SVGGElement[] => [...svg.querySelectorAll<SVGGElement>('g.oak-shape[data-id]')];
+export const shapeGroups = (svg: SVGSVGElement): SVGGElement[] => [...svg.querySelectorAll<SVGGElement>(`${SEL.shape}[data-id]`)];
 
 export const shapeEl = (svg: SVGSVGElement, id: string): SVGGElement | undefined => shapeGroups(svg).find((g) => g.getAttribute('data-id') === id);
 
@@ -39,8 +40,6 @@ export function endsOf(el: Element): Ends | undefined {
   if (v.length !== 4 || x === undefined || y === undefined || x2 === undefined || y2 === undefined || v.some((n) => !Number.isFinite(n))) return undefined;
   return { a: { x, y }, b: { x: x2, y: y2 } };
 }
-
-const segmentDistance = (p: Point, { a, b }: Ends): number => closestOnSegment(a, b, p).dist;
 
 /** Corner points of the line an arrow draws; its two ends when the path cannot be read. */
 function linePoints(g: Element): Point[] {
@@ -60,7 +59,7 @@ export function shapeAt(svg: SVGSVGElement, p: Point): SVGGElement | undefined {
     .find((g) => {
       if (!isArrow(g)) return inTurned(p, turnedOf(g));
       const line = linePoints(g);
-      return line.slice(1).some((b, i) => segmentDistance(p, { a: line[i] ?? b, b }) <= tol);
+      return line.slice(1).some((b, i) => segmentDistance(p, line[i] ?? b, b) <= tol);
     });
 }
 
@@ -71,12 +70,12 @@ export const isTiedArrow = (el: Element): boolean => isArrow(el) && el.hasAttrib
 export function joinGroup(svg: SVGSVGElement, id: string): SVGGElement | undefined {
   const free = shapeEl(svg, id);
   if (free) return isArrow(free) ? undefined : free;
-  return svg.querySelector<SVGGElement>(`g.oak-node[data-id="${CSS.escape(id)}"]`) ?? undefined;
+  return svg.querySelector<SVGGElement>(`${SEL.node}[data-id="${CSS.escape(id)}"]`) ?? undefined;
 }
 
 /** The element a connection would start from or end on at `p`. */
 export function joinAt(svg: SVGSVGElement, target: EventTarget | null, p: Point | undefined): string | undefined {
-  const on = closestIn(target, '.hdl, g.oak-node[data-id]')?.getAttribute('data-id');
+  const on = closestIn(target, `.hdl, ${SEL.node}[data-id]`)?.getAttribute('data-id');
   if (on) return on;
   const free = p && shapeGroups(svg).filter((g) => !isArrow(g) && inTurned(p, turnedOf(g))).pop();
   return free?.getAttribute('data-id') ?? undefined;

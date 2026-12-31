@@ -75,15 +75,9 @@ export function imageTech(image: string): TechKey | undefined {
   return known(IMAGES.find(([re]) => re.test(repo))?.[1]);
 }
 
-const QUEUE_HINT = /mensajer|cola|stream|notificaci|bus de eventos|IoT/i;
-const STORE_HINT = /base de datos|NoSQL|documentos|objetos|cache|warehouse|búsqueda|analítica|grafos|series de tiempo|SQL/i;
-
 export function serviceKind(tech: TechKey): PartKind {
-  const entry = TECH.get(tech);
-  if (!entry) return 'external';
-  if (entry.category === 'Mensajería' || QUEUE_HINT.test(entry.stereotype)) return 'queue';
-  if (entry.category === 'Bases de datos' || STORE_HINT.test(entry.stereotype)) return 'store';
-  return 'external';
+  const kind = TECH.get(tech)?.kind ?? 'other';
+  return kind === 'other' ? 'external' : kind;
 }
 
 interface FrameworkRule {

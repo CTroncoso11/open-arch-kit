@@ -49,7 +49,7 @@ export function DressSection({ keys, line = false, turned = false, ...target }: 
   const fields = [...(line ? LABEL_FIELDS : [...FORM_FIELDS, ...(turned ? [] : [TURN_FIELD])])].filter(({ k }) => keys.includes(k));
   if (fields.length === 0) return null;
   return (
-    <Section title={line ? texts.dress.label : texts.dress.shape}>
+    <Section id={line ? 'label' : 'shape'} title={line ? texts.dress.label : texts.dress.shape}>
       <FieldGrid fields={fields} {...target} />
     </Section>
   );
@@ -64,7 +64,7 @@ export function WholeLook({ at, obj, role }: { at: string; obj: JsonObject; role
   const body = (line ? [LINE_COLOR, ...LINE_FIELDS] : [...NODE_PAINT, ...BORDER_FIELDS]).filter(({ k }) => keys.includes(k));
   return (
     <>
-      <Section title={line ? texts.inspector.lineLook : texts.inspector.boxLook}>
+      <Section id={line ? 'lineLook' : 'boxLook'} title={line ? texts.inspector.lineLook : texts.inspector.boxLook}>
         <FieldGrid fields={body} {...target} />
       </Section>
       <ClassField ids={[at]} objs={[obj]} role={role} />
@@ -103,7 +103,7 @@ export function PageLookSections() {
   const inherited = styles.page === undefined || written.styles.page !== undefined ? undefined : Object.fromEntries(Object.entries(styles.page).map(([key, value]) => [key, { selector: 'page', value, from: 'style' as const }]));
   return (
     <>
-      <Section title={texts.dress.ready}>
+      <Section id="readyLooks" title={texts.dress.ready}>
         <p className="m-0 pb-2 text-[11px] leading-4 text-muted">{texts.dress.readyHint}</p>
         <div className="grid grid-cols-3 gap-1.5">
           {READY_LOOKS.map((look) => (
@@ -123,7 +123,7 @@ export function PageLookSections() {
           {texts.dress.clear}
         </Button>
       </Section>
-      <Section title={texts.dress.page}>
+      <Section id="page" title={texts.dress.page}>
         <p className="m-0 pb-2 text-[11px] leading-4 text-muted">{texts.dress.pageHint}</p>
         <FieldGrid fields={PAGE_FIELDS} objs={[own]} inherited={inherited} set={(look, mode = 'push') => runUi('style_rule', { action: 'set_style', name: 'page', look }, { mode, keepSelection: true }).changed} />
       </Section>

@@ -92,16 +92,22 @@ describe('grips de tamaño de nodos', () => {
       'flow',
       group('data-id="a" data-x="0" data-y="0" data-w="80" data-h="40"') +
         group('data-id="b" data-x="100" data-y="0" data-w="80" data-h="40"') +
-        group('data-id="c__note" data-x="0" data-y="100" data-w="60" data-h="30"') +
         '<g class="oak-zone" data-id="z" data-x="0" data-y="0" data-w="200" data-h="200"><rect/></g>',
     );
     const target = layer();
-    drawNodeResizeGrips(flow, target, nodeSel('c__note'));
     drawNodeResizeGrips(flow, target, nodeSel('a', 'b'));
     drawNodeResizeGrips(flow, target, { kind: 'zone', id: 'z' });
     drawNodeResizeGrips(flow, target, nodeSel('z'));
     drawNodeResizeGrips(flow, target, { kind: 'lane', id: 'z' });
     expect(grips(target)).toHaveLength(0);
+
+    openPartDoc({ type: 'state', states: [{ id: 'c', label: 'C', note: 'why' }], transitions: [] }, 'state');
+    const state = drawing('state', group('data-id="c" data-x="0" data-y="0" data-w="80" data-h="40"') + group('data-id="c__note" data-x="0" data-y="100" data-w="60" data-h="30"'));
+    drawNodeResizeGrips(state, target, nodeSel('c__note'));
+    expect(grips(target)).toHaveLength(0);
+    drawNodeResizeGrips(state, target, nodeSel('c'));
+    expect(grips(target).length).toBeGreaterThan(0);
+    target.replaceChildren();
 
     openPartDoc(SEQUENCE, 'sequence');
     const sequence = drawing('sequence', group('data-path="steps.0" data-x="0" data-y="0" data-w="80" data-h="40"'));

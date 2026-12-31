@@ -28,7 +28,7 @@ export function CarriedBody({ value, bodies, level, onChange }: CarriedBodyProps
   const name = typeof value === 'string' ? value : undefined;
   const body = name !== undefined && Object.hasOwn(bodies, name) ? bodies[name] : undefined;
   return (
-    <Section title={texts.carried}>
+    <Section id="carriedBody" title={texts.carried}>
       <div className="flex min-w-0 flex-col gap-2">
         <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">
           <DefinitionSelect

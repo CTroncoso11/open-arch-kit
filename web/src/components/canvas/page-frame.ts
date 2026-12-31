@@ -1,5 +1,6 @@
 import type { Box } from 'oak-format/engine/model/model.js';
 import { pageBounds, sheetWidth } from 'oak-format/engine/render/page.js';
+import { CLS } from './svg-names';
 
 const SAME = 0.5;
 
@@ -17,7 +18,7 @@ export function setFrame(svg: SVGSVGElement, frame: Box): void {
   svg.setAttribute('viewBox', `${frame.x} ${frame.y} ${frame.w} ${frame.h}`);
   svg.setAttribute('width', String(frame.w));
   svg.setAttribute('height', String(frame.h));
-  const sheet = svg.closest<HTMLElement>('.oak-sheet');
+  const sheet = svg.closest<HTMLElement>(`.${CLS.sheet}`);
   if (sheet) sheet.style.width = `${sheetWidth(frame.w)}px`;
 }
 

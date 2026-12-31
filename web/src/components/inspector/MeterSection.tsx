@@ -60,7 +60,7 @@ export function MeterSection({ id, obj }: { id: string; obj: JsonObject }) {
   const has = obj.meter !== undefined;
   const control = (def: FieldDef) => <FieldControl key={def.k} def={def} obj={obj} vocab={undefined} refs={[]} set={fieldsOf(id)} rename={() => undefined} />;
   return (
-    <Section title={texts.title} empty={!has}>
+    <Section id="meter" title={texts.title} empty={!has}>
       {has ? (
         <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">
           {control(METRIC)}

@@ -10,7 +10,7 @@ const texts = inspectorTexts().latency;
 /** How long the call of a connection takes; the traces add them up. */
 export function LatencySection({ connection, obj }: { connection: string; obj: JsonObject }) {
   return (
-    <Section title={texts.title} empty={obj.latencyMs === undefined}>
+    <Section id="latency" title={texts.title} empty={obj.latencyMs === undefined}>
       <div className="grid grid-cols-2">
         <FieldControl def={{ k: 'latencyMs', label: texts.field, t: 'num', min: 0, max: LATENCY_MAX_MS, step: 10 }} obj={obj} vocab={undefined} refs={[]} set={fieldsOf(connection)} rename={() => undefined} />
       </div>

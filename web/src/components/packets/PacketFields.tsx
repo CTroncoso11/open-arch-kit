@@ -3,6 +3,7 @@ import { packetsPanelTexts } from '../../../../src/i18n/packets-panel.ts';
 import { DATA_LIMITS, PACKET_OPENS, type PacketField } from 'oak-format/engine/model/data/types.js';
 import type { Json } from 'oak-format/engine/model/model.js';
 import type { PacketDefinition } from 'oak-format/engine/model/scene/data.js';
+import { freeId } from '../../spec/free-id';
 import { useUi } from '../../store/ui';
 import { readCell } from '../canvas/player/DataFields';
 import { Section } from '../inspector/InspectorParts';
@@ -18,12 +19,7 @@ const texts = packetsPanelTexts().data;
 const NEVER = 'never';
 const TALL = 'pointer-coarse:min-h-11';
 
-function freeName(fields: readonly PacketField[]): string {
-  for (let n = 1; ; n++) {
-    const name = n === 1 ? texts.first : `${texts.first}${n}`;
-    if (!fields.some((field) => field.name === name)) return name;
-  }
-}
+const freeName = (fields: readonly PacketField[]): string => freeId(texts.first, (name) => fields.some((field) => field.name === name), { separator: '' });
 
 interface PacketFieldsProps {
   packet: PacketDefinition;
@@ -46,7 +42,7 @@ export function PacketFields({ packet, onChange }: PacketFieldsProps) {
   const hide = (at: number, { private: _private, ...field }: PacketField, isPrivate: boolean): void => change(at, isPrivate ? { ...field, private: true } : field);
 
   return (
-    <Section title={texts.title}>
+    <Section id="packetData" title={texts.title}>
       <div className="flex flex-col gap-2.5">
         {fields.length === 0 && <p className="m-0 text-xs leading-[1.55] text-muted">{texts.empty}</p>}
         {fields.length > 0 && (

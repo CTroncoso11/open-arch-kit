@@ -19,16 +19,17 @@ import { type EdgeId, edgeIds, edgePlace } from '../../store/edge-trail';
 import type { Selection } from '../../store/selected';
 import { distance } from './geometry';
 import { middle } from 'oak-format/engine/model/edit/placement.js';
+import { CLS } from './svg-names';
 
 /** What a connection may end on, by id, with its turn. */
 export function endBoxes(svg: SVGSVGElement): Record<string, Turned> {
-  const els = [...groups(svg, 'oak-zone'), ...groups(svg, 'oak-lane'), ...groups(svg, 'oak-node')];
+  const els = [...groups(svg, CLS.zone), ...groups(svg, CLS.lane), ...groups(svg, CLS.node)];
   return Object.fromEntries(els.map((g) => [idOf(g), bodyOf(g)]));
 }
 
 /** The one of `endBoxes` with an id, without reading the others. */
 export function endBox(svg: SVGSVGElement, id: string): Turned | undefined {
-  for (const cls of ['oak-node', 'oak-lane', 'oak-zone'] as const) {
+  for (const cls of [CLS.node, CLS.lane, CLS.zone] as const) {
     const g = groups(svg, cls).findLast((el) => idOf(el) === id);
     if (g) return bodyOf(g);
   }
@@ -127,7 +128,7 @@ function drawEndTarget(svg: SVGSVGElement, end: EdgeEnd, box: Turned | undefined
 }
 
 /** How near a port a dragged end sticks to it, in screen px. */
-const PORT_PX = 16;
+const DROP_PORT_PX = 16;
 
 function reconnectDrag(svg: SVGSVGElement, edge: EdgeId, end: EdgeEnd, fixed: Point): PartDrag {
   const sel = layer(svg, 'sel');
@@ -147,7 +148,7 @@ function reconnectDrag(svg: SVGSVGElement, edge: EdgeId, end: EdgeEnd, fixed: Po
       drop = p;
       target = endAt(svg, p, boxes);
       const box = target === undefined ? undefined : boxes[target];
-      port = target === undefined ? undefined : portNear(svg, target, p, PORT_PX * svgUnit(svg));
+      port = target === undefined ? undefined : portNear(svg, target, p, DROP_PORT_PX * svgUnit(svg));
       drawEndTarget(svg, end, box, port || !box ? undefined : dropSide(box, p));
       if (port) shape(layer(svg, 'drop'), 'circle', { cx: port.at.x, cy: port.at.y, class: 'aim-dot aim-on' });
     },

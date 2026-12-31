@@ -2,6 +2,7 @@ import { parseDay } from 'oak-format/engine/render/gantt-calendar.js';
 import type { Box } from 'oak-format/engine/model/model.js';
 import { TASK } from '../../../spec/parts/gantt';
 import { boxOf, groups, idOf } from '../dom';
+import { CLS } from '../svg-names';
 
 /* Row geometry of a rendered Gantt, read from the groups' data attributes (the renderer's layout is not shared). */
 
@@ -39,7 +40,7 @@ interface Bar {
 }
 
 function bars(svg: SVGSVGElement): Bar[] {
-  return groups(svg, 'oak-node').flatMap((g) => {
+  return groups(svg, CLS.node).flatMap((g) => {
     const m = TASK.exec(idOf(g));
     return m ? [{ path: idOf(g), section: Number(m[1]), index: Number(m[2]), box: boxOf(g) }] : [];
   });
@@ -48,7 +49,7 @@ function bars(svg: SVGSVGElement): Bar[] {
 /** Section title rows (the first group of each path: summary bars share it) with their task rows, in document order. */
 export function ganttLayout(svg: SVGSVGElement): SectionBand[] {
   const heads = new Map<number, Box>();
-  for (const g of groups(svg, 'oak-node')) {
+  for (const g of groups(svg, CLS.node)) {
     const m = SECTION.exec(idOf(g));
     if (m && !g.classList.contains('g-summary') && !heads.has(Number(m[1]))) heads.set(Number(m[1]), boxOf(g));
   }
@@ -98,7 +99,7 @@ export function timelineLeft(svg: SVGSVGElement): number {
 
 /** Day (UTC day number) drawn at `x`, measured from a dated task: a bar starts at the left edge of its first day, a milestone sits at the end of its day. */
 export function dayAt(svg: SVGSVGElement, x: number): number | undefined {
-  const dated = groups(svg, 'oak-node').filter((g) => TASK.test(idOf(g)) && Number(g.getAttribute('data-day')) > 0);
+  const dated = groups(svg, CLS.node).filter((g) => TASK.test(idOf(g)) && Number(g.getAttribute('data-day')) > 0);
   const ref = dated.find((g) => !g.hasAttribute('data-ms')) ?? dated[0];
   if (!ref) return undefined;
   const ppd = Number(ref.getAttribute('data-day'));

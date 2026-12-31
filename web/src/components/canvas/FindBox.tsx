@@ -31,12 +31,14 @@ export function FindBox() {
 
 function FindForm() {
   const [query, setQuery] = useState('');
-  const [at, setAt] = useState(0);
+  const [asked, setAt] = useState(0);
   const revision = usePreview((s) => s.revision);
   const hits = useMemo(() => {
     const svg = activeCanvas()?.svg();
     return svg && revision >= 0 ? findInCanvas(svg, currentDoc(), query) : [];
   }, [query, revision]);
+  // The drawing can lose results while the box is open.
+  const at = Math.min(asked, Math.max(0, hits.length - 1));
   const [opener] = useState(openerNow);
   const close = (): void => {
     useTools.getState().setFindOpen(false);

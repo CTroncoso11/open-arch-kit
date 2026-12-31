@@ -24,7 +24,7 @@ export function IconsSection({ locked }: { locked: boolean }) {
   const hasPage = levels.some(({ level }) => level === 'page');
   return (
     <div ref={section} tabIndex={-1} className="outline-none">
-      <Section title={texts.icons}>
+      <Section id="ownIcons" title={texts.icons}>
         <fieldset disabled={locked} className="m-0 flex min-w-0 flex-col gap-2.5 border-0 p-0">
           <p className="m-0 text-xs leading-[1.55] text-muted">{texts.iconsHint}</p>
           {hasPage && <LevelPicker value={picked} onChange={setPicked} />}

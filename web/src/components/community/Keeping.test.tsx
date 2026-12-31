@@ -72,6 +72,14 @@ describe('the blocked authors', () => {
     expect(await screen.findByText('No hay autores bloqueados.')).toBeTruthy();
     expect(calls.at(-1)).toMatchObject({ url: '/api/cloud/packages-blocks/mala', method: 'DELETE' });
   });
+
+  it('are not said to be none while they load, nor when they cannot be read', async () => {
+    stubFetch(() => json({ error: 'no luck' }, 500));
+    render(<BlockedAuthors turn={0} />);
+    expect(screen.queryByText('No hay autores bloqueados.')).toBeNull();
+    expect((await screen.findByRole('alert')).textContent).toContain('No se pudo leer la lista de bloqueados');
+    expect(screen.queryByText('No hay autores bloqueados.')).toBeNull();
+  });
 });
 
 it('goes from list to list with the arrows, with one stop of the Tab key', async () => {

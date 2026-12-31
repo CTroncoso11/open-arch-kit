@@ -18,7 +18,7 @@ export function BoxPartsFields({ id, doc }: { id: string; doc: JsonObject }) {
   if (parts.length === 0) return null;
   const states = PART_STATES.map((value) => ({ value, label: editor.states[value] }));
   return (
-    <Section title={texts.texts}>
+    <Section id="boxTexts" title={texts.texts}>
       <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">
         {parts.map(({ name, kind, usual, own }) => {
           const field = `box-part-${name}`;

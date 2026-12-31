@@ -71,6 +71,14 @@ describe('a packet', () => {
     expect(undoSteps()).toBe(1);
   });
 
+  it('takes the name of the look also in a file that was made in English', async () => {
+    const still = Object.fromEntries(Object.entries(FLOW).filter(([key]) => key !== 'animate'));
+    openDatum({ ...still, packets: { 'packet-2': {} }, edges: [] }, { kind: 'packet', name: 'packet-2', level: 'file' });
+    await press('Alerta');
+    expect(packet('packet-2')).toBeUndefined();
+    expect(packet('alerta')).toMatchObject({ label: 'Alerta' });
+  });
+
   it('waits in its place for who asked for less movement', () => {
     useUi.setState({ motion: 'reduced' });
     open('libre');

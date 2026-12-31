@@ -68,7 +68,7 @@ export function EffectsSection({ ids = [], objs, inherited, set = setterFor(ids)
   const touched = SHADOW_KEYS.some(writes) || (!locked && objs.some((o) => angleOf(o) !== 0));
   const held = locked ? texts.effects.locked : undefined;
   return (
-    <Section title={turns ? texts.effects.title : texts.effects.shadow}>
+    <Section id="effects" title={turns ? texts.effects.title : texts.effects.shadow}>
       <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">
         <Row title={texts.effects.shadow} note={from && <LookNote field={texts.effects.shadow} own={own} inherited={from} onClear={() => void clearShadow()} />}>
           <ToggleGroup

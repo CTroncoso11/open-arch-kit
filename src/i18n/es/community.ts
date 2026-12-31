@@ -13,7 +13,6 @@ export const communityEs = {
     cancel: 'Cancelar',
     loading: 'Cargando.',
     use: 'Usar',
-    signInNeeded: 'Entra con tu cuenta de Google para hacer esto. Como invitado puedes mirar, probar y descargar.',
   },
   kinds: {
     all: 'Todos',

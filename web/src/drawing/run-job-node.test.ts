@@ -48,6 +48,18 @@ describe('the visual review', () => {
     expect(page.type === 'done' && page.result.kind === 'review' && page.result.report.scope.pages).toBe(0);
   });
 
+  it('uses the drawing that comes with the text', async () => {
+    const empty = { svg: '<svg xmlns="http://www.w3.org/2000/svg" data-oak="flow" viewBox="0 0 10 10" width="10" height="10"></svg>', width: 10, height: 10, legend: '' };
+    const reportWith = async (text: string): Promise<unknown> => {
+      const out = await runJob({ kind: 'review', text: TEXT, format: 'oak', drawn: { text, rendered: empty } });
+      return out.type === 'done' && out.result.kind === 'review' ? out.result.report : out;
+    };
+    const own = await runJob({ kind: 'review', text: TEXT, format: 'oak' });
+    const report = own.type === 'done' && own.result.kind === 'review' ? own.result.report : own;
+    expect(await reportWith(TEXT)).not.toEqual(report);
+    expect(await reportWith(`${TEXT}\n`)).toEqual(report);
+  });
+
   it('proposes a fix and leaves the text as it is', async () => {
     const out = await runJob({ kind: 'fix', text: TEXT, format: 'oak', findings: ['nada'] });
     expect(out.type === 'done' && out.result.kind === 'fix' && out.result.fix).toMatchObject({ text: TEXT, changed: [], left: [] });

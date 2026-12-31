@@ -12,6 +12,7 @@ import { drawArrow, drawConnection, newLineLook } from './new-line';
 import { boxAtEnd } from './ports';
 import { activeCanvas } from './registry';
 import { shapeEl } from './shape-dom';
+import { CLS, labelSelector, SEL } from './svg-names';
 
 /*
  * The drawing is made by the server, a round trip away. What an edit adds or takes out is drawn here at once, with the
@@ -38,7 +39,7 @@ function group(svg: SVGSVGElement, attrs: Record<string, string | number>, marku
 
 function place(svg: SVGSVGElement, g: SVGGElement, after: string, before: string): void {
   const last = [...svg.querySelectorAll(after)].pop();
-  const next = svg.querySelector(before) ?? svg.querySelector(':scope > g.oak-ov');
+  const next = svg.querySelector(before) ?? svg.querySelector(`:scope > ${SEL.overlay}`);
   if (last) last.after(g);
   else if (next) next.before(g);
   else svg.appendChild(g);
@@ -63,11 +64,11 @@ export function echoJoin(svg: SVGSVGElement, from: string, to: string, side?: Si
       { class: cls, 'data-id': id, 'data-kind': 'arrow', 'data-from': from, 'data-to': to, 'data-ends': ends, 'data-x': Math.min(a?.x ?? 0, b?.x ?? 0), 'data-y': Math.min(a?.y ?? 0, b?.y ?? 0), 'data-w': 1, 'data-h': 1, ...(style ? { style } : {}) },
       markup,
     );
-    place(svg, g, 'g.oak-shape', 'g.oak-shapes');
+    place(svg, g, SEL.shape, SEL.shapes);
   } else {
     const [start, stop] = [boxAtEnd(svg, from), boxAtEnd(svg, to)];
-    g = group(svg, { class: 'oak-edge', 'data-index': edgeObjects(doc).length, 'data-from': start, 'data-to': stop, 'data-kind': 'flow' }, drawConnection(points, start, stop, look));
-    place(svg, g, 'g.oak-edge', 'g.oak-node');
+    g = group(svg, { class: CLS.edge, 'data-index': edgeObjects(doc).length, 'data-from': start, 'data-to': stop, 'data-kind': 'flow' }, drawConnection(points, start, stop, look));
+    place(svg, g, SEL.edge, SEL.node);
   }
   return () => {
     g.remove();
@@ -88,12 +89,12 @@ export function echoElement(id: string): void {
     const drawn = drawShapeAlone(doc, id);
     if (!drawn) return;
     const { cls, style } = drawn.look;
-    place(svg, group(svg, { class: cls, 'data-id': id, 'data-kind': kind, ...data(drawn), ...(style ? { style } : {}) }, drawn.markup), 'g.oak-shape', 'g.oak-shapes');
+    place(svg, group(svg, { class: cls, 'data-id': id, 'data-kind': kind, ...data(drawn), ...(style ? { style } : {}) }, drawn.markup), SEL.shape, SEL.shapes);
     return;
   }
   const drawn = drawNodeAlone(doc, id);
   if (!drawn) return;
-  place(svg, group(svg, { class: 'oak-node', 'data-id': id, ...data(drawn) }, drawn.markup), 'g.oak-node', 'g.oak-elabel');
+  place(svg, group(svg, { class: CLS.node, 'data-id': id, ...data(drawn) }, drawn.markup), SEL.node, SEL.label);
   const { nodeBoxes, groupBoxes, setBoxes } = useCanvas.getState();
   setBoxes({ ...nodeBoxes, [id]: drawn.box }, groupBoxes);
 }
@@ -107,11 +108,11 @@ export function echoRemoval(ids: readonly string[], edges: readonly number[] = [
   if (!svg) return () => undefined;
   placeEdges(svg);
   const gone = new Set(ids);
-  const found: Element[] = [...svg.querySelectorAll('g.oak-node[data-id], g.oak-shape[data-id]')].filter((g) => gone.has(g.getAttribute('data-id') ?? ''));
-  for (const g of svg.querySelectorAll('g.oak-edge, g.oak-shape[data-from], g.oak-shape[data-to]')) {
+  const found: Element[] = [...svg.querySelectorAll(`${SEL.node}[data-id], ${SEL.shape}[data-id]`)].filter((g) => gone.has(g.getAttribute('data-id') ?? ''));
+  for (const g of svg.querySelectorAll(`${SEL.edge}, ${SEL.shape}[data-from], ${SEL.shape}[data-to]`)) {
     const index = placeOf(g) ?? -1;
     if (!edges.includes(index) && ![g.getAttribute('data-from'), g.getAttribute('data-to')].some((id) => id !== null && gone.has(id))) continue;
-    if (index >= 0) found.push(...svg.querySelectorAll(`g.oak-elabel[data-index="${index}"], g.oak-eend[data-index="${index}"], g.oak-ecard[data-index="${index}"]`));
+    if (index >= 0) found.push(...svg.querySelectorAll(`${labelSelector(index)}, ${SEL.end}[data-index="${index}"], ${SEL.card}[data-index="${index}"]`));
     found.push(g);
   }
   return () => {

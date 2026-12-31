@@ -10,9 +10,10 @@ import { runUiAll } from '../../commands/run';
 import { currentDoc, currentFileDoc, useDoc } from '../../store/doc';
 import { useUi } from '../../store/ui';
 import { useWorkspace } from '../../store/workspace';
-import { BODY_STARTS } from '../bodies/commands';
+import { bodyStarts } from '../bodies/commands';
 import { pieceNames } from '../canvas/player/targets';
-import { casesOf, freeId } from '../cases/case-edit';
+import { freeId } from '../../spec/free-id';
+import { casesOf } from '../cases/case-edit';
 import { definitionsNow, panelLevels, type StyleLevel } from '../styles/look';
 import { blankTable, canHold, freeEndpointId, holdersOf, runEndpoint, showTableCall, DEFINED_LISTS } from './commands';
 import { tableSaid } from './data-presses';
@@ -54,7 +55,7 @@ function makeDefined(kind: keyof typeof DEFINED_LISTS, file: JsonObject, doc: Js
   const holder = kind === 'table' && doc && box !== undefined && canHold(doc, piece, 'table') ? box : undefined;
   const calls = {
     packet: [{ name: 'packet_define', args: { action: 'set_packet', name, level, packet: {} } }],
-    body: [{ name: 'body_edit', args: { action: 'create', name, level, format: 'json', text: BODY_STARTS.json } }],
+    body: [{ name: 'body_edit', args: { action: 'create', name, level, format: 'json', text: bodyStarts().json } }],
     table: [
       { name: 'dataset_edit', args: { ...blankTable(dataPanelTexts().newColumn), name, level } },
       ...(holder === undefined ? [] : [showTableCall(holder, name)]),

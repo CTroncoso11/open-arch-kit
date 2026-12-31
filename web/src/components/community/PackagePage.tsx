@@ -21,7 +21,7 @@ import { PackagePreview } from './PackagePreview';
 import { PublishDialog, type PackageRemix } from './PublishDialog';
 import { ReportDialog } from './ReportDialog';
 import { applyPackageToOpen, queuePackageUse, startPackageTry } from './package-actions';
-import { useSight } from './useSight';
+import { useInSight } from '../../hooks/useInSight';
 import { entriesOf } from './entries';
 import type { LoadStatus } from './load-status';
 
@@ -83,7 +83,7 @@ export function PackagePage({ owner, name, version }: PackagePageProps) {
   const openFile = useDoc((s) => s.file);
   const openLoading = useDoc((s) => s.loading);
   const hasOpen = openDoc !== undefined && openFile !== undefined && !openLoading;
-  const sight = useSight<HTMLDivElement>();
+  const sight = useInSight<HTMLDivElement>();
   const [data, setData] = useState<PackageVersion>();
   const [status, setStatus] = useState<LoadStatus | 'not-found'>('loading');
   const [error, setError] = useState('');

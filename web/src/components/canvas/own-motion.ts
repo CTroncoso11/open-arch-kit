@@ -3,6 +3,7 @@ import { liveMotionCss, movingLayer, ownMotionOf } from 'oak-format/engine/motio
 import { DENSE_CLASS } from './css';
 import { VISIBLE_PATH } from './focus-motion';
 import { NO_PREFERENCE } from './player/stage';
+import { CLS, SEL } from './svg-names';
 
 const LAYER = 'oak-mv';
 /** From this many moving lines on, the canvas repaints all the time: the editor shows them still (the exports do not). */
@@ -12,7 +13,7 @@ const SCENE_MOVES = '[class*="oaks-"]';
 /** The own animations of the file and the packets that always pass come with their rules; these ones only stop them. While something is dragged its lines are in another place. */
 const SCENE_STOPS =
   `@media (prefers-reduced-motion: reduce){:root:not(.motion-full) ${SCENE_MOVES}{animation:none!important}}` +
-  `:is(:root.motion-reduced,body.${DENSE_CLASS}) ${SCENE_MOVES}{animation:none!important}body.oak-drag .oak-packets{visibility:hidden}`;
+  `:is(:root.motion-reduced,body.${DENSE_CLASS}) ${SCENE_MOVES}{animation:none!important}body.${CLS.dragging} .oak-packets{visibility:hidden}`;
 
 /** Rules of what moves by itself, for the head of the canvas page. */
 export const OWN_MOTION_CSS = liveMotionCss() + liveBackCss() + `body.${DENSE_CLASS} .oak-page-back [data-layer]{animation:none!important}` + SCENE_STOPS;
@@ -31,7 +32,7 @@ export function paintOwnMotion(svg: SVGSVGElement): void {
   freeSceneRules(svg);
   for (const old of svg.querySelectorAll(`.${LAYER}`)) old.remove();
   if (svg.ownerDocument.body.classList.contains(DENSE_CLASS)) return;
-  const moving = [...svg.querySelectorAll('g.oak-edge[data-motion], g.oak-shape.sh-arrow[data-motion]')].flatMap((g) => {
+  const moving = [...svg.querySelectorAll(`${SEL.edge}[data-motion], ${SEL.shape}.sh-arrow[data-motion]`)].flatMap((g) => {
     const own = ownMotionOf((name) => g.getAttribute(name));
     const line = own && g.querySelector(VISIBLE_PATH);
     return own && line ? [{ line, own }] : [];

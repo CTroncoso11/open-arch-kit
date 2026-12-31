@@ -15,6 +15,7 @@ import type { Platform, PlatformIcons } from 'oak-format/engine/platform/types.j
 import { errorsOf, withDrawingErrors } from '../../../src/problems.ts';
 import { briefThings } from '../../../src/scene/brief.ts';
 import { formatOf } from '../../../src/source.ts';
+import { withoutEditor } from 'oak-format/engine/render/index.js';
 import { buildScene } from 'oak-format/engine/scene/index.js';
 import { standaloneSvg } from 'oak-format/engine/standalone-svg.js';
 import { lookHtml, type Look } from 'oak-format/engine/theme.js';
@@ -22,7 +23,7 @@ import type { DiagramSpec, RenderedDiagram } from 'oak-format/engine/types.js';
 import type { ExportFormat } from '../api/schemas';
 import { analysisOf } from './analysis';
 import { takeLoadProblem } from './elk-engine';
-import type { Job, JobOutcome, JobResult } from './protocol';
+import type { Job, JobOutcome, JobResult, Preview } from './protocol';
 import type { DocFormat } from '../../../src/sync/json-yjs.ts';
 
 interface IconQueue {
@@ -128,8 +129,8 @@ async function errorsIn({ text, format }: ValidateJob, icons: IconQueue | undefi
 }
 
 async function previewOf(job: PreviewJob, refs: RefResolver, icons: IconQueue | undefined): Promise<JobResult> {
-  const out = await drawPreview({ ...requestOf(job), ...(job.still ? { still: job.still } : {}) }, refs, problemsOf(job, icons));
-  return { kind: 'preview', ...out };
+  const { drawn, ...out }: Preview = await drawPreview({ ...requestOf(job), ...(job.still ? { still: job.still } : {}) }, refs, problemsOf(job, icons));
+  return { kind: 'preview', ...out, ...(drawn && job.withDrawn ? { drawn: withoutEditor(drawn) } : {}) };
 }
 
 /** The review has a worker of its own, so the one that draws does not carry its code. */
@@ -137,7 +138,8 @@ async function reviewOf(job: ReviewJob, icons: IconQueue | undefined): Promise<J
   const { text, format, page } = job;
   const where = { format, ...(page === undefined ? {} : { page }) };
   const { lint } = await import('oak-format/engine/visual-lint/lint.js');
-  const report = await lint(text, where);
+  // A search has to draw anyway, and only its own drawing asks for the icons that the technologies bring.
+  const report = await lint(text, { ...where, ...(job.kind === 'review' && job.drawn ? { drawn: job.drawn } : {}) });
   if (job.kind === 'review') return { kind: 'review', report };
   // The look asked for the icons: without them the many drawings of the search would be for nothing.
   if ((icons?.pending().length ?? 0) > 0) throw new PendingIconError(format);

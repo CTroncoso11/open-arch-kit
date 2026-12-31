@@ -3,6 +3,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Box, JsonObject } from 'oak-format/engine/model/model.js';
+import { usePreview } from '../../store/preview';
 import { useSelection } from '../../store/selection';
 import { useTools } from '../../store/tools';
 import { setupDom } from '../../test/setup-dom';
@@ -68,6 +69,19 @@ describe('FindBox (Ctrl+F)', () => {
     await user.type(input, 'PRODUCCION');
     expect(screen.getByText('1 de 1')).toBeTruthy();
     expect(useSelection.getState().selection).toEqual({ kind: 'zone', id: 'gcp' });
+  });
+
+  it('counts what is left when the drawing loses a result', async () => {
+    const user = userEvent.setup();
+    open();
+    await user.type(screen.getByRole('searchbox', { name: 'Buscar' }), 'api');
+    await user.keyboard('{Enter}');
+    expect(screen.getByText('2 de 2')).toBeTruthy();
+    document.querySelector('[data-id="nota"]')?.remove();
+    act(() => usePreview.setState((s) => ({ revision: s.revision + 1 })));
+    expect(screen.getByText('1 de 1')).toBeTruthy();
+    await user.keyboard('{Enter}');
+    expect(useSelection.getState().selection).toEqual({ kind: 'node', ids: ['api'] });
   });
 
   it('says when nothing matches and Esc closes it', async () => {

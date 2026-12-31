@@ -18,18 +18,19 @@ import {
   type ShapeAttr,
 } from '../../../../src/gesture.ts';
 import { isElement } from './dom';
+import { CLS, SEL } from './svg-names';
 
 const ANCHOR = '[data-path],[data-id],[data-index],[data-comment]';
 const ANCHOR_KINDS: readonly AddressKind[] = ['path', 'id', 'index', 'comment'];
 const CLASS_TOKEN = /^[\w-]{1,40}$/;
 /** Overlay marks a gesture draws: what it would drop, wire, guide; and the ghost of "what comes next". */
-const MARKS = ['.ov-drop > *', '.ov-wire > *', '.ov-guides > *', '.ov-sel > .next-ghost'].map((s) => `:scope > g.oak-ov > ${s}`).join(', ');
+const MARKS = ['.ov-drop > *', '.ov-wire > *', '.ov-guides > *', '.ov-sel > .next-ghost'].map((s) => `:scope > ${SEL.overlay} > ${s}`).join(', ');
 
 const isPatchAttr = (name: string | null): name is PatchAttr => (PATCH_ATTRS as readonly (string | null)[]).includes(name);
 const isShapeTag = (tag: string): tag is GestureShape['tag'] => (SHAPE_TAGS as readonly string[]).includes(tag);
 
 /** Drawing elements and comment pins are the same in every tab; the rest of the overlay is each tab's own. */
-const shared = (el: Element): boolean => el.closest('.oak-ov') === null || el.closest('.ov-pins') !== null;
+const shared = (el: Element): boolean => el.closest(`.${CLS.overlay}`) === null || el.closest('.ov-pins') !== null;
 
 const kindOf = (anchor: Element): AddressKind => ANCHOR_KINDS.find((k) => anchor.hasAttribute(`data-${k}`)) ?? 'comment';
 

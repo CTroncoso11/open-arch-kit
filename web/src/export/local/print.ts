@@ -3,6 +3,7 @@ import { fontFaceCss } from './fonts';
 import { flattenPrintGrey } from './print-grey';
 import { cleanSheetHtml } from './sheet-image';
 import { abortError } from './abort';
+import { CLS } from '../../components/canvas/svg-names';
 
 const FRAME_STYLE = 'position:fixed;left:-10000px;top:0;width:1600px;height:1000px;border:0;opacity:0;pointer-events:none';
 const PRINT_TIMEOUT_MS = 10 * 60 * 1000;
@@ -143,7 +144,7 @@ export function preparePrint(html: string, signal?: AbortSignal): Promise<Prepar
         if (docFonts) await docFonts.ready;
         if (disposed) return;
         flattenPrintGrey(doc);
-        const sheet = doc.querySelector<HTMLElement>('.oak-sheet');
+        const sheet = doc.querySelector<HTMLElement>(`.${CLS.sheet}`);
         if (sheet) {
           const box = sheet.getBoundingClientRect();
           const style = doc.createElement('style');

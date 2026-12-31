@@ -1,6 +1,7 @@
 import { drawing } from '../../drawing/index';
 import { useDoc } from '../../store/doc';
 import { visualSvg } from './dom';
+import { CLS } from './svg-names';
 
 /*
  * What a drag would leave, drawn for real while the hand moves: the worker draws the text of that moment, and its pieces
@@ -8,13 +9,13 @@ import { visualSvg } from './dom';
  */
 
 /** Of the sheet and not of the diagram: the page changes at the end, so that what the hand holds does not move under it. */
-const SHEET = 'style, .oak-page-back, .oak-ov';
+const SHEET = `style, .oak-page-back, .${CLS.overlay}`;
 /** What the canvas writes by itself in a piece: its marks, and the place that its connection has now. */
 const OWN: ReadonlySet<string> = new Set(['class', 'data-index']);
 
 const piecesOf = (svg: Element): Element[] => [...svg.children].filter((el) => !el.matches(SHEET));
 
-const PIECE = '.oak-node, .oak-zone, .oak-lane, .oak-edge, .oak-elabel, .oak-eend, .oak-ecard, .oak-shape';
+const PIECE = [CLS.node, CLS.zone, CLS.lane, CLS.edge, CLS.label, CLS.end, CLS.card, CLS.shape].map((name) => `.${name}`).join(', ');
 const NONE: ReadonlySet<string> = new Set();
 
 function matchAttributes(old: Element, next: Element): void {
@@ -55,7 +56,7 @@ export function matchDrawing(svg: Element, next: Element): void {
   });
   for (const el of [...left.values()].flat()) el.remove();
   if (now.length === old.length && now.every((el, i) => el === old[i])) return;
-  const over = svg.querySelector(':scope > .oak-ov');
+  const over = svg.querySelector(`:scope > .${CLS.overlay}`);
   for (const el of now) svg.insertBefore(el, over);
 }
 

@@ -65,7 +65,7 @@ function MarkerRow({ marker, path, n }: MarkerProps & { n: number }) {
 function MarkerList({ doc }: { doc: JsonObject }) {
   const markers = objects(doc.markers);
   return (
-    <Section title={texts.gantt.markers}>
+    <Section id="ganttMarkers" title={texts.gantt.markers}>
       {markers.length === 0 ? (
         <p className={EMPTY}>{texts.gantt.markersEmpty}</p>
       ) : (
@@ -90,7 +90,7 @@ function HolidayList({ doc }: { doc: JsonObject }) {
     setDraft('');
   };
   return (
-    <Section title={texts.gantt.holidays}>
+    <Section id="ganttHolidays" title={texts.gantt.holidays}>
       <div className="flex items-center gap-1.5">
         <TextInput type="date" aria-label={texts.gantt.newHoliday} value={draft} onCommit={setDraft} />
         <Button onClick={add} disabled={!ISO.test(draft)}>
@@ -121,7 +121,7 @@ function BaselineSection({ doc }: { doc: JsonObject }) {
     runUi('gantt_edit', { action: 'baseline', op: 'save' });
   };
   return (
-    <Section title={texts.gantt.baseline}>
+    <Section id="ganttBaseline" title={texts.gantt.baseline}>
       <p className={EMPTY}>
         {saved ? texts.gantt.baselineSaved : texts.gantt.baselineEmpty}
       </p>

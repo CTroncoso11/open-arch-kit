@@ -1,4 +1,4 @@
-import type { PartKind } from 'oak-format/engine/model/model.js';
+import type { PartDiagramType } from 'oak-format/engine/model/model.js';
 import { partSvgKind } from '../dom';
 import { chartGesture } from './chart';
 import { gitgraphGesture } from './gitgraph';
@@ -9,7 +9,7 @@ import type { PartGesture } from './types';
 import { wireframeGesture } from './wireframe';
 
 /** What is special to the canvas of each part drawing; a type with nothing here only has what `KINDS` says. */
-const GESTURES: Readonly<Record<PartKind, PartGesture | undefined>> = {
+const GESTURES: Readonly<Record<PartDiagramType, PartGesture | undefined>> = {
   sequence: sequenceGesture,
   mindmap: mindmapGesture,
   gantt: ganttGesture,

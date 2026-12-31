@@ -23,7 +23,7 @@ export function TapList({ doc }: { doc: JsonObject }) {
   const taps = tapsIn(doc).flatMap(({ on, actions }) => (typeof on === 'string' ? [{ on, count: objects(actions).length }] : []));
   if (taps.length === 0) return null;
   return (
-    <Section title={t.title}>
+    <Section id="tapReply" title={t.title}>
       <div className="flex flex-col gap-2">
         <p className={NOTE}>{t.hint}</p>
         <ul aria-label={t.list} className="m-0 flex list-none flex-col gap-[7px] p-0">

@@ -3,9 +3,10 @@ import { useCanvas } from '../../store/canvas';
 import { isElement } from './dom';
 import { clearLayer, type LayerName } from './overlay';
 import { activeCanvas } from './registry';
+import { CLS } from './svg-names';
 
 /** What the editor draws over it, and how the pieces look: only the class of the whole drawing says something, that it plays. */
-const isOurs = ({ target, attributeName }: MutationRecord): boolean => isElement(target) && (target.closest('.oak-ov') !== null || (attributeName === 'class' && target.localName !== 'svg'));
+const isOurs = ({ target, attributeName }: MutationRecord): boolean => isElement(target) && (target.closest(`.${CLS.overlay}`) !== null || (attributeName === 'class' && target.localName !== 'svg'));
 
 /** Keeps something in a layer of the editor over the drawing, also while a box is dragged. `said` tells one content from another. */
 export function useOverDrawing(name: LayerName, draw: (svg: SVGSVGElement) => void, said: string): void {

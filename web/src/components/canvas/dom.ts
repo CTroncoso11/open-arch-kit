@@ -1,9 +1,10 @@
 import { GRAPHS, isGraphKind } from 'oak-format/engine/model/graph.js';
-import type { Box, Container, PartKind, Point, VisualKind } from 'oak-format/engine/model/model.js';
+import type { Box, Container, PartDiagramType, Point, VisualKind } from 'oak-format/engine/model/model.js';
 import { isPartKind } from '../../spec/parts';
 import { isDrawnKind } from './kinds';
 import { groupSelector, ROW_CLASS, type BoxGroupClass } from 'oak-format/engine/render/boxes.js';
 import { screenToDiagram } from './coords';
+import { CLS } from './svg-names';
 
 export const SVGNS = 'http://www.w3.org/2000/svg';
 
@@ -45,7 +46,7 @@ export const groupOf = (svg: SVGSVGElement, cls: GroupClass, id: string): SVGGEl
 
 /** Whether a piece is seen in one place. One that is in many, such as a group of readers with a mark in each partition, has no shape for the hand to change. */
 export function isInOnePlace(svg: SVGSVGElement, id: string): boolean {
-  const places = new Set(groups(svg, 'oak-node').filter((g) => idOf(g) === id).map((g) => Object.values(boxOf(g)).join(' ')));
+  const places = new Set(groups(svg, CLS.node).filter((g) => idOf(g) === id).map((g) => Object.values(boxOf(g)).join(' ')));
   return places.size === 1;
 }
 
@@ -55,7 +56,7 @@ export function visualSvg(doc: ParentNode | null | undefined): SVGSVGElement | u
   return svg && isDrawnKind(kind) ? svg : undefined;
 }
 
-export function partSvgKind(svg: SVGSVGElement): PartKind | undefined {
+export function partSvgKind(svg: SVGSVGElement): PartDiagramType | undefined {
   const kind = svg.getAttribute('data-oak') ?? undefined;
   return isPartKind(kind) ? kind : undefined;
 }
@@ -65,23 +66,29 @@ export function svgKind(svg: SVGSVGElement): VisualKind {
   return isGraphKind(kind) ? kind : 'architecture';
 }
 
-const CONTAINER_CLASS = { zone: 'oak-zone', lane: 'oak-lane', group: 'oak-zone', none: undefined } as const satisfies Record<string, GroupClass | undefined>;
+const CONTAINER_CLASS = { zone: CLS.zone, lane: CLS.lane, group: CLS.zone, none: undefined } as const satisfies Record<string, GroupClass | undefined>;
 
 /** The group a node can be dropped into in this drawing (lanes, zones / composite states), if any. */
 export const groupClassFor = (svg: SVGSVGElement): GroupClass | undefined => CONTAINER_CLASS[GRAPHS[svgKind(svg)].container];
 
-/** The smallest box of a kind under a point, apart from those of `skip`. */
-export function boxAt(svg: SVGSVGElement, cls: GroupClass, p: Point, skip?: ReadonlySet<string>): string | undefined {
-  let best: string | undefined;
+/** The smallest group under a point: what is inside another one is over it. `box` says where each one is. */
+export function smallestAt(all: readonly SVGGElement[], p: Point, accept: (g: SVGGElement) => boolean, box: (g: SVGGElement) => Box = boxOf): SVGGElement | undefined {
+  let best: SVGGElement | undefined;
   let area = Infinity;
-  for (const g of groups(svg, cls)) {
-    const b = boxOf(g);
-    if (inBox(p, b) && b.w * b.h < area && !skip?.has(idOf(g))) {
-      best = idOf(g);
+  for (const g of all) {
+    const b = box(g);
+    if (inBox(p, b) && b.w * b.h < area && accept(g)) {
+      best = g;
       area = b.w * b.h;
     }
   }
   return best;
+}
+
+/** The smallest box of a kind under a point, apart from those of `skip`. */
+export function boxAt(svg: SVGSVGElement, cls: GroupClass, p: Point, skip?: ReadonlySet<string>): string | undefined {
+  const found = smallestAt(groups(svg, cls), p, (g) => !skip?.has(idOf(g)));
+  return found && idOf(found);
 }
 
 function nearest(svg: SVGSVGElement, cls: GroupClass, p: Point): string | undefined {
@@ -109,11 +116,11 @@ export function containerAt(svg: SVGSVGElement, p: Point, nearestLane: boolean, 
       return { kind: 'root' };
     case 'zone':
     case 'group': {
-      const zone = boxAt(svg, 'oak-zone', p, skip);
+      const zone = boxAt(svg, CLS.zone, p, skip);
       return zone ? { kind: 'zone', id: zone } : { kind: 'root' };
     }
     case 'lane': {
-      const lane = boxAt(svg, 'oak-lane', p) ?? (nearestLane ? nearest(svg, 'oak-lane', p) : undefined);
+      const lane = boxAt(svg, CLS.lane, p) ?? (nearestLane ? nearest(svg, CLS.lane, p) : undefined);
       return lane ? { kind: 'lane', id: lane } : { kind: 'root' };
     }
   }
@@ -139,8 +146,8 @@ export function readBoxes(svg: SVGSVGElement | undefined): { nodes: Record<strin
   const nodes: Record<string, Box> = {};
   const outer: Record<string, Box> = {};
   if (!svg) return { nodes, groups: outer };
-  for (const g of groups(svg, 'oak-node')) nodes[idOf(g)] = boxOf(g);
-  for (const g of [...groups(svg, 'oak-zone'), ...groups(svg, 'oak-lane')]) outer[idOf(g)] = boxOf(g);
+  for (const g of groups(svg, CLS.node)) nodes[idOf(g)] = boxOf(g);
+  for (const g of [...groups(svg, CLS.zone), ...groups(svg, CLS.lane)]) outer[idOf(g)] = boxOf(g);
   return { nodes, groups: outer };
 }
 

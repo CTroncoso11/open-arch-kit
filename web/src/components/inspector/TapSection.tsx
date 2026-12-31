@@ -51,7 +51,7 @@ export function TapSection({ id }: { id: string }) {
   const editActions = (args: Readonly<Record<string, Json>>): void => void runUi('animation_edit', { tap: id, step: 0, ...args }, { keepSelection: true });
 
   return (
-    <Section title={texts.title} empty={!tap}>
+    <Section id="tap" title={texts.title} empty={!tap}>
       <div className="grid grid-cols-2 gap-x-2 gap-y-2.5">
         <Row title={texts.what}>
           <Select label={texts.what} value={value} blank={texts.nothing} options={options} onChange={choose} />

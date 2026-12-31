@@ -9,12 +9,12 @@ import { pkgHash } from '../cloud/route';
 import { OfficialMark, TAG } from './look';
 import { loadPackageCopy } from './preview-cache';
 import { PackagePreview } from './PackagePreview';
-import { useSight } from './useSight';
+import { useInSight } from '../../hooks/useInSight';
 
 /** A package of the list: its preview draws only once the card is in sight, and moves only then and with full motion. */
 export function PackageCard({ item, onRemoved }: { item: PackageSummary; onRemoved: () => void }) {
   const t = communityTexts();
-  const { ref, seen, playing } = useSight<HTMLLIElement>();
+  const { ref, seen, playing } = useInSight<HTMLLIElement>();
   const [copy, setCopy] = useState<PackageCopy>();
   const [failed, setFailed] = useState(false);
 

@@ -5,6 +5,7 @@ import type { ScreenRect } from './InlineTextEditor';
 import type { Turned } from './turn';
 import type { Insets } from '../../store/ui';
 import { NO_INSETS } from './view';
+import { SEL } from './svg-names';
 
 const TRANSFORMS = ['none', 'uppercase', 'lowercase', 'capitalize'] as const;
 type TextTransform = (typeof TRANSFORMS)[number];
@@ -72,7 +73,7 @@ export function labelTexts(candidates: readonly SVGTextElement[], label: string)
 export const textsIn = (el: Element): SVGTextElement[] => [...el.querySelectorAll<SVGTextElement>('text')];
 
 /** The `<text>` lines of the piece at `path`: some have two groups, one under the others and one over them. */
-export const pieceTexts = (svg: SVGSVGElement, path: string): SVGTextElement[] => [...svg.querySelectorAll(`g.oak-node[data-path="${CSS.escape(path)}"]`)].flatMap(textsIn);
+export const pieceTexts = (svg: SVGSVGElement, path: string): SVGTextElement[] => [...svg.querySelectorAll(`${SEL.node}[data-path="${CSS.escape(path)}"]`)].flatMap(textsIn);
 
 /** The `<text>` lines of `label` inside `group`. */
 export const groupLabelTexts = (group: Element | null, label: string): SVGTextElement[] => (group ? labelTexts(textsIn(group), label) : []);

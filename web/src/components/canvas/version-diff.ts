@@ -13,11 +13,12 @@ import { usePreview } from '../../store/preview';
 import { useSelection } from '../../store/selection';
 import { seenNodeBoxes } from './boxes';
 import { boxOf, groupOf, groups, inBox, outline, readBoxes, shape, svgUnit, toSvgPoint } from './dom';
-import { edgeSegments } from './edge-geometry';
+import { edgeLine, edgeSegments } from './edge-geometry';
 import { clearLayer, layer } from './overlay';
 import { activeCanvas } from './registry';
 import { shapeEl, shapeGroups } from './shape-dom';
 import { seen, seenBox, turnedLayer, turnedOf, type Turned } from './turn';
+import { CLS, SEL } from './svg-names';
 
 const EMPTY: DocDiff = { items: [], added: 0, removed: 0, changed: 0 };
 const STATUS_CLASS = { added: 'df-add', removed: 'df-del', changed: 'df-chg' } as const;
@@ -59,18 +60,13 @@ const allBoxes = (svg: SVGSVGElement | undefined): Record<string, Box> => {
 };
 
 function containerGroup(svg: SVGSVGElement, id: string): SVGGElement | null {
-  return groupOf(svg, 'oak-zone', id) ?? groupOf(svg, 'oak-lane', id);
+  return groupOf(svg, CLS.zone, id) ?? groupOf(svg, CLS.lane, id);
 }
 
 function groupFor(svg: SVGSVGElement, { id, target }: DiffItem): SVGGElement | null | undefined {
   if (id === undefined) return undefined;
   if (target === 'shape') return shapeEl(svg, id);
-  return target === 'node' ? groupOf(svg, 'oak-node', id) : containerGroup(svg, id);
-}
-
-function edgePath(svg: SVGSVGElement, index: number | undefined): string | undefined {
-  if (index === undefined) return undefined;
-  return svg.querySelector(`g.oak-edge[data-index="${index}"] path:not(.oak-hit)`)?.getAttribute('d') ?? undefined;
+  return target === 'node' ? groupOf(svg, CLS.node, id) : containerGroup(svg, id);
 }
 
 /** Room between a removed element's box and its name when the name goes outside it. */
@@ -109,7 +105,7 @@ interface SheetParts {
 }
 
 function sheetParts(svg: SVGSVGElement): SheetParts | undefined {
-  const sheet = svg.closest<HTMLElement>('.oak-sheet');
+  const sheet = svg.closest<HTMLElement>(`.${CLS.sheet}`);
   return sheet ? { sheet, header: sheet.querySelector(':scope > .page-header'), legend: sheet.querySelector(':scope > .legend') } : undefined;
 }
 
@@ -162,7 +158,7 @@ interface Standing {
 const standingOn = (svg: SVGSVGElement): Standing => ({
   nodes: Object.values(seenNodeBoxes(svg)),
   shapes: shapeGroups(svg).map(seenBox),
-  containers: [...groups(svg, 'oak-zone'), ...groups(svg, 'oak-lane')].map(seenBox),
+  containers: [...groups(svg, CLS.zone), ...groups(svg, CLS.lane)].map(seenBox),
 });
 
 /** What is on the canvas now: its nodes, and everything a removed element's name must keep off. */
@@ -172,12 +168,12 @@ interface Scene {
 }
 
 function sceneOf(svg: SVGSVGElement, { nodes }: Standing): Scene {
-  const edgeLabels = [...svg.querySelectorAll('g.oak-elabel')].map(boxOf);
+  const edgeLabels = [...svg.querySelectorAll(SEL.label)].map(boxOf);
   const parts = sheetParts(svg);
   const header = parts?.header ? partBox(svg, parts.header) : undefined;
   const legend = parts?.legend ? legendChips(svg, parts.legend) : [];
   const around = [...(header ? [header] : []), ...legend];
-  return { bodies: groups(svg, 'oak-node').map(turnedOf), obstacles: { boxes: [...nodes, ...edgeLabels, ...around], segments: edgeSegments(svg) } };
+  return { bodies: groups(svg, CLS.node).map(turnedOf), obstacles: { boxes: [...nodes, ...edgeLabels, ...around], segments: edgeSegments(svg) } };
 }
 
 type Side = 'below' | 'above' | 'right' | 'left';
@@ -301,7 +297,8 @@ function drawGhost(l: SVGGElement, behind: SVGElement, { key, label }: DiffItem,
 function markEdge(l: SVGGElement, behind: SVGElement, svg: SVGSVGElement, { status, key, before, after }: DiffItem): void {
   const isGone = status === 'removed';
   const from = isGone ? beforeSvg : svg;
-  const d = from && edgePath(from, isGone ? before : after);
+  const index = isGone ? before : after;
+  const d = from && index !== undefined ? edgeLine(from, index)?.getAttribute('d') : undefined;
   if (!d) return;
   const isRepeated = [...l.querySelectorAll('path.df-e')].some((line) => line.getAttribute('d') === d);
   shape(isGone && !isRepeated ? behind : l, 'path', { d, class: `df ${STATUS_CLASS[status]} df-e`, 'data-key': key });

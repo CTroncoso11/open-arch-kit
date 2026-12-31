@@ -28,6 +28,7 @@ import { editShapeText } from './shape-text';
 import { portNear } from './ports';
 import { snap, snapMove } from './snap';
 import { placeIn, seenBox, turnedLayer, turnedOf } from './turn';
+import { CLS } from './svg-names';
 
 /** Draws the selection again, around what has changed. */
 type Repaint = (svg: SVGSVGElement, sel: Selection) => void;
@@ -50,14 +51,14 @@ function preview(svg: SVGSVGElement, kind: ShapeKind, a: Point, b: Point): void 
 }
 
 /** How near a port a line starts from it, in screen px. */
-const PORT_PX = 12;
+const START_PORT_PX = 12;
 
 /** The arrow tool: from an element to another it connects them; an end over nothing stays where it was drawn. */
 function arrowDrag(svg: SVGSVGElement, p0: Point): PartDrag {
   // The drawing waits until the drag ends, so what is in it is read once.
   const all = joinables(svg);
   const under = elementUnder(svg, p0, all);
-  const from = (under === undefined ? undefined : portNear(svg, under, p0, PORT_PX * svgUnit(svg))?.id) ?? under;
+  const from = (under === undefined ? undefined : portNear(svg, under, p0, START_PORT_PX * svgUnit(svg))?.id) ?? under;
   const start = from === undefined ? snapPoint(p0, false) : p0;
   let end = start;
   let to: string | undefined;
@@ -177,14 +178,14 @@ interface ResizeTarget {
 function resizeTargetOf(svg: SVGSVGElement, grip: Element): ResizeTarget | undefined {
   const path = grip.getAttribute('data-path');
   if (path !== null) {
-    const el = groupOf(svg, 'oak-node', path);
+    const el = groupOf(svg, CLS.node, path);
     return el ? { kind: 'node', key: path, el } : undefined;
   }
   const id = grip.getAttribute('data-id');
   if (id === null) return undefined;
   const shape = shapeEl(svg, id);
   if (shape) return { kind: 'shape', key: id, el: shape };
-  const node = groupOf(svg, 'oak-node', id);
+  const node = groupOf(svg, CLS.node, id);
   return node ? { kind: 'node', key: id, el: node } : undefined;
 }
 
@@ -282,7 +283,7 @@ export function anchorUnder(svg: SVGSVGElement, target: EventTarget | null, p: P
   const shape = shapeAt(svg, p);
   if (shape) return idOfShape(shape);
   const el = isElement(target) ? target.closest('[data-id]') : null;
-  return el && !el.closest('.oak-ov') ? (el.getAttribute('data-id') ?? undefined) : undefined;
+  return el && !el.closest(`.${CLS.overlay}`) ? (el.getAttribute('data-id') ?? undefined) : undefined;
 }
 
 /** A click (no drag) handled by the drawing tools, pins or shapes; false leaves it to the diagram selection. */

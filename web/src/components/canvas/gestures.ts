@@ -33,6 +33,8 @@ import { drawEdgeHandles, reconnectPlan } from './edge-handles';
 import { drawPlusHandles, plusAt } from './plus-handles';
 import { drawRouteHandles, facingPoint, routeDoubleClick, routePlan } from './route-handles';
 import type { Lifted } from './parts/drag';
+import { CLS, SEL } from './svg-names';
+import { resetTransform, shifted } from './shifted';
 
 const ZONE_GRIP = 30;
 
@@ -92,17 +94,17 @@ const isSelectedZone = (sel: Selection, id: string): boolean => sel.kind === 'zo
 function partPlan(svg: SVGSVGElement, e: PointerLike, p: Point): Plan | undefined {
   const gesture = gestureOf(svg);
   if (!gesture || e.shiftKey || !isElement(e.target)) return undefined;
-  const handle = closestIn(e.target, '.oak-ov [data-grip]');
+  const handle = closestIn(e.target, `.${CLS.overlay} [data-grip]`);
   if (handle) return { mode: 'part', id: idOf(handle), grip: handle.getAttribute('data-grip') ?? '', p0: p };
-  const hit = closestIn(e.target, 'g.oak-node');
-  const group = hit && groupOf(svg, 'oak-node', idOf(hit));
+  const hit = closestIn(e.target, SEL.node);
+  const group = hit && groupOf(svg, CLS.node, idOf(hit));
   if (!group) return undefined;
   const grip = gesture.grip(group, e.target, p);
   return grip === undefined ? undefined : { mode: 'part', id: idOf(group), grip, p0: p };
 }
 
 function startPart(svg: SVGSVGElement, plan: Extract<Plan, { mode: 'part' }>): Gesture | undefined {
-  const group = groupOf(svg, 'oak-node', plan.id);
+  const group = groupOf(svg, CLS.node, plan.id);
   const selection = useSelection.getState();
   if (!group) return undefined;
   if (!nodesOnly(selection.selection).includes(plan.id)) selection.select({ kind: 'node', ids: [plan.id] });
@@ -145,9 +147,9 @@ function onMixed(svg: SVGSVGElement, e: PointerLike, p: Point): boolean {
   if (!isMixed || e.shiftKey || useTools.getState().tool !== 'select' || !traitsOf(svg).isPlaced || closestIn(e.target, '.hdl, .pin')) return false;
   const shape = shapeAt(svg, p);
   if (shape) return sel.shapes.includes(idOf(shape));
-  const node = closestIn(e.target, 'g.oak-node');
+  const node = closestIn(e.target, SEL.node);
   if (node) return sel.nodes.includes(idOf(node));
-  const zone = closestIn(e.target, 'g.oak-zone');
+  const zone = closestIn(e.target, SEL.zone);
   return !!zone && sel.zones.includes(idOf(zone));
 }
 
@@ -156,13 +158,13 @@ const boxPlan = (e: PointerLike, p: Point): Plan | undefined =>
   e.pointerType === 'touch' || useTools.getState().tool !== 'select' ? undefined : { mode: 'custom', begin: (s) => marqueeDrag(s, p, e.shiftKey) };
 
 /** How near a port a press takes it, in screen px. */
-const PORT_PX = 7;
+const PRESS_PORT_PX = 7;
 
 /** The port that a press takes: a line is drawn from it. */
 function portUnder(svg: SVGSVGElement, e: PointerLike, p: Point): Port | undefined {
-  const node = closestIn(e.target, 'g.oak-node');
+  const node = closestIn(e.target, SEL.node);
   if (!node || e.shiftKey || useTools.getState().tool !== 'select' || !isCanvasEditable() || isTooSmallToJoin(boxOf(node), svgUnit(svg))) return undefined;
-  return portNear(svg, idOf(node), p, (closestIn(e.target, '.oak-port') ? 2 : 1) * PORT_PX * svgUnit(svg));
+  return portNear(svg, idOf(node), p, (closestIn(e.target, `.${CLS.port}`) ? 2 : 1) * PRESS_PORT_PX * svgUnit(svg));
 }
 
 /** Decides on pointerdown what a drag would do: move, connect, resize, or draw a selection box; undefined means "pan the view". */
@@ -187,9 +189,9 @@ export function planFor(svg: SVGSVGElement, e: PointerLike): Plan | undefined {
   if (closestIn(e.target, '.pin')) return undefined;
   if (!traitsOf(svg).isPlaced) return partPlan(svg, e, p) ?? boxPlan(e, p);
   if (e.shiftKey) return boxPlan(e, p);
-  if (closestIn(e.target, 'g.oak-edge, g.oak-elabel')) return boxPlan(e, p);
+  if (closestIn(e.target, `${SEL.edge}, ${SEL.label}`)) return boxPlan(e, p);
   const sel = useSelection.getState().selection;
-  const node = closestIn(e.target, 'g.oak-node');
+  const node = closestIn(e.target, SEL.node);
   if (node) {
     const id = idOf(node);
     const doc = currentDoc();
@@ -197,7 +199,7 @@ export function planFor(svg: SVGSVGElement, e: PointerLike): Plan | undefined {
     const current = nodesOnly(sel);
     return { mode: 'node', id, ids: ops.unlocked(doc, current.includes(id) ? current : [id]), p0: p };
   }
-  const zone = closestIn(e.target, 'g.oak-zone');
+  const zone = closestIn(e.target, SEL.zone);
   if (zone && (p.y - boxOf(zone).y < ZONE_GRIP || isSelectedZone(sel, idOf(zone)))) return { mode: 'zone', id: idOf(zone), p0: p };
   return boxPlan(e, p);
 }
@@ -225,29 +227,29 @@ export function startGesture(svg: SVGSVGElement, plan: Plan): Gesture | undefine
     zoneIds = [...new Set([...sel.zones, ...members.flatMap((m) => m.zones)])];
     const shapes = shapeGroups(svg).filter((g) => sel.shapes.includes(idOf(g)));
     shapeIds = sel.shapes;
-    extra = [...zoneIds.map((id) => groupOf(svg, 'oak-zone', id)), ...shapes, ...pinsOn(svg, sel.shapes)];
-    lead = [...nodeIds.map((id) => groupOf(svg, 'oak-node', id)), ...zoneIds.map((id) => groupOf(svg, 'oak-zone', id)), ...shapes];
+    extra = [...zoneIds.map((id) => groupOf(svg, CLS.zone, id)), ...shapes, ...pinsOn(svg, sel.shapes)];
+    lead = [...nodeIds.map((id) => groupOf(svg, CLS.node, id)), ...zoneIds.map((id) => groupOf(svg, CLS.zone, id)), ...shapes];
   } else if (plan.mode === 'zone') {
     const doc = currentDoc();
     const members = doc && ops.zoneMembers(doc, plan.id);
     if (!members) return undefined;
     nodeIds = ops.unlocked(doc, members.nodes);
     zoneIds = [plan.id, ...members.zones];
-    extra = zoneIds.map((id) => groupOf(svg, 'oak-zone', id));
-    lead = [groupOf(svg, 'oak-zone', plan.id)];
+    extra = zoneIds.map((id) => groupOf(svg, CLS.zone, id));
+    lead = [groupOf(svg, CLS.zone, plan.id)];
     if (!isSelectedZone(selection.selection, plan.id)) selection.select({ kind: 'zone', id: plan.id });
   } else {
     if (!nodesOnly(selection.selection).includes(plan.id)) selection.select({ kind: 'node', ids: plan.ids });
-    lead = [groupOf(svg, 'oak-node', plan.id)];
+    lead = [groupOf(svg, CLS.node, plan.id)];
   }
   const led = lead.filter((el) => el !== null);
   const box = unionBox(led.map(seenBox));
   if (!box) return undefined;
   const moving = new Set(nodeIds);
-  const items = [...nodeIds.map((id) => groupOf(svg, 'oak-node', id)), ...extra, ...pinsOn(svg, [...nodeIds, ...zoneIds])]
+  const items = [...nodeIds.map((id) => groupOf(svg, CLS.node, id)), ...extra, ...pinsOn(svg, [...nodeIds, ...zoneIds])]
     .filter((el): el is SVGGElement => el !== null)
     .map((el) => ({ el, transform: el.getAttribute('transform') }));
-  for (const it of items) it.el.classList.add('oak-moving');
+  for (const it of items) it.el.classList.add(CLS.moving);
   const moved = new Set([...nodeIds, ...zoneIds, ...shapeIds]);
   const route = LiveRoute.read(svg);
   return {
@@ -258,7 +260,7 @@ export function startGesture(svg: SVGSVGElement, plan: Plan): Gesture | undefine
     box,
     stored: unionBox(led.map(boxOf)),
     items,
-    others: groups(svg, 'oak-node')
+    others: groups(svg, CLS.node)
       .filter((el) => !moving.has(idOf(el)))
       .map(seenBox),
     moved,
@@ -288,9 +290,8 @@ export function moveGesture(svg: SVGSVGElement, g: Gesture, e: PointerLike, p = 
   g.dx = d.x;
   g.dy = d.y;
   g.p = p;
-  const tr = `translate(${d.x} ${d.y})`;
-  for (const it of g.items) it.el.setAttribute('transform', it.transform ? `${it.transform} ${tr}` : tr);
-  layer(svg, 'sel').setAttribute('transform', tr);
+  for (const it of g.items) it.el.setAttribute('transform', shifted(it.transform, d.x, d.y));
+  layer(svg, 'sel').setAttribute('transform', shifted(null, d.x, d.y));
   g.route?.schedule(g.moved, d.x, d.y);
   if (canLand(svg, g)) drawDrop(svg, p, groupClassFor(svg), g.moved);
 }
@@ -304,9 +305,8 @@ export function restoreGesture(svg: SVGSVGElement, g: Gesture): void {
     return;
   }
   for (const it of g.items) {
-    it.el.classList.remove('oak-moving');
-    if (it.transform) it.el.setAttribute('transform', it.transform);
-    else it.el.removeAttribute('transform');
+    it.el.classList.remove(CLS.moving);
+    resetTransform(it.el, it.transform);
   }
   g.route?.restore();
   layer(svg, 'sel').removeAttribute('transform');
@@ -388,7 +388,7 @@ export function finishGesture(svg: SVGSVGElement, g: Gesture): void {
     else if (g.p) openNextAt(svg, g.from, g.p);
     return;
   }
-  for (const it of g.items) it.el.classList.remove('oak-moving');
+  for (const it of g.items) it.el.classList.remove(CLS.moving);
   g.route?.cancel();
   if (!commitDrag(svg, g)) restoreGesture(svg, g);
 }

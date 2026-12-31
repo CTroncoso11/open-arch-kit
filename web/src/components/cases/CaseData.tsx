@@ -16,7 +16,8 @@ import { RowText } from '../data/RowText';
 import { openData } from '../data/store';
 import { Chip } from '../ui/Chip';
 import { Glyph } from '../ui/Glyph';
-import { freeId, setData } from './case-edit';
+import { freeId } from '../../spec/free-id';
+import { setData } from './case-edit';
 import { ValueEditor } from './ValueEditor';
 
 interface CaseDataProps {

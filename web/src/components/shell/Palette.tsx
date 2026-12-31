@@ -22,7 +22,7 @@ import {
   type IconManifest,
   type PaletteItem,
   type PaletteKind,
-  type PartKind,
+  type PartDiagramType,
   type ShapeFamily,
   type VisualKind,
 } from '../../../../src/model/index.ts';
@@ -236,13 +236,13 @@ function Section({
   );
 }
 
-function usePartKind(): PartKind | undefined {
+function usePartKind(): PartDiagramType | undefined {
   const kind = useViewKind();
   const editable = useEditable();
   return editable && isPartKind(kind) ? kind : undefined;
 }
 
-function partTiles(kind: PartKind, query: string): TileDef[] {
+function partTiles(kind: PartDiagramType, query: string): TileDef[] {
   return PARTS[kind].palette
     .filter((e) => matchesSearch(`${e.label} ${e.group ?? ''}`, query))
     .map((e) => ({
@@ -450,7 +450,7 @@ function IconLibrarySection({ meta, open, onToggle }: { meta: IconLibMeta; open:
 interface ListProps {
   kind: PaletteKind;
   graph: VisualKind | undefined;
-  part: PartKind | undefined;
+  part: PartDiagramType | undefined;
   query: string;
   vocab: Vocab | undefined;
   paletteOpen: Record<string, boolean>;

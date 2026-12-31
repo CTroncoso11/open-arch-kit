@@ -3,10 +3,10 @@ import { api, type DiscoverDbRequest } from '../../api/client';
 import { errorText } from '../../api/errors';
 import { SQL_DIALECTS, SQL_DIALECT_LABELS, type SqlDialect } from '../../../../src/convert/to-sql/dialects.ts';
 import { stripExtension } from '../../spec/codec';
-import { Button } from '../ui/Button';
 import { Checkbox } from '../ui/Checkbox';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
+import { FormEnd } from '../ui/FormEnd';
 import { Select } from '../ui/Select';
 import { INPUT } from '../ui/TextInput';
 import { createFree, showLosses } from './convert';
@@ -176,15 +176,7 @@ export function DatabaseImportDialog({ open, onClose }: { open: boolean; onClose
           />
         </Field>
         <Checkbox id="dbfull" label={TEXTS.full} checked={full} onChange={setFull} className="col-span-2" />
-        <p role="alert" className="col-span-2 min-h-4 text-xs whitespace-pre-wrap text-risk">
-          {error}
-        </p>
-        <div className="col-span-2 flex justify-end gap-2">
-          <Button onClick={close}>{shellTexts().common.cancel}</Button>
-          <Button type="submit" variant="primary" disabled={busy}>
-            {busy ? TEXTS.busy : TEXTS.submit}
-          </Button>
-        </div>
+        <FormEnd error={error} cancel={shellTexts().common.cancel} onCancel={close} submit={busy ? TEXTS.busy : TEXTS.submit} disabled={busy} />
       </form>
     </Dialog>
   );

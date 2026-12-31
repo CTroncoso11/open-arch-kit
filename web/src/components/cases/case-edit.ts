@@ -8,6 +8,7 @@ import type { JsonObject } from 'oak-format/engine/model/model.js';
 import { objects } from 'oak-format/engine/model/parts/common.js';
 import { NO_DEFINITIONS } from 'oak-format/engine/model/look/definitions.js';
 import { runUi, runUiAll } from '../../commands/run';
+import { freeId } from '../../spec/free-id';
 import { currentDefinitions, currentDoc } from '../../store/doc';
 import type { ActionPlace } from '../canvas/player/action-tree';
 import { runCalls } from '../canvas/player/edit-action';
@@ -33,13 +34,6 @@ export const casesOf = (doc: JsonObject | undefined): CaseInfo[] =>
       ? [{ id, title: typeof title === 'string' ? title : id, ...(typeof expect === 'string' || typeof expect === 'number' ? { expect } : {}), data: caseDataIn({ data }).data ?? {}, steps: objects(steps).length }]
       : [],
   );
-
-/** An id that no case has: `base-caida`, `base-caida-2`… */
-export function freeId(base: string, taken: readonly string[]): string {
-  let id = base;
-  for (let n = 2; taken.includes(id); n++) id = `${base}-${n}`;
-  return id;
-}
 
 /** So that a name made of a text has room for its number. */
 const NAME_CHARS = 30;

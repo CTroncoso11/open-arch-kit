@@ -1,4 +1,5 @@
 import { SCENE_CSS } from './player/scene-stage';
+import { CLS } from './svg-names';
 
 const FONT = 'Lato,Segoe UI,Arial,sans-serif';
 
@@ -11,20 +12,20 @@ export const DENSE_NODES = 250;
 export const DENSE_CLASS = 'oak-dense';
 
 /** Dense drawings lose the soft node shadow in the editor (not in exports); the selection glow stays. */
-export const DENSE_CSS = 'body.oak-dense svg[data-oak] *:not(.oak-sel){filter:none!important}body.oak-dense svg[data-oak] .oak-cast{display:none}';
+export const DENSE_CSS = `body.oak-dense svg[data-oak] *:not(.${CLS.selected}){filter:none!important}body.oak-dense svg[data-oak] .${CLS.cast}{display:none}`;
 
 /** Marks a drawing with many nodes, so DENSE_CSS applies to it and its lines stay still. */
 export function markDense(doc: Document): void {
-  doc.body.classList.toggle(DENSE_CLASS, doc.querySelectorAll('svg[data-oak] .oak-node').length >= DENSE_NODES);
+  doc.body.classList.toggle(DENSE_CLASS, doc.querySelectorAll(`svg[data-oak] .${CLS.node}`).length >= DENSE_NODES);
 }
 
 export const FRAME_CSS =
   ':root{--oak-brand:#ed5119;--oak-brand-dark:#c33c00;--oak-navy:#1e1a16;--oak-blue:#c33c00;--oak-lime:#ffae38;--oak-steel:#a3978a;--oak-prop:#8a6d00;--oak-guide:#8b3fd1;--oak-risk:#b5123e;--oak-paper:#fff}' +
   'html{overflow:hidden!important;height:100%;background:transparent!important}' +
   'body{position:absolute!important;left:0;top:0;margin:0!important;padding:24px!important;width:max-content!important;min-height:0!important;transform-origin:0 0;background:transparent!important;cursor:grab}' +
-  'body.oak-edit{cursor:default}body.oak-pan,body.oak-pan svg[data-oak] *{cursor:grab!important}body{user-select:none}body.oak-drag,body.oak-drag svg[data-oak] *{cursor:grabbing!important;user-select:none}.oak-sheet{box-shadow:0 2px 14px rgba(30,26,22,.12)}.oak-hint{display:none!important}' +
-  'svg[data-oak]{overflow:visible}svg[data-oak] .oak-node{cursor:move}svg[data-oak] .oak-hit,svg[data-oak] .oak-elabel{cursor:pointer}' +
-  '.oak-free{--paper:#fdfbf8}.oak-free .oak-sheet{width:max-content!important;padding:0!important;background:none!important;box-shadow:none!important}.oak-free .oak-paper,.oak-free .page-header,.oak-free svg[data-oak]:not([data-oak=chart])~.legend{display:none!important}' +
+  `body.oak-edit{cursor:default}body.oak-pan,body.oak-pan svg[data-oak] *{cursor:grab!important}body{user-select:none}body.${CLS.dragging},body.${CLS.dragging} svg[data-oak] *{cursor:grabbing!important;user-select:none}.${CLS.sheet}{box-shadow:0 2px 14px rgba(30,26,22,.12)}.oak-hint{display:none!important}` +
+  `svg[data-oak]{overflow:visible}svg[data-oak] .${CLS.node}{cursor:move}svg[data-oak] .${CLS.hit},svg[data-oak] .${CLS.label}{cursor:pointer}` +
+  `.${CLS.free}{--paper:#fdfbf8}.${CLS.free} .${CLS.sheet}{width:max-content!important;padding:0!important;background:none!important;box-shadow:none!important}.${CLS.free} .${CLS.paper},.${CLS.free} .page-header,.${CLS.free} svg[data-oak]:not([data-oak=chart])~.legend{display:none!important}` +
   '.oak-ov{pointer-events:none;--u:1}.oak-ov .sel{fill:none;stroke:var(--oak-brand);stroke-width:calc(var(--u)*1.5px);stroke-linejoin:round}' +
   '.oak-ov .sel.box{stroke-width:calc(var(--u)*1.25px);stroke-dasharray:calc(var(--u)*6px) calc(var(--u)*3px)}' +
   '.oak-ov .sel-line{fill:none;stroke:var(--oak-brand);stroke-width:calc(var(--u)*6px);stroke-linecap:round;stroke-linejoin:round;opacity:.38}.oak-ov .ov-sel[transform] .sel-line{display:none}' +
@@ -41,12 +42,12 @@ export const FRAME_CSS =
   '.oak-ov .tgt-side{stroke:var(--oak-navy);stroke-width:calc(var(--u)*5px);stroke-linecap:round}' +
   '.oak-ov .tgt-auto{fill:color-mix(in srgb,var(--oak-lime) 22%,transparent);stroke:var(--oak-navy);stroke-width:calc(var(--u)*2.5px)}' +
   `.oak-ov .tgt-tag{font:700 calc(var(--u)*11px) ${FONT};fill:var(--oak-navy);paint-order:stroke;stroke:var(--oak-paper);stroke-width:calc(var(--u)*3px);stroke-linejoin:round}` +
-  '.oak-edge.oak-sel,.oak-elabel.oak-sel{filter:drop-shadow(0 0 1px var(--oak-brand))}' +
+  `.${CLS.edge}.${CLS.selected},.${CLS.label}.${CLS.selected}{filter:drop-shadow(0 0 1px var(--oak-brand))}` +
   DENSE_CSS +
   SCENE_CSS +
-  '.oak-node.oak-moving,.oak-shape.oak-moving{opacity:.82}' +
-  'svg[data-oak] .oak-port{cursor:crosshair;pointer-events:all}svg[data-oak] .oak-port circle{transition:r .12s}svg[data-oak] .oak-port:hover circle{r:6px}' +
-  'svg[data-oak] .oak-shape{cursor:move}svg[data-oak] .oak-shape .sh-body{pointer-events:all}' +
+  `.${CLS.node}.${CLS.moving},.${CLS.shape}.${CLS.moving}{opacity:.82}` +
+  `svg[data-oak] .${CLS.port}{cursor:crosshair;pointer-events:all}svg[data-oak] .${CLS.port} circle{transition:r .12s}svg[data-oak] .${CLS.port}:hover circle{r:6px}` +
+  `svg[data-oak] .${CLS.shape}{cursor:move}svg[data-oak] .${CLS.shape} .sh-body{pointer-events:all}` +
   'body.oak-tool,body.oak-tool svg[data-oak] *{cursor:crosshair!important}' +
   '.oak-ov .rsz{pointer-events:all;fill:var(--oak-paper);stroke:var(--oak-brand);stroke-width:calc(var(--u)*1px);cursor:nwse-resize}' +
   '.oak-ov .rsz:hover{fill:var(--oak-brand)}' +
@@ -93,9 +94,9 @@ export const FRAME_CSS =
   '.oak-ov .rm-mid circle{fill:var(--oak-blue);stroke:var(--oak-paper);stroke-width:2px}' +
   '.oak-ov .rcn:hover+.rm circle{r:7.5px;fill:var(--oak-lime)}.oak-ov .rvia:hover+.rm rect,.oak-ov .rseg:hover+.rm rect{fill:var(--oak-lime)}' +
   '.oak-ov .rmid:hover+.rm circle{r:5px;fill:var(--oak-brand-dark)}' +
-  'svg[data-oak] .oak-elabel.oak-sel,svg[data-oak] .sq-msg text:not(.sq-num-t),svg[data-oak] .sq-msg .edge-bg{cursor:grab}' +
+  `svg[data-oak] .${CLS.label}.${CLS.selected},svg[data-oak] .sq-msg text:not(.sq-num-t),svg[data-oak] .sq-msg .edge-bg{cursor:grab}` +
   // The whole box of a label takes the press, not only its letters.
-  'svg[data-oak] :is(.oak-elabel,.sq-msg) text{pointer-events:bounding-box}svg[data-oak] :is(.oak-elabel,.sq-msg) .edge-bg{pointer-events:all}' +
+  `svg[data-oak] :is(.${CLS.label},.sq-msg) text{pointer-events:bounding-box}svg[data-oak] :is(.${CLS.label},.sq-msg) .edge-bg{pointer-events:all}` +
   '.oak-ov .lock circle{fill:var(--oak-navy);stroke:var(--oak-paper);stroke-width:1.5px}.oak-ov .lock-b{fill:var(--oak-paper)}.oak-ov .lock-s{fill:none;stroke:var(--oak-paper);stroke-width:1.4px}' +
   '.oak-ov .box-tag{--k:var(--oak-navy)}.oak-ov .of-value{--k:#2c6a1d}.oak-ov .of-packet{--k:#a83400}.oak-ov .of-table{--k:#1b5789}.oak-ov .of-endpoint{--k:#6b3a8d}' +
   '.oak-ov .box-tag rect{fill:var(--oak-paper);stroke:var(--k);stroke-width:1.2px}.oak-ov .box-tag g{fill:none;stroke:var(--k);stroke-width:2px;stroke-linejoin:round;stroke-linecap:round}' +

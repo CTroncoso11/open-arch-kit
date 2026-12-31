@@ -7,6 +7,7 @@ import { seenBox } from '../canvas/turn';
 import { Glyph } from '../ui/Glyph';
 import { KIND_LOOK } from './KindIcon';
 import type { DataKind, DataRow } from './kinds';
+import { SEL } from '../canvas/svg-names';
 
 /* A tag on each box that has data while they are open, in the layer of the editor over the drawing: never in the file nor in what is exported. */
 
@@ -115,7 +116,7 @@ function iconOf(kind: DataKind): ReturnType<typeof linesOf> {
 /** The boxes and the free shapes of the drawing by their id. A sequence draws each participant twice: the first one counts. */
 function drawnBoxes(svg: SVGSVGElement): Map<string, Box> {
   const found = new Map<string, Box>();
-  for (const el of svg.querySelectorAll(':is(g.oak-node, g.oak-shape, g.oak-zone)[data-id][data-x]')) {
+  for (const el of svg.querySelectorAll(`:is(${SEL.node}, ${SEL.shape}, ${SEL.zone})[data-id][data-x]`)) {
     const id = el.getAttribute('data-id') ?? '';
     if (!found.has(id)) found.set(id, seenBox(el));
   }

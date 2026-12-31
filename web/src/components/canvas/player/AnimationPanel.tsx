@@ -162,7 +162,7 @@ function StepsTab({ doc, locked }: { doc: JsonObject | undefined; locked: boolea
         {steps.length > 0 && <StepList steps={steps} timeline={round} preset={preset} locked={locked} onPlay={play.play} />}
         {!locked && <AddStep doc={doc ?? {}} count={steps.length} />}
       </div>
-      <Section title={t.settings}>
+      <Section id="animationSettings" title={t.settings}>
         <fieldset disabled={locked} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
           <Settings spec={spec} preset={preset} totalMs={round?.totalMs} />
           <div className="flex flex-wrap gap-1.5">
