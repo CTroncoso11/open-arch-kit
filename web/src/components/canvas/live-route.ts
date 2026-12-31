@@ -123,18 +123,6 @@ type Router = (ctx: RouteContext) => ReadonlyMap<string, LaidEdge>;
 /** The router of a drawing, which depends on its kind and on whether its file has a `format`. The free arrows have no kind. */
 const routerOf = (svg: SVGSVGElement, kind = svg.getAttribute('data-oak')): Router => (ctx) => routeDrawing(ctx, kind, svg.hasAttribute('data-format'));
 
-/** Edge index (as in `data-index`) to the corner points the router laid for it. */
-export function routedPoints(svg: SVGSVGElement): Map<number, Point[]> {
-  const out = new Map<number, Point[]>();
-  const ctx = readContext(svg);
-  if (!ctx) return out;
-  for (const [id, laid] of routerOf(svg)(ctx)) {
-    const index = Number(id.slice(1));
-    if (Number.isInteger(index)) out.set(index, laid.points);
-  }
-  return out;
-}
-
 const translated = (transform: string | null, dx: number, dy: number): string => {
   const tr = `translate(${dx} ${dy})`;
   return transform ? `${transform} ${tr}` : tr;
@@ -145,15 +133,28 @@ function resetTransform(el: Element, transform: string | null): void {
   else el.removeAttribute('transform');
 }
 
-function endTexts(svg: SVGSVGElement, index: string, points: readonly Point[] | undefined): EndText[] {
-  const first = points?.[0];
-  const last = points?.[points.length - 1];
+function endTexts(cards: readonly Element[], points: readonly Point[]): EndText[] {
+  const first = points[0];
+  const last = points.at(-1);
   if (!first || !last) return [];
-  return [...svg.querySelectorAll<SVGElement>(`g.oak-ecard[data-index="${index}"] text`)].map((el) => {
+  return cards.flatMap((card) => [...card.querySelectorAll<SVGElement>('text')]).map((el) => {
     const p = { x: Number(el.getAttribute('x')), y: Number(el.getAttribute('y')) };
     const atStart = Math.hypot(p.x - first.x, p.y - first.y) <= Math.hypot(p.x - last.x, p.y - last.y);
     return { el, transform: el.getAttribute('transform'), atStart, end: atStart ? first : last };
   });
+}
+
+/** The pieces of a kind by the place of their connection. */
+function byPlace<T extends Element>(svg: SVGSVGElement, selector: string): ReadonlyMap<string, T[]> {
+  const found = new Map<string, T[]>();
+  for (const el of svg.querySelectorAll<T>(selector)) {
+    const place = el.getAttribute('data-index');
+    if (place === null) continue;
+    const others = found.get(place);
+    if (others) others.push(el);
+    else found.set(place, [el]);
+  }
+  return found;
 }
 
 type Edge = RouteContext['edges'][number];
@@ -199,24 +200,23 @@ export class LiveRoute {
     const ctx = readContext(svg);
     if (!ctx) return arrows;
     const views = new Map<string, EdgeView>();
-    const routed = routerOf(svg);
-    // Only the texts at the ends need it, and it can take long.
-    const initial = svg.querySelector('g.oak-ecard') ? routed(ctx) : undefined;
+    const [lines, labels, cards] = [byPlace(svg, 'g.oak-edge'), byPlace<SVGGElement>(svg, 'g.oak-elabel'), byPlace(svg, 'g.oak-ecard')];
     for (const e of ctx.edges) {
-      const index = CSS.escape(e.id.slice(1));
-      const g = svg.querySelector(`g.oak-edge[data-index="${index}"]`);
+      const index = e.id.slice(1);
+      const g = lines.get(index)?.[0];
       if (!g) continue;
-      const lab = svg.querySelector<SVGGElement>(`g.oak-elabel[data-index="${index}"]`);
+      const lab = labels.get(index)?.[0];
       const hit = g.querySelector('path.oak-hit')?.getAttribute('d') ?? '';
       const full = pathPoints(hit);
       views.set(e.id, {
         square: isSquare(hit),
         paths: [...g.querySelectorAll('path')].map((el) => pathView(el, full)),
         label: lab ? { el: lab, x: Number(lab.dataset.x), y: Number(lab.dataset.y), transform: lab.getAttribute('transform') } : undefined,
-        ends: endTexts(svg, index, initial?.get(e.id)?.points),
+        // What is pressed goes along the whole line, so its ends are those that the texts were put at.
+        ends: endTexts(cards.get(index) ?? [], full),
       });
     }
-    return new LiveRoute(ctx, views, routed, arrows);
+    return new LiveRoute(ctx, views, routerOf(svg), arrows);
   }
 
   private static readArrows(svg: SVGSVGElement): LiveRoute | undefined {

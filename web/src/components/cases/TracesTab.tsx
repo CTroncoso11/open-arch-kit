@@ -16,7 +16,7 @@ import { useCallLabels, type CallLabel } from './trace-labels';
 import { tracePlay } from './trace-play';
 import { startTrace, stopTrace, useTracePlayer, useTraceRun } from './trace-play-run';
 import { useTraceView } from './trace-view';
-import { connectionOf, connectionsIn, latencyIn, tracesIn } from './trace-tree';
+import { connectionOf, connectionsIn, latencyIn, tracesIn, type Connection } from './trace-tree';
 import type { TabProps } from './CasesTab';
 
 const touch = (): void => {
@@ -49,13 +49,16 @@ function TraceBody({ doc, at, trace, locked }: TabProps & { at: number; trace: T
   const t = casesPanelTexts().traces;
   const { names } = usePieces();
   const pulled = useOpenTrace((s) => s.pulled);
-  const { bars, latency, wayOf } = useMemo(() => {
+  // A drag changes only `pulled`, many times a second: the connections are read once for each document.
+  const { written, wayOf } = useMemo(() => {
     const connections = connectionsIn(doc);
-    const written = latencyIn(doc, connections);
-    const wayOf = (from: string, to: string) => connectionOf(connections, from, to);
-    const latency = (from: string, to: string): number | undefined => (pulled && wayOf(from, to)?.index === pulled.edge ? pulled.ms : written(from, to));
-    return { bars: barsOf(trace, latency), latency, wayOf };
-  }, [doc, trace, pulled]);
+    return { written: latencyIn(doc, connections), wayOf: (from: string, to: string) => connectionOf(connections, from, to) };
+  }, [doc]);
+  const { bars, latency } = useMemo(() => {
+    const isPulled = (way: Connection | undefined): boolean => pulled !== undefined && way?.from === pulled.from && way.to === pulled.to;
+    const latency = (from: string, to: string): number | undefined => (pulled && isPulled(wayOf(from, to)) ? pulled.ms : written(from, to));
+    return { bars: barsOf(trace, latency), latency };
+  }, [written, wayOf, trace, pulled]);
   const { rows, totalMs, missing } = bars;
   const { limitMs } = trace;
 

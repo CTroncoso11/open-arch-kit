@@ -122,6 +122,21 @@ describe('morphSheet', () => {
     expect(calls).toHaveLength(0);
   });
 
+  it('measures no more boxes once it is known to be a new drawing', () => {
+    const many = (dx: number): string => Array.from({ length: 1000 }, (_, i) => node(`n${i}`, i * 50 + dx)).join('');
+    const before = snapshotSheet(sheet(many(0)));
+    const after = sheet(many(90));
+    const measure = Element.prototype.getBoundingClientRect;
+    let measured = 0;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      measured++;
+      return measure.call(this);
+    };
+    morphSheet(before, after);
+    expect(calls).toHaveLength(0);
+    expect(measured).toBeLessThan(200);
+  });
+
   it('still resizes the page when the redraw exceeds the per-element morph cap', () => {
     const page = (width: number, body: string): SVGSVGElement => {
       const host = document.createElement('div');

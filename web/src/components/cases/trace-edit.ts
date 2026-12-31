@@ -21,7 +21,7 @@ interface OpenTrace {
   /** The call whose editor is open. */
   chosen: CallPath | undefined;
   /** What a drag would write, seen in the bars and on the canvas before it is written. */
-  pulled: { edge: number; ms: number } | undefined;
+  pulled: { from: string; to: string; ms: number } | undefined;
 }
 
 const CLOSED: OpenTrace = { at: undefined, seen: undefined, near: undefined, how: 'after', chosen: undefined, pulled: undefined };
@@ -34,6 +34,12 @@ const goOnFrom = (near: CallPath): void => useOpenTrace.setState({ near, chosen:
 /** Opens the editor of a call, which is also where the next one goes on from; without one, it closes. */
 export const chooseCall = (chosen: CallPath | undefined): void => useOpenTrace.setState({ chosen, near: chosen });
 export const pullCall = (pulled: OpenTrace['pulled']): void => useOpenTrace.setState({ pulled });
+
+/** Writes the time of a drag. Others can change the connections while it lasts, so its place is looked for at the end; one that is gone takes nothing. */
+export function dropPull({ from, to, ms }: NonNullable<OpenTrace['pulled']>): boolean {
+  const found = connectionsIn(currentDoc()).find((line) => line.from === from && line.to === to);
+  return found !== undefined && setLatency(found.index, ms);
+}
 export const setHow = (how: CallHow): void => useOpenTrace.setState({ how });
 
 const run = (args: JsonObject, mode: HistoryMode = 'push'): boolean => runUi('trace_edit', args, { keepSelection: true, mode }).changed;

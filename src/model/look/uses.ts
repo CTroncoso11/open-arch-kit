@@ -82,6 +82,39 @@ export function namesSaid(owner: JsonObject): Ref[] {
   return [...definitionRefs(owner), ...diagramRefs(owner).filter(isRead(owner)).sort((a, b) => place(a) - place(b))];
 }
 
+/** A name that is said in a place, with its fields, each one once. */
+interface SaidIn extends SaidName {
+  fields: ReadonlyMap<string, FourPath>;
+}
+const saidIn = new WeakMap<JsonObject, ReadonlyMap<string, SaidIn>>();
+const keyOf = ({ kind, name }: SaidName): string => `${kind} ${name}`;
+
+/** Every name that a diagram, or the root of a pages file, says, from a single walk of it. */
+function readNames(owner: JsonObject): ReadonlyMap<string, SaidIn> {
+  const found = new Map<string, SaidName & { fields: Map<string, FourPath> }>();
+  for (const ref of namesSaid(owner)) {
+    const field = JSON.stringify(holderOf(ref.path));
+    for (const said of namesOf(ref)) {
+      const known = found.get(keyOf(said));
+      if (known) known.fields.set(field, ref.path);
+      else found.set(keyOf(said), { ...said, fields: new Map([[field, ref.path]]) });
+    }
+  }
+  return found;
+}
+
+/** The same, remembered for as long as the object lives: only for one that nobody changes any more. */
+export function namesOfOwner(owner: JsonObject): ReadonlyMap<string, SaidIn> {
+  const known = saidIn.get(owner);
+  if (known) return known;
+  const read = readNames(owner);
+  saidIn.set(owner, read);
+  return read;
+}
+
+/** The fields that say a name, in the order of the document. `isDraft`: it is being changed, so nothing of it is remembered. */
+export const fieldsThatSay = (owner: JsonObject, said: SaidName, isDraft: boolean): FourPath[] => [...((isDraft ? readNames(owner) : namesOfOwner(owner)).get(keyOf(said))?.fields.values() ?? [])];
+
 interface Found {
   value: unknown;
   /** The package that gives it, whole. */

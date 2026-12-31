@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
 import { animationTexts } from 'oak-format/engine/i18n/animation.js';
 import { uiLang } from 'oak-format/engine/i18n/lang.js';
 import { SHOW_WITHS, type ActionKind, type Ease } from 'oak-format/engine/model/kinds.js';
@@ -154,7 +154,8 @@ function WayField({ action, place, pieces, apply }: FieldsProps<SendAction>) {
   const put = writerOf({ apply, place });
   const { path } = action;
   const last = path.at(-1);
-  const stops = last === undefined || path.length > SEND_LEGS_MAX ? [] : nextStops(pieces.doc, pieces.index, last);
+  const isFull = path.length > SEND_LEGS_MAX;
+  const stops = useMemo(() => (last === undefined || isFull ? [] : nextStops(pieces.doc, pieces.index, last)), [pieces, last, isFull]);
   return (
     <Group title={texts.way}>
       <div className="flex min-w-0 flex-wrap items-center gap-1">
@@ -179,10 +180,11 @@ function WayField({ action, place, pieces, apply }: FieldsProps<SendAction>) {
 }
 
 /** The pieces of a list. In an effect there is only the one that runs it, whose id says nothing to a person. */
-const optionsOf = ({ pieces, apply }: Pick<FieldsProps, 'pieces' | 'apply'>, edges = true): SelectOption[] => {
-  const options = pieceOptions(pieces.doc, pieces.index, pieces.names, edges);
-  return apply ? options.map(({ value }) => ({ value, label: pieces.names.target(targetOf(value)) })) : options;
-};
+const useOptions = (pieces: Pieces, isEffect: boolean, edges = true): readonly SelectOption[] =>
+  useMemo(() => {
+    const options = pieceOptions(pieces.doc, pieces.index, pieces.names, edges);
+    return isEffect ? options.map(({ value }) => ({ value, label: pieces.names.target(targetOf(value)) })) : options;
+  }, [pieces, isEffect, edges]);
 
 type OnePiece = Extract<Action, { on: ActionTarget }> | CameraAction;
 
@@ -190,10 +192,11 @@ type OnePiece = Extract<Action, { on: ActionTarget }> | CameraAction;
 function OnField({ action, place, pieces, apply }: FieldsProps<OnePiece>) {
   const id = useId();
   const target = action.do === 'camera' ? action.to : action.on;
+  const want = wantOf(action.do);
+  const all = useOptions(pieces, apply !== undefined, want === 'one');
+  const options = useMemo(() => all.filter((option) => fits(want, targetOf(option.value), pieces.index)), [all, want, pieces]);
   if (target === undefined) return null;
   const value = JSON.stringify(target);
-  const want = wantOf(action.do);
-  const options = optionsOf({ pieces, apply }, want === 'one').filter((option) => fits(want, targetOf(option.value), pieces.index));
   const known = options.some((o) => o.value === value);
   return (
     <Field label={texts.on} htmlFor={id}>
@@ -207,6 +210,7 @@ function OnField({ action, place, pieces, apply }: FieldsProps<OnePiece>) {
 
 function ManyField({ action, place, pieces, apply }: FieldsProps<ShowAction>) {
   const taken = new Set(action.on.map((target) => JSON.stringify(target)));
+  const all = useOptions(pieces, apply !== undefined);
   const put = (on: ShowAction['on']): boolean => writerOf({ apply, place })({ on: jsonOf(on) });
   return (
     <Group title={texts.many}>
@@ -216,7 +220,7 @@ function ManyField({ action, place, pieces, apply }: FieldsProps<ShowAction>) {
         ))}
       </div>
       <div className={PICK_ROW}>
-        <AddFrom label={texts.addPiece} options={optionsOf({ pieces, apply }).filter(({ value }) => !taken.has(value))} onAdd={(value) => put([...action.on, targetOf(value)])} />
+        <AddFrom label={texts.addPiece} options={all.filter(({ value }) => !taken.has(value))} onAdd={(value) => put([...action.on, targetOf(value)])} />
         <PickButton action={action} place={place} pieces={pieces} apply={apply} />
       </div>
     </Group>

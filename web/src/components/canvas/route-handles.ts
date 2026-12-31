@@ -12,9 +12,9 @@ import { useSelection } from '../../store/selection';
 import { boxOf, closestIn, svgUnit } from './dom';
 import { traitsOf } from './kinds';
 import { placeOf } from './drawn-edges';
-import { edgeEndPoints, endBoxes, nearestSide } from './edge-handles';
+import { edgeEndPoints, endBox, nearestSide } from './edge-handles';
 import { edgePoints, segmentsOf } from './edge-geometry';
-import { readContext, routedPoints } from './live-route';
+import { readContext } from './live-route';
 import { clearLayer, layer } from './overlay';
 import type { PartDrag } from './parts/types';
 import { drawGrip, drawMark } from './route-marks';
@@ -120,6 +120,7 @@ export const isRedundant = (prev: Point, p: Point, next: Point, unit: number): b
 /** A click on an end or route handle keeps the edge selected. */
 export const onEdgeHandle = (target: EventTarget | null): boolean => closestIn(target, `.rcn, ${GRIPS}`) !== null;
 
+/** The corners of a drawn line, without the cuts of its round ones. */
 function corners(points: readonly Point[]): Point[] {
   const out: Point[] = [];
   for (const p of points) {
@@ -132,21 +133,15 @@ function corners(points: readonly Point[]): Point[] {
   return out;
 }
 
-const sameEnds = (a: readonly Point[], b: readonly Point[]): boolean => {
-  const [a0, a1, b0, b1] = [a[0], a[a.length - 1], b[0], b[b.length - 1]];
-  return !!a0 && !!a1 && !!b0 && !!b1 && distance(a0, b0) <= 1 && distance(a1, b1) <= 1;
-};
-
 const styleOf = (route: Json | undefined): RouteStyle => (route === 'curved' || route === 'straight' ? route : 'ortho');
-const boxFor = (svg: SVGSVGElement, id: Json | undefined): Turned | undefined => (typeof id === 'string' ? endBoxes(svg)[id] : undefined);
+const boxFor = (svg: SVGSVGElement, id: Json | undefined): Turned | undefined => (typeof id === 'string' ? endBox(svg, id) : undefined);
 
 function lineOf(svg: SVGSVGElement, index: number): EdgeLine | undefined {
   const doc = currentResolved();
   const e = doc && edgeAt(doc, index);
   if (!doc || !e) return undefined;
-  const drawn = corners(edgePoints(svg, index));
-  const routed = routedPoints(svg).get(index);
-  const raw = routed && sameEnds(routed, drawn) ? routed : drawn;
+  // The drawn line has the corners that the router laid. To lay them again costs the whole diagram, and in one of automatic layout it gives others.
+  const raw = corners(edgePoints(svg, index));
   const first = raw[0];
   const last = raw[raw.length - 1];
   if (!first || !last || raw.length < 2) return undefined;

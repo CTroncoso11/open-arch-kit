@@ -1,5 +1,7 @@
 import type { Vocab } from '../../../api/schemas';
 import { animationTexts } from 'oak-format/engine/i18n/animation.js';
+import { endsKey } from 'oak-format/engine/model/data/endpoint-names.js';
+import { isGraphKind } from 'oak-format/engine/model/graph.js';
 import type { ActionKind } from 'oak-format/engine/model/kinds.js';
 import { SEND_LEGS_MAX } from 'oak-format/engine/model/limits.js';
 import { edgeAt } from 'oak-format/engine/model/ops.js';
@@ -43,7 +45,7 @@ export function linesOf(doc: JsonObject, edges: readonly number[]): Line[] {
     const { from, to } = edgeAt(doc, at) ?? {};
     return typeof from === 'string' && typeof to === 'string' ? [{ from, to }] : [];
   });
-  return lines.filter(({ from, to }, i) => lines.findIndex((other) => other.from === from && other.to === to) === i);
+  return [...new Map(lines.toReversed().map((line) => [endsKey(line.from, line.to), line])).values()].toReversed();
 }
 
 /** The pieces of a selection that an action can name. */
@@ -105,6 +107,8 @@ export function namedBy(action: Action): readonly ActionTarget[] {
   }
 }
 
+type Piece = NonNullable<ReturnType<PieceIndex['piece']>>;
+
 export interface PieceNames {
   /** The name of an id as the diagram shows it, or that it does not exist. */
   piece: (id: string) => string;
@@ -115,10 +119,17 @@ export interface PieceNames {
 const written = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined);
 
 export function pieceNames(doc: JsonObject, vocab: Vocab | undefined, index: PieceIndex = pieceIndex(doc), values?: Values): PieceNames {
-  const known = refNamer(doc, vocab, values);
+  const searched = refNamer(doc, vocab, values);
+  const isGraph = isGraphKind(typeof doc.type === 'string' ? doc.type : undefined);
+  /** `searched` walks the diagram for each id; the index has the boxes and the groups of a graph at hand. */
+  const known = (id: string, { role, element, path }: Piece): string | undefined => {
+    if (!isGraph || (role !== 'node' && role !== 'zone') || path.includes('endpoints')) return searched(id);
+    const name = written(element.label) ?? written(element.title) ?? written(element.name) ?? vocab?.tech.find(({ key }) => key === element.tech)?.title;
+    return name === undefined ? searched(id) : asDrawn(name, values);
+  };
   const piece = (id: string): string => {
     const found = index.piece(id);
-    return found ? (known(id) ?? asDrawn(written(found.element.label) ?? written(found.element.title) ?? written(found.element.text) ?? id, values)) : texts.panel.missing(id);
+    return found ? (known(id, found) ?? asDrawn(written(found.element.label) ?? written(found.element.title) ?? written(found.element.text) ?? id, values)) : texts.panel.missing(id);
   };
   return {
     piece,
@@ -137,13 +148,13 @@ export function pieceOptions(doc: JsonObject, index: PieceIndex, names: PieceNam
 }
 
 function connectionsOf(doc: JsonObject, index: PieceIndex): ActionTarget[] {
-  const out: ActionTarget[] = [];
+  const out = new Map<string, ActionTarget>();
   for (let i = 0, edge = edgeAt(doc, i); edge; edge = edgeAt(doc, ++i)) {
     const { from, to } = edge;
     if (typeof from !== 'string' || typeof to !== 'string' || !index.edge(from, to)) continue;
-    if (!out.some((t) => isSame(t, { from, to }))) out.push({ from, to });
+    if (!out.has(endsKey(from, to))) out.set(endsKey(from, to), { from, to });
   }
-  return out;
+  return [...out.values()];
 }
 
 /** Where a packet can go on from `id`, in the direction of the connections first. */

@@ -6,7 +6,7 @@ import { routeDrawing } from 'oak-format/engine/render/corner-loops.js';
 import { roundedPathData, type Point } from 'oak-format/engine/render/geometry.js';
 import { renderDiagram } from 'oak-format/engine/render/index.js';
 import { routeFromContext, type RouteContext } from 'oak-format/engine/render/route.js';
-import { LiveRoute, readContext, routedPoints } from './live-route';
+import { LiveRoute, readContext } from './live-route';
 
 const ctx: RouteContext = {
   edges: [{ id: 'e0', from: 'a', to: 'b' }],
@@ -15,13 +15,14 @@ const ctx: RouteContext = {
   centered: [],
 };
 
+const [first = { x: 0, y: 0 }, last = first] = [0, -1].map((at) => routeFromContext(ctx).get('e0')?.points.at(at));
+/** A line with the ends of the laid one, that no router gives: a line that is laid again is another one. */
+const DRAWN = `M${first.x} ${first.y}L200 70Q200 77 206 77L${last.x} ${last.y}`;
+
 function fixture(meta: string): SVGSVGElement {
-  const laid = routeFromContext(ctx).get('e0');
-  const first = laid?.points[0] ?? { x: 0, y: 0 };
-  const last = laid?.points[laid.points.length - 1] ?? { x: 0, y: 0 };
   document.body.innerHTML = `<svg data-oak="class" viewBox="0 0 500 200">
     <metadata class="oak-route">${meta}</metadata>
-    <g class="oak-edge" data-index="0"><path d="M0 0L1 1"/><path class="oak-hit" d="M0 0L1 1"/></g>
+    <g class="oak-edge" data-index="0"><path d="${DRAWN}"/><path class="oak-hit" d="${DRAWN}"/></g>
     <g class="oak-ecard" data-index="0"><text x="${first.x + 4}" y="${first.y - 6}">1</text><text x="${last.x - 4}" y="${last.y + 12}" transform="rotate(0)">*</text></g>
   </svg>`;
   const svg = document.querySelector('svg');
@@ -55,7 +56,7 @@ describe('LiveRoute', () => {
     route?.update(new Set(['b']), 0, 100);
     const moved = routeFromContext({ ...ctx, leaves: { ...ctx.leaves, b: { x: 300, y: 100, width: 100, height: 50 } } }).get('e0');
     const before = routeFromContext(ctx).get('e0');
-    expect(paths[0]?.getAttribute('d')).not.toBe('M0 0L1 1');
+    expect(paths[0]?.getAttribute('d')).not.toBe(DRAWN);
     expect(paths[0]?.getAttribute('d')).toBe(paths[1]?.getAttribute('d'));
 
     const dEnd = { x: (moved?.points.at(-1)?.x ?? 0) - (before?.points.at(-1)?.x ?? 0), y: (moved?.points.at(-1)?.y ?? 0) - (before?.points.at(-1)?.y ?? 0) };
@@ -64,7 +65,7 @@ describe('LiveRoute', () => {
     expect(startText?.getAttribute('transform')).toBe(`translate(${dStart.x} ${dStart.y})`);
 
     route?.restore();
-    expect(paths.map((p) => p.getAttribute('d'))).toEqual(['M0 0L1 1', 'M0 0L1 1']);
+    expect(paths.map((p) => p.getAttribute('d'))).toEqual([DRAWN, DRAWN]);
     expect(startText?.hasAttribute('transform')).toBe(false);
     expect(endText?.getAttribute('transform')).toBe('rotate(0)');
   });
@@ -133,6 +134,32 @@ describe('LiveRoute', () => {
       LiveRoute.read(svg)?.update(new Set(['b']), 0, 100);
       expect(svg.querySelector('.oak-elabel')?.getAttribute('transform'), route).toBe(`translate(${x - fromX} ${y - fromY})`);
     }
+  });
+
+  it('carries the end texts of a class to where they are drawn when the drag ends', async () => {
+    const classes = (y: number): JsonObject => ({
+      type: 'class',
+      format: 2,
+      classes: [{ id: 'a' }, { id: 'b' }],
+      relations: [{ from: 'a', to: 'b', kind: 'association', fromCard: '1', toCard: '*' }, { from: 'b', to: 'b', kind: 'association', fromCard: '0..1', toCard: '*' }],
+      positions: { a: { x: 0, y: 0 }, b: { x: 400, y } },
+    });
+    const drawn = async (y: number): Promise<SVGSVGElement> => {
+      document.body.innerHTML = (await renderDiagram(readDiagram(classes(y)).spec, { editor: true })).svg;
+      const svg = document.querySelector('svg');
+      if (!(svg instanceof SVGSVGElement)) throw new Error('no drawing');
+      return svg;
+    };
+    const texts = (svg: SVGSVGElement): number[][] =>
+      [...svg.querySelectorAll('.oak-ecard text')].map((t) => {
+        const [, dx = 0, dy = 0] = /translate\((\S+) (\S+)\)/.exec(t.getAttribute('transform') ?? '') ?? [];
+        return [Number(t.getAttribute('x')) + Number(dx), Number(t.getAttribute('y')) + Number(dy)];
+      });
+    const wanted = texts(await drawn(140));
+    expect(wanted).toHaveLength(2);
+    const svg = await drawn(100);
+    LiveRoute.read(svg)?.update(new Set(['b']), 0, 40);
+    expect(texts(svg)).toEqual(wanted);
   });
 
   it('draws the loops of er and class as they are when the drag ends', async () => {
@@ -232,23 +259,14 @@ describe('LiveRoute and the lines a turned body covers', () => {
     const laid = (turns: RouteContext['turns']): string => roundedPathData(routeFromContext({ ...through, turns }).get('e0')?.points ?? []);
     const route = LiveRoute.read(svg);
     route?.turn(new Map([['wide', { angle: 10 }]]));
-    expect(path()).toBe('M0 0L1 1');
+    expect(path()).toBe(DRAWN);
     route?.turn(new Map([['wide', { angle: 90 }]]));
     expect(path()).toBe(laid({ wide: { angle: 90 } }));
     expect(path()).not.toBe(laid({}));
     route?.turn(new Map([['wide', undefined]]));
     expect(path()).toBe(laid({}));
     route?.restore();
-    expect(path()).toBe('M0 0L1 1');
-  });
-});
-
-describe('routedPoints', () => {
-  it('maps edge index to routed points and is empty without metadata', () => {
-    const points = routedPoints(fixture(JSON.stringify(ctx)));
-    expect(points.get(0)).toEqual(routeFromContext(ctx).get('e0')?.points);
-    document.body.innerHTML = '<svg></svg>';
-    expect(routedPoints(document.querySelector('svg') as SVGSVGElement).size).toBe(0);
+    expect(path()).toBe(DRAWN);
   });
 });
 
@@ -360,8 +378,8 @@ describe('LiveRoute and the last look at the lines', () => {
     const svg = await drawn(still);
     expect(readContext(svg)?.tidy?.frames).toHaveLength(3);
     const before = lines(svg);
-    const routed = routedPoints(svg);
-    expect([...svg.querySelectorAll('.oak-edge')].map((g) => roundedPathData(routed.get(Number(g.getAttribute('data-index'))) ?? []))).toEqual(before);
+    const routed = routeDrawing(readContext(svg) ?? ctx, svg.getAttribute('data-oak'), svg.hasAttribute('data-format'));
+    expect([...svg.querySelectorAll('.oak-edge')].map((g) => roundedPathData(routed.get(`e${g.getAttribute('data-index')}`)?.points ?? []))).toEqual(before);
     LiveRoute.read(svg)?.update(new Set(['charge']), 0, 40);
     expect(lines(svg)).not.toEqual(before);
     expect(lines(svg)).toEqual(after);
@@ -393,7 +411,7 @@ describe('LiveRoute and the last look at the lines', () => {
     expect(d()).toBe(at(now(near)));
     route?.restore();
     vi.advanceTimersByTime(200);
-    expect(d()).toBe('M0 0L1 1');
+    expect(d()).toBe(DRAWN);
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });

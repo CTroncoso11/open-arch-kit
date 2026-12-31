@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { animationTexts } from 'oak-format/engine/i18n/animation.js';
 import type { Action } from 'oak-format/engine/model/scene/data.js';
 import { walkActions } from 'oak-format/engine/model/scene/walk.js';
@@ -125,8 +125,24 @@ function ActionBar({ action, place, time, pieces, locked, gesture }: BarProps) {
   );
 }
 
+interface StepRowsProps extends RowsProps {
+  index: number;
+  step: AnimateStep;
+  title: string;
+}
+
+/** The round is another object at each move of a bar, but most steps are where they were. Of the gesture, a row uses its step, its place in the round and the scale. */
+const isSameStep = (a: StepRowsProps, b: StepRowsProps): boolean =>
+  a.index === b.index &&
+  a.step === b.step &&
+  a.title === b.title &&
+  a.pieces === b.pieces &&
+  a.locked === b.locked &&
+  a.gesture.spanMs === b.gesture.spanMs &&
+  JSON.stringify(a.gesture.round.steps[a.index]) === JSON.stringify(b.gesture.round.steps[b.index]);
+
 /** A step, its length and a row for each one of its actions. */
-function StepRows({ index, step, title, pieces, locked, gesture }: RowsProps & { index: number; step: AnimateStep; title: string }) {
+const StepRows = memo(function StepRows({ index, step, title, pieces, locked, gesture }: StepRowsProps) {
   const { spec, round, spanMs } = gesture;
   const shown = round.steps[index];
   const times = timesOf(shown);
@@ -179,7 +195,7 @@ function StepRows({ index, step, title, pieces, locked, gesture }: RowsProps & {
       })}
     </>
   );
-}
+}, isSameStep);
 
 function Head({ round, error }: { round: Round; error: string | undefined }) {
   const { open, playing, snap, zoom } = useTimeline();

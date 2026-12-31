@@ -5,6 +5,13 @@ import { addCall, callAt, connectionOf, connectionsIn, isWithin, moveCall, remov
 const call = (name: string, ...calls: TraceCall[]): TraceCall => ({ from: name, to: `${name}2`, ...(calls.length > 0 ? { calls } : {}) });
 const names = (calls: readonly TraceCall[]): string[] => walkCalls(calls).map(({ call: { from }, path }) => `${path.join('.')} ${from}`);
 
+describe('the connections of a diagram', () => {
+  it('are the first of each pair in its direction, with their place, in the order of the file', () => {
+    const edges = [{ from: 'a', to: 'b' }, null, { from: 'b', to: 'a' }, { from: 'a', to: 'b' }, { from: 'a' }, { from: 'c', to: 'a' }];
+    expect(connectionsIn({ type: 'flow', edges } as never)).toEqual([{ index: 0, from: 'a', to: 'b' }, { index: 2, from: 'b', to: 'a' }, { index: 5, from: 'c', to: 'a' }]);
+  });
+});
+
 describe('the calls of a trace', () => {
   const tree = [call('a', call('b'), call('c')), call('d')];
 

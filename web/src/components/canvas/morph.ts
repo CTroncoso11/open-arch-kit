@@ -245,8 +245,12 @@ export function morphSheet(before: SheetSnapshot | undefined, svg: SVGSVGElement
   const exits: Element[] = [];
   const rerouted: Element[] = [];
   const seen = new Set<string>();
+  const drawn: SVGGElement[] = [];
+  /** The lists only grow: past the limit there is nothing more to measure. */
+  const isNew = (): boolean => moves.length + enters.length + fades.length + exits.length + drawn.length > MAX_CHANGES;
 
   for (const el of svg.querySelectorAll<SVGGElement>(GROUPS)) {
+    if (isNew()) return morphPage(before, svg);
     if (!outermost(el)) continue;
     const key = groupKey(el);
     seen.add(key);
@@ -268,7 +272,6 @@ export function morphSheet(before: SheetSnapshot | undefined, svg: SVGSVGElement
   }
   for (const [key, old] of before.groups) if (!seen.has(key)) exits.push(old.el);
 
-  const drawn: SVGGElement[] = [];
   const keptEdges = new Set<string>();
   for (const el of svg.querySelectorAll<SVGGElement>('g.oak-edge')) {
     const key = edgeKey(el);
@@ -283,6 +286,7 @@ export function morphSheet(before: SheetSnapshot | undefined, svg: SVGSVGElement
 
   const keptLabels = new Set<string>();
   for (const el of svg.querySelectorAll<SVGGElement>('g.oak-elabel')) {
+    if (isNew()) return morphPage(before, svg);
     const key = `${el.getAttribute('data-index')}:${el.textContent}`;
     const old = before.labels.get(key);
     if (old && same(old.rect, rectOf(el))) keptLabels.add(key);
@@ -293,7 +297,7 @@ export function morphSheet(before: SheetSnapshot | undefined, svg: SVGSVGElement
   if (moves.length === 0) exits.push(...rerouted);
 
   morphPage(before, svg);
-  if (moves.length + enters.length + fades.length + exits.length + drawn.length > MAX_CHANGES) return;
+  if (isNew()) return;
 
   if (exits.length > 0) {
     const layer = svg.ownerDocument.createElementNS(SVGNS, 'g');

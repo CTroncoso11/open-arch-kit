@@ -1,5 +1,5 @@
 import { applyFocusFor } from './focus-motion';
-import { aimAt, drawAim, showJoinable, type Aim } from './join-aim';
+import { aimAt, drawAim, showJoinable, type Aim, type Goals } from './join-aim';
 import type { Box, Container, Point } from 'oak-format/engine/model/model.js';
 import { unionBox } from 'oak-format/engine/model/edit/placement.js';
 import { GRAPHS } from 'oak-format/engine/model/graph.js';
@@ -23,7 +23,7 @@ import { drawTurnHandle, turnPlan } from './rotate-handle';
 import { gapTo, seenBox } from './turn';
 import { gestureOf } from './parts';
 import { pinsOn } from './pins';
-import { portNear, portOf, type Port } from './ports';
+import { isTooSmallToJoin, portNear, portOf, type Port } from './ports';
 import { isOutlineOnly } from './player/outline-only';
 import { isCanvasEditable, shapeAt, shapeGroups } from './shape-dom';
 import { overlayPlan, type BeginDrag } from './shape-gestures';
@@ -68,6 +68,8 @@ interface Connect {
   from: string;
   p0: Point;
   aim: Aim | undefined;
+  /** What it can end on: the drawing waits until the gesture ends. */
+  goals?: Goals;
   p?: Point;
 }
 
@@ -159,7 +161,7 @@ const PORT_PX = 7;
 /** The port that a press takes: a line is drawn from it. */
 function portUnder(svg: SVGSVGElement, e: PointerLike, p: Point): Port | undefined {
   const node = closestIn(e.target, 'g.oak-node');
-  if (!node || e.shiftKey || useTools.getState().tool !== 'select' || !isCanvasEditable()) return undefined;
+  if (!node || e.shiftKey || useTools.getState().tool !== 'select' || !isCanvasEditable() || isTooSmallToJoin(boxOf(node), svgUnit(svg))) return undefined;
   return portNear(svg, idOf(node), p, (closestIn(e.target, '.oak-port') ? 2 : 1) * PORT_PX * svgUnit(svg));
 }
 
@@ -268,17 +270,17 @@ export function startGesture(svg: SVGSVGElement, plan: Plan): Gesture | undefine
   };
 }
 
-export function moveGesture(svg: SVGSVGElement, g: Gesture, e: PointerLike): void {
-  const p = toSvgPoint(svg, e.clientX, e.clientY);
+/** `p`: where the pointer is in the drawing, for who has read it already. */
+export function moveGesture(svg: SVGSVGElement, g: Gesture, e: PointerLike, p = toSvgPoint(svg, e.clientX, e.clientY)): void {
   if (!p) return;
   if (g.mode === 'part') return g.drag.move(p, e.altKey, e.shiftKey);
   if (g.mode === 'connect') {
     if (!g.p) {
       applyFocusFor(svg, NO_SELECTION);
-      showJoinable(svg, g.from);
+      g.goals = showJoinable(svg, g.from);
     }
     g.p = p;
-    g.aim = aimAt(svg, g.from, p);
+    g.aim = aimAt(svg, g.from, p, g.goals);
     drawAim(svg, g.from, g.p0, p, g.aim);
     return;
   }

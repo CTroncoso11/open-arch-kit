@@ -1,4 +1,5 @@
 import { boxOfRow } from 'oak-format/engine/model/data/endpoint-names.js';
+import type { Size } from 'oak-format/engine/model/edit/placement.js';
 import type { Point } from 'oak-format/engine/model/model.js';
 import type { Side } from '../../../../src/model/edit/route.ts';
 import { boxOf, groupOf, idOf } from './dom';
@@ -42,6 +43,17 @@ export function portOf(svg: SVGSVGElement, end: string): Port | undefined {
 
 /** The box at the end of a connection, also when it ends at a port. */
 export const boxAtEnd = (svg: SVGSVGElement, end: string): string => portOf(svg, end)?.box ?? end;
+
+/** The least room, in screen px, that a box needs between its sides to be taken by its middle. */
+const ROOM_PX = 28;
+/** Of the size of a box at 100%: one that is small there has its ports there too. */
+const SMALLER = 0.75;
+
+/** Whether the zoom made a box so small that what starts a line from its sides covers it: then a drag moves the box, and a line starts from the "+" of the chosen one. */
+export function isTooSmallToJoin({ w, h }: Size, unit: number): boolean {
+  const least = Math.min(w, h);
+  return least / unit < Math.min(ROOM_PX, least * SMALLER);
+}
 
 /** The port of a box that is the nearest to a point, no farther than `reach`. */
 export function portNear(svg: SVGSVGElement, box: string, p: Point, reach: number): Port | undefined {

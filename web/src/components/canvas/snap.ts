@@ -41,9 +41,10 @@ function alignTo(vals: number[], others: readonly Box[], axis: 'x' | 'y', tol: n
  * `stored`: the box the document keeps, when turned elements make it differ from the one on the page; the grid is for it.
  */
 export function snapMove(svg: SVGSVGElement, b: Box, others: readonly Box[], dx: number, dy: number, free: boolean, stored = b, lines: Straights = { x: [], y: [] }): Point {
+  // Read before the first change: after one, the browser lays the page out again to answer.
+  const tol = free ? 0 : SNAP_PX * svgUnit(svg);
   const guides = clearLayer(svg, 'guides');
   if (free) return { x: dx, y: dy };
-  const tol = SNAP_PX * svgUnit(svg);
   const straight = { x: nearest(lines.x, dx, Math.max(tol, STEP)), y: nearest(lines.y, dy, Math.max(tol, STEP)) };
   let x = b.x + dx;
   let y = b.y + dy;

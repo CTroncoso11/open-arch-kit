@@ -1,6 +1,7 @@
-import { useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { AnimateSpec } from 'oak-format/engine/motion/types.js';
 import { useHeldPointer } from '../../ui/useHeldPointer';
+import { frameOnce } from '../frame-once';
 import { actionAt, withAction, withStep, type ActionPlace } from './action-tree';
 import { barOf, endingAt, FINE_MS, isSameTiming, lengthOfStep, movedTo, retimed, snapped, type Defined, type Timing } from './bars';
 import { editAnimation, updateAction } from './edit-action';
@@ -130,14 +131,33 @@ export function useBarGesture(scene: Scene): BarGesture {
     if (action && timing && !isSameTiming(action, timing)) updateAction(grip.place, { ...timing });
   };
 
-  const leave = (): void => setPressed(undefined);
+  /** The last place of the pointer, seen at the next display frame: to see it, the whole round is counted. */
+  const waiting = useRef<globalThis.PointerEvent>(undefined);
+  const show = useRef<() => void>(undefined);
+  useEffect(() => {
+    show.current = () => {
+      const last = waiting.current;
+      waiting.current = undefined;
+      if (held && last) setPressed(follow(held, last));
+    };
+  });
+  const [frame] = useState(() => frameOnce(() => show.current?.()));
+  useEffect(() => () => frame.cancel(), [frame]);
+  const leave = (): void => {
+    frame.cancel();
+    waiting.current = undefined;
+    setPressed(undefined);
+  };
   useHeldPointer(pressed !== undefined, {
     move: (e) => {
-      if (held && held.pointerId === e.pointerId) setPressed(follow(held, e));
+      if (held?.pointerId !== e.pointerId) return;
+      waiting.current = e;
+      frame.request();
     },
     drop: () => {
+      const last = waiting.current;
       leave();
-      if (held) write(held);
+      if (held) write(last ? follow(held, last) : held);
       else sayGone();
     },
     cancel: leave,

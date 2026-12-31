@@ -68,7 +68,12 @@ function Picking({ pick }: { pick: PiecePick }) {
   });
 
   const last = found.at(-1);
-  const options = want === 'way' && typeof last === 'string' ? nextStops(doc, index, last).map((id) => ({ value: JSON.stringify(id), label: names.piece(id) })) : pieceOptions(doc, index, names).filter(({ value }) => fits(want, targetOf(value), index));
+  // Only a way has other options after each pick.
+  const from = want === 'way' && typeof last === 'string' ? last : undefined;
+  const options = useMemo(
+    () => (from === undefined ? pieceOptions(doc, index, names).filter(({ value }) => fits(want, targetOf(value), index)) : nextStops(doc, index, from).map((id) => ({ value: JSON.stringify(id), label: names.piece(id) }))),
+    [doc, index, names, want, from],
+  );
   return (
     <PickIsle ref={bar} aria-label={texts.label}>
       <p role="status" className="m-0 min-w-0 flex-[1_1_130px] leading-tight">

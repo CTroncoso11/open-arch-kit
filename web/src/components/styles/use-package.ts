@@ -4,7 +4,7 @@ import { fourPanelTexts } from '../../../../src/i18n/four-panel.ts';
 import { CloudError } from '../../api/cloud';
 import { errorText } from '../../api/errors';
 import { packages } from '../../api/packages';
-import { currentFileDoc } from '../../store/doc';
+import { currentFileDoc, watchPlace } from '../../store/doc';
 import { editPackage } from '../../store/four-commands';
 import { useUi } from '../../store/ui';
 import { packagesIn } from './package-parts';
@@ -33,9 +33,10 @@ export function putPackage(text: string): boolean {
 
 /** Brings a package of the community to the open file and counts the use. */
 export async function bringPublished(owner: string, short: string): Promise<void> {
+  const isStillHere = watchPlace();
   try {
     const { text } = await packages.latest(owner, short);
-    if (putPackage(text)) await packages.use(owner, short).catch(() => undefined);
+    if (isStillHere() && putPackage(text)) await packages.use(owner, short).catch(() => undefined);
   } catch (err) {
     useUi.getState().notify(texts.notBrought(errorText(err)), 'bad');
   }

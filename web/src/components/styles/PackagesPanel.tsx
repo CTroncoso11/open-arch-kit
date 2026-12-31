@@ -8,6 +8,7 @@ import type { PackageCopy } from 'oak-format/engine/model/four/types.js';
 import type { JsonObject } from 'oak-format/engine/model/model.js';
 import { errorText } from '../../api/errors';
 import { packages } from '../../api/packages';
+import { watchPlace } from '../../store/doc';
 import { editPackage } from '../../store/four-commands';
 import { useUi } from '../../store/ui';
 import { useCollab } from '../cloud/state';
@@ -79,16 +80,19 @@ function PackageRow({ file, name, copy, latest, isOnline, onRemoved }: PackageRo
   const [isRestoring, setRestoring] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const pieces = packageUses(file, name);
-  const places = placesOf(file, usesOfPackage(file, name));
+  /** To find them walks all the file, so it is only done to take the package out. */
+  const places = () => placesOf(file, usesOfPackage(file, name));
   const content = contentOf(copy);
   const remove = (): void => {
     setAsking(false);
-    if (editPackage({ action: 'remove', name, ...(pieces + places.length > 0 ? { force: true } : {}) }).changed) onRemoved();
+    if (editPackage({ action: 'remove', name, ...(pieces > 0 || places().length > 0 ? { force: true } : {}) }).changed) onRemoved();
   };
   const restore = async (): Promise<void> => {
     setRestoring(true);
+    const isStillHere = watchPlace();
     try {
-      putPackage((await packages.version(...publishedName(name), copy.version)).text);
+      const { text } = await packages.version(...publishedName(name), copy.version);
+      if (isStillHere()) putPackage(text);
     } catch (err) {
       useUi.getState().notify(texts.restoreFailed(errorText(err)), 'bad');
     } finally {
@@ -104,14 +108,14 @@ function PackageRow({ file, name, copy, latest, isOnline, onRemoved }: PackageRo
             <Parts of={[...(copy.title === undefined ? [] : [name]), texts.version(copy.version), ...(copy.author ? [texts.by(copy.author)] : []), ...(copy.license ? [copy.license] : []), common.pieces(pieces)]} />
           </span>
         </div>
-        <IconButton ref={button} variant="ghost" label={removeLabel(name)} onClick={() => (pieces + places.length > 0 ? setAsking(true) : remove())}>
+        <IconButton ref={button} variant="ghost" label={removeLabel(name)} onClick={() => (pieces > 0 || places().length > 0 ? setAsking(true) : remove())}>
           <Glyph name="remove" className="size-4" />
         </IconButton>
       </div>
       {isAsking && (
         <RemoveConfirm
           name={name}
-          places={places}
+          places={places()}
           about={texts.loseLook(pieces)}
           action={texts.remove}
           onRemove={remove}
@@ -151,8 +155,16 @@ function PanelBody({ file, locked }: OpenFile) {
   const list = Object.entries(packagesIn(file)).sort(([a], [b]) => a.localeCompare(b));
   const { latest, error, retry } = useLatest(list.map(([name]) => name), isOnline);
   const addFile = async (chosen: File | undefined): Promise<void> => {
-    if (chosen) putPackage(await chosen.text());
-    if (input.current) input.current.value = '';
+    if (!chosen) return;
+    const isStillHere = watchPlace();
+    try {
+      const text = await chosen.text();
+      if (isStillHere()) putPackage(text);
+    } catch (err) {
+      useUi.getState().notify(texts.notBrought(errorText(err)), 'bad');
+    } finally {
+      if (input.current) input.current.value = '';
+    }
   };
   return (
     <div ref={body} tabIndex={-1} className="outline-none">

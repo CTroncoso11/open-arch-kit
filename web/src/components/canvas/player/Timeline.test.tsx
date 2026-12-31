@@ -11,10 +11,14 @@ import { usePreview } from '../../../store/preview';
 import { setupDom } from '../../../test/setup-dom';
 import { docNow } from '../../inspector/parts/test-utils';
 import { stage } from '../canvas-fixture';
+import { barOf } from './bars';
+import { roundOf } from './round';
 import { animateOf } from './step-elements';
 import { Timeline } from './Timeline';
 import { useTimeline } from './timeline-store';
 
+vi.mock('./round', { spy: true });
+vi.mock('./bars', { spy: true });
 setupDom();
 
 const SEND: Action = { do: 'send', packet: 'pedido', path: ['a', 'b'], overMs: 1000 };
@@ -85,17 +89,53 @@ describe('la línea de tiempo', () => {
     expect(bar(/^Animar: .*Empieza en 0,2 s/)).toBeTruthy();
   });
 
-  it('se ve cómo queda mientras se arrastra, y Esc no cambia nada', () => {
+  it('se ve cómo queda mientras se arrastra, y Esc no cambia nada', async () => {
     open({ steps: [{ actions: [SEND] }] });
     measured(1400);
     fireEvent.pointerDown(bar(/^Enviar/), { button: 0, clientX: 20 });
     fireEvent.pointerMove(bar(/^Enviar/), { clientX: 70 });
-    expect(bar(/^Enviar: .*Empieza en 0,5 s/)).toBeTruthy();
+    await waitFor(() => expect(bar(/^Enviar: .*Empieza en 0,5 s/)).toBeTruthy());
     expect(undoSteps()).toBe(0);
     fireEvent.keyDown(window, { key: 'Escape' });
     fireEvent.pointerUp(bar(/^Enviar/));
     expect(undoSteps()).toBe(0);
     expect(bar(/^Enviar: .*Empieza en 0 s/)).toBeTruthy();
+  });
+
+  it('draws again only the step that changes', async () => {
+    open({ steps: [{ actions: [SEND] }, { actions: [{ ...PLAY }] }] });
+    measured(3000);
+    vi.mocked(barOf).mockClear();
+    const el = bar(/^Animar/);
+    fireEvent.pointerDown(el, { button: 0, clientX: 120 });
+    fireEvent.pointerMove(el, { clientX: 150 });
+    const left = el.style.left;
+    await waitFor(() => expect(bar(/^Animar/).style.left).not.toBe(left));
+    expect(vi.mocked(barOf).mock.calls.map(([action]) => action.do)).not.toContain('send');
+    fireEvent.pointerUp(el, { clientX: 150 });
+    expect(undoSteps()).toBe(1);
+  });
+
+  it('counts the round once for each display frame, and writes the last place even before it is seen', () => {
+    let paint: FrameRequestCallback | undefined;
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((work) => {
+      paint = work;
+      return 1;
+    });
+    open({ steps: [{ actions: [SEND, { ...PLAY }] }] });
+    measured(1400);
+    const el = bar(/^Animar/);
+    fireEvent.pointerDown(el, { button: 0, clientX: 20 });
+    vi.mocked(roundOf).mockClear();
+    for (let x = 21; x <= 30; x++) fireEvent.pointerMove(el, { clientX: x });
+    expect(roundOf).not.toHaveBeenCalled();
+    act(() => paint?.(0));
+    expect(bar(/^Animar: .*Empieza en 0,1 s/)).toBeTruthy();
+    expect(vi.mocked(roundOf).mock.calls.length).toBeLessThanOrEqual(2);
+    fireEvent.pointerMove(el, { clientX: 41 });
+    fireEvent.pointerUp(el, { clientX: 41 });
+    expect(actionsNow()).toEqual([SEND, { ...PLAY, delayMs: 200 }]);
+    expect(undoSteps()).toBe(1);
   });
 
   it('estirar el borde cambia cuánto dura; se pega a las demás barras y con Alt va libre', () => {

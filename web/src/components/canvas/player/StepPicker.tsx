@@ -30,7 +30,6 @@ export function StepPicker() {
   const [isTogether, setTogether] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
 
-  const isBox = (target: ActionTarget): boolean => typeof target === 'string' && index.piece(target)?.role === 'node';
   const add = (found: StepElements | undefined): void => {
     if (!found) return useUi.getState().notify(t.notHere, 'bad');
     runCalls(callsFor({ steps, found, isTogether, isScene: presetOf(spec, doc.type) === 'scene', index, definitions }));
@@ -44,7 +43,10 @@ export function StepPicker() {
     return true;
   });
 
-  const options = pieceOptions(doc, index, names, false).filter(({ value }) => isBox(targetOf(value)));
+  const options = useMemo(() => {
+    const isBox = (target: ActionTarget): boolean => typeof target === 'string' && index.piece(target)?.role === 'node';
+    return pieceOptions(doc, index, names, false).filter(({ value }) => isBox(targetOf(value)));
+  }, [doc, index, names]);
   return (
     <PickIsle ref={bar} aria-label={t.pick}>
       <p role="status" className="m-0 min-w-0 flex-[1_1_130px] leading-tight">

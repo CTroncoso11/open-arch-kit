@@ -43,9 +43,9 @@ describe('the parts of an element', () => {
 describe('the size of a part', () => {
   it('grows away from the edge that it sticks to, and to both sides in the middle', () => {
     const size = { w: 20, h: 20 };
-    expect(resizedPart({ kind: 'figure', shape: 'rect', at: 'top-left' }, size, { x: 10, y: 5 })).toMatchObject({ w: 30, h: 25 });
-    expect(resizedPart({ kind: 'figure', shape: 'rect', at: 'bottom-right' }, size, { x: -10, y: -5 })).toMatchObject({ w: 30, h: 25 });
-    expect(resizedPart({ kind: 'figure', shape: 'rect', at: 'center' }, size, { x: 10, y: 5 })).toMatchObject({ w: 40, h: 30 });
+    expect(resizedPart({ kind: 'figure', figure: 'rect', at: 'top-left' }, size, { x: 10, y: 5 })).toMatchObject({ w: 30, h: 25 });
+    expect(resizedPart({ kind: 'figure', figure: 'rect', at: 'bottom-right' }, size, { x: -10, y: -5 })).toMatchObject({ w: 30, h: 25 });
+    expect(resizedPart({ kind: 'figure', figure: 'rect', at: 'center' }, size, { x: 10, y: 5 })).toMatchObject({ w: 40, h: 30 });
   });
   it('stops at the least and at the most', () => {
     expect(resizedPart({ kind: 'text' }, { w: 40, h: 12 }, { x: -100, y: 0 })).toMatchObject({ w: 16 });

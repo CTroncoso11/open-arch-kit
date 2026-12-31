@@ -45,7 +45,8 @@ const MAX_SHOWN = 60;
 /** Past this many connections only those of the two ends are laid again to find the new one's place. */
 const MAX_EDGES = 150;
 
-interface Joinable {
+/** What can be at the end of a connection. */
+export interface Joinable {
   id: string;
   /** The box that has it, when it is a row. */
   owner?: string;
@@ -53,7 +54,10 @@ interface Joinable {
   free: boolean;
 }
 
-function joinables(svg: SVGSVGElement): Joinable[] {
+/** Those of a drawing. To read them all is slow in a big one, so a gesture does it once. */
+export type Goals = readonly Joinable[];
+
+export function joinables(svg: SVGSVGElement): Joinable[] {
   const of = (g: Element, free: boolean): Joinable => {
     const id = g.getAttribute('data-id') ?? '';
     return { id, ...(g.classList.contains(ROW_CLASS) ? { owner: boxOfRow(id) } : {}), box: bodyOf(g), free };
@@ -65,8 +69,8 @@ function joinables(svg: SVGSVGElement): Joinable[] {
 const area = (b: Turned): number => b.w * b.h;
 
 /** The element under a point of the drawing, whatever is painted over it: the smallest one there. */
-export function elementUnder(svg: SVGSVGElement, p: Point): string | undefined {
-  return joinables(svg)
+export function elementUnder(svg: SVGSVGElement, p: Point, all: Goals = joinables(svg)): string | undefined {
+  return all
     .filter((j) => inTurned(p, j.box))
     .sort((a, b) => area(a.box) - area(b.box))[0]?.id;
 }
@@ -84,10 +88,10 @@ function isTaken(from: string, to: string, free: boolean): boolean {
 }
 
 /** What a connection from `from` would end on with the pointer at `p`: the element there, or the nearest one within reach. */
-export function aimAt(svg: SVGSVGElement, from: string, p: Point): Aim | undefined {
+export function aimAt(svg: SVGSVGElement, from: string, p: Point, goals?: Goals): Aim | undefined {
   const u = svgUnit(svg);
   const freeFrom = shapeEl(svg, from) !== undefined;
-  const all = goalsFrom(svg, from, freeFrom);
+  const all = goals ?? goalsFrom(svg, from, freeFrom);
   const hit =
     all.filter((j) => inTurned(p, j.box)).sort((a, b) => area(a.box) - area(b.box))[0] ??
     all.filter((j) => gapTo(j.box, p) <= CATCH_PX * u).sort((a, b) => gapTo(a.box, p) - gapTo(b.box, p))[0];
@@ -145,17 +149,18 @@ export function joinRoute(svg: SVGSVGElement, from: string, to: string, side: Si
   return points;
 }
 
-/** Shows where a connection from `from` may end: the four dots of every other element. */
-export function showJoinable(svg: SVGSVGElement, from: string): void {
+/** Shows where a connection from `from` may end, and gives it: the four dots of every other element. */
+export function showJoinable(svg: SVGSVGElement, from: string): Goals {
   const l = clearLayer(svg, 'handles');
   const freeFrom = shapeEl(svg, from) !== undefined;
   const all = goalsFrom(svg, from, freeFrom);
-  if (all.length > MAX_SHOWN) return;
+  if (all.length > MAX_SHOWN) return all;
   for (const { id, box, free } of all) {
     const g = free ? undefined : joinGroup(svg, id);
     const ports = g ? portsOn(g).map(({ at }) => at) : [];
     for (const p of ports.length > 0 ? ports : Object.values(sidePoints(box))) shape(l, 'circle', { cx: p.x, cy: p.y, class: 'join-dot' });
   }
+  return all;
 }
 
 const HEAD_PX = 9;

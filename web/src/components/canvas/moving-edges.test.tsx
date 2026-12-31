@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { JsonObject } from 'oak-format/engine/model/model.js';
 import { edgeObjects } from 'oak-format/engine/model/ops.js';
+import { routeFromContext, type LaidEdge } from 'oak-format/engine/render/route.js';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
 import { attachCollab, detachCollab, useDoc } from '../../store/doc';
 import { usePreview } from '../../store/preview';
@@ -22,7 +23,7 @@ import { echoDone } from './echo';
 import { reconnectPlan } from './edge-handles';
 import { paintSelection } from './gestures';
 import { finishLabel, openLabelEditor, useLabelEdit, type LabelEdit } from './label-edit';
-import { routedPoints } from './live-route';
+import { readContext } from './live-route';
 import { marqueeDrag } from './marquee';
 import { reconnectEnd } from './node-actions';
 import { lineMiddle, relayoutOrderBar, useOrderBar } from './order-bar';
@@ -311,7 +312,12 @@ describe('a drawing that is older than the diagram', () => {
   });
 
   it('keeps the way that each line was laid', () => {
-    const [before, after] = [routedPoints(svg()), (others(without('ab')), routedPoints(svg()))];
+    const routed = (): Map<number, LaidEdge['points']> => {
+      const ctx = readContext(svg());
+      if (!ctx) throw new Error('no route');
+      return new Map([...routeFromContext(ctx)].flatMap(([id, laid]) => (/^e\d+$/.test(id) ? [[Number(id.slice(1)), laid.points]] : [])));
+    };
+    const [before, after] = [routed(), (others(without('ab')), routed())];
     expect([after.get(0), after.get(1), after.get(2), after.size]).toEqual([before.get(1), before.get(2), before.get(3), 3]);
   });
 

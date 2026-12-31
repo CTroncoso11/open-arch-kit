@@ -4,6 +4,7 @@ import type { Template } from 'oak-format/engine/model/four/types.js';
 import { FORMAT_SIX } from 'oak-format/engine/model/look/rules.js';
 import { isObject, type Box, type Json, type JsonObject, type Point, type VisualKind } from 'oak-format/engine/model/model.js';
 import type { Definitions } from 'oak-format/engine/specs/look.js';
+import { definitionsUsed } from '../model/look/uses.js';
 
 /* What the editor and the commands do with an element: a template with parts and ports. */
 
@@ -201,7 +202,8 @@ const SECOND: Readonly<Partial<Record<VisualKind, string>>> = { architecture: 's
 
 /**
  * A drawing with one box of the element. `definitions` are those written in the file, with their packages closed; an
- * element of a package is drawn by its name, `ref`. The texts that a box fills say what their sample says.
+ * element of a package is drawn by its name, `ref`. The texts that a box fills say what their sample says. It has only
+ * the definitions that change it, so the picture of an element is not drawn again when another one is edited.
  */
 export function elementDoc(template: Template, definitions: Definitions, { kind, title, sub, size, ref }: { ref?: string | undefined; kind: VisualKind; title: string; sub: string; size?: { w: number; h: number } | undefined }): JsonObject {
   const templates = definitions.templates ?? {};
@@ -218,5 +220,15 @@ export function elementDoc(template: Template, definitions: Definitions, { kind,
     ...(samples.length > 0 ? { parts: Object.fromEntries(samples) } : {}),
   };
   const { nodes, edges } = GRAPH_KEYS[kind];
-  return JSON.parse(JSON.stringify({ type: kind, ...definitions, format: FORMAT_SIX, templates: { ...templates, ...(ref === undefined ? { [SAMPLE]: template } : {}) }, [nodes]: [box], [edges]: [] })) as JsonObject;
+  const own = ref === undefined ? { [SAMPLE]: template } : {};
+  // A style of a kind of piece reaches the box without a name, also the one of a package.
+  const isPlain = (selector: string): boolean => !selector.startsWith('.');
+  const plain = Object.fromEntries(Object.entries(definitions.styles).filter(([selector]) => isPlain(selector)));
+  const dressed = Object.entries(definitions.packages ?? {}).filter(([, { styles }]) => Object.keys(styles ?? {}).some(isPlain));
+  const drawn = JSON.parse(JSON.stringify({ type: kind, format: FORMAT_SIX, styles: plain, templates: own, [nodes]: [box], [edges]: [] })) as JsonObject;
+  const used = definitionsUsed(drawn, definitions);
+  const packages = { ...Object.fromEntries(dressed), ...used.packages };
+  return JSON.parse(
+    JSON.stringify({ ...drawn, ...used, styles: { ...plain, ...used.styles }, templates: { ...used.templates, ...own }, ...(Object.keys(packages).length > 0 ? { packages } : {}) }),
+  ) as JsonObject;
 }

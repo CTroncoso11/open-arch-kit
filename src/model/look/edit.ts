@@ -2,7 +2,6 @@ import { stepsOf, withSteps } from '../animation.js';
 import { detachOrphans, onlyCommentsChanged } from 'oak-format/engine/model/comments.js';
 import { valueAt } from 'oak-format/engine/model/four/places.js';
 import { definitionRefs, type Ref } from 'oak-format/engine/model/four/refs.js';
-import type { FourPath } from 'oak-format/engine/model/four/types.js';
 import { isObject, type Json, type JsonObject } from 'oak-format/engine/model/model.js';
 import { objects } from 'oak-format/engine/model/parts/common.js';
 import { applyPatch, objectAt, produce, put, setAt } from 'oak-format/engine/model/path.js';
@@ -11,11 +10,11 @@ import { removeShapes } from 'oak-format/engine/model/shapes.js';
 import type { DefinitionKey } from 'oak-format/engine/model/look/definitions.js';
 import { inlinePages, lookElements } from 'oak-format/engine/model/look/elements.js';
 import { raiseFormat, withFormat } from 'oak-format/engine/model/look/format.js';
-import { definitionsMap, editLevel, levelsOf, numberStyles, selectorsOf, type DefinitionLevel, type Holder } from './levels.js';
+import { definitionsMap, editDefinitions, editLevel, levelsOf, numberStyles, selectorsOf, type DefinitionLevel, type Holder } from './levels.js';
 import { DEFINITION_LIMITS, type DefinitionLimit } from 'oak-format/engine/model/look/limits.js';
 import { lookTexts } from 'oak-format/engine/i18n/look.js';
 import { LOOK_LIMIT } from 'oak-format/engine/model/look/rules.js';
-import { ACTION_ROOTS, FOUR_KINDS, holderOf, namesOf, namesSaid, saidAs, type FourKind, type NamedKind } from './uses.js';
+import { ACTION_ROOTS, FOUR_KINDS, fieldsThatSay, holderOf, namesOf, saidAs, type FourKind, type NamedKind } from './uses.js';
 
 export type { DefinitionKind } from 'oak-format/engine/model/look/definitions.js';
 export { addDefinitions, levelsOf, type DefinitionLevel } from './levels.js';
@@ -55,10 +54,8 @@ export function passedLimit(before: JsonObject, after: JsonObject): string | und
 const isNamed = (ref: Ref, kind: NamedKind, name: string): boolean => namesOf(ref).some((said) => said.kind === kind && said.name === name);
 
 /** The fields of a level that name a definition, each one once. */
-function usesIn({ owner, page }: DefinitionLevel, kind: NamedKind, name: string): DefinitionUse[] {
-  const fields = new Map<string, FourPath>();
-  for (const ref of namesSaid(owner)) if (isNamed(ref, kind, name)) fields.set(JSON.stringify(holderOf(ref.path)), ref.path);
-  return [...fields.values()].flatMap((field) => {
+function usesIn({ owner, page }: DefinitionLevel, kind: NamedKind, name: string, isDraft: boolean): DefinitionUse[] {
+  return fieldsThatSay(owner, { kind, name }, isDraft).flatMap((field) => {
     const { holder: path, key } = holderOf(field);
     const holder = valueAt(owner, path);
     return isObject(holder) ? [{ holder, key, page, path }] : [];
@@ -69,8 +66,10 @@ function usesIn({ owner, page }: DefinitionLevel, kind: NamedKind, name: string)
 const levelsThatSee = (file: JsonObject, at: string, kind: NamedKind, name: string): DefinitionLevel[] =>
   levelsOf(file).filter((level) => level.at === at || (at === '' && !hasDefinition(level.owner, kind, name)));
 
+const usesSeen = (file: JsonObject, at: string, kind: NamedKind, name: string, isDraft: boolean): DefinitionUse[] => levelsThatSee(file, at, kind, name).flatMap((level) => usesIn(level, kind, name, isDraft));
+
 /** What uses a definition of a level. */
-export const usesOf = (file: JsonObject, at: string, kind: NamedKind, name: string): DefinitionUse[] => levelsThatSee(file, at, kind, name).flatMap((level) => usesIn(level, kind, name));
+export const usesOf = (file: JsonObject, at: string, kind: NamedKind, name: string): DefinitionUse[] => usesSeen(file, at, kind, name, false);
 
 /** Whether a copy of a package has a definition, by its own name or by the one with the package: `critical` of `acme/brand` is also `brand.critical`. */
 export function gives(pack: string, copy: Json | undefined, kind: DefinitionKey, name: string): boolean {
@@ -83,13 +82,15 @@ export function gives(pack: string, copy: Json | undefined, kind: DefinitionKey,
 /** Whether a package of this level gives a definition with this name. */
 export const isPackaged = (owner: JsonObject, kind: DefinitionKey, name: string): boolean => Object.entries(listIn(owner, 'packages')).some(([pack, copy]) => gives(pack, copy, kind, name));
 
+const usesLeft = (file: JsonObject, at: string, kind: NamedKind, name: string, isDraft: boolean): DefinitionUse[] =>
+  isPackaged(file, kind, name) || (at !== '' && hasDefinition(file, kind, name)) ? [] : levelsThatSee(file, at, kind, name).flatMap((level) => (isPackaged(level.owner, kind, name) ? [] : usesIn(level, kind, name, isDraft)));
+
 /** The uses that would be left without a definition: none when a page drops a name that its file has too, or that a package gives. */
-export const usesLeftBy = (file: JsonObject, at: string, kind: NamedKind, name: string): DefinitionUse[] =>
-  isPackaged(file, kind, name) || (at !== '' && hasDefinition(file, kind, name)) ? [] : levelsThatSee(file, at, kind, name).flatMap((level) => (isPackaged(level.owner, kind, name) ? [] : usesIn(level, kind, name)));
+export const usesLeftBy = (file: JsonObject, at: string, kind: NamedKind, name: string): DefinitionUse[] => usesLeft(file, at, kind, name, false);
 
 /** Changes the properties of a style (null takes one out), or makes it after the others of its level. */
 export const setStyle = (file: JsonObject, at: string, selector: string, look: Readonly<Record<string, Json>>): JsonObject =>
-  editLevel(file, at, (owner) => {
+  editDefinitions(file, at, (owner) => {
     const before = selectorsOf(owner);
     const styles = definitionsMap(owner, 'styles');
     const found = Object.hasOwn(styles, selector) ? styles[selector] : undefined;
@@ -101,13 +102,13 @@ export const setStyle = (file: JsonObject, at: string, selector: string, look: R
 
 /** Writes a whole definition; the styles have their own order, so they go through `setStyle`. */
 export const setDefinition = (file: JsonObject, at: string, kind: Exclude<NamedKind, 'styles'>, name: string, value: Json): JsonObject =>
-  editLevel(file, at, (owner) => {
+  editDefinitions(file, at, (owner) => {
     put(definitionsMap(owner, kind), name, value);
   });
 
 /** Puts a style in the place `to` (from 0) of its level. */
 export const moveStyle = (file: JsonObject, at: string, selector: string, to: number): JsonObject =>
-  editLevel(file, at, (owner) => {
+  editDefinitions(file, at, (owner) => {
     const others = selectorsOf(owner).filter((other) => other !== selector);
     others.splice(to, 0, selector);
     numberStyles(owner, others);
@@ -144,7 +145,7 @@ export const renameDefinition = (file: JsonObject, at: string, kind: NamedKind, 
   editLevel(file, at, (owner, draft) => {
     const over = overShared(file, kind, name).filter((page) => at === '' || page.at === at);
     const order = selectorsOf(owner).map((selector) => (selector === name ? to : selector));
-    for (const use of usesOf(draft, at, kind, name)) replaceUse(use, kind, name, to);
+    for (const use of usesSeen(draft, at, kind, name, true)) replaceUse(use, kind, name, to);
     owner[kind] = Object.fromEntries(Object.entries(definitionsMap(owner, kind)).map(([key, value]) => [key === name ? to : key, value]));
     for (const page of over) {
       const diagram = objectAt(draft, page.at);
@@ -200,7 +201,7 @@ export function withoutUses(file: JsonObject, at: string, kind: NamedKind, name:
   if (usesLeftBy(file, at, kind, name).length === 0) return file;
   const clean = kind === 'icons' ? iconShapes(file, at, name).reduce(withoutShapes, file) : file;
   return produce(clean, (draft) => {
-    const uses = usesLeftBy(draft, at, kind, name);
+    const uses = usesLeft(draft, at, kind, name, true);
     for (const use of uses) replaceUse(use, kind, name);
     dropEmptied(draft, uses);
   });
@@ -208,7 +209,7 @@ export function withoutUses(file: JsonObject, at: string, kind: NamedKind, name:
 
 /** Takes only the definition out, and its list when it was the last one. */
 export const withoutEntry = (file: JsonObject, at: string, kind: DefinitionKey, name: string): JsonObject =>
-  editLevel(file, at, (owner) => {
+  editDefinitions(file, at, (owner) => {
     const left = definitionsMap(owner, kind);
     delete left[name];
     if (Object.keys(left).length === 0) delete owner[kind];

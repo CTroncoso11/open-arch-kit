@@ -7,9 +7,10 @@ import { useUi } from '../../../store/ui';
 import { setupDom } from '../../../test/setup-dom';
 import { stage } from '../canvas-fixture';
 import { PickBar } from './PickBar';
-import type { PickWant } from './targets';
+import { pieceOptions, type PickWant } from './targets';
 import { useTimeline, type PiecePick } from './timeline-store';
 
+vi.mock('./targets', { spy: true });
 setupDom();
 
 function ask(want: PickWant, start?: PiecePick['start']): ReturnType<typeof vi.fn<PiecePick['onDone']>> {
@@ -22,6 +23,13 @@ function ask(want: PickWant, start?: PiecePick['start']): ReturnType<typeof vi.f
 const press = (id: string): void => act(() => useSelection.getState().select({ kind: 'node', ids: [id] }));
 
 describe('elegir en el lienzo', () => {
+  it('reads the list of pieces once while the picks go on', () => {
+    ask('many');
+    vi.mocked(pieceOptions).mockClear();
+    for (const id of ['a', 'b', 'c']) press(id);
+    expect(pieceOptions).not.toHaveBeenCalled();
+  });
+
   it('uno termina al primero, sea un elemento o una conexión', () => {
     const onDone = ask('one');
     act(() => useSelection.getState().select({ kind: 'edge', index: 1 }));

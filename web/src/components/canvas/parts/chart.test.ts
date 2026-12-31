@@ -2,6 +2,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JsonObject } from 'oak-format/engine/model/model.js';
 import { getAt } from 'oak-format/engine/model/path.js';
+import { readDiagram } from 'oak-format/engine/read-diagram.js';
+import { renderDiagram } from 'oak-format/engine/render/index.js';
 import { setupDom } from '../../../test/setup-dom';
 import { docNow, openPartDoc } from '../../inspector/parts/test-utils';
 import { groupOf } from '../dom';
@@ -45,20 +47,54 @@ function press(svg: SVGSVGElement, path: string, grip = '', p0 = { x: 30, y: 250
 
 describe('axis', () => {
   it('reads the scale from the tick labels', () => {
-    const axis = axisOf(bars());
+    const axis = axisOf(bars(), 'es');
     expect(axis).toMatchObject({ lo: 0, hi: 100, step: 20, perPx: 0.5 });
     expect(axis?.yAt(40)).toBeCloseTo(220);
     expect(axis?.yAt(100)).toBeCloseTo(100);
   });
 
-  it('parses es-CL numbers and the minus sign', () => {
-    expect(parseTick('1.234,5')).toBe(1234.5);
-    expect(parseTick('−3')).toBe(-3);
-    expect(parseTick('Chile')).toBeUndefined();
+  it('parses the numbers of each language and the minus sign', () => {
+    expect(parseTick('1.234,5', 'es')).toBe(1234.5);
+    expect(parseTick('1,234.5', 'en')).toBe(1234.5);
+    expect(parseTick('0,2', 'es')).toBe(0.2);
+    expect(parseTick('0.2', 'en')).toBe(0.2);
+    expect(parseTick('4.000', 'es')).toBe(4000);
+    expect(parseTick('4,000', 'en')).toBe(4000);
+    expect(parseTick('1.234', 'en')).toBe(1.234);
+    expect(parseTick('−3', 'es')).toBe(-3);
+    expect(parseTick('−1,250', 'en')).toBe(-1250);
+    expect(parseTick('Chile', 'es')).toBeUndefined();
+    expect(parseTick('0.2', 'es')).toBeUndefined();
+  });
+
+  it.each([
+    [0, 4000, '4.000', '4,000'],
+    [0.2, 1, '1,0', '1.0'],
+  ])('writes the same value in both languages when a point of a drawing is dragged', async (value, top, es, en) => {
+    const dragged = async (lang: 'es' | 'en'): Promise<unknown> => {
+      const doc: JsonObject = { type: 'chart', kind: 'line', lang, categories: ['A', 'B'], series: [{ name: 'S', values: [value, top] }] };
+      openPartDoc(doc, 'chart');
+      const drawn = await renderDiagram(readDiagram(doc).spec, { editor: true });
+      document.body.innerHTML = drawn.svg;
+      const svg = document.querySelector('svg');
+      if (!svg) throw new Error('no drawing');
+      Object.defineProperty(svg, 'getScreenCTM', { value: () => null });
+      expect([...svg.querySelectorAll('text.ch-tick')].map((t) => t.textContent)).toContain(lang === 'es' ? es : en);
+      const axis = axisOf(svg, lang);
+      expect(axis).toMatchObject({ lo: 0, hi: top });
+      const drag = chartGesture.start(svg, press(svg, 'series.0.values.0'));
+      drag?.move({ x: 30, y: 220 }, false);
+      expect(drag?.finish()).toBe(true);
+      return getAt(docNow(), 'series.0.values.0');
+    };
+    const [inSpanish, inEnglish] = [await dragged('es'), await dragged('en')];
+    expect(inEnglish).toBe(inSpanish);
+    expect(inEnglish).toBeGreaterThan(value);
+    expect(inEnglish).toBeLessThan(top);
   });
 
   it('maps pointer travel to a value above the axis floor', () => {
-    const axis = axisOf(bars());
+    const axis = axisOf(bars(), 'es');
     if (!axis) throw new Error('sin eje');
     expect(valueAfter(axis, 40, -40)).toBe(60);
     expect(valueAfter(axis, 40, 40)).toBe(20);

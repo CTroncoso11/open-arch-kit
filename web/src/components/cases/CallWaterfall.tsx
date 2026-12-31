@@ -8,7 +8,7 @@ import { Select } from '../ui/Select';
 import { Stepper } from '../ui/Stepper';
 import { useHeldPointer } from '../ui/useHeldPointer';
 import { hurriedMs, inMs, keyOf, pulledMs, STEP_MS, widthMs, type Bars, type CallRow } from './trace-bars';
-import { chooseCall, dropCall, pullCall, setLatency, startAfter, useOpenTrace } from './trace-edit';
+import { chooseCall, dropCall, dropPull, pullCall, setLatency, startAfter, useOpenTrace } from './trace-edit';
 import { useTraceRun } from './trace-play-run';
 import { isWithin, samePath, type Connection } from './trace-tree';
 
@@ -34,7 +34,8 @@ interface WaterfallProps {
 
 interface Pull {
   key: string;
-  edge: number;
+  /** The connection, by its ends: its place in the file can change meanwhile. */
+  way: Connection;
   x: number;
   fromMs: number;
   msPerPx: number;
@@ -119,23 +120,23 @@ export function CallWaterfall({ trace, bars: { rows, totalMs }, locked, say, nam
     pullCall(undefined);
   };
   useHeldPointer(pull !== undefined, {
-    move: (e) => pull && pullCall({ edge: pull.edge, ms: pulledAt(e) }),
+    move: (e) => pull && pullCall({ from: pull.way.from, to: pull.way.to, ms: pulledAt(e) }),
     drop: () => {
       // A press that does not move leaves the time as it is, also when it is not on a step.
       const { pulled } = useOpenTrace.getState();
-      if (pulled && pulled.ms !== pull?.fromMs) setLatency(pulled.edge, pulled.ms);
+      if (pulled && pulled.ms !== pull?.fromMs) dropPull(pulled);
       leave();
     },
     cancel: leave,
   });
 
-  const onGrab = (key: string, edge: number, fromMs: number) => (e: PointerEvent<HTMLElement>): void => {
+  const onGrab = (key: string, way: Connection, fromMs: number) => (e: PointerEvent<HTMLElement>): void => {
     if (e.button !== 0 || pull) return;
     const width = (list.current?.clientWidth ?? 0) - NAMES - TIMES;
     e.currentTarget.focus({ preventScroll: true });
     e.preventDefault();
     e.stopPropagation();
-    setPull({ key, edge, x: e.clientX, fromMs, msPerPx: wide / Math.max(1, width), wide });
+    setPull({ key, way, x: e.clientX, fromMs, msPerPx: wide / Math.max(1, width), wide });
   };
   const onKeyDown = (edge: number, ms: number) => (e: KeyboardEvent): void => {
     const by = KEYS[e.key];
@@ -153,7 +154,8 @@ export function CallWaterfall({ trace, bars: { rows, totalMs }, locked, say, nam
           const { call, path, key, startMs, ms, decides } = row;
           const name = say(call);
           const ownMs = latency(call.from, call.to);
-          const edge = wayOf(call.from, call.to)?.index;
+          const way = wayOf(call.from, call.to);
+          const edge = way?.index;
           const isOpen = samePath(chosen, path);
           const time = edge === undefined ? t.noConnection : ownMs === undefined ? t.noTime : t.ms(inMs(ownMs));
           const start = share(startMs);
@@ -180,7 +182,7 @@ export function CallWaterfall({ trace, bars: { rows, totalMs }, locked, say, nam
                 </button>
                 <div className="relative h-10 min-w-0 flex-1 pointer-coarse:h-11">
                   <span data-bar={key} data-decides={decides || undefined} title={decides ? t.decides : t.others} className={`absolute top-1/2 h-[18px] min-w-[3px] -translate-y-1/2 rounded-[3px_6px_6px_3px] ${moves} ${decides ? 'bg-ember' : 'bg-muted/55'}`} style={place} />
-                  {!locked && !isPlaying && edge !== undefined && (
+                  {!locked && !isPlaying && way && (
                     <span
                       role="slider"
                       tabIndex={0}
@@ -189,8 +191,8 @@ export function CallWaterfall({ trace, bars: { rows, totalMs }, locked, say, nam
                       aria-valuemax={LATENCY_MAX_MS}
                       aria-valuenow={ms}
                       aria-valuetext={time}
-                      onPointerDown={onGrab(key, edge, ownMs ?? 0)}
-                      onKeyDown={onKeyDown(edge, ownMs ?? 0)}
+                      onPointerDown={onGrab(key, way, ownMs ?? 0)}
+                      onKeyDown={onKeyDown(way.index, ownMs ?? 0)}
                       className={`absolute top-0 z-1 grid h-full w-9 -translate-x-1/2 cursor-ew-resize touch-none place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-brand ${moves}`}
                       style={{ left: `${Math.min(100, start + share(ms))}%` }}
                     >

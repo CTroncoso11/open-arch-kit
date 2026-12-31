@@ -226,8 +226,9 @@ export class GesturePainter {
       this.found.clear();
     }
     if (!svg) return;
-    const u = svgUnit(svg);
     const gestures = this.view.gestures();
+    if (gestures.length === 0 && this.saved.size === 0 && this.marks.size === 0) return;
+    const u = svgUnit(svg);
     const changes = new Map<string, Change[]>();
     this.view.mute(() => {
       for (const g of gestures) changes.set(g.clientId, this.changesOf(svg, g.frame));

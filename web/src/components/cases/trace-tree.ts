@@ -90,10 +90,13 @@ export interface Connection {
 /** The connections of the diagram, one for each pair of ends. */
 export function connectionsIn(doc: JsonObject | undefined): Connection[] {
   const out: Connection[] = [];
+  const known = new Set<string>();
   const { edges } = doc ?? {};
   (Array.isArray(edges) ? edges : []).forEach((edge, index) => {
     const [{ from, to } = {}] = objects([edge]);
-    if (typeof from === 'string' && typeof to === 'string' && !out.some((known) => known.from === from && known.to === to)) out.push({ index, from, to });
+    if (typeof from !== 'string' || typeof to !== 'string' || known.has(endsKey(from, to))) return;
+    known.add(endsKey(from, to));
+    out.push({ index, from, to });
   });
   return out;
 }

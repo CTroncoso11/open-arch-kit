@@ -26,6 +26,15 @@ export function endBoxes(svg: SVGSVGElement): Record<string, Turned> {
   return Object.fromEntries(els.map((g) => [idOf(g), bodyOf(g)]));
 }
 
+/** The one of `endBoxes` with an id, without reading the others. */
+export function endBox(svg: SVGSVGElement, id: string): Turned | undefined {
+  for (const cls of ['oak-node', 'oak-lane', 'oak-zone'] as const) {
+    const g = groups(svg, cls).findLast((el) => idOf(el) === id);
+    if (g) return bodyOf(g);
+  }
+  return undefined;
+}
+
 /** Both drawn ends of edge `index`, told apart by which one lies nearer the `from` node. */
 export function edgeEndPoints(svg: SVGSVGElement, index: number): Record<EdgeEnd, Point> | undefined {
   const pts = edgePoints(svg, index);
@@ -34,7 +43,7 @@ export function edgeEndPoints(svg: SVGSVGElement, index: number): Record<EdgeEnd
   if (!a || !b) return undefined;
   const doc = currentDoc();
   const from = doc && edgeAt(doc, index)?.from;
-  const box = typeof from === 'string' ? endBoxes(svg)[boxAtEnd(svg, from)] : undefined;
+  const box = typeof from === 'string' ? endBox(svg, boxAtEnd(svg, from)) : undefined;
   if (!box) return { from: a, to: b };
   return distance(a, middle(box)) <= distance(b, middle(box)) ? { from: a, to: b } : { from: b, to: a };
 }
@@ -51,10 +60,9 @@ export function drawEdgeHandles(svg: SVGSVGElement, target: SVGGElement, sel: Se
 }
 
 /** Innermost node (or composite state) that may be an edge end under `p`. */
-export function endAt(svg: SVGSVGElement, p: Point): string | undefined {
+export function endAt(svg: SVGSVGElement, p: Point, boxes = endBoxes(svg)): string | undefined {
   const doc = currentDoc();
   if (!doc) return undefined;
-  const boxes = endBoxes(svg);
   let best: string | undefined;
   let area = Infinity;
   for (const id of edgeEnds(doc)) {
@@ -123,6 +131,8 @@ const PORT_PX = 16;
 
 function reconnectDrag(svg: SVGSVGElement, edge: EdgeId, end: EdgeEnd, fixed: Point): PartDrag {
   const sel = layer(svg, 'sel');
+  // The drawing waits until the drag ends, so what is in it is read once.
+  const boxes = endBoxes(svg);
   let target: string | undefined;
   let drop: Point | undefined;
   let port: Port | undefined;
@@ -135,15 +145,15 @@ function reconnectDrag(svg: SVGSVGElement, edge: EdgeId, end: EdgeEnd, fixed: Po
       sel.style.visibility = 'hidden';
       drawWire(svg, fixed, p);
       drop = p;
-      target = endAt(svg, p);
-      const box = target === undefined ? undefined : endBoxes(svg)[target];
+      target = endAt(svg, p, boxes);
+      const box = target === undefined ? undefined : boxes[target];
       port = target === undefined ? undefined : portNear(svg, target, p, PORT_PX * svgUnit(svg));
       drawEndTarget(svg, end, box, port || !box ? undefined : dropSide(box, p));
       if (port) shape(layer(svg, 'drop'), 'circle', { cx: port.at.x, cy: port.at.y, class: 'aim-dot aim-on' });
     },
     finish() {
       done();
-      const box = target === undefined ? undefined : endBoxes(svg)[target];
+      const box = target === undefined ? undefined : boxes[target];
       const index = edgePlace(edge);
       if (port && index !== undefined) return reconnectEnd(index, end, port.id);
       return target !== undefined && index !== undefined && reconnectEnd(index, end, target, box && drop ? dropSide(box, drop) : undefined);

@@ -1,5 +1,5 @@
 import type { JsonObject } from 'oak-format/engine/model/model.js';
-import { isLocked, placedIds } from 'oak-format/engine/model/ops.js';
+import { lockTest, placedIds } from 'oak-format/engine/model/ops.js';
 import { groupOf, shape } from './dom';
 import { cornerOf } from './pins';
 import { turnedOf } from './turn';
@@ -13,7 +13,7 @@ const SHACKLE = 'M-2.2 -0.5v-1.9a2.2 2.2 0 0 1 4.4 0v1.9';
 export function drawLocks(svg: SVGSVGElement, doc: JsonObject | undefined): void {
   const l = clearLayer(svg, 'locks');
   if (!doc) return;
-  for (const id of placedIds(doc).filter((n) => isLocked(doc, n))) {
+  for (const id of placedIds(doc).filter(lockTest(doc))) {
     const g = groupOf(svg, 'oak-node', id);
     if (!g) continue;
     const at = cornerOf(turnedOf(g));

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { JsonObject } from 'oak-format/engine/model/model.js';
 import { drawing } from '../../drawing/index';
+import { useDoc } from '../../store/doc';
 import { useSelection } from '../../store/selection';
 import { useUi } from '../../store/ui';
 import { setupDom } from '../../test/setup-dom';
@@ -13,7 +14,9 @@ import { docNow } from '../inspector/parts/test-utils';
 import { ARCH, openTab, undo, undoSteps } from './cases-fixture';
 import { widthMs } from './trace-bars';
 import { useTraceRun } from './trace-play-run';
+import { connectionsIn } from './trace-tree';
 
+vi.mock('./trace-tree', { spy: true });
 setupDom();
 
 const button = (name: string | RegExp): HTMLElement => screen.getByRole('button', { name });
@@ -118,6 +121,40 @@ describe('TracesTab', () => {
     await user.keyboard('{Escape}');
     fireEvent.pointerUp(window, { clientX: 130 });
     expect([ms(1), undoSteps()]).toEqual([60, 1]);
+  });
+
+  it('a pulled end writes on its own connection, wherever others left it, or nowhere when it is gone', async () => {
+    const user = userEvent.setup();
+    const change = (edges: (now: JsonObject[]) => JsonObject[]): void => {
+      const doc = docNow();
+      act(() => useDoc.getState().setText(JSON.stringify({ ...doc, edges: edges(doc.edges as JsonObject[]) })));
+    };
+    await openTab(ONE, 'times');
+    await user.click(button('Editar Inicio'));
+    const pixel = widthMs(120, 100);
+    fireEvent.pointerDown(end('API a Base'), { button: 0, clientX: 100 });
+    fireEvent.pointerMove(window, { clientX: 100 - 41 / pixel });
+    change((now) => [{ from: 'db', to: 'web', latencyMs: 7 }, ...now]);
+    expect(screen.getByRole('status').textContent).toBe('80 msquedan 20 ms');
+    fireEvent.pointerUp(window, { clientX: 100 - 41 / pixel });
+    expect([ms(0), ms(1), ms(2)]).toEqual([7, 20, 60]);
+    fireEvent.pointerDown(end('API a Base'), { button: 0, clientX: 100 });
+    fireEvent.pointerMove(window, { clientX: 130 });
+    change((now) => now.slice(0, 2));
+    fireEvent.pointerUp(window, { clientX: 130 });
+    expect([ms(0), ms(1), ms(2)]).toEqual([7, 20, undefined]);
+  });
+
+  it('reads the connections once for each document, not for each move', async () => {
+    const user = userEvent.setup();
+    await openTab(ONE, 'times');
+    await user.click(button('Editar Inicio'));
+    fireEvent.pointerDown(end('API a Base'), { button: 0, clientX: 100 });
+    vi.mocked(connectionsIn).mockClear();
+    for (let x = 90; x > 60; x -= 5) fireEvent.pointerMove(window, { clientX: x });
+    expect(connectionsIn).not.toHaveBeenCalled();
+    fireEvent.pointerUp(window, { clientX: 65 });
+    expect(ms(1)).not.toBe(100);
   });
 
   it('the keyboard moves the end of a bar too', async () => {

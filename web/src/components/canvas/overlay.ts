@@ -4,10 +4,12 @@ import { traitsOf } from './kinds';
 import { placeEdges } from './drawn-edges';
 import { edgeLine } from './edge-geometry';
 import { drawShapeSelection, hasResizeGrip, joinGroup, joinsFrom, shapeGroups } from './shape-dom';
+import { isTooSmallToJoin } from './ports';
 import { traceOutline } from './trace';
 import { bodyOf } from './drawn-turn';
 import { sidePoints } from './turn';
 import { canvasTexts } from '../../../../src/i18n/canvas.ts';
+import { useCanvas } from '../../store/canvas';
 import type { Selection } from '../../store/selected';
 
 export type LayerName = 'diff' | 'drop' | 'peers' | 'gestures' | 'guides' | 'locks' | 'times' | 'sel' | 'data' | 'review' | 'handles' | 'wire' | 'pins' | 'cursors';
@@ -95,15 +97,24 @@ export function drawHandles(svg: SVGSVGElement, id: string | undefined): void {
   const l = clearLayer(svg, 'handles');
   if (id === undefined || !joinsFrom(svg, id) || hasResizeGrip(svg, id)) return;
   const g = joinGroup(svg, id);
-  if (!g) return;
-  for (const { x, y } of Object.values(sidePoints(bodyOf(g)))) shape(l, 'circle', { cx: x, cy: y, class: 'hdl', 'data-id': id });
+  const body = g && bodyOf(g);
+  if (!body || isTooSmallToJoin(body, svgUnit(svg))) return;
+  for (const { x, y } of Object.values(sidePoints(body))) shape(l, 'circle', { cx: x, cy: y, class: 'hdl', 'data-id': id });
 }
 
+/** What `drawDrop` left in its layer, for a move that stays over the same place: tracing measures the drawing. */
+const dropped = new WeakMap<SVGGElement, { g: Element | null; zoom: number | undefined; marks: readonly Element[] }>();
+
 export function drawDrop(svg: SVGSVGElement, p: Point | undefined, cls: GroupClass | undefined, skip?: ReadonlySet<string>): void {
-  const l = clearLayer(svg, 'drop');
   const id = p && cls ? boxAt(svg, cls, p, skip) : undefined;
   const g = id === undefined || !cls ? null : groupOf(svg, cls, id);
+  const { zoom } = useCanvas.getState();
+  const l = layer(svg, 'drop');
+  const shown = dropped.get(l);
+  if (shown?.g === g && shown.zoom === zoom && l.childElementCount === shown.marks.length && shown.marks.every((mark, i) => l.children[i] === mark)) return;
+  l.replaceChildren();
   if (g) traceOutline(l, svg, g, 'drop');
+  dropped.set(l, { g, zoom, marks: [...l.children] });
 }
 
 /** Where a new element would stay; none when it goes where its content says. */

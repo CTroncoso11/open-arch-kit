@@ -1,4 +1,6 @@
+import type { DrawLang } from 'oak-format/engine/model/kinds.js';
 import type { Point } from 'oak-format/engine/model/model.js';
+import { langOf } from 'oak-format/engine/size/node.js';
 import {
   chartKind,
   chartPart,
@@ -44,17 +46,22 @@ export interface Axis {
   yAt: (value: number) => number;
 }
 
-/** «1.234,5» and «−3» as the renderer writes them. */
-export function parseTick(label: string): number | undefined {
+/** A number as the renderer writes it in the language of the drawing: «1.234,5» in Spanish and «1,234.5» in English. */
+const WRITTEN: Readonly<Record<DrawLang, { number: RegExp; thousands: RegExp; point: string }>> = {
+  es: { number: /^-?\d{1,3}(?:\.?\d{3})*(?:,\d+)?$/, thousands: /\./g, point: ',' },
+  en: { number: /^-?\d{1,3}(?:,?\d{3})*(?:\.\d+)?$/, thousands: /,/g, point: '.' },
+};
+
+/** The same text is another number in the other language, so it is read in the one of the drawing. */
+export function parseTick(label: string, lang: DrawLang): number | undefined {
+  const { number, thousands, point } = WRITTEN[lang];
   const text = label.trim().replace('−', '-');
-  if (!/^-?[\d.]+(,\d+)?$/.test(text)) return undefined;
-  const n = Number(text.replace(/\./g, '').replace(',', '.'));
-  return Number.isFinite(n) ? n : undefined;
+  return number.test(text) ? Number(text.replace(thousands, '').replace(point, '.')) : undefined;
 }
 
-export function axisOf(svg: SVGSVGElement): Axis | undefined {
+export function axisOf(svg: SVGSVGElement, lang: DrawLang): Axis | undefined {
   const ticks = [...svg.querySelectorAll('text.ch-tick')].flatMap((t) => {
-    const v = parseTick(t.textContent ?? '');
+    const v = parseTick(t.textContent ?? '', lang);
     const y = Number(t.getAttribute('y')) - TICK_BASELINE;
     return v === undefined || !Number.isFinite(y) ? [] : [{ v, y }];
   });
@@ -147,7 +154,7 @@ function caption(svg: SVGSVGElement, x: number, y: number, text: string): void {
 function valueDrag(svg: SVGSVGElement, press: PartPress, kind: ChartKind): PartDrag | undefined {
   const part = chartPart(press.path);
   const doc = currentDoc();
-  const axis = axisOf(svg);
+  const axis = doc && axisOf(svg, langOf(doc));
   if (part?.role !== 'value' || !doc || !axis) return undefined;
   const from = valuesOf(doc, part.s)[part.c];
   const mark = kind === 'bar' ? barMark(press.group, axis) : dotMark(svg, press.group, part.s);

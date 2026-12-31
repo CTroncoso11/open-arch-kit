@@ -15,7 +15,7 @@ import { unionBox } from 'oak-format/engine/model/edit/placement.js';
 import { connectNodes } from './actions';
 import { drawnNode } from './draw-node';
 import { traitsOf } from './kinds';
-import { aimAt, drawAim, elementUnder, showJoinable, type Aim } from './join-aim';
+import { aimAt, drawAim, elementUnder, joinables, showJoinable, type Aim } from './join-aim';
 import { LiveDrawing } from './live-drawing';
 import { LiveRoute } from './live-route';
 import { clearLayer, drawTarget, drawWire, layer } from './overlay';
@@ -54,7 +54,9 @@ const PORT_PX = 12;
 
 /** The arrow tool: from an element to another it connects them; an end over nothing stays where it was drawn. */
 function arrowDrag(svg: SVGSVGElement, p0: Point): PartDrag {
-  const under = elementUnder(svg, p0);
+  // The drawing waits until the drag ends, so what is in it is read once.
+  const all = joinables(svg);
+  const under = elementUnder(svg, p0, all);
   const from = (under === undefined ? undefined : portNear(svg, under, p0, PORT_PX * svgUnit(svg))?.id) ?? under;
   const start = from === undefined ? snapPoint(p0, false) : p0;
   let end = start;
@@ -63,11 +65,11 @@ function arrowDrag(svg: SVGSVGElement, p0: Point): PartDrag {
   const clear = (): void => {
     for (const name of ['wire', 'drop', 'handles'] as const) clearLayer(svg, name);
   };
-  if (from !== undefined) showJoinable(svg, from);
+  const goals = from === undefined ? undefined : showJoinable(svg, from);
   return {
     move(p, free) {
-      aim = from === undefined ? undefined : aimAt(svg, from, p);
-      const over = from === undefined ? elementUnder(svg, p) : aim?.id;
+      aim = from === undefined ? undefined : aimAt(svg, from, p, goals);
+      const over = from === undefined ? elementUnder(svg, p, all) : aim?.id;
       to = over;
       end = to === undefined ? snapPoint(p, free) : p;
       if (from !== undefined) return drawAim(svg, from, start, end, aim);

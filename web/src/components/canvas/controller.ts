@@ -107,6 +107,12 @@ const boxUnder = (target: EventTarget | null): string | undefined => {
   return box ? idOf(box) : undefined;
 };
 
+/** The sheet of a page. All that goes before it, such as its styles, is not read: only the sheet is changed. */
+function sheetIn(html: string): Element | null {
+  const start = html.indexOf('<div class="oak-sheet', Math.max(0, html.indexOf('</head>')));
+  return new DOMParser().parseFromString(start < 0 ? html : `<!DOCTYPE html>${html.slice(start)}`, 'text/html').querySelector('.oak-sheet');
+}
+
 const movesSome = (frame: GestureFrame): boolean => frame.sets.some((set) => set.attr === 'transform');
 
 /** A new page of a pages document loads (and fits) like a new file. */
@@ -150,6 +156,8 @@ export class CanvasController implements CanvasHandle {
   private readonly fitOnce = frameOnce(() => {
     if (!this.view.touched) this.view.glide(() => this.view.fit());
   });
+  private isLive = false;
+  private readonly paintedOnce = frameOnce(() => this.painted(this.view.k));
   private readonly cleanups: (() => void)[] = [];
 
   constructor(private readonly stage: HTMLElement) {
@@ -190,8 +198,8 @@ export class CanvasController implements CanvasHandle {
     this.followView = new ViewFollow({ fit: () => this.view.reset(), reveal: (b) => this.reveal(b), visible: (b) => this.visible(b) });
     this.touch = new TouchGestures({
       cancelPress: () => this.abandonPress(),
-      zoomAt: (f, x, y) => this.view.zoomAt(f, x, y),
-      panBy: (x, y) => this.view.panBy(x, y),
+      zoomAt: (f, x, y) => this.changeLive(() => this.view.zoomAt(f, x, y)),
+      panBy: (x, y) => this.changeLive(() => this.view.panBy(x, y)),
       longPress: (target, x, y) => this.longPress(target, x, y),
     });
     this.layout = layoutSig(currentDoc());
@@ -266,6 +274,7 @@ export class CanvasController implements CanvasHandle {
       () => this.session.dispose(),
       () => this.paintGesturesOnce.cancel(),
       () => this.fitOnce.cancel(),
+      () => this.paintedOnce.cancel(),
       () => this.touch.dispose(),
       bindClipboard(stage.ownerDocument),
     );
@@ -476,8 +485,7 @@ export class CanvasController implements CanvasHandle {
     const doc = this.doc();
     const old = doc?.querySelector('.oak-sheet');
     if (!doc || !old) return false;
-    const next = new DOMParser().parseFromString(html, 'text/html');
-    const sheet = next.querySelector('.oak-sheet');
+    const sheet = sheetIn(html);
     if (!sheet) return false;
     const before = originOnScreen(doc);
     const oldSvg = visualSvg(doc);
@@ -606,7 +614,10 @@ export class CanvasController implements CanvasHandle {
     for (const f of this.frames) f.contentDocument?.body?.classList.toggle('oak-pan', this.space.held);
   }
 
+  /** The view changed. A wheel or two fingers do it many times between two display frames: the drawing goes along at once, and what is laid over it waits for the frame. */
   private painted(k: number): void {
+    if (this.isLive) return this.paintedOnce.request();
+    this.paintedOnce.cancel();
     const doc = this.doc();
     const svg = visualSvg(doc);
     paintDots(this.stage, doc && originOnScreen(doc));
@@ -616,10 +627,23 @@ export class CanvasController implements CanvasHandle {
       relayoutShapeText(svg);
       relayoutNextMenu(svg);
       relayoutOrderBar(svg);
-      if (useCanvas.getState().zoom !== k) paintSelection(svg, useSelection.getState().selection);
+      if (useCanvas.getState().zoom !== k) {
+        paintSelection(svg, useSelection.getState().selection);
+        // A box that is now too small has none.
+        if (this.hoverId !== undefined) drawHandles(svg, this.hoverId);
+      }
     }
     if (useCanvas.getState().zoom !== k) useCanvas.getState().setZoom(k);
     this.reportView();
+  }
+
+  private changeLive(change: () => void): void {
+    this.isLive = true;
+    try {
+      change();
+    } finally {
+      this.isLive = false;
+    }
   }
 
   /** What this tab shows of the drawing, once it settles: the server sends only the pointers that are there. */
@@ -718,7 +742,7 @@ export class CanvasController implements CanvasHandle {
     e.preventDefault();
     closeContextMenu();
     const unit = e.deltaMode === 1 ? LINE_PX : e.deltaMode === 2 ? this.stage.clientHeight : 1;
-    this.view.zoomAt(Math.exp(-e.deltaY * unit * WHEEL_ZOOM), e.clientX, e.clientY);
+    this.changeLive(() => this.view.zoomAt(Math.exp(-e.deltaY * unit * WHEEL_ZOOM), e.clientX, e.clientY));
   }
 
   private doubleClick(e: PointerAt): boolean {
@@ -813,7 +837,7 @@ export class CanvasController implements CanvasHandle {
       if (!press.gesture) doc.body.classList.add('oak-drag');
     }
     if (press.gesture) {
-      if (svg) moveGesture(svg, press.gesture, e);
+      if (svg) moveGesture(svg, press.gesture, e, this.pointerAt);
       this.session.changed();
       this.previews.draw();
       return;

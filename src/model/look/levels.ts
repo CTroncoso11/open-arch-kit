@@ -1,5 +1,5 @@
 import type { Definitions, StyleRule } from 'oak-format/engine/specs/look.js';
-import { isObject, type JsonObject } from 'oak-format/engine/model/model.js';
+import { isObject, type Json, type JsonObject } from 'oak-format/engine/model/model.js';
 import { pagesOf } from 'oak-format/engine/model/pages.js';
 import { joinPath, objectAt, produce } from 'oak-format/engine/model/path.js';
 import { stepsWithActions } from 'oak-format/engine/model/scene/groups.js';
@@ -45,6 +45,24 @@ export const editLevel = (file: JsonObject, at: string, fn: (owner: JsonObject, 
     const owner = objectAt(draft, at);
     if (owner) fn(owner, draft);
   });
+
+/**
+ * The same for an edit of the definitions alone. Only they are copied: the rest of the file, with its other pages, is the
+ * same objects as before, so what is remembered of them is still good.
+ */
+export function editDefinitions(file: JsonObject, at: string, fn: (owner: JsonObject) => void): JsonObject {
+  const copyOf = (owner: JsonObject): JsonObject => {
+    const lists = ALL_DEFINITION_KEYS.flatMap((key): [string, Json][] => (isObject(owner[key]) ? [[key, structuredClone(owner[key])]] : []));
+    const copy = { ...owner, ...Object.fromEntries(lists) };
+    fn(copy);
+    return copy;
+  };
+  if (at === '') return copyOf(file);
+  const page = inlinePages(file).find(({ path }) => joinPath(...path) === at);
+  if (!page || !Array.isArray(file.pages)) return file;
+  const [, index] = page.path;
+  return { ...file, pages: file.pages.map((entry, i) => (i === index && isObject(entry) ? { ...entry, diagram: copyOf(page.diagram) } : entry)) };
+}
 
 export function definitionsMap(owner: JsonObject, kind: DefinitionKey): JsonObject {
   const found = owner[kind];

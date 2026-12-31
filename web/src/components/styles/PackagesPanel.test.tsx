@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readPack } from 'oak-format/engine/model/four/pack.js';
 import { isObject, type JsonObject } from 'oak-format/engine/model/model.js';
 import { getAt } from 'oak-format/engine/model/path.js';
+import { usesOfPackage } from '../../../../src/model/look/packages.ts';
 import { useDoc } from '../../store/doc';
 import { useUi } from '../../store/ui';
 import { useMode } from '../../sync/mode';
@@ -14,6 +15,7 @@ import { packText, withBrand } from './pack-fixture';
 import { packageChanges, packagesIn } from './package-parts';
 import { PackagesPanel } from './PackagesPanel';
 
+vi.mock('../../../../src/model/look/packages.ts', { spy: true });
 setupDom();
 
 const saveBlob = vi.hoisted(() => vi.fn<(blob: Blob, name: string) => void>());
@@ -41,10 +43,20 @@ function open(doc: JsonObject, answer?: (call: FetchCall) => Response): FetchCal
   return calls;
 }
 
-beforeEach(() => saveBlob.mockReset());
+beforeEach(() => {
+  saveBlob.mockReset();
+  vi.mocked(usesOfPackage).mockClear();
+});
 afterEach(() => useMode.setState({ mode: undefined }));
 
 describe('the packages of the file', () => {
+  it('looks for the uses of a package only to take it out', async () => {
+    open(withBrand(FLOW));
+    expect(usesOfPackage).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Eliminar acme/brand' }));
+    expect(usesOfPackage).toHaveBeenCalled();
+  });
+
   it('puts the one of a file in one step, and a newer file takes its place', async () => {
     open(FLOW);
     await choose(packText());
@@ -62,6 +74,22 @@ describe('the packages of the file', () => {
     await choose('esto no es un paquete');
     expect(useUi.getState().toast).toMatch(/^Eso no es un paquete/);
     expect(steps()).toBe(0);
+  });
+
+  it('writes nothing in another document that was opened while the file was read, and says when a file cannot be read', async () => {
+    open(FLOW);
+    const slow = new File([packText()], 'marca.oakpack');
+    let give: (text: string) => void = () => undefined;
+    slow.text = () => new Promise((done) => (give = done));
+    const input = screen.getByLabelText('Desde un archivo .oakpack', { selector: 'input' });
+    fireEvent.change(input, { target: { files: [slow] } });
+    act(() => useDoc.setState({ file: 'other.json' }));
+    await act(async () => give(packText()));
+    expect(useUi.getState().toast).toMatch(/^Se abrió otro diagrama/);
+    expect(steps()).toBe(0);
+    slow.text = () => Promise.reject(new Error('gone'));
+    fireEvent.change(input, { target: { files: [slow] } });
+    await waitFor(() => expect(useUi.getState().toast).toContain('gone'));
   });
 
   it('shows what it holds and asks before it goes, with how many pieces lose their look', async () => {

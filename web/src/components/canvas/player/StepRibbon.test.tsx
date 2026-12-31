@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnimateStep } from 'oak-format/engine/motion/types.js';
@@ -74,7 +74,7 @@ describe('the ribbon of the steps on a phone', () => {
     const edge = (): HTMLElement => within(ribbon()).getByRole('button', { name: new RegExp(`^${animationTexts().timeline.stepEnd(2)}`) });
     fireEvent.pointerDown(edge(), { button: 0, clientX: 100 });
     fireEvent.pointerMove(edge(), { clientX: 121 });
-    expect(segment(2).getAttribute('aria-label')).toContain('1,8 s');
+    await waitFor(() => expect(segment(2).getAttribute('aria-label')).toContain('1,8 s'));
     expect(undoSteps()).toBe(0);
     fireEvent.pointerUp(edge(), { clientX: 121 });
     expect(steps()[1]?.holdMs).toBe(1800);

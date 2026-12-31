@@ -1,6 +1,6 @@
 import type { JsonObject } from 'oak-format/engine/model/model.js';
 import { gives, hasDefinition, isPackaged, levelsOf, listIn, usesLeftBy, withoutEntry, withoutUses, type DefinitionUse } from './edit.js';
-import { namesOf, namesSaid, type SaidName } from './uses.js';
+import { namesOfOwner, type SaidName } from './uses.js';
 
 /* What a file loses with a package. */
 
@@ -8,7 +8,7 @@ import { namesOf, namesSaid, type SaidName } from './uses.js';
 function onlyFrom(file: JsonObject, pack: string): SaidName[] {
   const copy = listIn(file, 'packages')[pack];
   const without = withoutEntry(file, '', 'packages', pack);
-  const said = new Map(levelsOf(file).flatMap(({ owner }) => namesSaid(owner).flatMap(namesOf)).map((one) => [JSON.stringify(one), one]));
+  const said = new Map(levelsOf(file).flatMap(({ owner }) => [...namesOfOwner(owner)]));
   return [...said.values()].filter(({ kind, name }) => gives(pack, copy, kind, name) && !hasDefinition(file, kind, name) && !isPackaged(without, kind, name));
 }
 

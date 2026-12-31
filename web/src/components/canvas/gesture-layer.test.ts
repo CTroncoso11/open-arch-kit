@@ -63,6 +63,22 @@ describe('GesturePainter', () => {
     ({ painter, recorder } = setup());
   });
 
+  it('measures nothing when nobody moves anything, and leaves nothing behind when they stop', () => {
+    const measured = vi.fn(() => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }));
+    const still = svg.cloneNode(true);
+    if (!(still instanceof SVGSVGElement)) throw new Error('no drawing');
+    Object.defineProperty(still, 'getScreenCTM', { value: measured });
+    svg.replaceWith(still);
+    svg = still;
+    show([]);
+    expect(measured).not.toHaveBeenCalled();
+    show([peer(move(30))]);
+    expect(measured).toHaveBeenCalled();
+    show([]);
+    expect(node('a').hasAttribute('transform')).toBe(false);
+    expect(layer().childElementCount).toBe(0);
+  });
+
   it('moves and reshapes the same elements here, outlined in the person\'s color with the name', () => {
     show([peer(move(30))]);
     expect(node('a').getAttribute('transform')).toBe('translate(30 0)');
