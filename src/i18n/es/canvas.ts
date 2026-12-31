@@ -39,6 +39,8 @@ export const canvasEs = {
     rename: 'Renombrar',
     resetPath: 'Restablecer recorrido',
     resetPaths: 'Restablecer los recorridos',
+    group: 'Agrupar',
+    ungroup: 'Desagrupar',
     duplicate: 'Duplicar',
     addToSelection: 'Agregar a la selección',
     dropFromSelection: 'Quitar de la selección',

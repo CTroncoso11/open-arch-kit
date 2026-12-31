@@ -2,7 +2,7 @@ import type { Box, Point, ShapeKind } from 'oak-format/engine/model/model.js';
 import { isFixedAspect } from 'oak-format/engine/model/catalog.js';
 import { isResizeHandle, resizeBox, type ResizeHandle } from '../../../../src/model/edit/resize.ts';
 import { nodeResizer } from '../../../../src/size/least.ts';
-import { MIN_SIDE, shapeDefaultSize, withGroups } from 'oak-format/engine/model/shapes.js';
+import { insideGroup, MIN_SIDE, pickedWith, shapeDefaultSize } from 'oak-format/engine/model/shapes.js';
 import { runUi, textAfter } from '../../commands/run';
 import { startComment, useComments } from '../../store/comments';
 import { currentDefinitions, currentDoc } from '../../store/doc';
@@ -267,7 +267,7 @@ export function overlayPlan(svg: SVGSVGElement, e: PressLike, p: Point, repaint:
   const id = idOfShape(hit);
   const current = selectedShapes();
   const doc = currentDoc();
-  const ids = current.includes(id) ? current : doc ? withGroups(doc, [id]) : [id];
+  const ids = current.includes(id) ? current : doc ? pickedWith(doc, id, current) : [id];
   return (s) => {
     if (!current.includes(id)) useSelection.getState().select({ kind: 'shape', ids });
     if (ids.length === 1 && isTiedArrow(hit)) return HELD;
@@ -318,9 +318,15 @@ export function overlayClick(svg: SVGSVGElement, e: PressLike & { clientX: numbe
   return true;
 }
 
-/** Double-click on a shape: opens the inline text editor over it. */
+/** Double-click on a shape: goes one step into its group when that is selected whole; else opens the inline text editor over it. */
 export function overlayDoubleClick(svg: SVGSVGElement, e: { clientX: number; clientY: number }): boolean {
   const p = toSvgPoint(svg, e.clientX, e.clientY);
   const hit = p && shapeAt(svg, p);
-  return !!hit && editShapeText(svg, idOfShape(hit), boxOf(hit));
+  if (!hit) return false;
+  const id = idOfShape(hit);
+  const doc = currentDoc();
+  const inside = doc && insideGroup(doc, id, selectedShapes());
+  if (!inside) return editShapeText(svg, id, boxOf(hit));
+  useSelection.getState().select({ kind: 'shape', ids: inside });
+  return true;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findShape, getAt, type Box, type JsonObject } from '../model/index.js';
+import { findShape, getAt, selectionOfParts, type Box, type JsonObject } from '../model/index.js';
 import { runCommand } from './run.js';
 import type { CommandCtx, CommandResult } from './types.js';
 
@@ -261,11 +261,71 @@ describe('group', () => {
     expect(run(SHAPES, 'group', { ids: ['s1', 's2'], mode: 'ungroup' }).doc).toBeUndefined();
   });
 
-  it('refuses fewer than two shapes, non-shapes and unknown refs', () => {
+  it('refuses fewer than two shapes, shapes with boxes, connections and unknown refs', () => {
     expect(run(SHAPES, 'group', { ids: ['s1'] }).refused).toBe('Selecciona al menos 2 formas libres para agrupar.');
     expect(run(SHAPES, 'group', { ids: ['s1', 's1'] }).refused).toBe('Selecciona al menos 2 formas libres para agrupar.');
-    expect(run(SHAPES, 'group', { ids: ['s1', 'a'] }).refused).toBe('group: "a" no es una forma libre.');
-    expect(run(SHAPES, 'group', { ids: ['s1', 'a->b'] }).refused).toBe('group: "a->b" no es una forma libre.');
+    expect(run(SHAPES, 'group', { ids: ['s1', 'a'] }).refused).toMatch(/^group: las formas libres no van dentro de una zona/);
+    expect(run(SHAPES, 'group', { ids: ['s1', 'a->b'] }).refused).toBe('group: "a->b" no se puede agrupar (solo formas libres, cajas y zonas).');
+    expect(run(SHAPES, 'group', { ids: ['a'], mode: 'ungroup' }).refused).toBe('group: "a" no es una forma libre, una zona ni un carril.');
     expect(run(SHAPES, 'group', { ids: ['s1', 'nope'] }).refused).toBe('No existe el elemento "nope".');
+  });
+});
+
+describe('containers around boxes and zones', () => {
+  const ARCH: JsonObject = {
+    type: 'architecture',
+    nodes: [{ id: 'web' }, { id: 'api' }],
+    zones: [{ id: 'data', title: 'Data', nodes: [{ id: 'db' }], zones: [{ id: 'cold', title: 'Cold', nodes: [{ id: 'files' }] }] }],
+    edges: [{ from: 'web', to: 'api' }],
+  };
+  const AT: Record<string, Box> = {
+    web: { x: 0, y: 0, w: 80, h: 40 },
+    api: { x: 200, y: 0, w: 80, h: 40 },
+    db: { x: 400, y: 0, w: 80, h: 40 },
+    files: { x: 600, y: 0, w: 80, h: 40 },
+  };
+
+  it('puts boxes in a new zone, selects it, and leaves them in their place', () => {
+    const r = run(ARCH, 'group', { ids: ['web', 'api'] }, AT);
+    const doc = changed(r);
+    expect(r.selection).toEqual({ kind: 'zone', id: 'nueva-zona' });
+    expect(getAt(doc, 'nodes')).toEqual([]);
+    expect(getAt(doc, 'zones.1')).toMatchObject({ id: 'nueva-zona', nodes: [{ id: 'web' }, { id: 'api' }] });
+    expect(doc.positions).toMatchObject({ web: { x: 0, y: 0 }, files: { x: 600, y: 0 } });
+    const free = run(doc, 'group', { ids: ['nueva-zona'], mode: 'ungroup' }, AT);
+    expect(getAt(changed(free), 'nodes')).toEqual([{ id: 'web' }, { id: 'api' }]);
+    expect(free.selection).toEqual({ kind: 'node', ids: ['web', 'api'] });
+  });
+
+  it('selects what a removed zone held, with the zones in it whole', () => {
+    const r = run(ARCH, 'group', { ids: ['data'], mode: 'ungroup' }, AT);
+    expect(r.selection).toEqual(selectionOfParts({ nodes: ['db'], shapes: [], zones: ['cold'] }));
+    expect(getAt(changed(r), 'zones')).toMatchObject([{ id: 'cold', nodes: [{ id: 'files' }] }]);
+  });
+
+  it('takes a zone into another one with a move, in one step', () => {
+    const wrapped = changed(run(ARCH, 'group', { ids: ['web', 'api'] }, AT));
+    const r = run(wrapped, 'reparent', { ids: ['data', 'db'], into: 'nueva-zona', dx: 10, dy: 5 }, AT);
+    const doc = changed(r);
+    expect(getAt(doc, 'zones')).toHaveLength(1);
+    expect(getAt(doc, 'zones.0.zones.0.id')).toBe('data');
+    expect(doc.positions).toMatchObject({ web: { x: 0, y: 0 }, db: { x: 410, y: 5 }, files: { x: 610, y: 5 } });
+    expect(r.selection).toEqual({ kind: 'zone', id: 'data' });
+    expect(getAt(changed(run(doc, 'reparent', { ids: ['data'], into: 'root' }, AT)), 'zones.1.id')).toBe('data');
+  });
+
+  it('refuses a zone inside itself, and containers that do not nest', () => {
+    expect(run(ARCH, 'reparent', { ids: ['data'], into: 'cold' }, AT).refused).toMatch(/"data" no puede ir dentro de "cold"/);
+    const classes: JsonObject = { type: 'class', classes: [{ id: 'A' }], relations: [], namespaces: [{ id: 'one', title: 'One', classes: ['A'] }, { id: 'two', title: 'Two', classes: [] }] };
+    expect(run(classes, 'reparent', { ids: ['one'], into: 'two' }).refused).toMatch(/no puede ir dentro de otro/);
+    expect(run(classes, 'group', { ids: ['one'] }).refused).toMatch(/no puede ir dentro de otro/);
+    expect(run({ type: 'er', entities: [{ id: 'a' }], relations: [] }, 'group', { ids: ['a'] }).refused).toMatch(/no tiene contenedores/);
+  });
+
+  it('makes a lane, and takes it away', () => {
+    const flow: JsonObject = { type: 'flow', nodes: [{ id: 'a' }, { id: 'b' }], edges: [] };
+    const r = run(flow, 'group', { ids: ['a'] });
+    expect(r.selection).toEqual({ kind: 'lane', id: 'nuevo-carril' });
+    expect(run(changed(r), 'group', { ids: ['nuevo-carril'], mode: 'ungroup' }).doc?.lanes).toBeUndefined();
   });
 });

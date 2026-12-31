@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Point } from 'oak-format/engine/model/model.js';
-import { withGroups } from 'oak-format/engine/model/shapes.js';
+import { pickedWith } from 'oak-format/engine/model/shapes.js';
 import { currentDoc, useDoc } from '../../store/doc';
 import { countOf, holds, NO_SELECTION, type Selection, selectionParts, toggled } from '../../store/selected';
 import { holdSelection, useSelection } from '../../store/selection';
@@ -57,8 +57,9 @@ function otherSelection(svg: SVGSVGElement, target: EventTarget | null, before: 
   if (!piece || countOf(before) === 0 || before.kind === 'lane') return undefined;
   const doc = currentDoc();
   const parts = selectionParts(piece);
+  const [shape] = parts.shapes;
   if (!traitsOf(svg).hasLines && parts.edges.length + selectionParts(before).edges.length > 0) return undefined;
-  const selection = toggled(before, { ...parts, shapes: doc && parts.shapes.length > 0 ? withGroups(doc, parts.shapes) : parts.shapes });
+  const selection = toggled(before, { ...parts, shapes: doc && shape !== undefined ? pickedWith(doc, shape, selectionParts(before).shapes) : parts.shapes });
   if (!holds(before, piece)) return { change: 'add', selection: holdSelection(selection) };
   return selection.kind === 'none' ? undefined : { change: 'drop', selection: holdSelection(selection) };
 }

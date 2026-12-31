@@ -16,6 +16,7 @@ import { deleteSelection, duplicateSelection, selectAllNodes } from './actions';
 import { closeContextMenu, useContextMenu, type ContextMenu as Menu } from './context-menu';
 import { openSelectedLabel } from './label-edit';
 import { activeCanvas } from './registry';
+import { groupChoices, groupSelection } from './shape-actions';
 import { STACK_ACTIONS, stackEnabled, stackIds, stackSelection } from './stack-actions';
 import { findNode } from 'oak-format/engine/model/ops.js';
 import { elementFromBox, ownElementOf, takesElements } from '../elements/element-actions';
@@ -56,6 +57,17 @@ function otherItem({ other }: Menu): Item[] {
 const orderItems = (sel: Selection): Item[] =>
   STACK_ACTIONS.filter((a) => stackEnabled(a.command, sel, true)).map((a) => ({ label: a.label, glyph: a.command, keys: a.keys, run: () => void stackSelection(a.command) }));
 
+function groupItems(sel: Selection): Item[] {
+  const doc = currentDoc();
+  if (!doc) return [];
+  const { group, ungroup } = groupChoices(doc, sel);
+  const t = canvasTexts().contextMenu;
+  return [
+    ...(group ? [{ label: t.group, keys: 'Ctrl G', run: () => void groupSelection(false) }] : []),
+    ...(ungroup ? [{ label: t.ungroup, keys: 'Ctrl Shift G', run: () => void groupSelection(true) }] : []),
+  ];
+}
+
 /** What makes an element from a box, or opens the one that it has. */
 function elementItem(id: string | undefined): Item[] {
   const doc = currentDoc();
@@ -87,14 +99,14 @@ function itemsFor(menu: Menu, sel: Selection, editable: boolean, canComment: boo
       return [rename, ...other, ...resetPathItem(sel), ...comment, remove];
     case 'node':
     case 'shape':
-      return [...(sel.ids.length === 1 ? [rename] : []), ...other, duplicate, ...(sel.kind === 'node' && sel.ids.length === 1 ? elementItem(sel.ids[0]) : []), ...orderItems(sel), ...comment, remove];
+      return [...(sel.ids.length === 1 ? [rename] : []), ...other, duplicate, ...(sel.kind === 'node' && sel.ids.length === 1 ? elementItem(sel.ids[0]) : []), ...groupItems(sel), ...orderItems(sel), ...comment, remove];
     case 'mixed':
-      return [...other, duplicate, ...orderItems(sel), ...comment, remove];
+      return [...other, duplicate, ...groupItems(sel), ...orderItems(sel), ...comment, remove];
     case 'several':
-      return [...other, ...(stackIds(sel).length > 0 ? [duplicate] : []), ...orderItems(sel), ...resetPathItem(sel), ...comment, remove];
+      return [...other, ...(stackIds(sel).length > 0 ? [duplicate] : []), ...groupItems(sel), ...orderItems(sel), ...resetPathItem(sel), ...comment, remove];
     case 'zone':
     case 'lane':
-      return [rename, ...other, ...comment, remove];
+      return [rename, ...other, ...groupItems(sel), ...comment, remove];
   }
 }
 

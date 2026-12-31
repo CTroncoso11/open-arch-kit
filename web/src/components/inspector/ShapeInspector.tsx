@@ -1,7 +1,7 @@
 import { openNextFromSelection } from '../canvas/next-menu';
 import type { Json, JsonObject, ShapeKind } from 'oak-format/engine/model/model.js';
 import { isStyleField } from '../../../../src/model/fields.ts';
-import { findShape, freeShapeFields, shapeKind, shapeLabel, type FreeShapeField } from 'oak-format/engine/model/shapes.js';
+import { findShape, freeShapeFields, shapeKind, shapeLabel, wholeGroup, type FreeShapeField } from 'oak-format/engine/model/shapes.js';
 import { runUi } from '../../commands/run';
 import { deleteSelection, duplicateSelection } from '../canvas/actions';
 import { groupSelection } from '../canvas/shape-actions';
@@ -151,8 +151,8 @@ export function ShapeInspector({ doc, ids }: { doc: JsonObject; ids: string[] })
   const arrows = shapes.filter((s) => shapeKind(s) === 'arrow');
   const grouped = shapes.some((s) => typeof s.group === 'string');
   if (shapes.length > 1) {
-    const groups = new Set(shapes.map((s) => s.group));
-    const name = groups.size === 1 && typeof first.group === 'string' ? texts.shape.groupName(first.group) : texts.shape.count(shapes.length);
+    const whole = wholeGroup(doc, ids);
+    const name = whole !== undefined ? texts.shape.groupName(whole) : texts.shape.count(shapes.length);
     return (
       <Shell tag={texts.shape.tag} name={name}>
         <ColorSection ids={ids} own={first.color} inherited={inherited.color} />
@@ -162,7 +162,7 @@ export function ShapeInspector({ doc, ids }: { doc: JsonObject; ids: string[] })
         <BoxMotionSection ids={textualIds} objs={textual} inherited={textual[0] === first ? inherited : undefined} roles={['shape']} />
         <MotionSection ids={arrows.map((s) => String(s.id))} objs={arrows} inherited={arrows[0] === first ? inherited : undefined} roles={['arrow']} />
         <OrderSection />
-        <GroupActions grouped={grouped} many={groups.size > 1 || first.group === undefined} />
+        <GroupActions grouped={grouped} many={whole === undefined} />
       </Shell>
     );
   }
@@ -204,7 +204,7 @@ export function ShapeInspector({ doc, ids }: { doc: JsonObject; ids: string[] })
       {kind !== 'arrow' && <TapSection id={id} />}
       {grouped && (
         <Section title={texts.common.group}>
-          <Note>{texts.shape.inGroup(String(first.group))}</Note>
+          <Note>{texts.shape.inGroup(String(first.group).replaceAll('/', ' › '))}</Note>
         </Section>
       )}
       <OrderSection />

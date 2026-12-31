@@ -70,12 +70,13 @@ const CONTAINER_CLASS = { zone: 'oak-zone', lane: 'oak-lane', group: 'oak-zone',
 /** The group a node can be dropped into in this drawing (lanes, zones / composite states), if any. */
 export const groupClassFor = (svg: SVGSVGElement): GroupClass | undefined => CONTAINER_CLASS[GRAPHS[svgKind(svg)].container];
 
-export function boxAt(svg: SVGSVGElement, cls: GroupClass, p: Point): string | undefined {
+/** The smallest box of a kind under a point, apart from those of `skip`. */
+export function boxAt(svg: SVGSVGElement, cls: GroupClass, p: Point, skip?: ReadonlySet<string>): string | undefined {
   let best: string | undefined;
   let area = Infinity;
   for (const g of groups(svg, cls)) {
     const b = boxOf(g);
-    if (inBox(p, b) && b.w * b.h < area) {
+    if (inBox(p, b) && b.w * b.h < area && !skip?.has(idOf(g))) {
       best = idOf(g);
       area = b.w * b.h;
     }
@@ -99,15 +100,16 @@ function nearest(svg: SVGSVGElement, cls: GroupClass, p: Point): string | undefi
 
 /**
  * Architecture / state / class: innermost zone (composite, namespace) under the point, or root. Flow: lane under the
- * point, else the nearest lane when `nearestLane`, else root. ER: always root.
+ * point, else the nearest lane when `nearestLane`, else root. ER: always root. `skip`: zones that do not
+ * count, because they are what is dragged.
  */
-export function containerAt(svg: SVGSVGElement, p: Point, nearestLane: boolean): Container {
+export function containerAt(svg: SVGSVGElement, p: Point, nearestLane: boolean, skip?: ReadonlySet<string>): Container {
   switch (GRAPHS[svgKind(svg)].container) {
     case 'none':
       return { kind: 'root' };
     case 'zone':
     case 'group': {
-      const zone = boxAt(svg, 'oak-zone', p);
+      const zone = boxAt(svg, 'oak-zone', p, skip);
       return zone ? { kind: 'zone', id: zone } : { kind: 'root' };
     }
     case 'lane': {

@@ -39,6 +39,8 @@ export const canvasEn: typeof canvasEs = {
     rename: 'Rename',
     resetPath: 'Reset route',
     resetPaths: 'Reset routes',
+    group: 'Group',
+    ungroup: 'Ungroup',
     duplicate: 'Duplicate',
     addToSelection: 'Add to the selection',
     dropFromSelection: 'Take out of the selection',

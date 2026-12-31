@@ -99,9 +99,9 @@ export function drawHandles(svg: SVGSVGElement, id: string | undefined): void {
   for (const { x, y } of Object.values(sidePoints(bodyOf(g)))) shape(l, 'circle', { cx: x, cy: y, class: 'hdl', 'data-id': id });
 }
 
-export function drawDrop(svg: SVGSVGElement, p: Point | undefined, cls: GroupClass | undefined): void {
+export function drawDrop(svg: SVGSVGElement, p: Point | undefined, cls: GroupClass | undefined, skip?: ReadonlySet<string>): void {
   const l = clearLayer(svg, 'drop');
-  const id = p && cls ? boxAt(svg, cls, p) : undefined;
+  const id = p && cls ? boxAt(svg, cls, p, skip) : undefined;
   const g = id === undefined || !cls ? null : groupOf(svg, cls, id);
   if (g) traceOutline(l, svg, g, 'drop');
 }

@@ -1,8 +1,10 @@
 import type { JsonObject, Point, ShapeKind } from 'oak-format/engine/model/model.js';
-import { addShape, duplicateShapes, moveShapes, patchShape, removeShapes, reshape, withGroups } from 'oak-format/engine/model/shapes.js';
+import { GRAPHS } from 'oak-format/engine/model/graph.js';
+import { graphKind } from 'oak-format/engine/model/ops.js';
+import { addShape, duplicateShapes, groupShapes, moveShapes, patchShape, pickedWith, removeShapes, reshape, shapesOf } from 'oak-format/engine/model/shapes.js';
 import { runUi } from '../../commands/run';
 import { currentDoc, useDoc, type StepMode } from '../../store/doc';
-import { selectionParts } from '../../store/selected';
+import { selectionParts, type Selection } from '../../store/selected';
 import { useSelection } from '../../store/selection';
 import { useTools } from '../../store/tools';
 import { echoElement } from './echo';
@@ -31,10 +33,10 @@ export function createShape(kind: ShapeKind, from: Point, to?: Point, fields?: J
   return id;
 }
 
-/** A click on a shape selects its whole group; Shift adds or removes it. */
+/** A click on a shape selects its whole group, or what is next inside of the group that a double click went into; Shift adds or removes it. */
 export function pickShape(id: string, add: boolean): void {
   const doc = currentDoc();
-  const ids = doc ? withGroups(doc, [id]) : [id];
+  const ids = doc ? pickedWith(doc, id, selectedShapes()) : [id];
   if (add) useSelection.getState().toggleShapes(ids);
   else useSelection.getState().select({ kind: 'shape', ids });
 }
@@ -77,10 +79,31 @@ export function nudgeShapes(delta: Point): boolean {
   return true;
 }
 
-/** Ctrl+G groups the selected shapes, Ctrl+Shift+G ungroups them; true when a shape selection took the key. */
+/** What the group command takes of a selection: its boxes and zones, or else its free shapes; to ungroup, the containers first. */
+function groupRefs(sel: Selection, ungroup: boolean): string[] {
+  if (sel.kind === 'lane') return ungroup ? [sel.id] : [];
+  const { nodes, zones, shapes } = selectionParts(sel);
+  if (ungroup) return zones.length > 0 ? zones : shapes;
+  return nodes.length + zones.length > 0 ? [...nodes, ...zones] : shapes;
+}
+
+/** Whether Group and Ungroup would do something with a selection. */
+export function groupChoices(doc: JsonObject, sel: Selection): { group: boolean; ungroup: boolean } {
+  const kind = graphKind(doc);
+  const container = kind === undefined ? 'none' : GRAPHS[kind].container;
+  const { nodes, zones, shapes } = selectionParts(sel);
+  const boxes = nodes.length + zones.length > 0;
+  return {
+    group: boxes ? container === 'zone' || (container !== 'none' && zones.length === 0) : groupShapes(doc, shapes) !== doc,
+    ungroup: sel.kind === 'lane' || zones.length > 0 || (!boxes && shapesOf(doc).some((s) => shapes.includes(String(s.id)) && typeof s.group === 'string')),
+  };
+}
+
+/** Ctrl+G puts the selected boxes and zones in a new zone, or the free shapes in a group; Ctrl+Shift+G takes it away. True when the selection took the key. */
 export function groupSelection(ungroup: boolean): boolean {
-  const ids = selectedShapes();
-  if (ids.length === 0) return false;
+  const { selection } = useSelection.getState();
+  const ids = groupRefs(selection, ungroup);
+  if (ids.length === 0) return selectionParts(selection).nodes.length > 0;
   runUi('group', { ids, mode: ungroup ? 'ungroup' : 'group' });
   return true;
 }

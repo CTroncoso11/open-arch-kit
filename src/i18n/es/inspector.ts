@@ -389,7 +389,7 @@ export const inspectorEs = {
     groupName: (group: string) => `grupo ${group}`,
     count: (n: number) => `${n} formas`,
     tag: 'Formas',
-    inGroup: (group: string) => `Esta forma está en el grupo «${group}»: un clic selecciona todo el grupo.`,
+    inGroup: (group: string) => `Esta forma está en el grupo «${group}»: un clic selecciona todo el grupo y un doble clic entra en él.`,
     gestures: 'Doble clic edita el texto sobre el lienzo · flechas mueven 8 px · Ctrl+D duplica.',
   },
   table: {

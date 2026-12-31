@@ -4,7 +4,7 @@ import type { Box, Container, Point } from 'oak-format/engine/model/model.js';
 import { unionBox } from 'oak-format/engine/model/edit/placement.js';
 import { GRAPHS } from 'oak-format/engine/model/graph.js';
 import * as ops from 'oak-format/engine/model/ops.js';
-import { runUi } from '../../commands/run';
+import { runUi, runUiAll } from '../../commands/run';
 import { currentDoc, useDoc } from '../../store/doc';
 import { nodesOnly, NO_SELECTION, type Selection, selectionParts } from '../../store/selected';
 import { useSelection } from '../../store/selection';
@@ -290,7 +290,7 @@ export function moveGesture(svg: SVGSVGElement, g: Gesture, e: PointerLike): voi
   for (const it of g.items) it.el.setAttribute('transform', it.transform ? `${it.transform} ${tr}` : tr);
   layer(svg, 'sel').setAttribute('transform', tr);
   g.route?.schedule(g.moved, d.x, d.y);
-  if (g.mode === 'node') drawDrop(svg, p, groupClassFor(svg));
+  if (canLand(svg, g)) drawDrop(svg, p, groupClassFor(svg), g.moved);
 }
 
 export function restoreGesture(svg: SVGSVGElement, g: Gesture): void {
@@ -310,22 +310,43 @@ export function restoreGesture(svg: SVGSVGElement, g: Gesture): void {
   layer(svg, 'sel').removeAttribute('transform');
 }
 
+/** Whether what is dragged can go into another container: zones only where one can hold another. */
+function canLand(svg: SVGSVGElement, g: Drag): boolean {
+  if (g.mode === 'node') return true;
+  const { container } = GRAPHS[svgKind(svg)];
+  if (g.mode === 'zone') return container === 'zone';
+  const { nodes, zones } = selectionParts(useSelection.getState().selection);
+  return nodes.length + zones.length > 0 && (zones.length === 0 || container === 'zone');
+}
+
+/** The container where the drag ends; undefined when nothing changes its container there. */
+function landing(svg: SVGSVGElement, g: Drag): Container | undefined {
+  const doc = currentDoc();
+  if (!g.p || !doc || !canLand(svg, g)) return undefined;
+  const at = containerAt(svg, g.p, false, g.moved);
+  if (at.kind === 'root' && GRAPHS[svgKind(svg)].container === 'lane') return undefined;
+  if (g.mode === 'zone') return sameContainer(ops.zoneContainer(doc, g.id), at) ? undefined : at;
+  if (g.mode === 'node') return g.ids.some((id) => !sameContainer(ops.containerOf(doc, id), at)) ? at : undefined;
+  // Several kinds of things can come from several containers: they keep them until the pointer leaves the one where it started.
+  return sameContainer(containerAt(svg, g.p0, false, g.moved), at) ? undefined : at;
+}
+
 function commitDrag(svg: SVGSVGElement, g: Drag): boolean {
   const { selection } = useSelection.getState();
+  const target = landing(svg, g);
+  const into = target && (target.kind === 'root' ? 'root' : target.id);
   if (g.mode === 'mixed') {
     if (g.dx === 0 && g.dy === 0) return false;
-    return runUi('nudge', { ids: movableRefs(selection), dx: g.dx, dy: g.dy }, { keepSelection: true }).changed;
+    const doc = currentDoc();
+    const { nodes, zones } = selectionParts(selection);
+    // The note of a state goes with its state.
+    const landed = into === undefined || !doc ? [] : [...nodes.filter((id) => ops.findNode(doc, id)), ...zones];
+    const nudge = { name: 'nudge', args: { ids: movableRefs(selection), dx: g.dx, dy: g.dy } };
+    return runUiAll(landed.length === 0 ? [nudge] : [nudge, { name: 'reparent', args: { ids: landed, into } }], { keepSelection: true }).changed;
   }
   const boxes = allBoxes();
-  const hit: Container | undefined = g.mode === 'node' && g.p ? containerAt(svg, g.p, false) : undefined;
-  const target = hit?.kind === 'root' && GRAPHS[svgKind(svg)].container === 'lane' ? undefined : hit;
   const moved = g.dx !== 0 || g.dy !== 0;
-  const doc = currentDoc();
-  const reparenting = g.mode === 'node' && target !== undefined && doc !== undefined && g.ids.some((id) => !sameContainer(ops.containerOf(doc, id), target));
-  if (reparenting && target !== undefined) {
-    const into = target.kind === 'root' ? 'root' : target.id;
-    return runUi('reparent', { ids: g.ids, into, dx: g.dx, dy: g.dy }, { keepSelection: selection.kind === 'several' }).changed;
-  }
+  if (into !== undefined) return runUi('reparent', { ids: g.mode === 'zone' ? [g.id] : g.ids, into, dx: g.dx, dy: g.dy }, { keepSelection: selection.kind === 'several' }).changed;
   return useDoc.getState().edit((draft) => {
     if (!moved) return undefined;
     let next = ops.pinAll(draft, boxes);

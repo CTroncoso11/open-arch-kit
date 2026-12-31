@@ -266,6 +266,22 @@ describe('free drawing on the canvas', () => {
     expect(useTools.getState().tool).toBe('select');
   });
 
+  it('a double-click goes into the group, and a click then stays inside of it', () => {
+    const svg = drawing();
+    const chosen = () => useSelection.getState().selection;
+    overlayClick(svg, at(svg.querySelector('[data-id="s1"] rect'), 120, 120));
+    expect(overlayDoubleClick(svg, { clientX: 120, clientY: 120 })).toBe(true);
+    expect(chosen()).toEqual({ kind: 'shape', ids: ['s1'] });
+    expect(useTools.getState().textEdit).toBeUndefined();
+    overlayClick(svg, at(svg.querySelector('[data-id="s2"]'), 310, 110));
+    expect(chosen()).toEqual({ kind: 'shape', ids: ['s2'] });
+    const drag = overlayPlan(svg, at(svg.querySelector('[data-id="s1"] rect'), 120, 120), { x: 120, y: 120 }, paintSelection)?.(svg);
+    drag?.move({ x: 160, y: 120 }, true);
+    expect(drag?.finish()).toBe(true);
+    expect(findShape(docNow(), 's1')).toMatchObject({ x: 140, group: 'g' });
+    expect(findShape(docNow(), 's2')).toMatchObject({ x: 300, group: 'g' });
+  });
+
   it('a double-click opens the inline text editor over the shape', () => {
     const svg = drawing();
     expect(overlayDoubleClick(svg, { clientX: 310, clientY: 110 })).toBe(true);

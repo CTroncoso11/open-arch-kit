@@ -16,6 +16,7 @@ import { BodySection } from '../bodies/BodySection';
 import { ClassField } from '../styles/ClassField';
 import { useInherited } from '../styles/look';
 import { deleteSelection, duplicateSelection } from '../canvas/actions';
+import { groupChoices, groupSelection } from '../canvas/shape-actions';
 import { edgeRef, runUi } from '../../commands/run';
 import { edgeTargets } from '../canvas/EdgeLook';
 import { openNextFromSelection } from '../canvas/next-menu';
@@ -64,6 +65,19 @@ const ALIGN_BUTTONS = [
   ['bottom', 'alignBottom', texts.inspector.alignBottom],
 ] as const;
 
+/** Group and Ungroup, when they do something with what is selected. */
+function GroupButtons() {
+  const selection = useSelection((s) => s.selection);
+  const doc = useParsedDoc();
+  const { group, ungroup } = doc ? groupChoices(doc, selection) : { group: false, ungroup: false };
+  return (
+    <>
+      {group && <Button onClick={() => groupSelection(false)}>{texts.shape.groupButton}</Button>}
+      {ungroup && <Button onClick={() => groupSelection(true)}>{texts.shape.ungroupButton}</Button>}
+    </>
+  );
+}
+
 function NodeActions({ next = false }: { next?: boolean }) {
   return (
     <Actions>
@@ -72,6 +86,7 @@ function NodeActions({ next = false }: { next?: boolean }) {
           {texts.common.addNext}
         </Button>
       )}
+      <GroupButtons />
       <Button onClick={duplicateSelection}>{texts.common.duplicate}</Button>
       <Button variant="danger" onClick={deleteSelection}>
         {texts.common.remove}
@@ -395,6 +410,7 @@ function TargetEditor({ doc, kind, target, obj, set, canNext }: TargetEditorProp
       )}
       {(target.kind === 'zone' || target.kind === 'lane') && (
         <Actions>
+          <GroupButtons />
           <Button variant="danger" onClick={deleteSelection}>
             {target.kind === 'lane' ? texts.inspector.removeLane : ZONE_DELETE[kind]}
           </Button>

@@ -87,6 +87,58 @@ export function newPart(parts: Parts, kind: PartKind, sample: string): { name: s
   return { name, part: { ...part, ...(kind === 'text' ? { sample } : {}) } };
 }
 
+/** The names of the parts that move with one: those of its group, or it alone. */
+export function withPartGroup(parts: Parts, name: string): string[] {
+  const group = parts[name]?.group;
+  return group === undefined ? [name] : Object.keys(parts).filter((one) => parts[one]?.group === group);
+}
+
+/** What a press on a part takes: its group; or the part alone, when what is chosen is a piece of that group already. */
+export function pickedPart(parts: Parts, name: string, chosen: readonly string[]): string[] {
+  const group = withPartGroup(parts, name);
+  return chosen.length > 0 && chosen.length < group.length && chosen.every((one) => group.includes(one)) ? [name] : group;
+}
+
+/** A group of one part is none. */
+const withoutLoneGroups = (parts: Parts): Parts =>
+  Object.fromEntries(
+    Object.entries(parts).map(([name, part]): [string, Part] => {
+      if (part.group === undefined || withPartGroup(parts, name).length > 1) return [name, part];
+      const { group: _group, ...rest } = part;
+      return [name, rest];
+    }),
+  );
+
+/** The parts that can go in a group: a port stays on the border. */
+export const groupable = (parts: Parts, names: readonly string[]): string[] => names.filter((name) => parts[name] !== undefined && parts[name].kind !== 'port');
+
+/** The parts with a new group of some of them; undefined when there is nothing to group, or it is that group already. */
+export function groupedParts(parts: Parts, names: readonly string[]): Parts | undefined {
+  const chosen = groupable(parts, names);
+  const [first] = chosen;
+  if (first === undefined || chosen.length < 2) return undefined;
+  const now = withPartGroup(parts, first);
+  if (now.length === chosen.length && now.every((name) => chosen.includes(name))) return undefined;
+  const taken = new Set(Object.values(parts).map(({ group }) => group));
+  let group = 'group';
+  for (let i = 2; taken.has(group); i++) group = `group-${i}`;
+  return withoutLoneGroups(Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, chosen.includes(name) ? { ...part, group } : part])));
+}
+
+/** The parts without the groups of some of them; undefined when they have none. */
+export function ungroupedParts(parts: Parts, names: readonly string[]): Parts | undefined {
+  const gone = new Set(names.flatMap((name) => parts[name]?.group ?? []));
+  if (gone.size === 0) return undefined;
+  return Object.fromEntries(
+    Object.entries(parts).map(([name, part]): [string, Part] => {
+      const { group, ...rest } = part;
+      return [name, group !== undefined && gone.has(group) ? rest : part];
+    }),
+  );
+}
+
+export const removedParts = (parts: Parts, names: readonly string[]): Parts => withoutLoneGroups(Object.fromEntries(Object.entries(parts).filter(([name]) => !names.includes(name))));
+
 /** The same parts, in the same order, with another name for one of them. */
 export const renamedPart = (parts: Parts, from: string, to: string): Parts => Object.fromEntries(Object.entries(parts).map(([name, part]) => [name === from ? to : name, part]));
 

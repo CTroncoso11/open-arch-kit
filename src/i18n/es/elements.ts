@@ -110,6 +110,12 @@ export const elementsEs = {
     portLabel: 'Nombre que se lee',
     portHint: (name: string) => `Una conexión llega aquí con caja.${name}`,
     remove: 'Eliminar',
+    several: (n: number) => counted(n, 'parte elegida', 'partes elegidas'),
+    severalHint: 'Se mueven juntas. Con Shift y clic agregas o quitas una.',
+    group: 'Agrupar (Ctrl+G)',
+    ungroup: 'Desagrupar (Ctrl+Shift+G)',
+    inGroup: 'Está en un grupo: un clic en el dibujo toma todo el grupo, y un doble clic, solo esta parte.',
+    portsApart: 'Los puertos se quedan en el borde: no van en un grupo.',
     stretch: 'Probar en una caja más grande',
   },
   box: {

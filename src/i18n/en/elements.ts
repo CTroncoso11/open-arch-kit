@@ -99,6 +99,12 @@ export const elementsEn: ElementsTexts = {
     portLabel: 'Name to read',
     portHint: (name) => `A connection ends here with box.${name}`,
     remove: 'Delete',
+    several: (n) => counted(n, 'chosen part', 'chosen parts'),
+    severalHint: 'They move together. Shift and click adds one or takes it out.',
+    group: 'Group (Ctrl+G)',
+    ungroup: 'Ungroup (Ctrl+Shift+G)',
+    inGroup: 'It is in a group: a click on the drawing takes the whole group, and a double click only this part.',
+    portsApart: 'Ports stay on the border: they do not go in a group.',
     stretch: 'Try it in a bigger box',
   },
   box: {

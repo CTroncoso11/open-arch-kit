@@ -76,6 +76,32 @@ describe('the drawing view of an element', () => {
     fireEvent.keyDown(handle('out'), { key: 'ArrowDown' });
     expect(Number(parts().out?.along)).toBeGreaterThan(0.5);
   });
+
+  it('groups parts with Shift and Ctrl+G, and then they move as one', async () => {
+    await waitFor(() => expect(document.querySelector('[data-part-handle="note"]')).not.toBeNull());
+    const list = within(screen.getByRole('group', { name: 'Qué tiene dentro' }));
+    fireEvent.click(list.getByRole('button', { name: 'note' }));
+    fireEvent.click(list.getByRole('button', { name: 'health' }), { shiftKey: true });
+    fireEvent.click(list.getByRole('button', { name: 'out' }), { shiftKey: true });
+    expect(screen.getByText('3 partes elegidas')).toBeTruthy();
+    fireEvent.keyDown(list.getByRole('button', { name: 'note' }), { key: 'g', ctrlKey: true });
+    expect([parts().note?.group, parts().health?.group, parts().out?.group]).toEqual(['group', 'group', undefined]);
+    const note = document.querySelector('[data-part-handle="note"]') as HTMLElement;
+    // The test page knows no pointer to hold.
+    note.setPointerCapture = () => undefined;
+    const before = steps();
+    fireEvent.click(list.getByRole('button', { name: 'Todo el elemento' }));
+    fireEvent.pointerDown(note, { button: 0, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(note, { clientX: 30, clientY: 0 });
+    fireEvent.pointerUp(note, { clientX: 30, clientY: 0 });
+    expect(steps()).toBe(before + 1);
+    // One sticks to the left and the other to the right: both go to the same side.
+    expect(Number(parts().note?.x)).toBeGreaterThan(12);
+    expect(Number(parts().note?.x) - 12).toBe(12 - Number(parts().health?.x));
+    fireEvent.doubleClick(note);
+    await userEvent.click(screen.getByRole('button', { name: 'Desagrupar (Ctrl+Shift+G)' }));
+    expect(parts().health?.group).toBeUndefined();
+  });
 });
 
 describe('the elements of a file', () => {

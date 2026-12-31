@@ -1,11 +1,11 @@
-import { useEffect, useId, useMemo, useState } from 'react';
-import type { Part, PartKind, Parts } from 'oak-format/engine/model/four/parts.js';
+import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react';
+import type { PartKind, Parts } from 'oak-format/engine/model/four/parts.js';
 import { PART_KINDS } from 'oak-format/engine/model/four/parts.js';
 import type { Template } from 'oak-format/engine/model/four/types.js';
 import { definitionsIn } from 'oak-format/engine/model/look/definitions.js';
 import type { Json, JsonObject } from 'oak-format/engine/model/model.js';
 import { isPagesDoc } from 'oak-format/engine/model/pages.js';
-import { elementDoc, newPart, partsIn, renamedPart } from '../../../../src/elements/element.ts';
+import { elementDoc, groupable, groupedParts, newPart, partsIn, removedParts, renamedPart, ungroupedParts } from '../../../../src/elements/element.ts';
 import { elementsTexts } from '../../../../src/i18n/elements.ts';
 import { defineTemplate } from '../../store/four-commands';
 import { undoable, useDoc, useFileDoc, useParsedDoc, type HistoryMode } from '../../store/doc';
@@ -46,7 +46,7 @@ interface EditorProps {
 }
 
 function EditorBody({ name, level, template, paged, titleId }: EditorProps) {
-  const [picked, setPicked] = useState<string>();
+  const [picked, setPicked] = useState<readonly string[]>([]);
   const [stretch, setStretch] = useState(100);
   const doc = useParsedDoc();
   const vocab = useWorkspace((s) => s.vocab);
@@ -56,7 +56,8 @@ function EditorBody({ name, level, template, paged, titleId }: EditorProps) {
   const written = useWrittenDefinitions();
   const kind = elementKind(doc);
   const parts = partsIn(template);
-  const chosen = picked !== undefined && Object.hasOwn(parts, picked) ? picked : undefined;
+  const chosen = picked.filter((one) => Object.hasOwn(parts, one));
+  const [only] = chosen.length === 1 ? chosen : [];
   const at = paged ? { level: level.level } : {};
 
   const plain = useMemo(() => elementDoc(template, written, { kind, title: readable(name), sub: all.sampleSub }), [template, written, kind, name]);
@@ -70,15 +71,33 @@ function EditorBody({ name, level, template, paged, titleId }: EditorProps) {
 
   const save = (next: JsonObject, mode?: HistoryMode): boolean => defineTemplate({ action: 'set', name, template: without(next) as Template, ...at }, mode).changed;
   const saveParts = (next: Parts, mode?: HistoryMode): boolean => save({ ...template, parts: next as unknown as Json }, mode);
-  const setPart = (part: string, value: Part, mode?: HistoryMode): void => void saveParts({ ...parts, [part]: value }, mode);
-  const removePart = (part: string): void => {
-    const { [part]: _gone, ...rest } = parts;
-    if (saveParts(rest)) setPicked(undefined);
+  const setParts = (changed: Parts, mode?: HistoryMode): void => void saveParts({ ...parts, ...changed }, mode);
+  const remove = (names: readonly string[]): void => {
+    if (saveParts(removedParts(parts, names))) setPicked([]);
+  };
+  const grouped = groupedParts(parts, chosen);
+  const ungrouped = ungroupedParts(parts, chosen);
+  const group = (): void => {
+    if (grouped && saveParts(grouped)) setPicked(groupable(parts, chosen));
+  };
+  const ungroup = (): void => {
+    if (ungrouped) saveParts(ungrouped);
+  };
+  const keys = (e: KeyboardEvent): void => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 'g') return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.shiftKey) ungroup();
+    else group();
+  };
+  const pickInList = (one: string | undefined, add: boolean): void => {
+    if (one === undefined) return setPicked([]);
+    setPicked(!add ? [one] : chosen.includes(one) ? chosen.filter((name) => name !== one) : [...chosen, one]);
   };
   const add = (what: PartKind): void => {
     const made = newPart(parts, what, all.sampleText);
     if (!made) return useUi.getState().notify(texts.full, 'bad');
-    if (saveParts({ ...parts, [made.name]: made.part })) setPicked(made.name);
+    if (saveParts({ ...parts, [made.name]: made.part })) setPicked([made.name]);
   };
   const resize = ({ w, h }: { w: number; h: number }): void => {
     const side = (n: number): number => Math.round(Math.min(SIZE.max, Math.max(SIZE.min, (n * 100) / stretch)));
@@ -87,7 +106,7 @@ function EditorBody({ name, level, template, paged, titleId }: EditorProps) {
 
   return (
     <PaintColors value={definitions.colors}>
-      <div className="flex h-full min-h-0 flex-col gap-3 p-4 max-md:p-2.5">
+      <div role="presentation" onKeyDown={keys} className="flex h-full min-h-0 flex-col gap-3 p-4 max-md:p-2.5">
         <header className="flex items-center gap-2">
           <h2 id={titleId} className="m-0 min-w-0 flex-1 truncate text-base font-bold text-navy">
             {texts.title(name)}
@@ -117,39 +136,55 @@ function EditorBody({ name, level, template, paged, titleId }: EditorProps) {
               <span className={CAPTION}>{texts.list}</span>
               {[undefined, ...Object.keys(parts)].map((one) => {
                 const what = one === undefined ? undefined : parts[one]?.kind;
+                const isOn = one === undefined ? chosen.length === 0 : chosen.includes(one);
                 return (
                   <button
                     key={one ?? ''}
                     type="button"
-                    aria-pressed={chosen === one}
-                    onClick={() => setPicked(one)}
-                    className={`flex min-h-7 min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-xs focus-visible:outline-2 focus-visible:outline-brand ${chosen === one ? 'bg-soft font-bold text-navy' : 'text-ink hover:bg-soft'}`}
+                    aria-pressed={isOn}
+                    onClick={(e) => pickInList(one, e.shiftKey || e.ctrlKey || e.metaKey)}
+                    className={`flex min-h-7 min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-xs focus-visible:outline-2 focus-visible:outline-brand ${isOn ? 'bg-soft font-bold text-navy' : 'text-ink hover:bg-soft'}`}
                   >
                     {what && <Glyph name={GLYPHS[what]} className="size-3.5 flex-none text-muted" />}
                     <span className="truncate">{one ?? texts.whole}</span>
+                    {one !== undefined && parts[one]?.group !== undefined && <span className="ml-auto truncate pl-1 text-[10px] font-normal text-muted">{parts[one].group}</span>}
                   </button>
                 );
               })}
             </div>
           </div>
           <div className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] gap-2">
-            <ElementBoard {...{ svg, error, parts, chosen }} onChoose={setPicked} onPart={setPart} onRemove={removePart} onSize={resize} />
+            <ElementBoard {...{ svg, error, parts, chosen }} onChoose={setPicked} onParts={setParts} onRemove={remove} onSize={resize} />
             <div className="mx-auto w-full max-w-md">
               <span className={CAPTION}>{texts.stretch}</span>
               <NumberSlider id="element-stretch" label={texts.stretch} min={100} max={250} step={5} unit="%" value={stretch} usual={100} onChange={(n) => setStretch(n ?? 100)} />
             </div>
           </div>
           <div className={CARD}>
-            {chosen !== undefined && parts[chosen] ? (
+            {only !== undefined && parts[only] ? (
               <PartFields
-                key={chosen}
-                name={chosen}
-                part={parts[chosen]}
+                key={only}
+                name={only}
+                part={parts[only]}
                 parts={parts}
-                onPart={(part, mode) => setPart(chosen, part, mode)}
-                onRename={(to) => saveParts(renamedPart(parts, chosen, to)) && setPicked(to)}
-                onRemove={() => removePart(chosen)}
+                onPart={(part, mode) => setParts({ [only]: part }, mode)}
+                onRename={(to) => saveParts(renamedPart(parts, only, to)) && setPicked([to])}
+                onUngroup={ungrouped && ungroup}
+                onRemove={() => remove([only])}
               />
+            ) : chosen.length > 1 ? (
+              <div className="flex flex-col gap-3">
+                <b className="text-[13px] text-navy">{texts.several(chosen.length)}</b>
+                <p className="m-0 text-xs leading-[1.5] text-muted">{texts.severalHint}</p>
+                {groupable(parts, chosen).length < chosen.length && <p className="m-0 text-xs leading-[1.5] text-muted">{texts.portsApart}</p>}
+                <div className="flex flex-wrap gap-2">
+                  {grouped && <Button onClick={group}>{texts.group}</Button>}
+                  {ungrouped && <Button onClick={ungroup}>{texts.ungroup}</Button>}
+                  <Button variant="danger" onClick={() => remove(chosen)}>
+                    {texts.remove}
+                  </Button>
+                </div>
+              </div>
             ) : (
               <div className="flex flex-col gap-3">
                 <b className="text-[13px] text-navy">{texts.whole}</b>

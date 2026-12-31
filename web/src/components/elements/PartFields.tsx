@@ -181,11 +181,13 @@ interface PartFieldsProps {
   parts: Parts;
   onPart: (part: Part, mode?: HistoryMode) => void;
   onRename: (to: string) => void;
+  /** Only for a part of a group. */
+  onUngroup: (() => void) | undefined;
   onRemove: () => void;
 }
 
 /** What can be changed of the chosen part. */
-export function PartFields({ name, part, parts, onPart, onRename, onRemove }: PartFieldsProps) {
+export function PartFields({ name, part, parts, onPart, onRename, onUngroup, onRemove }: PartFieldsProps) {
   const change: Change = (fields, typing) => {
     const next = Object.fromEntries(Object.entries({ ...part, ...fields }).filter(([, value]) => value !== undefined));
     onPart({ ...next, kind: part.kind }, historyOf(typing));
@@ -212,6 +214,14 @@ export function PartFields({ name, part, parts, onPart, onRename, onRemove }: Pa
           </>
         )}
       </div>
+      {onUngroup && (
+        <>
+          <p className="m-0 text-[11px] leading-4 text-muted">{texts.inGroup}</p>
+          <Button className="self-start" onClick={onUngroup}>
+            {texts.ungroup}
+          </Button>
+        </>
+      )}
       <Button variant="danger" className="self-start" onClick={onRemove}>
         {texts.remove}
       </Button>

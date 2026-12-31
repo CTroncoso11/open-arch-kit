@@ -390,7 +390,7 @@ export const inspectorEn: typeof inspectorEs = {
     groupName: (group: string) => `group ${group}`,
     count: (n: number) => `${n} ${n === 1 ? 'shape' : 'shapes'}`,
     tag: 'Shapes',
-    inGroup: (group: string) => `This shape is in the group “${group}”: one click selects the whole group.`,
+    inGroup: (group: string) => `This shape is in the group “${group}”: one click selects the whole group and a double click goes into it.`,
     gestures: 'Double-click edits the text on the canvas · arrows move 8 px · Ctrl+D duplicates.',
   },
   table: {
