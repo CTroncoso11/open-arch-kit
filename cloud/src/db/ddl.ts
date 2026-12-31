@@ -271,6 +271,9 @@ export const DDL: readonly string[] = [
   /** Reports used to hide the packages of Oak too. A reviewer always leaves a reason, so those stay as they were left. */
   `UPDATE packages SET hidden = false WHERE owner = 'oak' AND hidden AND hidden_reason IS NULL`,
 
+  /** Without NOT NULL nor a default: a server of before may still write while this one starts. The update stops nobody who reads. */
+  `ALTER TABLE package_versions ADD COLUMN IF NOT EXISTS bytes integer`,
+  `UPDATE package_versions SET bytes = octet_length(text) WHERE bytes IS NULL`,
   /** The keys themselves are made at startup, by `giveMissingKeys`. */
   `ALTER TABLE packages ADD COLUMN IF NOT EXISTS link_key text`,
   `ALTER TABLE package_favourites ADD COLUMN IF NOT EXISTS link_key text`,

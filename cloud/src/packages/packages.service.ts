@@ -24,6 +24,9 @@ const NEW_ACCOUNT_DAYS = 7;
 const PACKAGE_VERSIONS_MAX = 100;
 const PACKAGE_PAGE_SIZE = 24;
 
+const KB = 1024;
+const MB = 1024 * KB;
+
 const NO_DERIVATIVES = 'all-rights-reserved';
 
 export type PackageLikes = z.infer<typeof PackageLikesSchema>;
@@ -241,6 +244,20 @@ export class PackagesService implements OnModuleInit {
     if (today >= max) throw new ForbiddenException(cloudTexts().packages.dailyLimit(max));
   }
 
+  /**
+   * What the account keeps counts, hidden or not; a package that its author deleted has no texts left. Only right while
+   * the caller holds the row of `owner`: another version cannot come in between.
+   */
+  private async withinStorage(owner: string, size: number, db: Db): Promise<void> {
+    const max = this.config.limits.packageBytes;
+    const [kept] = await db
+      .select({ bytes: sql`coalesce(sum(coalesce(${packageVersions.bytes}, octet_length(${packageVersions.text}))), 0)`.mapWith(Number) })
+      .from(packageVersions)
+      .where(eq(packageVersions.owner, owner));
+    const used = kept?.bytes ?? 0;
+    if (used + size > max) throw new ForbiddenException(cloudTexts().packages.storageLimit(max / MB, Math.floor((used * 10) / MB) / 10, Math.ceil(size / KB)));
+  }
+
   async publish(session: Session, body: z.infer<typeof PublishPackageSchema>): Promise<PackageVersion> {
     const texts = cloudTexts().packages;
     const { owner } = await this.owner(session);
@@ -264,6 +281,7 @@ export class PackagesService implements OnModuleInit {
       if (next > PACKAGE_VERSIONS_MAX) throw new ConflictException(texts.versionsLimit(PACKAGE_VERSIONS_MAX));
       if (version !== next) throw new ConflictException(texts.nextVersion(next));
       if (!kept) await this.withinDailyLimit(session, tx);
+      await this.withinStorage(owner, Buffer.byteLength(pack.text), tx);
       const [before] = await tx
         .select({ basedOn: packageVersions.basedOn })
         .from(packageVersions)

@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { and, eq, gt, inArray, lt, lte, notExists, sql } from 'drizzle-orm';
+import { DAY_MS } from '../config.js';
 import { DB, type Db } from '../db/client.js';
 import { failureTrace } from '../db/failure.js';
 import { documents, invites, sessionAccess, sessions, shareLinks, users, versions } from '../db/schema.js';
@@ -17,8 +18,11 @@ interface CleanupResult {
   guests: number;
 }
 
-/** Automatic versions always kept per document; older ones are thinned to the last of each day. */
+/** Automatic versions always kept per document. Older ones are thinned to the last of each day, then of each week, then of each month. */
 export const KEEP_AUTO_VERSIONS = 48;
+export const WEEKLY_AFTER_DAYS = 90;
+export const MONTHLY_AFTER_DAYS = 365;
+const VERSIONS_AT_ONCE = 500;
 const DOCS_AT_ONCE = 200;
 
 /**
@@ -118,20 +122,45 @@ export class CleanupService {
     await signAnonymous(this.db);
     await this.packages.forgetOldUses(now);
 
-    const thinned = await this.db
-      .delete(versions)
+    return { documents: docs.length, sessions: gone.length, versions: await this.thinVersions(now), guests: guests.length };
+  }
+
+  /**
+   * Deletes the automatic versions that are not the last of their day, week or month (UTC, weeks from Monday), by their
+   * age. Each age is thinned apart, so what one keeps never depends on a version of another. A week can have the end of
+   * a month inside: the last of that month stays too, or a year later there would be nothing of it to keep.
+   */
+  private async thinVersions(now: Date): Promise<number> {
+    const daysAgo = (days: number): string => new Date(now.getTime() - days * DAY_MS).toISOString();
+    const lastOf = (period: 'day' | 'week' | 'month') =>
+      sql`row_number() over (partition by doc_id, age, date_trunc(${sql.raw(`'${period}'`)}, created_at at time zone 'UTC') order by created_at desc, id desc)`;
+    const leaving = await this.db
+      .select({ id: versions.id })
+      .from(versions)
       .where(
         sql`${versions.id} in (
           select id from (
-            select id,
-              row_number() over (partition by doc_id order by created_at desc, id desc) as newest,
-              row_number() over (partition by doc_id, date_trunc('day', created_at at time zone 'UTC') order by created_at desc, id desc) as of_day
-            from ${versions} where auto
-          ) ranked where newest > ${KEEP_AUTO_VERSIONS} and of_day > 1
+            select id, age, row_number() over (partition by doc_id order by created_at desc, id desc) as newest,
+              ${lastOf('day')} as of_day, ${lastOf('week')} as of_week, ${lastOf('month')} as of_month
+            from (
+              select id, doc_id, created_at, case
+                when created_at < ${daysAgo(MONTHLY_AFTER_DAYS)}::timestamptz then 'monthly'
+                when created_at < ${daysAgo(WEEKLY_AFTER_DAYS)}::timestamptz then 'weekly'
+                else 'daily' end as age
+              from ${versions} where auto
+            ) aged
+          ) ranked
+          where newest > ${KEEP_AUTO_VERSIONS} and case age
+            when 'monthly' then of_month > 1
+            when 'weekly' then of_week > 1 and of_month > 1
+            else of_day > 1 end
         )`,
-      )
-      .returning({ id: versions.id });
-
-    return { documents: docs.length, sessions: gone.length, versions: thinned.length, guests: guests.length };
+      );
+    // Some at a time, as the documents. A version that is made meanwhile only makes these older.
+    for (let at = 0; at < leaving.length; at += VERSIONS_AT_ONCE) {
+      const some = leaving.slice(at, at + VERSIONS_AT_ONCE).map(({ id }) => id);
+      await this.db.delete(versions).where(and(inArray(versions.id, some), eq(versions.auto, true)));
+    }
+    return leaving.length;
   }
 }

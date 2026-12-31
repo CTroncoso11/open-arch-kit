@@ -175,5 +175,5 @@ export async function saveVersion(tx: Db, { pack, ownerUserId, description, note
     .insert(packages)
     .values({ owner, name, ownerUserId, ...says, linkKey: level === 'link' ? newToken() : null, createdAt: now })
     .onConflictDoUpdate({ target: [packages.owner, packages.name], set: { ...says, linkKey: nextKey(level) } });
-  await tx.insert(packageVersions).values({ owner, name, version, text, notes, basedOn });
+  await tx.insert(packageVersions).values({ owner, name, version, text, notes, basedOn, bytes: Buffer.byteLength(text) });
 }

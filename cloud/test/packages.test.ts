@@ -7,7 +7,7 @@ import { DAY_MS } from '../src/config.js';
 import { packageLikes, packageOwners, packageUses, packageVersions, packages, users } from '../src/db/schema.js';
 import { deleteAccounts, signAnonymous } from '../src/packages/account.js';
 import { Client, createTeam, googleUser, guest, invite, join, startApp } from './helpers.js';
-import { API, age, at, author, idOf, names, open, packText, page, publish, publishBody, publishStatus, startCloud } from './packages-helpers.js';
+import { API, age, at, author, idOf, names, open, packText, page, publish, publishBody, publishStatus, startCloud, type Publishing } from './packages-helpers.js';
 
 let app: CloudApp;
 beforeEach(async () => {
@@ -335,6 +335,66 @@ describe('likes, favourites and uses', () => {
   });
 });
 
+describe('the space of an account', () => {
+  /** A package of a bit more than `kb` KB. */
+  const big = (kb: number, version = 1): Publishing => ({ version, lines: [`value v "${'x'.repeat(kb * 1024)}"`] });
+  const sizes = async (): Promise<(number | null)[]> => (await app.db.select({ bytes: packageVersions.bytes }).from(packageVersions)).map(({ bytes }) => bytes);
+
+  it('counts the bytes of every version, and says the limit and what is used when one does not fit', async () => {
+    await app.close();
+    app = await startCloud({ limits: { packagePublishesPerMinute: 1000, packageBytes: 0.25 * 1024 * 1024 } });
+    const ana = await author(app, 'ana', 'acme');
+    const beto = await author(app, 'beto');
+    const { text } = await publish(ana, 'acme/one', { title: 'Año \u{1f333}' });
+    expect(await sizes()).toEqual([Buffer.byteLength(text)]);
+    await publish(ana, 'acme/one', big(90, 2));
+    await publish(ana, 'acme/two', big(90));
+    const refused = await ana.send('POST', `${API}/packages`, publishBody('acme/one', big(90, 3)));
+    expect([refused.status, await refused.json()]).toEqual([403, { error: 'Tus paquetes pueden ocupar hasta 0,25 MB. Ya ocupan 0,1 MB y esta versión pesa 91 KB. Borra un paquete que ya no uses para publicar.' }]);
+    const english = await fetch(`${app.url}${API}/packages`, { method: 'POST', headers: { cookie: `${ana.cookie}; oak-lang=en`, 'content-type': 'application/json' }, body: JSON.stringify(publishBody('acme/three', big(90))) });
+    expect(await english.json()).toEqual({ error: 'Your packages can take up to 0.25 MB. They already take 0.1 MB and this version is 91 KB. Delete a package you no longer use to publish.' });
+    expect(await publishStatus(beto, 'beto/one', big(90))).toBe(201);
+
+    // What a reviewer hides is still kept, so it counts; what its author deletes is not.
+    await app.db.update(packages).set({ hidden: true }).where(eq(packages.name, 'two'));
+    expect(await publishStatus(ana, 'acme/one', big(90, 3))).toBe(403);
+    await ana.json('DELETE', at('acme/two'), undefined, 204);
+    expect(await publishStatus(ana, 'acme/one', big(90, 3))).toBe(201);
+  });
+
+  it('takes a version that fills it to the last byte, and not one byte more', async () => {
+    const ana = await author(app, 'ana', 'acme');
+    const { text } = await publish(ana, 'acme/one');
+    const next = Buffer.byteLength(text);
+    app.config.limits.packageBytes = 2 * next - 1;
+    expect(await publishStatus(ana, 'acme/one', { version: 2 })).toBe(403);
+    app.config.limits.packageBytes = 2 * next;
+    expect(await publishStatus(ana, 'acme/one', { version: 2 })).toBe(201);
+  });
+
+  it('lets an account that is already over it read, change and delete, but not add', async () => {
+    const ana = await author(app, 'ana', 'acme');
+    await publish(ana, 'acme/one');
+    await publish(ana, 'acme/two');
+    app.config.limits.packageBytes = 10;
+    expect(await publishStatus(ana, 'acme/one', { version: 2 })).toBe(403);
+    expect(await publishStatus(ana, 'acme/three')).toBe(403);
+    expect(await open(ana, 'acme/one')).toMatchObject({ version: 1 });
+    expect(await ana.status('PATCH', at('acme/one'), { level: 'link' })).toBe(200);
+    expect(await ana.status('DELETE', at('acme/one'))).toBe(204);
+    expect(names(await page(ana, 'list=mine'))).toEqual(['acme/two']);
+  });
+
+  it('is not passed by several versions at once', async () => {
+    const ana = await author(app, 'ana', 'acme');
+    const { text } = await publish(ana, 'acme/base');
+    app.config.limits.packageBytes = 4 * Buffer.byteLength(text) + 10;
+    const atOnce = await Promise.all(['aaaa', 'bbbb', 'cccc', 'dddd', 'eeee', 'ffff'].map((name) => publishStatus(ana, `acme/${name}`)));
+    expect(atOnce.sort()).toEqual([201, 201, 201, 403, 403, 403]);
+    expect(await sizes()).toHaveLength(4);
+  });
+});
+
 describe('every write', () => {
   it('is refused from another site', async () => {
     const ana = await author(app, 'ana', 'acme');
@@ -418,6 +478,7 @@ it('never shows the name of a person who is gone, also before the texts are writ
   for (const version of [1, 2]) expect((await anybody().json<PackageVersion>('GET', at('acme/kept', `/versions/${version}`))).text).not.toContain('Perez');
   await signAnonymous(app.db);
   expect(await stored()).toEqual([false, false]);
+  for (const { text, bytes } of await app.db.select().from(packageVersions)) expect(bytes).toBe(Buffer.byteLength(text));
   expect((await anybody().json<PackageVersion>('GET', at('acme/kept', '/versions/2'))).text).toContain('author: somebody');
 });
 

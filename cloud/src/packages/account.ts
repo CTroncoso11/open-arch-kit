@@ -37,9 +37,10 @@ export async function signAnonymous(db: Db): Promise<void> {
       .where(named)
       .limit(1);
     if (!kept) return;
+    const text = signedBy(kept.text, ANONYMOUS);
     await db
       .update(packageVersions)
-      .set({ text: signedBy(kept.text, ANONYMOUS), isAnonymous: true })
+      .set({ text, bytes: Buffer.byteLength(text), isAnonymous: true })
       .where(and(about(packageVersions, kept.owner, kept.name), eq(packageVersions.version, kept.version)));
     await setImmediate();
   }

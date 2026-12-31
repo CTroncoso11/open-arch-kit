@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DDL } from '../src/db/ddl.js';
+import { migrate as migrateTables } from '../src/db/migrate.js';
 
 let db: PGlite | undefined;
 
@@ -16,6 +17,25 @@ const migrate = async (pg: PGlite): Promise<void> => {
 const TABLES = ['package_owners', 'packages', 'package_versions', 'package_likes', 'package_favourites', 'package_reports', 'package_blocks', 'package_uses'];
 
 describe('DDL packages', () => {
+  it('measures the versions of before, and leaves the ones that have a size', async () => {
+    const pg = new PGlite();
+    db = pg;
+    await migrate(pg);
+    await pg.query('ALTER TABLE package_versions DROP COLUMN bytes');
+    await pg.query('ALTER TABLE packages DROP COLUMN link_key');
+    await pg.query('ALTER TABLE package_favourites DROP COLUMN link_key');
+    await pg.query(`INSERT INTO packages (owner, name, title, description, author, license, level, latest_version, search) VALUES ('acme', 'brand', '', '', '', 'MIT', 'link', 2, '')`);
+    await pg.query(`INSERT INTO package_versions (owner, name, version, text, notes) VALUES ('acme', 'brand', 1, 'a\u00f1o', ''), ('acme', 'brand', 2, repeat('x', 200000), '')`);
+    const runner = { query: async (statement: string) => (await pg.query<Record<string, unknown>>(statement)).rows };
+    await migrateTables(runner, DDL);
+    const sizes = async (): Promise<unknown[]> => (await pg.query('SELECT version, bytes FROM package_versions ORDER BY version')).rows;
+    expect(await sizes()).toEqual([{ version: 1, bytes: 4 }, { version: 2, bytes: 200_000 }]);
+    expect((await pg.query('SELECT link_key FROM packages')).rows).toEqual([{ link_key: null }]);
+    await pg.query('UPDATE package_versions SET bytes = 7 WHERE version = 1');
+    await migrateTables(runner, DDL);
+    expect(await sizes()).toEqual([{ version: 1, bytes: 7 }, { version: 2, bytes: 200_000 }]);
+  });
+
   it('creates the package tables with IF NOT EXISTS and keeps their rows when run twice', async () => {
     const pg = new PGlite();
     db = pg;

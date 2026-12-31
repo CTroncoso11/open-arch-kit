@@ -1,3 +1,5 @@
+const withComma = (n: number): string => String(n).replace('.', ',');
+
 export const cloudEs = {
   http: {
     noPanelBuild: 'Falta el build del panel: ejecuta npm run build:web en la raíz.',
@@ -126,6 +128,8 @@ export const cloudEs = {
     nextVersion: (next: number) => `La versión que sigue es la ${next}: vuelve a intentarlo.`,
     dailyLimit: (max: number) => `Puedes publicar hasta ${max} paquetes nuevos por día.`,
     versionsLimit: (max: number) => `El paquete ya tiene ${max} versiones.`,
+    storageLimit: (max: number, used: number, kb: number) =>
+      `Tus paquetes pueden ocupar hasta ${withComma(max)} MB. Ya ocupan ${withComma(used)} MB y esta versión pesa ${kb} KB. Borra un paquete que ya no uses para publicar.`,
     noKey: 'Solo un paquete «Con enlace» tiene enlace propio.',
     badPack: 'El archivo .oakpack no es válido.',
     tooBig: (kb: number) => `Un paquete pesa hasta ${kb} KB.`,

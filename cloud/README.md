@@ -113,7 +113,8 @@ replaces it only if the person accepts (the API answers 409 with `replaces`, and
 in `replace`); an editor replaces only their own, and an app none. Without space, Oak saves no other one and deletes
 none: it says why, and the person deletes the ones they do not need. The owner or an admin of the team space deletes
 any; an editor, only the ones they saved; an app, none. If nothing changed, no other one is saved. Automatic versions
-do not count: the 48 newest are kept and, of the earlier ones, one per day.
+do not count: the 48 newest are kept and, of the earlier ones, the last of each day; after 90 days the last of each
+week, and after a year the last of each month.
 
 Half-done permissions (10 minutes) and codes (1 minute) are in memory: after a restart, the person connects again.
 Apps already connected stay.
@@ -169,7 +170,8 @@ The tables are created by themselves at startup (`src/db/ddl.ts`, the same as `s
 Postgres; the `ALTER`/`UPDATE` at the end bring an earlier database up to date and do nothing afterwards. Every hour it
 deletes expired documents (with their history), expired sessions, guests without a session or documents, package uses
 from earlier days (they are already in the count) and old automatic versions (all manual ones stay, the 48 newest
-automatic ones and, of the earlier ones, the last of each day). `GET /docs/:id/versions` returns `limit` at a time
+automatic ones and, of the earlier ones, the last of each day; after 90 days the last of each week and of each month,
+and after 365 days the last of each month). `GET /docs/:id/versions` returns `limit` at a time
 (default 100, maximum 200); `?before=<id>` continues with the earlier ones.
 
 ### Access and limits
@@ -186,8 +188,9 @@ automatic ones and, of the earlier ones, the last of each day). `GET /docs/:id/v
   10 MiB (1009: the editor stops, keeps the copy in the browser and sends it again when the document is smaller). REST, per IP and minute: 10 guest sign-ins, 30 new documents, 30 links opened (429). A guest can have
   up to 20 documents.
 - Packages: what a person cannot see answers 404, never 403. Per IP and minute: 600 reads, 10 versions published,
-  30 reports and 120 of everything else. Per account: 20 new packages a day (3 in the first week) and 100 versions per
-  package.
+  30 reports and 120 of everything else. Per account: 20 new packages a day (3 in the first week), 100 versions per
+  package, and 100 MB for the text of all the versions of all its packages. A package hidden by a review counts, and one
+  that its author deleted does not (its texts are gone). An account over it reads, changes and deletes, but adds nothing.
 - A package "With a link" opens only with its key: `/#/p/<owner>/<name>?key=<key>`. The key stays behind the `#`, which
   no server gets; the panel sends it in the header `x-oak-package-key`, and `?key=` in an address of the API does
   nothing. Without it the answer is the 404 of a package that does not exist. The author sees the link and can make

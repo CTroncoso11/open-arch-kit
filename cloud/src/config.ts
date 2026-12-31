@@ -89,6 +89,8 @@ export interface Limits {
   appRequests: number;
   appRequestsPerIp: number;
   appRequestsPerSite: number;
+  /** The text of all the versions of the packages of one account. */
+  packageBytes: number;
   packageReadsPerMinute: number;
   packagePublishesPerMinute: number;
   packageReportsPerMinute: number;
@@ -133,6 +135,7 @@ export const DEFAULT_LIMITS: Limits = {
   // A class or an office that connects at the same time, from one address.
   appRequestsPerIp: 150,
   appRequestsPerSite: 500,
+  packageBytes: 100 * 1024 * 1024,
   /** Each card of a page of 24 reads its package to draw it. */
   packageReadsPerMinute: 600,
   packagePublishesPerMinute: 10,

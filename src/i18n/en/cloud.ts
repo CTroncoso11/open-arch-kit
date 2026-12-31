@@ -128,6 +128,7 @@ export const cloudEn: typeof cloudEs = {
     nextVersion: (next: number) => `The next version is ${next}: try again.`,
     dailyLimit: (max: number) => `You can publish up to ${max} new packages a day.`,
     versionsLimit: (max: number) => `The package already has ${max} versions.`,
+    storageLimit: (max: number, used: number, kb: number) => `Your packages can take up to ${max} MB. They already take ${used} MB and this version is ${kb} KB. Delete a package you no longer use to publish.`,
     noKey: 'Only a package "With a link" has a link of its own.',
     badPack: 'The .oakpack file is not valid.',
     tooBig: (kb: number) => `A package can weigh up to ${kb} KB.`,

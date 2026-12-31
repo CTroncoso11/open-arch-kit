@@ -322,6 +322,8 @@ export const packageVersions = pgTable(
     text: text('text').notNull(),
     notes: text('notes').notNull(),
     basedOn: text('based_on'),
+    /** Size of `text` in UTF-8. Null only in what a server of before wrote while this one started. */
+    bytes: integer('bytes'),
     /** The text was written again without the name of its author, whose account is gone. */
     isAnonymous: boolean('is_anonymous').notNull().default(false),
     createdAt: createdAt(),

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import WebSocket from 'ws';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CloudApp } from '../src/app.js';
@@ -84,11 +84,108 @@ describe('versions', () => {
 
     const day = (d: Date): string => d.toISOString().slice(0, 10);
     const expected = autos.filter((a, i) => i < KEEP_AUTO_VERSIONS || !autos.slice(0, i).some((newer) => day(newer.createdAt) === day(a.createdAt)));
-    const out = await app.cleanup.run();
+    const out = await app.cleanup.run(new Date(now));
     expect(out.versions).toBe(autos.length - expected.length);
     const left = await app.db.select({ id: versions.id }).from(versions).where(eq(versions.docId, id));
     expect(left.map((v) => v.id).sort()).toEqual([...expected.map((a) => a.id), 'manual'].sort());
-    expect((await app.cleanup.run()).versions).toBe(0);
+    expect((await app.cleanup.run(new Date(now))).versions).toBe(0);
+  });
+
+  describe('thinned by their age', () => {
+    /** A Thursday. 90 days before is Friday 2 October 2026, and 365 days before is 31 December 2025. */
+    const NOW = new Date('2026-12-31T12:00:00Z');
+    /** The newest 48, that stay whatever happens to the others: all of today. */
+    const newest = Array.from({ length: KEEP_AUTO_VERSIONS }, (_, i) => new Date(NOW.getTime() - i * 60_000).toISOString());
+    const put = async (docId: string, dates: readonly string[], auto = true): Promise<void> => {
+      if (!app) throw new Error('No app.');
+      const state = new Uint8Array([0, 0]);
+      for (const date of dates) await app.db.insert(versions).values({ id: newId(), docId, name: date, auto, state, userId: null, createdAt: new Date(date) });
+    };
+    const left = async (docId: string, auto = true): Promise<string[]> =>
+      ((await app?.db.select({ name: versions.name }).from(versions).where(and(eq(versions.docId, docId), eq(versions.auto, auto)))) ?? []).map(({ name }) => name).sort();
+    const thinned = async (dates: readonly string[], now = NOW): Promise<string[]> => {
+      app = await startApp({ mode: 'local' });
+      const { id } = await withDoc('local');
+      await put(id, [...newest, ...dates]);
+      const { versions: deleted } = await app.cleanup.run(now);
+      const stay = await left(id);
+      expect(deleted).toBe(newest.length + dates.length - stay.length);
+      expect((await app.cleanup.run(now)).versions).toBe(0);
+      expect(stay.filter((date) => newest.includes(date))).toHaveLength(KEEP_AUTO_VERSIONS);
+      return stay.filter((date) => !newest.includes(date));
+    };
+
+    it('to the last of each day up to 90 days, and of each week after', async () => {
+      const daily = ['2026-10-02T12:00:00.000Z', '2026-10-03T09:00:00.000Z', '2026-10-03T23:59:59.999Z', '2026-10-04T00:00:00.000Z', '2026-12-30T08:00:00.000Z'];
+      const weekly = [
+        // Monday to Sunday, in UTC.
+        '2026-09-14T00:00:00.000Z',
+        '2026-09-17T10:00:00.000Z',
+        '2026-09-20T23:59:59.999Z',
+        '2026-09-21T00:00:00.000Z',
+        // One millisecond past the border, in the week and on the day of the first daily one.
+        '2026-10-01T10:00:00.000Z',
+        '2026-10-02T11:59:59.999Z',
+      ];
+      expect(await thinned([...daily, ...weekly])).toEqual([
+        '2026-09-20T23:59:59.999Z',
+        '2026-09-21T00:00:00.000Z',
+        '2026-10-02T11:59:59.999Z',
+        '2026-10-02T12:00:00.000Z',
+        '2026-10-03T23:59:59.999Z',
+        '2026-10-04T00:00:00.000Z',
+        '2026-12-30T08:00:00.000Z',
+      ]);
+    });
+
+    it('to the last of each month after 365 days', async () => {
+      const weekly = ['2025-12-31T12:00:00.000Z', '2026-01-12T10:00:00.000Z', '2026-01-20T10:00:00.000Z'];
+      const monthly = ['2024-02-29T23:00:00.000Z', '2024-03-01T00:00:00.000Z', '2025-11-01T00:00:00.000Z', '2025-11-12T10:00:00.000Z', '2025-11-30T23:59:59.999Z', '2025-12-02T10:00:00.000Z', '2025-12-31T11:59:59.999Z'];
+      expect(await thinned([...weekly, ...monthly])).toEqual([
+        '2024-02-29T23:00:00.000Z',
+        '2024-03-01T00:00:00.000Z',
+        '2025-11-30T23:59:59.999Z',
+        '2025-12-31T11:59:59.999Z',
+        '2025-12-31T12:00:00.000Z',
+        '2026-01-12T10:00:00.000Z',
+        '2026-01-20T10:00:00.000Z',
+      ]);
+    });
+
+    it('and keep the end of a month that is inside a week, which is what stays of it a year later', async () => {
+      const dates = ['2026-07-28T10:00:00.000Z', '2026-07-31T10:00:00.000Z', '2026-08-01T10:00:00.000Z', '2026-08-02T10:00:00.000Z', '2026-08-31T10:00:00.000Z'];
+      const kept = ['2026-07-31T10:00:00.000Z', '2026-08-02T10:00:00.000Z', '2026-08-31T10:00:00.000Z'];
+      expect(await thinned(dates)).toEqual(kept);
+      const later = new Date('2027-12-31T12:00:00Z');
+      await app?.cleanup.run(later);
+      const ids = await app?.db.select({ docId: versions.docId }).from(versions).limit(1);
+      const stay = await left(ids?.[0]?.docId ?? '');
+      expect(stay.filter((date) => date < '2026-12')).toEqual(['2026-07-31T10:00:00.000Z', '2026-08-31T10:00:00.000Z']);
+    });
+
+    it('never touching what a person saved, the 48 newest of a quiet document, nor another document', async () => {
+      app = await startApp({ mode: 'local' });
+      const { id: quiet } = await withDoc('local');
+      const { id: busy } = await withDoc('local');
+      const old = Array.from({ length: 60 }, (_, i) => new Date(Date.parse('2023-05-10T00:00:00Z') + i * 60_000).toISOString());
+      const byHand = ['2023-05-10T00:00:01.000Z', '2023-05-10T00:00:02.000Z', '2026-09-15T00:00:00.000Z', '2026-09-16T00:00:00.000Z'];
+      await put(quiet, old.slice(0, KEEP_AUTO_VERSIONS));
+      await put(busy, old);
+      for (const id of [quiet, busy]) await put(id, byHand, false);
+      expect((await app.cleanup.run(NOW)).versions).toBe(12);
+      expect(await left(quiet)).toEqual(old.slice(0, KEEP_AUTO_VERSIONS));
+      expect(await left(busy)).toEqual(old.slice(12));
+      for (const id of [quiet, busy]) expect(await left(id, false)).toEqual(byHand);
+    });
+
+    it('all of them in one run, also when they are more than one batch', async () => {
+      app = await startApp({ mode: 'local' });
+      const { id } = await withDoc('local');
+      const minutes = Array.from({ length: 1100 }, (_, i) => new Date(Date.parse('2024-05-10T00:00:00Z') + i * 60_000));
+      await app.db.insert(versions).values(minutes.map((createdAt, i) => ({ id: `m${i}`, docId: id, name: createdAt.toISOString(), auto: true, state: new Uint8Array([0, 0]), userId: null, createdAt })));
+      expect((await app.cleanup.run(NOW)).versions).toBe(1100 - KEEP_AUTO_VERSIONS);
+      expect(await left(id)).toEqual(minutes.slice(-KEEP_AUTO_VERSIONS).map((date) => date.toISOString()));
+    });
   });
 });
 
