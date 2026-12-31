@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { api } from '../api/client';
+import { holdWhileRecent } from '../api/live-tabs';
 import { PANEL_CLIENT_ID } from '../api/panel';
 import type { ChangeEvent, FileKind, LiveFile, Vocab } from '../api/schemas';
 import { isGraphKind } from 'oak-format/engine/model/graph.js';
@@ -129,7 +130,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => ({
         if (h !== get().current) get().select(h ?? '');
       };
       window.addEventListener('hashchange', onHash);
-      const stop = api.events(
+      const stop = holdWhileRecent(() => api.events(
         (event) => {
           onFilesChanged(event);
           if (event.client === PANEL_CLIENT_ID) return;
@@ -144,6 +145,8 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => ({
             useGestures.getState().reset();
             const reconnected = connected;
             connected = true;
+            // What changed on disk with no stream was not told.
+            if (reconnected) void useDoc.getState().onDiskChange().catch(() => undefined);
             listing = listing.then(() => (reconnected || !get().ready ? get().refresh() : undefined)).catch(() => undefined);
           }
           set({ online });
@@ -154,7 +157,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => ({
           if (event.type === 'leave') useGestures.getState().drop(event.clientId);
         },
         (message) => useGestures.getState().receive(message.clientId, message.file, message.frame, Date.now(), cursorPending(message.clientId)),
-      );
+      ));
       return () => {
         stop();
         window.removeEventListener('hashchange', onHash);
