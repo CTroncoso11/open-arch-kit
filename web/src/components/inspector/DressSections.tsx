@@ -71,7 +71,7 @@ export function WholeLook({ at, obj, role }: { at: string; obj: JsonObject; role
       {keys.includes('textColor') && <TextStyleSection {...target} aligns={keys.includes('align')} />}
       {keys.includes('shadow') && <EffectsSection {...target} turns={false} />}
       <DressSection {...target} keys={keys} line={line} />
-      {keys.includes('motion') && <BoxMotionSection {...target} roles={['node']} />}
+      {keys.includes('motion') && <BoxMotionSection {...target} roles={[role === 'zone' ? 'zone' : 'node']} />}
     </>
   );
 }

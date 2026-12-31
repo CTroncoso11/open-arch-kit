@@ -27,7 +27,7 @@ describe('fixNote', () => {
     ['the animation of a box', ['nodes', 0, 'motion'], /motion_define/],
     ['the pieces of an action', ['animate', 'steps', 0, 'actions', 0, 'on', 0], /connect/],
     ['the way of a send', ['animate', 'steps', 0, 'actions', 0, 'path'], /connect/],
-    ['what set changes', ['animate', 'steps', 0, 'actions', 0, 'look', 'scale'], /caja: scale.*conexión: opacity, color, weight, dash, line.*grupo: opacity/],
+    ['what set changes', ['animate', 'steps', 0, 'actions', 0, 'look', 'scale'], /caja: scale.*conexión: opacity, color, weight, dash, line.*grupo: scale.*fill, stroke/],
     ['a class', ['nodes', 0, 'class'], /style_rule/],
     ['one of several classes', ['nodes', 0, 'class', 1], /style_rule/],
     ['a colour', ['zones', 0, 'nodes', 1, 'fill'], /set_color/],

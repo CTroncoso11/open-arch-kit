@@ -30,13 +30,13 @@ describe('new actions', () => {
   });
 
   it('plays an animation that can be seen in the piece', () => {
-    const giro = { durationMs: 500, frames: [{ at: 100, rotate: 360 }] };
-    const definitions = { ...NO_DEFINITIONS, motions: { giro } };
-    expect(args(callsToAdd('play', ['a'], SLOT, DOC, definitions))).toEqual([{ action: 'add_action', step: 1, path: [2], do: { do: 'play', motion: 'giro', on: 'a' } }]);
+    const spin = { durationMs: 500, frames: [{ at: 100, rotate: 360 }] };
+    const definitions = { ...NO_DEFINITIONS, motions: { spin } };
+    expect(args(callsToAdd('play', ['a'], SLOT, DOC, definitions))).toEqual([{ action: 'add_action', step: 1, path: [2], do: { do: 'play', motion: 'spin', on: 'a' } }]);
     const [made, ...added] = args(callsToAdd('play', [{ from: 'a', to: 'b' }, 'l'], SLOT, DOC, definitions));
     const name = made && typeof made === 'object' && 'name' in made ? made.name : undefined;
     expect(made).toMatchObject({ action: 'set', frames: [{ opacity: 0 }, { opacity: 1 }] });
-    expect(added).toMatchObject([{ path: [2], do: { motion: name } }, { path: [3], do: { motion: name, on: 'l' } }]);
+    expect(added).toMatchObject([{ path: [2], do: { motion: name } }, { path: [3], do: { motion: 'spin', on: 'l' } }]);
   });
 
   it('changes, shows and hides what was picked', () => {

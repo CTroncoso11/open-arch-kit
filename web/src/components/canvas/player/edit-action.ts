@@ -84,6 +84,8 @@ function motionFor(role: AnimatedRole, { motions = {} }: Definitions): { name: s
 
 /** What `set` does first: something that is seen at once and that the person then changes. */
 function firstLook(role: AnimatedRole): SetLook {
+  // A zone is behind what it holds: a colour there would change how all of that reads.
+  if (role === 'zone') return { opacity: 0.4 };
   const keys: readonly string[] = setKeys(role);
   return keys.includes('fill') ? { fill: 'amber' } : keys.includes('color') ? { color: 'red' } : { opacity: 0.4 };
 }

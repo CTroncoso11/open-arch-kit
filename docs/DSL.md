@@ -470,7 +470,7 @@ En el ejemplo, `db` es blanca aunque su clase la pinte de rosa.
 | `shadow`, `shadowColor`, `shadowX`, `shadowY`, `shadowBlur`, `shadowOpacity` | sí | — | — | sí | — | sí | sí | — |
 | `line`, `dash` | sí | sí | — | sí | sí | sí | sí | sí |
 | `weight`, `opacity` | sí | sí | sí | sí | sí | sí | sí | sí |
-| `motion` | sí, `none` o una animación del archivo | sí | sí | sí, como una caja | sí | — | sí, como una caja | — |
+| `motion` | sí, `none` o una animación del archivo | sí | sí | sí, como una caja | sí | sí, como una caja, desde `format 5` | sí, como una caja | — |
 | `route`, `speed`, `travel` | — | sí | sí | — | sí | — | — | — |
 | `start`, `end` | — | sí | — | — | sí | — | — | — |
 | `headSize` | — | sí | sí | — | sí | — | — | — |
@@ -545,6 +545,8 @@ Con `format 5`, los 13 tipos de diagrama se visten por completo: la página, las
 | `fill`, `fillTo`, `fillAngle` | el fondo, liso o en degradado |
 | `aura`, `auraTo` | dos luces suaves: una arriba a la izquierda y otra abajo a la derecha |
 | `pattern`, `patternColor`, `patternSize` | un dibujo sobre el fondo: `none`, `grid`, `dots`, `lines`, `cross` o `diagonal`, cada `6` a `200` píxeles |
+| `patternMotion`, `auraMotion` | cómo se mueven solos el dibujo y las luces: `none`, `drift` (avanzan) o `pulse` (aparecen y se apagan) |
+| `speed` | qué tan rápido se mueven: `slow`, `normal` o `fast` |
 | `pad` | aire alrededor del dibujo, de `0` a `200` píxeles |
 | `textColor`, `subColor`, `font` | los textos que no dicen otra cosa |
 | `accent` | el color principal: líneas, puntas, encabezados |

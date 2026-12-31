@@ -1,3 +1,4 @@
+import { liveBackCss } from 'oak-format/engine/motion/back.js';
 import { liveMotionCss, movingLayer, ownMotionOf } from 'oak-format/engine/motion/own.js';
 import { DENSE_CLASS } from './css';
 import { VISIBLE_PATH } from './focus-motion';
@@ -14,7 +15,7 @@ const SCENE_STOPS =
   `:is(:root.motion-reduced,body.${DENSE_CLASS}) ${SCENE_MOVES}{animation:none!important}body.oak-drag .oak-packets{visibility:hidden}`;
 
 /** Rules of what moves by itself, for the head of the canvas page. */
-export const OWN_MOTION_CSS = liveMotionCss() + SCENE_STOPS;
+export const OWN_MOTION_CSS = liveMotionCss() + liveBackCss() + `body.${DENSE_CLASS} .oak-page-back [data-layer]{animation:none!important}` + SCENE_STOPS;
 
 /** The choice of the panel wins over the one of the system, so on the canvas the rules above decide and not those of the drawing. */
 function freeSceneRules(svg: SVGSVGElement): void {
