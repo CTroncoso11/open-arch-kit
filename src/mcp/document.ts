@@ -1,15 +1,16 @@
-import { readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { chmod, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import * as Effect from 'effect/Effect';
 import * as Schedule from 'effect/Schedule';
 import type { AgentEditResult } from '../canvas.js';
 import { agentName } from '../agent-identity.js';
 import { isJsonObject, summarize, toJson, type CanvasOp, type JsonObject, type JsonValue } from '../canvas-ops.js';
-import { commandByName, runCommand, type Command, type CommandCall, type CommandCtx, type CommandResult } from '../commands/index.js';
+import { commandByName, commandRunner, type Command, type CommandCall, type CommandResult } from '../commands/index.js';
 import type { RefBase } from '../diagram-ref.js';
 import { serialize, unreadable, type Doc } from '../doc-text.js';
 import { closeQuietly } from '../effects.js';
 import { nodeIconCatalog } from 'oak-format/engine/icon-libs.js';
+import { isErrno } from '../live-http.js';
 import { checkPages } from '../live-pages.js';
 import { activePage, isPagesDoc } from '../model/index.js';
 import { formatError } from 'oak-format/engine/names.js';
@@ -18,7 +19,7 @@ import * as packs from 'oak-format/engine/model/four/pack.js';
 import { checkDiagram, wrongIn } from 'oak-format/engine/read-diagram.js';
 import { parseDiagram, renderDiagram } from 'oak-format/engine/render/index.js';
 import type { SourceFormat } from '../source.js';
-import { DOC_FORMATS } from '../sync/json-yjs.js';
+import { DOC_FORMATS } from '../sync/doc-formats.js';
 import { assertSound, inlineFormat, openText } from './all-problems.js';
 import { viewBoxes, type BoxesProvider } from './boxes.js';
 import { assertDrawable } from './draw-limit.js';
@@ -99,10 +100,9 @@ export function commandArgs(cmd: Command, { [ACTION_PATH]: place, ...args }: Rec
   return { ...args, [hasOwnPath(cmd) && args.path === undefined ? 'path' : ACTION_PATH]: place };
 }
 
-async function runCall(root: JsonObject, call: CommandCall, boxes: BoxesProvider): Promise<CommandResult> {
+async function runCall(root: JsonObject, call: CommandCall, runCommand: ReturnType<typeof commandRunner>): Promise<CommandResult> {
   const cmd = commandByName(call.name);
-  const ctx: CommandCtx = {
-    boxes: cmd?.needs?.boxes ? await boxes(root, call.page) : {},
+  const ctx = {
     now: new Date().toISOString(),
     author: { name: agentName(process.env.OAK_AGENT_NAME), agent: true },
     icons: nodeIconCatalog,
@@ -110,7 +110,7 @@ async function runCall(root: JsonObject, call: CommandCall, boxes: BoxesProvider
     packs,
     refusal: wrongIn,
   };
-  const result = runCommand(root, cmd && isJsonObject(call.args) ? { ...call, args: commandArgs(cmd, call.args) } : call, ctx);
+  const result = await runCommand(root, cmd && isJsonObject(call.args) ? { ...call, args: commandArgs(cmd, call.args) } : call, ctx);
   if (result.refused !== undefined) throw new Error(`${result.refused}${insteadNote(result.instead)}`);
   return result;
 }
@@ -137,6 +137,7 @@ export async function runOps(doc: Doc, ops: readonly CanvasOp[], boxes: BoxesPro
   const summaries: string[] = [];
   const details: string[] = [];
   let page: string | undefined;
+  const runCommand = commandRunner(boxes);
   for (const [i, op] of ops.entries()) {
     if (op.op === 'replace') {
       current = await replacement(op.text, doc);
@@ -148,7 +149,7 @@ export async function runOps(doc: Doc, ops: readonly CanvasOp[], boxes: BoxesPro
     try {
       if (!isJsonObject(root)) throw new Error('El documento no es un objeto JSON.');
       const call = callOf(op);
-      const result = await runCall(root, call, boxes);
+      const result = await runCall(root, call, runCommand);
       root = result.doc ?? root;
       for (const id of result.touched) touched.add(id);
       summaries.push(result.summary);
@@ -177,12 +178,27 @@ const busy = (err: unknown): boolean => err instanceof Error && 'code' in err &&
 /** A step on the disk, which fails with the error of the system as it is. */
 const onDisk = (step: () => Promise<void>): Effect.Effect<void, unknown> => Effect.tryPromise({ try: step, catch: (err) => err });
 
-/** Writes through a temp file and a rename, retrying while Windows holds the target open. */
-export function writeAtomic(abs: string, text: string): Promise<void> {
-  const tmp = `${abs}.${process.pid}.${Date.now()}.tmp`;
-  return Effect.runPromise(
-    onDisk(() => writeFile(tmp, text, 'utf8')).pipe(
-      Effect.andThen(onDisk(() => rename(tmp, abs)).pipe(Effect.retry({ schedule: Schedule.exponential(40), times: 4, while: busy }))),
+const ifMissing =
+  <T>(value: T) =>
+  (err: unknown): T => {
+    if (isErrno(err, 'ENOENT')) return value;
+    throw err;
+  };
+
+/**
+ * Writes through a temp file and a rename, retrying while Windows holds the target open: if the computer stops halfway,
+ * the file has the old text or the new one, never a part. A link stays a link, and the file keeps who may read and write it.
+ */
+export async function writeAtomic(abs: string, text: string): Promise<void> {
+  const path = await realpath(abs).catch(ifMissing(abs));
+  const mode = await stat(path).then((found) => found.mode & 0o7777, ifMissing(undefined));
+  const tmp = `${path}.${process.pid}.${Date.now()}.tmp`;
+  await Effect.runPromise(
+    onDisk(async () => {
+      await writeFile(tmp, text, 'utf8');
+      if (mode !== undefined) await chmod(tmp, mode);
+    }).pipe(
+      Effect.andThen(onDisk(() => rename(tmp, path)).pipe(Effect.retry({ schedule: Schedule.exponential(40), times: 4, while: busy }))),
       Effect.onError(() => closeQuietly(() => rm(tmp, { force: true }))),
     ),
   );

@@ -16,7 +16,7 @@ import {
   type MarkerPatch,
 } from '../model/parts/gantt.js';
 import { addTaskAt, clearBaseline, moveTask, progressStep, saveBaseline, setProgress, toggleCollapsed, toggleLink } from '../model/parts/gantt-edits.js';
-import { ISO, planMarkerMove, planMove, planResize, resolveDoc, shownDay } from '../model/parts/gantt-dates.js';
+import { ISO, isWritable, planMarkerMove, planMove, planResize, resolveDoc, shownDay } from '../model/parts/gantt-dates.js';
 import { ShapeColorSchema } from 'oak-format/engine/specs/style.js';
 import { isRefusal, resolveRef, type Refusal } from './refs.js';
 import { defineCommand, edited, refuse, type Command, type CommandResult } from './types.js';
@@ -178,6 +178,9 @@ function parseIsoDay(value: string, what: string): number | Refusal {
   }
 }
 
+/** Why a task did not move: the plan has no dates, or the new one cannot be written. */
+const notMovedReason = (doc: JsonObject, otherwise: string): string => (resolveDoc(doc) ? commandsTexts().gantt.dateOutOfRange : otherwise);
+
 function linkEdit(doc: JsonObject, args: ArgsOf<'link'>): CommandResult {
   const source = resolveTask(doc, args.from);
   if (isRefusal(source)) return refuse(source.refused);
@@ -203,7 +206,7 @@ function moveEdit(doc: JsonObject, args: ArgsOf<'move'>): CommandResult {
   const days = args.shift;
   if (days !== undefined && days !== 0) {
     const plan = planMove(doc, target.path, days);
-    if (!plan) return refuse(`gantt_edit: ${t.notMovedInTime}`);
+    if (!plan) return refuse(`gantt_edit: ${notMovedReason(doc, t.notMovedInTime)}`);
     if (plan.shift !== 0) {
       next = plan.doc;
       shifted = true;
@@ -246,8 +249,9 @@ function addTaskEdit(doc: JsonObject, args: ArgsOf<'add_task'>): CommandResult {
     if (isRefusal(parsed)) return refuse(parsed.refused);
     dayNumber = parsed;
   }
+  if (!isWritable(dayNumber)) return refuse(`gantt_edit: ${t.dateOutOfRange}`);
   const edit = addTaskAt(doc, section.index, dayNumber);
-  if (!edit) return refuse(`gantt_edit: ${t.notAddedToSection(section.index)}`);
+  if (!edit) return refuse(`gantt_edit: ${Array.isArray(objectAt(doc, section.path)?.tasks) ? t.dateOutOfRange : t.notAddedToSection(section.index)}`);
   const path = edit.paths[0];
   if (path === undefined) return refuse(`gantt_edit: ${t.taskNotAdded}`);
   const next = label === undefined ? edit.doc : patchAt(edit.doc, path, { name: label });
@@ -292,7 +296,7 @@ function datesEdit(doc: JsonObject, args: ArgsOf<'dates'>): CommandResult {
   if (shift !== undefined) {
     if (start !== undefined || end !== undefined) return refuse(`gantt_edit: ${t.shiftOrDates}`);
     const plan = planMove(doc, target.path, shift);
-    if (!plan) return refuse(`gantt_edit: ${t.notMoved}`);
+    if (!plan) return refuse(`gantt_edit: ${notMovedReason(doc, t.notMoved)}`);
     return edited(doc, plan.doc, [target.path], t.shifted(target.id, shift), nodeSelection([target.path]));
   }
   if (start === undefined && end === undefined) return refuse(`gantt_edit: ${t.needsDates}`);
@@ -306,7 +310,7 @@ function datesEdit(doc: JsonObject, args: ArgsOf<'dates'>): CommandResult {
     const res = all && task ? all.get(str(task.id)) : undefined;
     if (!res) return refuse(`gantt_edit: ${t.notMoved}`);
     const plan = planMove(next, target.path, day - shownDay(res));
-    if (!plan) return refuse(`gantt_edit: ${t.notMoved}`);
+    if (!plan) return refuse(`gantt_edit: ${t.dateOutOfRange}`);
     if (plan.shift !== 0) next = plan.doc;
     changes.push(t.startChange(start));
   }
@@ -321,7 +325,7 @@ function datesEdit(doc: JsonObject, args: ArgsOf<'dates'>): CommandResult {
       return refuse(`gantt_edit: ${t.milestoneNoEnd(target.id)}`);
     }
     const plan = planResize(next, target.path, day - (res.end - 1));
-    if (!plan) return refuse(`gantt_edit: ${t.endNotChanged}`);
+    if (!plan) return refuse(`gantt_edit: ${t.taskTooLong}`);
     if (plan.shift !== 0) next = plan.doc;
     changes.push(t.endChange(end));
   }
@@ -383,8 +387,10 @@ function markerEdit(doc: JsonObject, args: ArgsOf<'marker'>): CommandResult {
     const hasShift = args.shift !== undefined;
     if (hasDate === hasShift) return refuse(`gantt_edit: ${t.dateOrShiftOnlyOne}`);
     if (args.shift !== undefined) {
+      const from = parseIsoDay(str(objectAt(doc, path)?.date), t.currentMarkerDate);
+      if (isRefusal(from)) return refuse(from.refused);
       const plan = planMarkerMove(doc, path, args.shift);
-      if (!plan) return refuse(`gantt_edit: ${t.markerNotMoved(path)}`);
+      if (!plan) return refuse(`gantt_edit: ${t.dateOutOfRange}`);
       return edited(doc, plan.doc, [path], t.shiftedMarker(path, args.shift), nodeSelection([path]));
     }
     const date = args.date;

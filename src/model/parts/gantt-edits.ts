@@ -4,7 +4,7 @@ import type { JsonObject } from 'oak-format/engine/model/model.js';
 import { moveTo, objectAt, patchAt, produce } from 'oak-format/engine/model/path.js';
 import { insertNear, objects, str } from 'oak-format/engine/model/parts/common.js';
 import { afterOf, isSection, isTask, keepDate, newTask, setAfter, successors, TASK, tasksOf } from './gantt.js';
-import { calendarOfDoc, resolveDoc, shownDay } from './gantt-dates.js';
+import { calendarOfDoc, isWritable, resolveDoc, shownDay } from './gantt-dates.js';
 import type { PartEdit } from 'oak-format/engine/model/parts/types.js';
 
 /* Gantt edits made from canvas gestures and inspector buttons. A string result is the reason of a refusal. */
@@ -71,11 +71,11 @@ export function setProgress(doc: JsonObject, path: string, pct: number): PartEdi
   return { doc: patchAt(doc, path, { progress: stored }), paths: [path] };
 }
 
-/** Appends a new 5-day task to section `section`, starting on `day` (or the next working day). */
+/** Appends a new 5-day task to section `section`, starting on `day` (or the next working day); undefined when that date cannot be written. */
 export function addTaskAt(doc: JsonObject, section: number, day: number): PartEdit | undefined {
-  if (!isSection(doc, `sections.${section}`)) return undefined;
-  const start = isoDay(nextWorkday(day, calendarOfDoc(doc)));
-  return insertNear(doc, `sections.${section}.tasks`, undefined, newTask(doc, false, { start }));
+  if (!isSection(doc, `sections.${section}`) || !isWritable(day)) return undefined;
+  const start = nextWorkday(day, calendarOfDoc(doc));
+  return isWritable(start) ? insertNear(doc, `sections.${section}.tasks`, undefined, newTask(doc, false, { start: isoDay(start) })) : undefined;
 }
 
 export function toggleCollapsed(doc: JsonObject, path: string): PartEdit | undefined {
@@ -84,14 +84,17 @@ export function toggleCollapsed(doc: JsonObject, path: string): PartEdit | undef
   return { doc: patchAt(doc, path, { collapsed: section.collapsed === true ? undefined : true }), paths: [path] };
 }
 
-/** Saves every task's drawn dates (first and last day; a milestone's date twice) as the baseline; undefined when the plan does not resolve. */
+/** Saves every task's drawn dates (first and last day; a milestone's date twice) as the baseline; undefined when the plan does not resolve or ends in a date that cannot be written. */
 export function saveBaseline(doc: JsonObject): JsonObject | undefined {
   const all = resolveDoc(doc);
   if (!all) return undefined;
   const baseline: JsonObject = {};
   for (const t of tasksOf(doc)) {
     const res = all.get(str(t.id));
-    if (res) baseline[str(t.id)] = { start: isoDay(shownDay(res)), end: isoDay(Math.max(res.start, res.end) - 1) };
+    if (!res) continue;
+    const [start, end] = [shownDay(res), Math.max(res.start, res.end) - 1];
+    if (!isWritable(start) || !isWritable(end)) return undefined;
+    baseline[str(t.id)] = { start: isoDay(start), end: isoDay(end) };
   }
   return produce(doc, (d) => {
     d.baseline = baseline;

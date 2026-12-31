@@ -2,7 +2,7 @@ import type { Problem } from 'oak-format/engine/analysis/types.js';
 import { formatError } from 'oak-format/engine/names.js';
 import * as packs from 'oak-format/engine/model/four/pack.js';
 import { wrongIn } from 'oak-format/engine/read-diagram.js';
-import { commandByName, runCommand, type CommandCall } from '../commands/index.js';
+import { commandByName, commandRunner, type CommandCall } from '../commands/index.js';
 import { serialize, unreadable } from '../doc-text.js';
 import { activePage, isObject, isPagesDoc, viewOf, type JsonObject } from '../model/index.js';
 import { loadSource } from '../source.js';
@@ -124,13 +124,13 @@ export class WorkingCopy {
     if (text.trim() === '') throw new RefusedChange('There is no diagram yet: make it with write_file.');
     if (!before || !this.load().isWhole) throw new RefusedChange(`The commands need a text that reads well.\n${problemReport(await this.problems(), text)}`);
     let doc = before;
+    const runCommand = commandRunner(this.deps.boxes);
     const touched = new Set<string>();
     const summaries: string[] = [];
     const details: string[] = [];
     for (const [i, own] of calls.entries()) {
       const call = onPage(doc, own, this.place.page);
-      const result = runCommand(doc, call, {
-        boxes: commandByName(call.name)?.needs?.boxes ? await this.deps.boxes(doc, call.page) : {},
+      const result = await runCommand(doc, call, {
         now: this.deps.now(),
         author: this.deps.author,
         icons: this.deps.icons(),

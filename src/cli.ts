@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { existsSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { parseCliArgs } from './cli-args.js';
+import { millisecondsOf, parseCliArgs } from './cli-args.js';
 
 /** The npm package has no cloud/. */
 const SERVE_HELP = `  serve                   [--port 4900] [--data carpeta] [--mode local|cloud] [--lan]
@@ -28,10 +28,12 @@ const HELP = `open-arch-kit
                           convierte entre formatos
   discover-db             [--url <url> | --url-env <VAR> | --sqlite <archivo>] [--out er.oak|er.json]
                           [--dialect postgres|mysql|mariadb|sqlite|sqlserver] [--schema s]... [--tables a,b] [--full]
+                          [--timeout segundos]
                           lee solo los metadatos de la base (nunca los datos) y arma un diagrama ER.
                           Recomendado: --url-env lee la URL de una variable de entorno. --url queda en el
                           historial de la shell y puede exponer la contraseña; nunca se imprime sin enmascarar.
                           --full: also draw indexes, views and stored procedures, and print their details on stderr.
+                          --timeout: cuánto esperar a la base en total (por defecto 15 s); súbelo si es grande o lenta.
   discover [carpeta]      [--out mapa.json|mapa.oak] [--depth modules|packages] [--max-files n] [--lang es|en]
                           dibuja la arquitectura del código (partes, dependencias, servicios)
   drift  [carpeta] --diagram mapa.json [--write] [--json] [--depth …]
@@ -39,7 +41,7 @@ const HELP = `open-arch-kit
   live   [carpeta]        [--port 4800] [--no-open] [--lan]   panel en vivo
                           --lan: visible en la red; desde otra máquina abre el enlace "En la red" que
                           muestra la consola (lleva una clave de acceso que cambia en cada arranque)
-${existsSync(new URL('../cloud', import.meta.url)) ? SERVE_HELP : ''}  link   <repo>           [--to http://localhost:4900] [--token T] [--watch] [--propose|--apply] [--only arch|classes|er] [--name "Conector"]
+${existsSync(new URL('../cloud', import.meta.url)) ? SERVE_HELP : ''}  link   <repo>           [--to http://localhost:4900] [--token T] [--watch] [--propose|--apply] [--only arch|classes|er] [--max-files n] [--name "Conector"]
                           crea o actualiza en el servidor los diagramas del repositorio; con --propose (por defecto
                           con --watch) deja una propuesta para aplicar o descartar en el panel
   connect                 [--to URL | --local] [--agent claude|codex|cursor] [--print]
@@ -53,8 +55,6 @@ ${existsSync(new URL('../cloud', import.meta.url)) ? SERVE_HELP : ''}  link   <r
 Por defecto: render → svg,png · salida en ./out`;
 
 const HELP_FLAGS = new Set(['--help', '-h']);
-/** Commands that load the shared browser; the others never start it. */
-const BROWSER_COMMANDS = new Set(['render', 'convert']);
 
 async function link(argv: string[]): Promise<void> {
   const { linkUsage, parseLinkArgs, runLink } = await import('./link/index.js');
@@ -110,6 +110,7 @@ async function main(): Promise<void> {
       schema: { type: 'string', multiple: true },
       tables: { type: 'string' },
       full: { type: 'boolean', default: false },
+      timeout: { type: 'string' },
       depth: { type: 'string' },
       'max-files': { type: 'string' },
       lang: { type: 'string' },
@@ -194,7 +195,8 @@ async function main(): Promise<void> {
         import('./write-source.js'),
       ]);
       const src = dbSourceOf(values);
-      const res = await introspectDatabase(src, { name: databaseName(src) });
+      const timeoutMs = millisecondsOf(values.timeout);
+      const res = await introspectDatabase(src, { name: databaseName(src), timeoutMs });
       const text = diagramText(res.diagram, foundFormat(values.out));
       console.error(`${sourceLabel(src)} · ${introspectionSummary(res)}`);
       for (const warning of res.warnings) console.error(`  · ${warning}`);
@@ -221,8 +223,10 @@ async function main(): Promise<void> {
       const [{ checkDrift }, { scanOf }] = await Promise.all([import('./map.js'), import('./cli-options.js')]);
       const scan = scanOf(values);
       const res = await checkDrift(args[0] ?? '.', values.diagram, { ...scan, write: values.write });
-      if (values.json) console.log(JSON.stringify(res.report, null, 2));
-      else console.log(res.summary);
+      if (values.json) {
+        console.log(JSON.stringify(res.report, null, 2));
+        for (const warning of res.warnings) console.error(warning);
+      } else console.log(res.summary);
       if (res.updated) console.log(`Diagrama actualizado: ${res.updated}`);
       else if (!res.report.clean) process.exitCode = 1;
       return;
@@ -260,5 +264,6 @@ main()
     process.exitCode = 1;
   })
   .finally(async () => {
-    if (BROWSER_COMMANDS.has(process.argv[2] ?? '')) await (await import('./browser.js')).closeBrowser();
+    // The only command that starts the shared browser and ends.
+    if (process.argv[2] === 'render') await (await import('./browser.js')).closeBrowser();
   });

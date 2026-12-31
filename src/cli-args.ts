@@ -20,3 +20,14 @@ export function parseCliArgs<T extends ParseArgsConfig>(config: T, usage: string
     throw err;
   }
 }
+
+/** The longest wait that can be asked for: a timer of Node takes no more than 24 days, and nobody waits an hour for this. */
+export const LONGEST_TIMEOUT_S = 3600;
+
+/** The seconds of `--timeout`, in milliseconds; undefined when it is not given. */
+export function millisecondsOf(timeout: string | undefined): number | undefined {
+  if (timeout === undefined) return undefined;
+  const seconds = Number(timeout);
+  if (timeout.trim() === '' || !(seconds >= 1 && seconds <= LONGEST_TIMEOUT_S)) throw new Error(`--timeout debe ser un número de segundos de 1 a ${LONGEST_TIMEOUT_S}: "${timeout}".`);
+  return Math.round(seconds * 1000);
+}

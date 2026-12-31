@@ -63,7 +63,7 @@ function settled(file: JsonObject, result: CommandResult, doc: JsonObject, dropp
 }
 
 /** The boxes with no other keys than theirs: a piece can have the name of something that every object has, such as `constructor`. */
-const onlyBoxes = (boxes: Record<string, Box>): Record<string, Box> => Object.assign(Object.create(null) as Record<string, Box>, boxes);
+const onlyBoxes = (boxes: Record<string, Box>): Record<string, Box> => (Object.getPrototypeOf(boxes) === null ? boxes : Object.assign(Object.create(null) as Record<string, Box>, boxes));
 
 function runOnView(file: JsonObject, cmd: Command, call: CommandCall, ctx: CommandCtx): CommandResult {
   const pageError = pageRefusal(file, call.page);

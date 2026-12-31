@@ -18,4 +18,8 @@ describe('CLI start-up', () => {
   it('keeps the serve parent, which only waits for the server, free of the renderer and the live panel', () => {
     expect(graphOf('serve.ts')).toEqual({ modules: ['brand.ts', 'net.ts', 'root.ts', 'serve.ts'], packages: ['zod'] });
   });
+
+  it('starts no command with puppeteer loaded: only the first browser brings it', () => {
+    for (const entry of ['mcp.ts', 'api.ts', 'live.ts', 'cli-options.ts', 'convert-to.ts', 'read-source.ts']) expect(graphOf(entry).packages, entry).not.toContain('puppeteer-core');
+  });
 });

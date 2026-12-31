@@ -7,27 +7,28 @@ import {
   findLane,
   findShape,
   findZone,
-  getAt,
   graphKind,
   GRAPHS,
   groupShapes,
   isLocked,
   isObject,
+  lockTest,
   moveNodes,
-  moveShapes,
-  moveZone,
+  moveZones,
   nudge,
-  patchAt,
+  objectAt,
+  patchElements,
   put,
   pinAll,
   placedIds,
-  reparent,
+  reparentNodes,
   reparentZone,
   selectionOfParts,
   shapesOf,
+  shiftShapes,
   ungroupShapes,
   unlocked,
-  unwrapZone,
+  unwrapZones,
   wrapInZone,
   zoneContainer,
   zoneMembers,
@@ -35,9 +36,12 @@ import {
   type Container,
   type Json,
   type JsonObject,
+  type Patch,
   type Point,
+  type ShapeMove,
 } from '../model/index.js';
-import { isPiece, shiftedLook } from '../model/pieces.js';
+import { shiftedLook } from '../model/pieces.js';
+import { pieceRoles } from 'oak-format/engine/model/look/pieces.js';
 import { isRefusal, resolveRefs, selectionOf, targetRef, type Refusal, type Target } from './refs.js';
 import { RefListSchema } from './schemas.js';
 import { defineCommand, edited, POSITIONED, refuse, type CommandCtx, type CommandResult } from './types.js';
@@ -49,72 +53,86 @@ const MIN_DISTRIBUTE = 3;
 const typeName = (doc: JsonObject): string => (typeof doc.type === 'string' ? doc.type : commandsTexts().common.thisDocument);
 
 /** Boxes the layout writes into `positions`: nodes, state notes and empty zones. */
-const isPlaced = (doc: JsonObject, id: string): boolean => placedIds(doc).includes(id);
+const placedIn = (doc: JsonObject): ReadonlySet<string> => new Set(placedIds(doc));
 
-function commentAt(doc: JsonObject, path: string, at: (x: number, y: number) => Point): JsonObject {
-  const c = getAt(doc, path);
-  if (!isObject(c)) return doc;
-  const p = at(typeof c.x === 'number' ? c.x : 0, typeof c.y === 'number' ? c.y : 0);
-  return patchAt(doc, path, { x: Math.round(p.x), y: Math.round(p.y) });
+function commentAt(doc: JsonObject, path: string, to: Point | undefined, delta: Point): Patch {
+  const c = objectAt(doc, path);
+  const at = to ?? { x: (typeof c?.x === 'number' ? c.x : 0) + delta.x, y: (typeof c?.y === 'number' ? c.y : 0) + delta.y };
+  return { x: Math.round(at.x), y: Math.round(at.y) };
 }
 
-interface Shift {
+interface Shifted {
+  target: Target;
+  ref: string;
   /** New absolute top-left (move) or undefined to shift by `delta`. */
   to?: Point;
-  delta: Point;
 }
 
 /**
  * Moves shapes, comments, placed boxes and zones. Placed boxes go through `moveNodes`/`nudge`, so locked ones stay and
  * keep `{ locked }`; the rest of the canvas is pinned first so it keeps its place, as a drag on the web does.
  */
-function shiftTargets(what: string, doc: JsonObject, items: readonly { target: Target; ref: string; shift: Shift }[], { boxes, shared }: Pick<CommandCtx, 'boxes' | 'shared'>): CommandResult {
+function shiftTargets(what: string, doc: JsonObject, items: readonly Shifted[], delta: Point, { boxes, shared }: Pick<CommandCtx, 'boxes' | 'shared'>): CommandResult {
   const texts = commandsTexts().layout;
   let next = doc;
+  const isGraph = graphKind(doc) !== undefined;
+  const isHeld = lockTest(doc);
+  const placed = placedIn(doc);
+  const roles = pieceRoles(doc);
   const pins: Record<string, Point> = {};
-  const nudged: { id: string; delta: Point }[] = [];
+  const nudged: string[] = [];
+  const shapes: ShapeMove[] = [];
+  const zones: { id: string; delta: Point }[] = [];
+  const patches = new Map<string, Patch>();
   const touched: string[] = [];
   const locked: string[] = [];
-  for (const { target: t, ref, shift } of items) {
+  const flush = (): void => {
+    next = patchElements(next, [...patches].map(([path, patch]) => ({ ref: { kind: 'part', path }, patch })));
+    patches.clear();
+  };
+  /** What moves twice moves the second time from where the first one left it. */
+  const patch = (path: string, make: () => Patch): void => {
+    if (patches.has(path)) flush();
+    patches.set(path, make());
+  };
+  for (const { target: t, ref, to } of items) {
     if (t.kind === 'shape') {
-      const s = findShape(next, t.id);
-      const x = typeof s?.x === 'number' ? s.x : 0;
-      const y = typeof s?.y === 'number' ? s.y : 0;
-      next = moveShapes(next, [t.id], shift.to ? { x: shift.to.x - x, y: shift.to.y - y } : shift.delta);
+      shapes.push({ id: t.id, ...(to ? { to } : {}), delta });
       touched.push(t.id);
       continue;
     }
     if (t.kind === 'comment') {
-      next = commentAt(next, t.path, (x, y) => shift.to ?? { x: x + shift.delta.x, y: y + shift.delta.y });
+      patch(t.path, () => commentAt(next, t.path, to, delta));
       touched.push(t.id);
       continue;
     }
-    if (t.kind === 'part' && !shift.to && isPiece(doc, t.path)) {
-      next = patchAt(next, t.path, shiftedLook(next, t.path, shift.delta, shared));
+    if (t.kind === 'part' && !to && roles.get(t.path) === 'piece') {
+      patch(t.path, () => shiftedLook(next, t.path, delta, shared));
       touched.push(targetRef(doc, t));
       continue;
     }
-    const graph = graphKind(doc) !== undefined;
     if (t.kind !== 'node' && t.kind !== 'note' && t.kind !== 'zone') {
-      return refuse(`${what}: ${!graph && t.kind === 'part' && t.id !== undefined ? texts.noPositions(typeName(doc), POSITIONED.join(', ')) : texts.notMovable(ref)}`);
+      return refuse(`${what}: ${!isGraph && t.kind === 'part' && t.id !== undefined ? texts.noPositions(typeName(doc), POSITIONED.join(', ')) : texts.notMovable(ref)}`);
     }
-    if (isLocked(doc, t.id)) {
+    if (isHeld(t.id)) {
       locked.push(t.id);
       continue;
     }
-    if (isPlaced(doc, t.id)) {
-      if (shift.to) put(pins, t.id, shift.to);
-      else nudged.push({ id: t.id, delta: shift.delta });
+    if (placed.has(t.id)) {
+      if (to) put(pins, t.id, to);
+      else nudged.push(t.id);
       touched.push(t.id);
       continue;
     }
     const box = boxes[t.id];
-    if (!box && shift.to) return refuse(`${what}: ${texts.zoneWithoutBoxes(t.id)}`);
-    next = moveZone(next, t.id, shift.to && box ? { x: shift.to.x - box.x, y: shift.to.y - box.y } : shift.delta, boxes);
+    if (!box && to) return refuse(`${what}: ${texts.zoneWithoutBoxes(t.id)}`);
+    zones.push({ id: t.id, delta: to && box ? { x: to.x - box.x, y: to.y - box.y } : delta });
     touched.push(t.id);
   }
+  flush();
+  next = moveZones(shiftShapes(next, shapes), zones, boxes);
   if (Object.keys(pins).length > 0) next = moveNodes(pinAll(next, boxes), pins);
-  for (const { id, delta } of nudged) next = nudge(next, [id], delta, boxes);
+  next = nudge(next, nudged, delta, boxes);
   const held = locked.length > 0 ? commandsTexts().common.held(locked.join(', ')) : '';
   return edited(doc, next, touched, `${texts.moved(touched.join(', ') || commandsTexts().common.nothing)}${held}`, selectionOf(items.map((i) => i.target).filter((t) => touched.includes(targetRef(doc, t)))));
 }
@@ -134,9 +152,9 @@ const moveCommand = defineCommand({
     if (isRefusal(targets)) return refuse(targets.refused);
     const items = moves.flatMap((m, i) => {
       const target = targets[i];
-      return target ? [{ target, ref: m.id, shift: { to: { x: m.x, y: m.y }, delta: { x: 0, y: 0 } } }] : [];
+      return target ? [{ target, ref: m.id, to: { x: m.x, y: m.y } }] : [];
     });
-    return shiftTargets('move', doc, items, ctx);
+    return shiftTargets('move', doc, items, { x: 0, y: 0 }, ctx);
   },
 });
 
@@ -162,9 +180,9 @@ const nudgeCommand = defineCommand({
     if (isRefusal(targets)) return refuse(targets.refused);
     const carried = new Set(targets.flatMap((t) => (t.kind === 'zone' ? membersOf(doc, t.id) : [])));
     const items = targets.flatMap((target, i) =>
-      (target.kind === 'node' || target.kind === 'zone') && carried.has(target.id) ? [] : [{ target, ref: ids[i] ?? '', shift: { delta: { x: dx, y: dy } } }],
+      (target.kind === 'node' || target.kind === 'zone') && carried.has(target.id) ? [] : [{ target, ref: ids[i] ?? '' }],
     );
-    return shiftTargets('nudge', doc, items, ctx);
+    return shiftTargets('nudge', doc, items, { x: dx, y: dy }, ctx);
   },
 });
 
@@ -284,7 +302,8 @@ const reparentCommand = defineCommand({
     if (nesting !== undefined) return refuse(`reparent: ${nesting}`);
     const nodes = chosen.nodes;
     const free = unlocked(doc, nodes);
-    const locked = nodes.filter((id) => !free.includes(id));
+    const isFree = new Set(free);
+    const locked = nodes.filter((id) => !isFree.has(id));
     const kind = graphKind(doc);
     const ignoredRoot = kind !== undefined && GRAPHS[kind].container === 'lane' && container.kind === 'root';
     const toReparent = ignoredRoot ? [] : free.filter((id) => !sameContainer(containerOf(doc, id), container));
@@ -303,9 +322,9 @@ const reparentCommand = defineCommand({
         if (b) to[id] = { x: Math.round(b.x + dx), y: Math.round(b.y + dy) };
       }
       next = moveNodes(next, to);
-      for (const id of zones) next = moveZone(next, id, { x: dx, y: dy }, ctx.boxes);
+      next = moveZones(next, zones.map((id) => ({ id, delta: { x: dx, y: dy } })), ctx.boxes);
     }
-    for (const id of toReparent) next = reparent(next, id, container);
+    next = reparentNodes(next, toReparent, container);
     for (const id of zonesIn) next = reparentZone(next, id, container);
     if (toReparent.length + zonesIn.length > 0) next = pinAll(next, ctx.boxes);
     return edited(doc, next, all, summary, selectionOfParts({ nodes: free, shapes: [], zones }));
@@ -363,7 +382,7 @@ function wrapped(doc: JsonObject, refs: readonly string[], { boxes }: Pick<Comma
 /** Zones and lanes that go away; what they hold stays where it is. */
 function unwrapped(doc: JsonObject, ids: readonly string[], { boxes }: Pick<CommandCtx, 'boxes'>): CommandResult {
   const free = ids.map((id) => zoneMembers(doc, id) ?? { nodes: jsonIds(findLane(doc, id)?.nodes), zones: [] });
-  const next = pinAll(ids.reduce(unwrapZone, pinAll(doc, boxes)), boxes);
+  const next = pinAll(unwrapZones(pinAll(doc, boxes), ids), boxes);
   const nested = free.flatMap(({ zones }) => zones);
   const inner = new Set(nested.flatMap((id) => membersOf(doc, id)));
   const outer = (list: readonly string[]): string[] => [...new Set(list)].filter((id) => !inner.has(id) && !ids.includes(id));

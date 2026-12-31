@@ -3,7 +3,7 @@ import { allDocIds, findNode, retargetRefs, type JsonObject, type Selection } fr
 import { getAt, objectAt, pathOf } from 'oak-format/engine/model/path.js';
 import { PARTS, partsOf } from '../model/parts/index.js';
 import type { PartDescriptor } from 'oak-format/engine/model/parts/types.js';
-import { isRefusal, resolveRef, type Refusal, type Target } from './refs.js';
+import { isRefusal, resolverOf, type Refusal, type Target } from './refs.js';
 import { RefListSchema, RefSchema } from './schemas.js';
 import { defineCommand, edited, refuse, type Command } from './types.js';
 import { commandsTexts } from '../i18n/commands.js';
@@ -29,12 +29,13 @@ function targetPath(doc: JsonObject, target: Target): string | undefined {
 
 function resolvePartPaths(doc: JsonObject, parts: PartDescriptor, refs: readonly string[], command: string): string[] | Refusal {
   const paths: string[] = [];
+  const resolve = resolverOf(doc);
   for (const ref of refs) {
     if (parts.isNamedOnly?.(doc, ref)) {
       paths.push(ref);
       continue;
     }
-    const target = resolveRef(doc, ref);
+    const target = resolve(ref);
     if (isRefusal(target)) {
       if (getAt(doc, ref) !== undefined) {
         paths.push(ref);

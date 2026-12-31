@@ -30,19 +30,19 @@ import {
   nearSpot,
   parseClip,
   pasteClip,
-  patchAt,
-  patchEdge,
-  patchNode,
+  patchElements,
   patchShape,
-  patchZone,
   pinAll,
   selectionOfParts,
   placedIds,
   produce,
   put,
-  removeComment,
+  removeComments,
+  removeEdges,
+  removeLanes,
   removeSelection,
   removeShapes,
+  removeZones,
   renameId,
   retargetRefs,
   setLabel,
@@ -63,10 +63,9 @@ import {
 import { classValue } from '../model/look/edit.js';
 import { classIssue } from 'oak-format/engine/model/look/names.js';
 import { resolveLook } from 'oak-format/engine/model/look/resolve.js';
-import { pieceRole } from '../model/pieces.js';
+import { pieceRoles } from 'oak-format/engine/model/look/pieces.js';
 import { CORNER_MAX, PIECE_GLOW_MAX, PIECE_SCALE_MAX, PIECE_SCALE_MIN, PIECE_SHIFT_MAX, PIECE_TURN_MAX } from 'oak-format/engine/model/limits.js';
 import { FIGURES, TITLE_CASES, TITLE_PLACES } from 'oak-format/engine/model/kinds.js';
-import { patchLane } from 'oak-format/engine/model/ops.js';
 import { TITLE_KEYS, isBoxMotion, lookKeys, takesLook, valueProblem, type DressRole } from 'oak-format/engine/model/look/table.js';
 import { partsOf } from '../model/parts/index.js';
 import type { Definitions } from 'oak-format/engine/specs/look.js';
@@ -453,12 +452,10 @@ const removeParts = (doc: JsonObject, paths: readonly string[]): JsonObject => p
  */
 function removeTargets(doc: JsonObject, r: Removal): JsonObject {
   let next = r.parts.length > 0 ? removeParts(doc, r.parts) : doc;
-  for (const index of [...new Set(r.edges)].sort((a, b) => b - a)) next = removeSelection(next, { kind: 'edge', index });
+  next = removeEdges(next, r.edges);
   if (r.nodes.length > 0) next = removeSelection(next, { kind: 'node', ids: r.nodes });
-  for (const id of r.zones) next = removeSelection(next, { kind: 'zone', id });
-  for (const id of r.lanes) next = removeSelection(next, { kind: 'lane', id });
-  next = removeShapes(next, r.shapes);
-  for (const id of r.comments) next = removeComment(next, id);
+  next = removeLanes(removeZones(next, r.zones), r.lanes);
+  next = removeComments(removeShapes(next, r.shapes), r.comments);
   return detachOrphans(next, doc);
 }
 
@@ -612,16 +609,15 @@ const helpText = (): string => {
 };
 
 /** What a part of a drawing without boxes is: some of them have a look, and the rest only a status. */
-function partKind(doc: JsonObject, path: string): StyledKind {
-  const role = pieceRole(doc, path);
+function partKind(doc: JsonObject, role: DressRole | undefined): StyledKind {
   if (role === 'link' && doc.type === 'sequence') return 'message';
   return role === 'zone' || role === 'piece' || role === 'link' ? role : 'part';
 }
 
-function kindOf(doc: JsonObject, t: Target): StyledKind | undefined {
+function kindOf(doc: JsonObject, t: Target, roles: ReadonlyMap<string, DressRole>): StyledKind | undefined {
   const type = graphKind(doc);
   if (t.kind === 'shape') return findShape(doc, t.id)?.kind === 'arrow' ? 'arrow' : 'shape';
-  if (type === undefined) return t.kind === 'part' ? partKind(doc, t.path) : undefined;
+  if (type === undefined) return t.kind === 'part' ? partKind(doc, roles.get(t.path)) : undefined;
   if (t.kind === 'zone' || t.kind === 'lane') return type === 'state' ? 'composite' : 'zone';
   if (t.kind === 'node') return 'node';
   if (t.kind !== 'edge') return undefined;
@@ -661,25 +657,6 @@ function styleFor(kind: StyledKind, style: StyleFields): StyleResult {
 
 const toPatch = (fields: Record<string, FieldValue>): Patch => Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v ?? undefined]));
 
-function patchTarget(doc: JsonObject, t: Target, patch: Patch): JsonObject {
-  switch (t.kind) {
-    case 'node':
-      return patchNode(doc, t.id, patch);
-    case 'zone':
-      return patchZone(doc, t.id, patch);
-    case 'lane':
-      return patchLane(doc, t.id, patch);
-    case 'edge':
-      return patchEdge(doc, t.index, patch);
-    case 'shape':
-      return patchShape(doc, t.id, patch);
-    case 'part':
-      return patchAt(doc, t.path, patch);
-    default:
-      return doc;
-  }
-}
-
 /** Fields that depend on another one of the same element, or on what an animation changes. */
 const MOVING: readonly StyleKey[] = ['motion', 'speed', 'carry'];
 
@@ -704,19 +681,21 @@ const styleCommand = defineCommand({
     const targets = resolveRefs(doc, ids);
     if (isRefusal(targets)) return refuse(targets.refused);
     const used = new Set<StyleKey>();
-    let next = doc;
+    const patches: Parameters<typeof patchElements>[1][number][] = [];
     const touched: string[] = [];
     const kinds = new Set<StyledKind>();
+    const roles = pieceRoles(doc);
     for (const t of targets) {
-      const kind = kindOf(doc, t);
-      if (kind === undefined) continue;
+      const kind = kindOf(doc, t, roles);
+      if (kind === undefined || t.kind === 'note' || t.kind === 'comment') continue;
       kinds.add(kind);
       const { fields, used: applied } = styleFor(kind, style);
       for (const k of applied) used.add(k);
       if (Object.keys(fields).length === 0) continue;
-      next = patchTarget(next, t, toPatch(fields));
+      patches.push({ ref: t, patch: toPatch(fields) });
       touched.push(targetRef(doc, t));
     }
+    const next = patchElements(doc, patches);
     const isForLines = typeof style.motion === 'string' && !isBoxMotion(style.motion) && !used.has('motion') && (kinds.has('node') || kinds.has('composite') || kinds.has('shape') || kinds.has('piece'));
     if (isForLines) return refuse(`style: ${lookTexts().boxMotion}`);
     const unused = given.filter((k) => !used.has(k));

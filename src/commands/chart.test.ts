@@ -290,3 +290,13 @@ describe('chart_edit · validation', () => {
     expect(run(CHART(), { action: 'add_series', name: '' }).refused).toMatch(/^chart_edit: name:/);
   });
 });
+
+describe('chart_edit values, written at once', () => {
+  it('changes only what is different, and fills with zeros only as far as it needs', () => {
+    const doc = (values: number[]): JsonObject => ({ type: 'chart', kind: 'bar', categories: ['a', 'b', 'c', 'd'], series: [{ name: 's', values }] });
+    const edit = (before: number[], values: number[]) => run(doc(before), { action: 'values', series: 0, values });
+    expect(edit([1, 2, 3, 4], [1, 5]).touched).toEqual(['series.0.values.1', 'series.0.values.2', 'series.0.values.3']);
+    expect(getAt(edit([1], [1, 0, 7]).doc ?? {}, 'series.0.values')).toEqual([1, 0, 7, 0]);
+    expect(edit([1, 2, 0, 0], [1, 2]).doc).toBeUndefined();
+  });
+});

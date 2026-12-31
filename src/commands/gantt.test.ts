@@ -3,6 +3,9 @@ import { parseDay } from 'oak-format/engine/render/gantt-calendar.js';
 import type { JsonObject } from 'oak-format/engine/model/model.js';
 import { getAt, objectAt } from 'oak-format/engine/model/path.js';
 import { objects, str } from 'oak-format/engine/model/parts/common.js';
+import { renderDiagram } from 'oak-format/engine/render/index.js';
+import { readDiagram } from 'oak-format/engine/read-diagram.js';
+import { langFrom } from 'oak-format/engine/i18n/lang.js';
 import { ganttEditCommand } from './gantt.js';
 import type { CommandCtx, CommandResult } from './types.js';
 
@@ -330,5 +333,62 @@ describe('gantt_edit holiday', () => {
   it('refuses an invalid holiday date', () => {
     expect(run(PLAN(), { action: 'holiday', op: 'add', day: '25-12-2026' }).refused).toMatch(/YYYY-MM-DD/);
     expect(run(PLAN(), { action: 'holiday', op: 'add', day: '2026-02-30' }).refused).toMatch(/no es una fecha válida/);
+  });
+});
+
+describe('gantt_edit with dates and lengths that a file cannot hold', () => {
+  const FAR = (task: JsonObject, extra: JsonObject = {}): JsonObject => ({ type: 'gantt', sections: [{ title: 'S', tasks: [{ id: 'a', name: 'A', ...task }] }], ...extra });
+  const A = { start: '2026-12-07', duration: '5d' };
+  const dates = (doc: JsonObject, args: JsonObject): CommandResult => run(doc, { action: 'dates', task: 'a', ...args });
+
+  it.each([1e7, -740_000, 1e12, -1e12, 1e17, Number.MAX_VALUE])('refuses a shift of %s days, also with working days', (shift) => {
+    for (const extra of [{}, { workdays: true, holidays: ['2026-12-08'] }] as JsonObject[]) {
+      expect(dates(FAR(A, extra), { shift }).refused).toContain('0100-01-01 a 9999-12-31');
+      expect(run(FAR(A, { ...extra, markers: [{ date: '2026-12-07', label: 'M' }] }), { action: 'marker', op: 'move', marker: 0, shift }).refused).toContain('9999-12-31');
+      expect(run({ ...FAR(A, extra), sections: [...objects(FAR(A).sections), { title: 'T', tasks: [{ id: 'b', name: 'B', ...A }] }] }, { action: 'move', task: 'a', section: 1, index: 0, shift }).refused).toBeTruthy();
+    }
+  });
+
+  it('refuses a new task on a day that has no date', () => {
+    for (const day of [1e8, -1e8, Number.MAX_SAFE_INTEGER]) expect(run(FAR(A), { action: 'add_task', section: 0, day }).refused).toContain('9999-12-31');
+    expect(run(FAR(A, { workdays: true, holidays: ['9999-12-31'] }), { action: 'add_task', section: 0, start: '9999-12-31' }).refused).toContain('9999-12-31');
+  });
+
+  it('refuses a task with an end past the last date, and one that is too long', () => {
+    expect(dates(FAR({ start: '2026-12-07', end: '2026-12-20' }), { start: '9999-12-30' }).refused).toContain('9999-12-31');
+    expect(dates(FAR(A), { end: '9000-01-01' }).refused).toContain('9999 días');
+    expect(objectAt(changed(dates(FAR({ start: '9999-12-01', duration: '5d' }), { end: '9999-12-31' })), 'sections.0.tasks.0')?.duration).toBe('31d');
+  });
+
+  it('does not save a baseline with a date that has no text', () => {
+    expect(run(FAR({ start: '9999-12-30', duration: '9d' }), { action: 'baseline', op: 'save' }).refused).toBeTruthy();
+  });
+
+  it('keeps a date that reads when the link of a task past the last date is removed', () => {
+    const doc = FAR({ start: '9999-12-30', duration: '9d' });
+    const two = { ...doc, sections: [{ title: 'S', tasks: [...objects(objects(doc.sections)[0]?.tasks), { id: 'b', name: 'B', after: 'a', duration: '1d' }] }] };
+    expect(objectAt(changed(run(two, { action: 'link', from: 'a', to: 'b' })), 'sections.0.tasks.1')?.start).toMatch(/^\d{4}-\d\d-\d\d$/);
+  });
+
+  it('says it in English too', () => {
+    langFrom(() => 'en');
+    try {
+      expect(dates(FAR(A), { shift: 1e7 }).refused).toContain('that date cannot be saved');
+      expect(dates(FAR(A), { end: '9000-01-01' }).refused).toContain('9999 days');
+    } finally {
+      langFrom(() => 'es');
+    }
+  });
+
+  it('never says OK for a plan that does not read back and draw', async () => {
+    const days = [0, 1, -1, 400, -400, 2_900_000, 2_912_300, 2_912_400, -703_000, -704_000, 1e6, 1e9];
+    for (const task of [A, { start: '2026-12-07', end: '2026-12-11' }, { start: '2026-12-07', milestone: true }] as JsonObject[]) {
+      for (const workdays of [false, true]) {
+        for (const shift of days) {
+          const made = dates(FAR(task, { workdays }), { shift });
+          if (made.doc) expect((await renderDiagram(readDiagram(made.doc).spec)).svg, `${shift}`).not.toContain('NaN');
+        }
+      }
+    }
   });
 });

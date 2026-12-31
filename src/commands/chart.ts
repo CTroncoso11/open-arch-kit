@@ -20,6 +20,7 @@ import {
   insertSeries,
   removeChartParts,
   seriesName,
+  valuesOf,
   type ChartKind,
 } from 'oak-format/engine/model/parts/chart.js';
 import { isRefusal, type Refusal } from './refs.js';
@@ -140,6 +141,15 @@ const chartEditShape = {
   points: Points.optional(),
   matrix: Matrix.optional(),
 } satisfies z.ZodRawShape;
+
+/** The values of a series with those of `changed` as they are wanted, and zeros up to the last of them. */
+function withValuesAt(doc: JsonObject, s: number, wanted: readonly number[], changed: readonly number[]): Json[] {
+  const own = objects(doc.series)[s]?.values;
+  const values = Array.isArray(own) ? [...own] : [];
+  while (values.length <= (changed.at(-1) ?? -1)) values.push(0);
+  for (const c of changed) values[c] = wanted[c] ?? 0;
+  return values;
+}
 
 function resolveSeries(doc: JsonObject, ref: Selector): number | Refusal {
   const list = objects(doc.series);
@@ -286,14 +296,11 @@ export const chartEditCommand = defineCommand({
         if (args.values.length > count) {
           return refuse(`chart_edit: ${t.tooManyValues(count, args.values.length)}`);
         }
-        let next = doc;
-        const touched: string[] = [];
-        for (let c = 0; c < count; c++) {
-          const edit = editValue(next, s, c, args.values[c] ?? 0);
-          if (!edit) continue;
-          next = edit.doc;
-          touched.push(...edit.paths);
-        }
+        const now = valuesOf(doc, s);
+        const wanted = Array.from({ length: count }, (_, c) => args.values[c] ?? 0);
+        const changed = wanted.flatMap((value, c) => (now[c] === value ? [] : [c]));
+        const next = changed.length === 0 ? doc : setAt(doc, `series.${s}.values`, withValuesAt(doc, s, wanted, changed));
+        const touched = changed.map((c) => `series.${s}.values.${c}`);
         const summary = t.setValues(seriesName(doc, s));
         return edited(doc, next, touched, summary, { kind: 'node', ids: touched });
       }

@@ -4,7 +4,7 @@ import { takeId } from 'oak-format/engine/model/ids.js';
 import { isObject, type JsonObject, type ShapeColor } from 'oak-format/engine/model/model.js';
 import { joinPath, listAt, objectAt, produce, removeAll } from 'oak-format/engine/model/path.js';
 import { duplicateAfter, idProblem, insertNear, objects, outermost, removeGuarded, str, strings, takenBeside } from 'oak-format/engine/model/parts/common.js';
-import { ISO, resolveDoc, shownDay } from './gantt-dates.js';
+import { ISO, lastIso, resolveDoc, shownDay } from './gantt-dates.js';
 import type { PartDescriptor, PartEdit } from 'oak-format/engine/model/parts/types.js';
 
 export const TASK = /^sections\.(\d+)\.tasks\.(\d+)$/;
@@ -47,7 +47,7 @@ function firstDate(doc: JsonObject): string {
 export function keepDate(doc: JsonObject, t: JsonObject, placed: Map<string, Resolved> | undefined): void {
   if (afterOf(t).length > 0 || t.start !== undefined) return;
   const res = placed?.get(str(t.id));
-  t.start = res ? isoDay(shownDay(res)) : firstDate(doc);
+  t.start = res ? lastIso(shownDay(res)) : firstDate(doc);
 }
 
 const whenAfter = (doc: JsonObject, prev: string | undefined): JsonObject => (prev === undefined ? { start: firstDate(doc) } : { after: prev });
@@ -196,8 +196,8 @@ export function patchMarker(doc: JsonObject, path: string, patch: MarkerPatch): 
 
 function duplicate(doc: JsonObject, paths: readonly string[]): PartEdit | undefined {
   const list = outermost(paths).filter((p) => isTask(doc, p) || isSection(doc, p));
-  return duplicateAfter(doc, list, (copy, draft) => {
-    const taken = takenBeside(draft, taskIds(draft));
+  const taken = takenBeside(doc, taskIds(doc));
+  return duplicateAfter(doc, list, (copy) => {
     const tasks = Array.isArray(copy.tasks) ? objects(copy.tasks) : [copy];
     const renamed = new Map(tasks.map((t) => [str(t.id), takeId(str(t.id), taken)]));
     for (const t of tasks) {

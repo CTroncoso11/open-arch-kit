@@ -15,17 +15,11 @@ import { readSource } from './read-source.js';
 import { standaloneSvg } from 'oak-format/engine/standalone-svg.js';
 import { lookHtml, withoutIdleRules, type Look } from 'oak-format/engine/theme.js';
 import { parseDiagram, renderDiagram } from 'oak-format/engine/render/index.js';
-import type { ExportOptions } from './export-options.js';
+import { MOTION_FORMATS, OUT_FORMATS, RENDER_FORMATS, type ExportOptions, type MotionFormat, type RenderFormat } from './export-options.js';
 import type { DiagramSpec, PagesSpec, RenderedDiagram } from 'oak-format/engine/types.js';
 
-export const OUT_FORMATS = ['svg', 'png', 'webp', 'pdf', 'html'] as const;
-type OutFormat = (typeof OUT_FORMATS)[number];
-
-/** Animated exports: edges get a dash-flow loop of MOTION.seconds. */
-export const MOTION_FORMATS = ['svg-animated', 'gif', 'webp-animated', 'webm', 'mp4'] as const;
-export type MotionFormat = (typeof MOTION_FORMATS)[number];
-export const RENDER_FORMATS = [...OUT_FORMATS, ...MOTION_FORMATS] as const;
-export type RenderFormat = OutFormat | MotionFormat;
+export { MOTION_FORMATS, OUT_FORMATS, RENDER_FORMATS };
+export type { MotionFormat, RenderFormat };
 
 const SUFFIX: Record<RenderFormat, string> = {
   svg: '.svg',

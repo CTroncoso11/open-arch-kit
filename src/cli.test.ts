@@ -331,6 +331,13 @@ describe.skipIf(buildError !== undefined).concurrent('open-arch-kit CLI', () => 
       expect(res.stderr).toContain('2 relaciones');
     });
 
+    it('takes the time limit from --timeout', async () => {
+      expect((await cli('discover-db', '--sqlite', 'db-cli.db', '--timeout', '60')).code).toBe(0);
+      const wrong = await cli('discover-db', '--sqlite', 'db-cli.db', '--timeout', 'soon');
+      expect(wrong.code).toBe(1);
+      expect(wrong.stderr).toContain('--timeout debe ser un número de segundos');
+    });
+
     it('filters tables and schemas from the CLI options', async () => {
       const res = await cli('discover-db', '--sqlite', 'db-cli.db', '--tables', 'clientes');
       expect(res.code, res.stderr).toBe(0);

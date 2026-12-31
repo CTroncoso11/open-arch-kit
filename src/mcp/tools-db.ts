@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { LONGEST_TIMEOUT_S } from '../cli-args.js';
 import { SqlDialectSchema } from '../convert/to-sql/dialects.js';
 import { introspectDatabase, type DbSource } from '../db-introspect.js';
 import { catalogReport, databaseName, diagramText, introspectionSummary } from '../discover/describe-db.js';
@@ -22,6 +23,7 @@ export function registerDbTools(server: McpServer): void {
         schemas: z.array(z.string()).optional().describe('Schemas to include (the main schema by default).'),
         tables: z.array(z.string()).optional().describe('Tables to include (all by default).'),
         full: z.boolean().optional().describe('Also read and draw indexes, views, stored procedures and functions, checks, triggers and column details (off by default).'),
+        timeoutSeconds: z.number().min(1).max(LONGEST_TIMEOUT_S).optional().describe('How long to wait for the database in all, in seconds (15 by default). Raise it for a big or slow one.'),
         outPath: z.string().optional().describe('Absolute .oak or .json path where the diagram is saved (optional).'),
       },
     },
@@ -35,7 +37,7 @@ export function registerDbTools(server: McpServer): void {
           ...(args.tables !== undefined && { tables: args.tables }),
           ...(args.full !== undefined && { full: args.full }),
         };
-        const res = await introspectDatabase(source, { name: databaseName(source) });
+        const res = await introspectDatabase(source, { name: databaseName(source), ...(args.timeoutSeconds !== undefined && { timeoutMs: args.timeoutSeconds * 1000 }) });
         const text = diagramText(res.diagram, args.outPath === undefined ? 'oak' : foundFormat(args.outPath));
         const texts = serverTexts().database;
         if (args.outPath !== undefined) writeFileSync(args.outPath, text, 'utf8');

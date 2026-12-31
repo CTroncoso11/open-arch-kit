@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import * as Effect from 'effect/Effect';
-import puppeteer, { type Browser, type KeyInput, type Page } from 'puppeteer-core';
+import type { Browser, KeyInput, Page } from 'puppeteer-core';
 import { z } from 'zod';
 import { attempt, closeQuietly, isTransient, messageOf, OutsideFailure } from './effects.js';
 import type { VideoChunk } from './live-motion.js';
@@ -20,8 +20,9 @@ const CANDIDATES = [
   '/usr/bin/chromium',
 ].filter((p): p is string => typeof p === 'string' && p.length > 0);
 
+/** puppeteer is loaded with the first browser: most commands, and an MCP server that only edits, never open one. */
 const launch = (executablePath: string): Effect.Effect<Browser, OutsideFailure> =>
-  attempt(() => puppeteer.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-gpu'] }));
+  attempt(async () => (await import('puppeteer-core')).default.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-gpu'] }));
 
 /** The first installed browser that starts: when one is there but does not start, the next one takes its place. */
 export const launchFirst = <A>(paths: readonly string[], start: (path: string) => Effect.Effect<A, OutsideFailure>): Effect.Effect<A, OutsideFailure> =>

@@ -1,8 +1,9 @@
 import type { Definitions } from 'oak-format/engine/specs/look.js';
 import type { Size } from 'oak-format/engine/model/edit/placement.js';
 import { resolveLook } from 'oak-format/engine/model/look/resolve.js';
-import type { Box, JsonObject, Point } from 'oak-format/engine/model/model.js';
-import { findNode, patchNode } from 'oak-format/engine/model/ops.js';
+import { GRAPHS } from 'oak-format/engine/model/graph.js';
+import { isObject, type Box, type JsonObject, type Point } from 'oak-format/engine/model/model.js';
+import { findNode, graphKind, patchNode } from 'oak-format/engine/model/ops.js';
 import { objectAt } from 'oak-format/engine/model/path.js';
 import { layoutMindmap } from 'oak-format/engine/render/mindmap-layout.js';
 import { nodeSize } from 'oak-format/engine/size/node.js';
@@ -24,6 +25,20 @@ function ideaAt(doc: JsonObject, path: string, asked: Size): Size | undefined {
   return { w: Math.round(box.width), h: Math.round(box.height) };
 }
 
+/** The document with only one of its boxes, which is enough to measure it: each measure copies and dresses all that the document has. */
+function alone(doc: JsonObject, id: string): JsonObject {
+  const kind = graphKind(doc);
+  const node = kind && findNode(doc, id);
+  if (!node) return doc;
+  const { nodes, zones, edges, members } = GRAPHS[kind];
+  const { [edges]: links, positions: _positions, shapes: _shapes, comments: _comments, ...rest } = doc;
+  if (zones !== undefined) delete rest[zones];
+  if (members) delete rest[members.key];
+  // A bar of a state is as long as its connections need.
+  const own = Array.isArray(links) ? links.filter((link) => isObject(link) && (link.from === id || link.to === id)) : [];
+  return { ...rest, [nodes]: [node], [edges]: own };
+}
+
 /** The size that a node is drawn at when it asks for this one: never less than its text needs. `key`: its id, or its path in a mind map. */
 function drawnAt(doc: JsonObject, key: string, asked: Size, shared?: Definitions): Size | undefined {
   if (doc.type === 'mindmap') return ideaAt(resolveLook(doc, shared), key, asked);
@@ -36,10 +51,11 @@ function drawnAt(doc: JsonObject, key: string, asked: Size, shared?: Definitions
  */
 export function nodeResizer(doc: JsonObject, key: string, shared?: Definitions): (start: Box, handle: ResizeHandle, pointer: Point, opts: ResizeOptions) => Box {
   const known = new Map<number, Size | undefined>();
+  const small = alone(doc, key);
   const at = (w: number): Size | undefined => {
     if (!known.has(w)) {
       try {
-        known.set(w, drawnAt(doc, key, { w, h: MIN_NODE_SIDE }, shared));
+        known.set(w, drawnAt(small, key, { w, h: MIN_NODE_SIDE }, shared));
       } catch {
         known.set(w, undefined);
       }

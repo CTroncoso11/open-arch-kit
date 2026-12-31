@@ -11,6 +11,17 @@ import { commandsTexts } from '../i18n/commands.js';
 
 /* What an edit must not leave wrong. What was wrong before it is not its fault, and does not stop it. */
 
+/* A document never changes, and most of the time the one before an edit is the one after the last edit. */
+const formats = new WeakMap<JsonObject, { needed: number | undefined }>();
+
+function neededBy(doc: JsonObject): number | undefined {
+  const known = formats.get(doc) ?? { needed: neededFormat(doc) };
+  formats.set(doc, known);
+  return known.needed;
+}
+
+const issues = new WeakMap<JsonObject, { shared: Definitions | undefined; format: number; found: LookIssue[] }>();
+
 /** The first message that is there more times after than before. */
 function firstNew(before: readonly LookIssue[], after: readonly LookIssue[]): string | undefined {
   const known = new Map<string, number>();
@@ -24,13 +35,18 @@ function firstNew(before: readonly LookIssue[], after: readonly LookIssue[]): st
 
 /** The format to read a document before and after an edit, which can be the first to need it. */
 function formatToRead(before: JsonObject, after: JsonObject, shared: Definitions | undefined): number {
-  const known = [shared?.format, before.format, after.format, neededFormat(before), neededFormat(after)];
+  const known = [shared?.format, before.format, after.format, neededBy(before), neededBy(after)];
   return Math.max(FORMAT_STYLES, ...known.flatMap((format) => (typeof format === 'number' ? [format] : [])));
 }
 
 /** The names and the limits of a file, or of a page with what its file shares. */
-const namesIn = (doc: JsonObject, shared: Definitions | undefined, format: number): LookIssue[] =>
-  shared === undefined ? lookIssues({ ...doc, format }) : lookIssues(doc, format >= FORMAT_DATA ? { ...shared, format } : { ...shared });
+function namesIn(doc: JsonObject, shared: Definitions | undefined, format: number): LookIssue[] {
+  const known = issues.get(doc);
+  if (known && known.shared === shared && known.format === format) return known.found;
+  const found = shared === undefined ? lookIssues({ ...doc, format }) : lookIssues(doc, format >= FORMAT_DATA ? { ...shared, format } : { ...shared });
+  issues.set(doc, { shared, format, found });
+  return found;
+}
 
 /** What an edit leaves wrong in the names of a file or of a page: a definition, an element or a connection that does not exist, or a limit that it passes. */
 export function newProblem(before: JsonObject, after: JsonObject, shared?: Definitions): string | undefined {

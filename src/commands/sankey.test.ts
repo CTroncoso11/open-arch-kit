@@ -32,4 +32,14 @@ describe('sankey_edit', () => {
       { from: 'x', to: 'z', value: 1 },
     ]);
   });
+
+  it('keeps the titles that somebody wrote when a table is linked and taken off', () => {
+    const table = { columns: [{ name: 'a', type: 'text' }, { name: 'b', type: 'text' }], rows: [['web', 'paid']] };
+    const data = { from: 't', steps: ['a', 'b'], count: true };
+    const linked = run({ ...FLOW, nodes: [{ id: 'web', title: 'Web site' }, { id: 'paid' }], links: [{ from: 'web', to: 'paid', value: 1 }], datasets: { t: table } }, { action: 'data', data }).doc ?? {};
+    expect(linked.nodes).toEqual([{ id: 'web', title: 'Web site' }]);
+    const written = run(linked, { action: 'data', data: null }).doc ?? {};
+    expect(written.nodes).toEqual([{ id: 'web', title: 'Web site' }, { id: 'paid', title: 'paid' }]);
+    expect(run(written, { action: 'data', data }).doc?.nodes).toEqual([{ id: 'web', title: 'Web site' }]);
+  });
 });

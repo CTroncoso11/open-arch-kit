@@ -3,6 +3,7 @@ export * from './refs.js';
 export * from './schemas.js';
 export * from './registry.js';
 export * from './run.js';
+export * from './boxes.js';
 export * from './layout.js';
 export * from './resize.js';
 export * from './rotate.js';

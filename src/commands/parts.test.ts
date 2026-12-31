@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { JsonObject } from 'oak-format/engine/model/model.js';
 import { getAt, listAt, objectAt } from 'oak-format/engine/model/path.js';
 import { commandByName, COMMANDS } from './registry.js';
+import { resolverOf } from './refs.js';
 import { runCommand } from './run.js';
 import type { CommandCtx, CommandResult } from './types.js';
 
@@ -254,5 +255,25 @@ describe('part_key', () => {
 
   it('refuses types without a key handler', () => {
     expect(run(SEQ(), 'part_key', { ids: ['participants.0'], key: 'Tab' }).refused).toMatch(/no tiene creación por teclado/);
+  });
+});
+
+describe('many parts at once', () => {
+  it('gives new ids to the copies of a whole plan, one after another', () => {
+    const tasks = ['a', 'a-2', 'b', 'c'].map((id) => ({ id, name: id, start: '2026-12-07', duration: '1d' }));
+    const doc: JsonObject = { type: 'gantt', shapes: [{ id: 'b-2', kind: 'rect', x: 0, y: 0, w: 10, h: 10 }], sections: [{ title: 'S', tasks }] };
+    const made = changed(run(doc, 'part_duplicate', { ids: ['a', 'a-2', 'b', 'sections.0.tasks.3'] }));
+    const ids = (listAt(made, 'sections.0.tasks') ?? []).map((_, i) => objectAt(made, `sections.0.tasks.${i}`)?.id);
+    expect(ids).toEqual(['a', 'a-4', 'a-2', 'a-3', 'b', 'b-3', 'c', 'c-2']);
+  });
+
+  it('reads the document a fixed number of times, however many references there are', () => {
+    let reads = 0;
+    const steps = Array.from({ length: 400 }, (_, i) => ({ from: 'web', to: 'api', label: `call ${i}` }));
+    const doc: JsonObject = { type: 'sequence', participants: [{ id: 'web' }, { id: 'api' }], steps };
+    Object.defineProperty(doc, 'title', { enumerable: true, get: () => (reads++, 'T') });
+    const resolve = resolverOf(doc);
+    for (let i = 0; i < 400; i++) expect(resolve(`steps.${i}`)).toMatchObject({ kind: 'part', path: `steps.${i}` });
+    expect(reads).toBe(1);
   });
 });

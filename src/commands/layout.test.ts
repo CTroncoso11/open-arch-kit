@@ -329,3 +329,35 @@ describe('containers around boxes and zones', () => {
     expect(run(changed(r), 'group', { ids: ['nuevo-carril'], mode: 'ungroup' }).doc?.lanes).toBeUndefined();
   });
 });
+
+describe('a command on many elements', () => {
+  const doc: JsonObject = {
+    type: 'architecture',
+    nodes: [{ id: 'a', title: 'A' }, { id: 'held', title: 'Held', locked: true }],
+    zones: [{ id: 'z', title: 'Z', nodes: [{ id: 'b', title: 'B' }], zones: [{ id: 'y', title: 'Y', nodes: [{ id: 'c', title: 'C' }] }] }],
+    edges: [{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }, { from: 'c', to: 'a' }],
+    shapes: [{ id: 's', kind: 'rect', x: 5, y: 5, width: 50, height: 50 }],
+    comments: [{ id: 'q', x: 0, y: 0, by: 'Ana', text: 'hello' }],
+  };
+  const boxes = Object.fromEntries(['a', 'held', 'b', 'c'].map((id, i): [string, Box] => [id, { x: i * 200, y: 0, w: 100, h: 40 }]));
+  const ids = ['s', 'a', 'q', 'b', 'c'];
+  const inTurn = (name: string, args: (id: string) => object, order = ids): JsonObject => order.reduce((d, id) => changed(run(d, name, args(id), boxes)), doc);
+
+  it('leaves what the same command leaves on each one in turn', () => {
+    expect(changed(run(doc, 'nudge', { ids, dx: 7, dy: 3 }, boxes))).toEqual(inTurn('nudge', (id) => ({ ids: [id], dx: 7, dy: 3 })));
+    expect(changed(run(doc, 'style', { ids: ['a', 'b', 'edges.1', 's'], opacity: 0.5 }, boxes))).toEqual(inTurn('style', (id) => ({ ids: [id], opacity: 0.5 }), ['a', 'b', 'edges.1', 's']));
+    expect(changed(run(doc, 'rotate', { ids: ['a', 'b', 's'], by: 30 }, boxes))).toEqual(inTurn('rotate', (id) => ({ ids: [id], by: 30 }), ['a', 'b', 's']));
+    const at = { ...boxes, s: { x: 5, y: 5, w: 50, h: 50 } };
+    const one = (d: JsonObject, id: string): JsonObject => changed(run(d, 'resize', { ids: [id], w: 180, h: 90 }, at));
+    expect(changed(run(doc, 'resize', { ids: ['a', 'b', 's'], w: 180, h: 90 }, at))).toEqual(['a', 'b', 's'].reduce(one, doc));
+  });
+
+  it('moves twice what is named twice, and once what is in two of the zones', () => {
+    const next = changed(run(doc, 'nudge', { ids: ['q', 'z', 'y', 's', 'q', 's'], dx: 10, dy: 0 }, boxes));
+    expect(next).toMatchObject({ comments: [{ x: 20 }], shapes: [{ x: 25 }], positions: { b: { x: 410 }, c: { x: 610 } } });
+  });
+
+  it('deletes connections by the place that they had', () => {
+    expect(changed(run(doc, 'delete', { ids: ['edges.0', 'edges.2'] })).edges).toEqual([{ from: 'b', to: 'c' }]);
+  });
+});

@@ -6,8 +6,9 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadDoc } from '../doc-text.js';
+import * as introspect from '../db-introspect.js';
 import { registerDbTools } from './tools-db.js';
 
 let dir = '';
@@ -48,6 +49,16 @@ async function textOf(args: Record<string, unknown>): Promise<string> {
 }
 
 describe('discover_database', () => {
+  it('gives the time limit to the reader, in milliseconds, only when it is asked for', async () => {
+    const read = vi.spyOn(introspect, 'introspectDatabase');
+    await textOf({ sqlitePath: dbPath, timeoutSeconds: 90 });
+    await textOf({ sqlitePath: dbPath });
+    expect(read.mock.calls.map(([, options]) => options?.timeoutMs)).toEqual([90_000, undefined]);
+    expect(await textOf({ sqlitePath: dbPath, timeoutSeconds: 0 })).toContain('timeoutSeconds');
+    expect(read).toHaveBeenCalledTimes(2);
+    read.mockRestore();
+  });
+
   it('describes itself in English and takes full', async () => {
     const [tool] = (await client.listTools()).tools;
     expect(tool?.title).toBe('Database to ER diagram');

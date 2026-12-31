@@ -71,8 +71,8 @@ function unlinked(doc: JsonObject, { shared }: CommandCtx): JsonObject {
   return {
     ...rest,
     nodes: made.nodes.map((node) => {
-      const color = own.get(node.title)?.color;
-      return { id: ids.get(node.id) ?? node.id, title: node.title, ...(color === undefined ? {} : { color }) };
+      const { title, color } = own.get(node.title) ?? {};
+      return { id: ids.get(node.id) ?? node.id, title: str(title) || node.title, ...(color === undefined ? {} : { color }) };
     }),
     links: made.links.map((link) => ({ from: ids.get(link.from) ?? link.from, to: ids.get(link.to) ?? link.to, value: link.value })),
   };
@@ -128,7 +128,7 @@ function apply(doc: JsonObject, args: SankeyArgs, ctx: CommandCtx): { doc: JsonO
       const data = Object.fromEntries(Object.entries(args.data).filter(([, value]) => value !== undefined));
       const { links: _links, nodes: _nodes, ...rest } = doc;
       /* With data a written node only says the colour or the title of a value. */
-      const kept = doc.data === undefined ? objects(doc.nodes).filter((node) => node.color !== undefined) : objects(doc.nodes);
+      const kept = doc.data === undefined ? objects(doc.nodes).filter((node) => node.color !== undefined || (str(node.title) || node.id) !== node.id) : objects(doc.nodes);
       return { doc: { ...rest, ...(kept.length > 0 ? { nodes: kept } : {}), data }, summary: t.changed };
     }
   }
