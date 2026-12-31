@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { ApiError } from '../api/client';
 import { errorText, NETWORK_ERROR } from '../api/errors';
 import type { Diagnostic, PreviewMeta } from '../api/schemas';
-import { DrawingError, TextError, type DrawingErrorReason } from '../drawing/client';
+import { BigError, DrawingError, TextError, type DrawingErrorReason } from '../drawing/client';
 import { drawing } from '../drawing/index';
 import { useDoc } from './doc';
 import { useWorkspace } from './workspace';
@@ -36,7 +36,7 @@ const isAbortError = (err: unknown): boolean => typeof err === 'object' && err !
 const listsOf = (problems: Problem[], analyzed?: string): Pick<PreviewState, 'problems' | 'analyzed' | 'diagnostics'> => ({ problems, analyzed, diagnostics: errorsOf(problems) });
 
 function problemsOf(err: unknown): Problem[] {
-  if (err instanceof TextError) return err.problems;
+  if (err instanceof TextError || err instanceof BigError) return err.problems;
   return err instanceof ApiError ? err.diagnostics.map(problemOf) : [];
 }
 
@@ -78,6 +78,8 @@ interface PreviewState {
   drawInstead: (instead: Instead | undefined) => void;
   request: (now?: boolean) => void;
   retry: () => void;
+  /** Draws the open file though it is very big, now and at each change until the page is loaded again. */
+  drawAnyway: () => void;
 }
 
 /** Drawings asked for at the same time: an edit made in one go does not wait for the drawing of the one before. */
@@ -166,6 +168,12 @@ export const usePreview = create<PreviewState>()((set, get) => {
     retry() {
       set({ error: undefined, ...listsOf([]), errorReason: undefined });
       get().request(true);
+    },
+    drawAnyway() {
+      const { file } = useDoc.getState();
+      if (file === undefined) return;
+      drawing.drawAnyway(file);
+      get().retry();
     },
     drawInstead(instead) {
       const { instead: old } = get();

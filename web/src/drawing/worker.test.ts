@@ -69,6 +69,16 @@ describe('drawing worker', () => {
     });
   });
 
+  it('answers a held drawing with why and with what is said of its text', async () => {
+    mocks.runJob.mockResolvedValueOnce({ type: 'big', message: 'Too big.', problems: [] });
+    const scope = fakeScope();
+    startWorker(scope);
+    scope.dispatch({ type: 'job', id: 4, job: { kind: 'preview', file: 'a.json', text: '{}', fileRefs: 'refuse', holdsBig: true } });
+    await vi.waitFor(() => {
+      expect(scope.sent).toEqual([{ type: 'big', id: 4, message: 'Too big.', problems: [] }]);
+    });
+  });
+
   it('tells when the layout engine is on its way', () => {
     let watch: (loading: boolean) => void = () => undefined;
     mocks.watchEngineLoading.mockImplementationOnce((watcher) => {

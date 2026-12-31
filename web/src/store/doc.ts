@@ -15,6 +15,7 @@ import { KEYS, keptFields } from './browser-storage';
 import { takeKeptPage } from './kept-page';
 import { useUi } from './ui';
 import { panelTexts } from 'oak-format/engine/i18n/panel.js';
+import type { PatchOptions } from '../../../src/json-patch.ts';
 import { shellTexts } from '../../../src/i18n/shell.ts';
 
 export type SaveState = 'saved' | 'dirty' | 'saving' | 'error';
@@ -368,11 +369,14 @@ export const useDoc = create<DocState>()(
         }
       };
 
+      /** What an edit is written over, so that a file keeps the format of its author. In a shared document the binding does it, on the text of everyone. */
+      const written = (): [previous?: string, options?: PatchOptions] => (collab ? [] : [get().text, { keyOrder: true }]);
+
       const editWhole = (fn: (doc: JsonObject) => JsonObject | undefined, mode: HistoryMode): boolean => {
         const codec = codecFor(get().file);
         const doc = codec.editable ? codec.parse(get().text) : undefined;
         const next = doc && fn(doc);
-        const text = next && codec.serialize(next);
+        const text = next && codec.serialize(next, ...written());
         return text !== undefined && commit(text, mode);
       };
 
@@ -435,7 +439,7 @@ export const useDoc = create<DocState>()(
         editFile: (fn, mode = 'push') => editWhole(fn, mode),
 
         replace(doc) {
-          const text = codecFor(get().file).serialize(doc);
+          const text = codecFor(get().file).serialize(doc, ...written());
           return text !== undefined && commit(text, 'push');
         },
 

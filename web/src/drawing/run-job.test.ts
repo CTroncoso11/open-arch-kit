@@ -39,7 +39,7 @@ function failed(outcome: JobOutcome): Extract<JobOutcome, { type: 'failed' }> {
   return outcome;
 }
 
-const preview = (diagram: unknown): Job => ({ kind: 'preview', file: 'flow.json', text: textOf(diagram), fileRefs: 'refuse' });
+const preview = (diagram: unknown): Extract<Job, { kind: 'preview' }> => ({ kind: 'preview', file: 'flow.json', text: textOf(diagram), fileRefs: 'refuse' });
 
 describe('runJob without the layout engine', () => {
   beforeEach(() => void analyze.mockReturnValue({ problems: [] }));
@@ -90,6 +90,19 @@ describe('runJob', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('holds a very big drawing only when it is told to, and says why', async () => {
+    const many = Array.from({ length: 300 }, (_, i) => i % 7);
+    const chart = { type: 'chart', kind: 'bar', categories: many.map((_, i) => `C${i}`), series: many.map((_, i) => ({ name: `S${i}`, values: many })) };
+    const problems: Problem[] = [{ line: 1, col: 1, endCol: 2, message: 'big', path: 'series', fixes: [], isNotice: true }];
+    analyze.mockReturnValue({ problems });
+    const held = { type: 'big', message: expect.stringContaining('90.000'), problems };
+    expect(await runJob({ ...preview(chart), holdsBig: true })).toEqual(held);
+    const paged = { type: 'pages', pages: [{ id: 'a', name: 'A', diagram: FLOW }, { id: 'b', name: 'B', diagram: chart }] };
+    expect(await runJob({ ...preview(paged), holdsBig: true, page: 'b' })).toEqual(held);
+    expect((await runJob({ ...preview(paged), holdsBig: true, page: 'a' })).type).toBe('done');
+    expect((await runJob(preview(chart))).type).toBe('done');
   });
 
   it('draws a diagram whose icon comes from its technology in two passes', async () => {

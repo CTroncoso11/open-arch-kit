@@ -15,6 +15,7 @@ function answerOf(id: number, outcome: JobOutcome): FromWorker {
     case 'done':
       return { type: 'done', id, result: outcome.result };
     case 'failed':
+    case 'big':
       return { ...outcome, id };
     case 'missing':
     case 'unsupported':

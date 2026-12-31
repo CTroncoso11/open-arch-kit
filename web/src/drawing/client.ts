@@ -14,7 +14,7 @@ import { JobQueue } from './queue';
 import type { DocFormat } from '../../../src/sync/json-yjs.ts';
 
 /** Why the local drawing worker could not finish a job. */
-export type DrawingErrorReason = 'crash' | 'timeout' | 'missing' | 'unsupported';
+export type DrawingErrorReason = 'crash' | 'timeout' | 'missing' | 'unsupported' | 'big';
 
 export class DrawingError extends ApiError {
   constructor(
@@ -22,6 +22,16 @@ export class DrawingError extends ApiError {
     message: string,
   ) {
     super(500, message);
+  }
+}
+
+/** The drawing is so big that it waits until the person asks for it, with `drawAnyway`. */
+export class BigError extends DrawingError {
+  constructor(
+    message: string,
+    readonly problems: Problem[],
+  ) {
+    super('big', panelTexts().preview.big(message));
   }
 }
 
@@ -59,6 +69,8 @@ export interface Drawing {
   review(what: Omit<ReviewJob, 'kind'>, signal?: AbortSignal): Promise<Report>;
   /** Looks for changes of the text that leave fewer things wrong; the text stays as it is. */
   fix(what: Omit<FixJob, 'kind'>, signal?: AbortSignal): Promise<FixResult>;
+  /** Draws this file even when it is very big, until the page is loaded again. */
+  drawAnyway(file: string): void;
   /** Creates the worker before the first job needs it. */
   start(): void;
 }
@@ -95,7 +107,7 @@ interface Running {
 
 const abortError = (): Error => new DOMException('The operation was aborted.', 'AbortError');
 
-function drawingError(reason: DrawingErrorReason): DrawingError {
+function drawingError(reason: Exclude<DrawingErrorReason, 'big'>): DrawingError {
   const texts = panelTexts().preview;
   switch (reason) {
     case 'crash':
@@ -118,9 +130,10 @@ export function createDrawing(deps: DrawingDeps): Drawing {
   let worker: Worker | undefined;
   let ready = false;
   let readyTimer: ReturnType<typeof setTimeout> | undefined;
-  let broken: DrawingErrorReason | undefined;
+  let broken: Exclude<DrawingErrorReason, 'big'> | undefined;
   let running: Running | undefined;
   let nextId = 0;
+  const asked = new Set<string>();
 
   function clearReadyTimer(): void {
     clearTimeout(readyTimer);
@@ -320,6 +333,7 @@ export function createDrawing(deps: DrawingDeps): Drawing {
     if (!current.entry.aborted) {
       if (message.type === 'done') current.entry.resolve(message.result);
       else if (message.type === 'failed') current.entry.reject(failedError(message.failure, message.problems));
+      else if (message.type === 'big') current.entry.reject(new BigError(message.message, message.problems));
       else if (message.type === 'missing' || message.type === 'unsupported') current.entry.reject(drawingError(message.type));
       else current.entry.reject(new Error(NETWORK_ERROR));
     }
@@ -362,8 +376,13 @@ export function createDrawing(deps: DrawingDeps): Drawing {
       pump();
     },
 
+    drawAnyway(file) {
+      asked.add(file);
+    },
+
     async preview(file, text, page, signal, use = 'canvas') {
-      const job: Job = { kind: 'preview', file, text, ...(page ? { page } : {}), ...(use === 'thumbnail' ? { still: true } : use === 'canvas' ? { withDrawn: true } : {}), fileRefs: deps.fileRefs() };
+      const isHeld = use !== 'thumbnail' && !asked.has(file);
+      const job: Job = { kind: 'preview', file, text, ...(page ? { page } : {}), ...(use === 'thumbnail' ? { still: true } : use === 'canvas' ? { withDrawn: true } : {}), ...(isHeld ? { holdsBig: true } : {}), fileRefs: deps.fileRefs() };
       const priority = use === 'thumbnail' ? THUMBNAIL_PRIORITY : CANVAS_PRIORITY;
       const key = use === 'thumbnail' ? undefined : previewKey(use, file, page);
       const result = await request(job, priority, key, signal);

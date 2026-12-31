@@ -51,6 +51,15 @@ describe('a refused diagram tells all its problems', () => {
     expect(await readFile(path, 'utf8')).toBe(GOOD);
   });
 
+  it('diagram_save with data keeps the format of the .json that it changes', async () => {
+    const path = join(dir, 'hand.json');
+    const byHand = '{ "type":"flow",\n\n\t"nodes": [ {"id":"a",  "label":"A"} ],\n\t"edges": [ ] }';
+    await writeFile(path, byHand);
+    const res = await call(client, 'diagram_save', { path, spec: { type: 'flow', nodes: [{ id: 'a', label: 'B' }], edges: [] } });
+    expect(res.isError ?? false, text(res)).toBe(false);
+    expect(await readFile(path, 'utf8')).toBe(byHand.replace('"A"', '"B"'));
+  });
+
   it('a document kept as .oak takes JSON too, which is how an agent reads it', async () => {
     const path = join(dir, 'json.oak');
     await writeFile(path, GOOD);

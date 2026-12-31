@@ -4,7 +4,7 @@ import type { SqlDialect } from './convert/to-sql/dialects.js';
 import { HttpError, SpecError, isTooDeep } from 'oak-format/engine/failure.js';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
 import { diagramMeta, type PreviewMeta } from './live-meta.js';
-import { isPagesInput, renderPage } from './live-pages.js';
+import { isPagesInput, renderPage, type BeforeDrawing } from './live-pages.js';
 import { nameFrom } from 'oak-format/engine/names.js';
 import { diagramPageHtml } from 'oak-format/engine/page.js';
 import { readDiagram, type LookIssue } from 'oak-format/engine/read-diagram.js';
@@ -19,7 +19,17 @@ export interface SourceRequest {
   page?: string;
   /** Without what never stops in it, for the small images of a file. */
   still?: true;
+  /** One that is too big is not drawn: `BigDrawingError` says why. */
+  holdsBig?: true;
 }
+
+/** The drawing can be made, but it is so big that somebody has to ask for it. */
+export class BigDrawingError extends Error {}
+
+const holdBig: BeforeDrawing = (notices) => {
+  const big = notices.find(({ isSize }) => isSize);
+  if (big) throw new BigDrawingError(big.message);
+};
 
 export interface SourceDrawing {
   html: string;
@@ -44,7 +54,7 @@ async function placed<T>(work: () => Promise<T>, source: () => LoadedSource): Pr
   try {
     return await work();
   } catch (err) {
-    if (err instanceof SpecError || err instanceof HttpError) throw err;
+    if (err instanceof SpecError || err instanceof HttpError || err instanceof BigDrawingError) throw err;
     if (isTooDeep(err)) throw err;
     if (err instanceof RefError) throw new HttpError(400, err.message);
     if (err instanceof SourceError) throw new HttpError(422, err.message);
@@ -65,17 +75,19 @@ export async function diagramOf(
   data: unknown,
   page: string | null | undefined,
   editor: boolean,
+  before: BeforeDrawing = () => undefined,
 ): Promise<{ spec: DiagramSpec; rendered: RenderedDiagram; name: string; notices: LookIssue[] }> {
   if (isPagesInput(data)) {
-    const out = await renderPage(data, page, resolverOf(refs), editor);
+    const out = await renderPage(data, page, resolverOf(refs), editor, before);
     return { ...out, name: `${nameFrom(abs)}-${out.page.id}` };
   }
   const { spec, notices } = readDiagram(data);
+  before(notices);
   return { spec, rendered: await renderDiagram(spec, { editor }), name: nameFrom(abs), notices };
 }
 
 async function drawData(req: SourceRequest, refs: RefBase, data: unknown): Promise<SourceDrawing> {
-  const { spec, rendered, notices } = await diagramOf(refs, req.file, data, req.page, true);
+  const { spec, rendered, notices } = await diagramOf(refs, req.file, data, req.page, true, req.holdsBig ? holdBig : undefined);
   return { html: diagramPageHtml(spec, req.still ? rendered : movingAlone(spec, rendered)), meta: diagramMeta(spec, rendered, notices), drawn: rendered };
 }
 

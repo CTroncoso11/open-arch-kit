@@ -5,7 +5,7 @@ import { panelTexts } from 'oak-format/engine/i18n/panel.js';
 import type { ConvertResult, PreviewMeta } from '../api/schemas';
 import { ApiError } from '../api/client';
 import { NETWORK_ERROR } from '../api/errors';
-import { createDrawing, DrawingError, TextError, type Drawing } from './client';
+import { BigError, createDrawing, DrawingError, TextError, type Drawing } from './client';
 import type { SourcePreview } from '../../../src/draw-preview.ts';
 import type { FileRefs, FromWorker, Job, ToWorker } from './protocol';
 
@@ -594,6 +594,32 @@ describe('createDrawing', () => {
     expect(err).toMatchObject({ status: 422, message: 'mal', problems, diagnostics: [error] });
   });
 
+  it('holds a very big drawing, and draws that file alone when it is asked for', async () => {
+    const h = make();
+    const held = h.drawing.preview('big.json', '{}');
+    const worker = h.workers[0];
+    if (!worker) throw new Error('No worker');
+    const problems = [{ line: 1, col: 1, endCol: 2, message: 'Too big.', path: 'series', fixes: [], isNotice: true as const }];
+    worker.receive({ type: 'big', id: jobs(worker)[0]?.id ?? 0, message: 'Too big.', problems });
+    const err = await rejected(held);
+    expect(err).toBeInstanceOf(BigError);
+    expect(err).toMatchObject({ reason: 'big', problems, message: panelTexts().preview.big('Too big.') });
+
+    h.drawing.drawAnyway('big.json');
+    const holdOf = async (file: string, use?: 'live' | 'thumbnail'): Promise<boolean> => {
+      const pending = h.drawing.preview(file, '{ }', undefined, undefined, use);
+      const last = jobs(worker).at(-1);
+      worker.receive(previewDone(last?.id ?? 0));
+      await pending;
+      return last?.job.kind === 'preview' && last.job.holdsBig === true;
+    };
+    expect(await holdOf('big.json')).toBe(false);
+    expect(await holdOf('big.json', 'live')).toBe(false);
+    expect(await holdOf('other.json')).toBe(true);
+    expect(await holdOf('other.json', 'live')).toBe(true);
+    expect(await holdOf('other.json', 'thumbnail')).toBe(false);
+  });
+
   it('sends convert and sheet jobs and reads fileRefs for each request', async () => {
     let refs: FileRefs = 'fetch';
     const h = make({ fileRefs: () => refs });
@@ -624,7 +650,7 @@ describe('createDrawing', () => {
     refs = 'refuse';
     const preview = h.drawing.preview('pages.json', '{}', 'one');
     const previewJob = jobs(worker)[2];
-    expect(previewJob?.job).toEqual({ kind: 'preview', file: 'pages.json', text: '{}', page: 'one', withDrawn: true, fileRefs: 'refuse' });
+    expect(previewJob?.job).toEqual({ kind: 'preview', file: 'pages.json', text: '{}', page: 'one', withDrawn: true, holdsBig: true, fileRefs: 'refuse' });
     if (!previewJob) throw new Error('No preview job');
     worker.receive(previewDone(previewJob.id));
     await expect(preview).resolves.toEqual(drawn());

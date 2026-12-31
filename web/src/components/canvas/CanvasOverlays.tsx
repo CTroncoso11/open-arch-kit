@@ -25,21 +25,29 @@ export function ErrorBanner({ stacked = false }: { stacked?: boolean }) {
   const diagnostics = usePreview((s) => s.diagnostics);
   const reason = usePreview((s) => s.errorReason);
   const retry = usePreview((s) => s.retry);
+  const drawAnyway = usePreview((s) => s.drawAnyway);
   if (error === undefined) return null;
   const first = diagnostics[0];
   const isNewer = reason === 'newer';
-  const text = isNewer ? fourPanelTexts().format.newer : first ? canvasTexts().errorBanner.line(first.line, first.message, diagnostics.length - 1) : error;
+  const isBig = reason === 'big';
+  const isCalm = isNewer || isBig;
+  const text = isNewer ? fourPanelTexts().format.newer : isBig ? error : first ? canvasTexts().errorBanner.line(first.line, first.message, diagnostics.length - 1) : error;
   const texts = panelTexts().preview;
   return (
     <div
-      role={isNewer ? 'status' : 'alert'}
+      role={isCalm ? 'status' : 'alert'}
       title={error}
-      className={noticeClass(isNewer ? 'warn' : 'bad', `!flex-nowrap !text-left ${isNewer ? '' : 'font-mono'} ${stacked ? '' : 'absolute top-3 right-3 left-3 z-10 mx-auto max-w-3xl'}`)}
+      className={noticeClass(isCalm ? 'warn' : 'bad', `!flex-nowrap !text-left ${isCalm ? '' : 'font-mono'} ${stacked ? '' : 'absolute top-3 right-3 left-3 z-10 mx-auto max-w-3xl'}`)}
     >
       <span className="line-clamp-3 flex-1 whitespace-pre-wrap">{text}</span>
       {WORTH_ANOTHER_TRY.has(reason) && (
         <Button className="shrink-0 rounded-full" onClick={retry}>
           {texts.tryAgain}
+        </Button>
+      )}
+      {isBig && (
+        <Button className="shrink-0 rounded-full" onClick={drawAnyway}>
+          {texts.drawAnyway}
         </Button>
       )}
       {(reason === 'missing' || isNewer) && (

@@ -1,7 +1,7 @@
 import type { Analysis, Problem } from 'oak-format/engine/analysis/types.js';
 import { SpecError } from 'oak-format/engine/failure.js';
 import type { RefBase } from './diagram-ref.js';
-import { drawRead, drawSource, type SourceDrawing, type SourceRequest } from './draw-source.js';
+import { BigDrawingError, drawRead, drawSource, type SourceDrawing, type SourceRequest } from './draw-source.js';
 import { errorsOf, withDrawingErrors } from './problems.js';
 
 export interface SourcePreview extends SourceDrawing {
@@ -9,6 +9,16 @@ export interface SourcePreview extends SourceDrawing {
   problems: Problem[];
   /** The drawing is made without the wrong parts of the text. */
   isPartial?: true;
+}
+
+/** A drawing too big to make by itself, with all that is said of its text. */
+export class HeldDrawingError extends Error {
+  constructor(
+    message: string,
+    readonly problems: Problem[],
+  ) {
+    super(message);
+  }
 }
 
 /** A text that cannot be drawn, with all that is wrong in it. */
@@ -43,6 +53,7 @@ export async function drawPreview(req: SourceRequest, refs: RefBase, { problems,
     const out = await (drawable === undefined ? drawSource(req, refs) : drawRead(req, refs, drawable));
     return isBroken ? partial(out, problems) : { ...out, problems };
   } catch (err) {
+    if (err instanceof BigDrawingError) throw new HeldDrawingError(err.message, problems);
     if (err instanceof SpecError) throw new ProblemsError(withDrawingErrors(problems, err.diagnostics));
     throw isBroken ? new ProblemsError(problems) : err;
   }

@@ -43,7 +43,7 @@ export interface FixJob extends Reviewed {
 }
 
 export type Job =
-  | { kind: 'preview'; file: string; text: string; page?: string; still?: true; /** The review will look at it. */ withDrawn?: true; fileRefs: FileRefs }
+  | { kind: 'preview'; file: string; text: string; page?: string; still?: true; /** The review will look at it. */ withDrawn?: true; /** One that is too big waits until the person asks for it. */ holdsBig?: true; fileRefs: FileRefs }
   | { kind: 'convert'; text: string; file?: string; from?: SourceFormat; to: ConvertTarget; dialect?: SqlDialect }
   | { kind: 'sheet'; file: string; text: string; page?: string; fileRefs: FileRefs; format: ExportFormat; options: ExportOptions }
   | { kind: 'validate'; text: string; format: DocFormat }
@@ -80,6 +80,8 @@ export type JobOutcome =
   | { type: 'done'; result: JobResult }
   /** `problems`: all that is wrong in the text, when that is why. */
   | { type: 'failed'; failure: Failure; problems?: Problem[] }
+  /** Not drawn because it is too big; `message` says why. */
+  | { type: 'big'; message: string; problems: Problem[] }
   | { type: 'missing' }
   | { type: 'unsupported' }
   | { type: 'offline' };

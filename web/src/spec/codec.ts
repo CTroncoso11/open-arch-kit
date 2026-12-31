@@ -1,5 +1,6 @@
 import type { EditableFormat, SourceFormat } from '../api/schemas';
 import type { PackTools } from '../../../src/commands/types.ts';
+import { patchJson, type PatchOptions } from '../../../src/json-patch.ts';
 import { isObject, type JsonObject } from 'oak-format/engine/model/model.js';
 import { parseDoc, serialize } from 'oak-format/engine/model/ops.js';
 
@@ -8,8 +9,8 @@ export interface Codec {
   format: SourceFormat;
   editable: boolean;
   parse: (text: string) => JsonObject | undefined;
-  /** The text of `doc`; given the `previous` text, JSON rewrites only what changed, so hand formatting and diffs stay small. */
-  serialize: (doc: JsonObject, previous?: string) => string | undefined;
+  /** The text of `doc`; given the `previous` text, JSON writes only what changed and keeps the rest as a person wrote it. */
+  serialize: (doc: JsonObject, previous?: string, options?: PatchOptions) => string | undefined;
 }
 
 const FORMAT_BY_EXT: Readonly<Record<string, SourceFormat>> = {
@@ -36,8 +37,7 @@ let codecText: typeof import('./codec-text') | undefined;
 let loading: Promise<void> | undefined;
 
 /**
- * Fetches the .oak language and the JSON patcher (their own chunk) once. Until it resolves .oak text parses and writes
- * nothing and JSON is rewritten whole. Never rejects: a failed fetch is tried again on the next call.
+ * Fetches the .oak language (its own chunk) once. Until it resolves .oak text parses and writes nothing. Never rejects: a failed fetch is tried again on the next call.
  */
 export function loadCodecs(): Promise<void> {
   loading ??= import('./codec-text').then(
@@ -72,7 +72,7 @@ function writeOak(doc: JsonObject): string | undefined {
 }
 
 const CODECS: Record<EditableFormat, Codec> = {
-  json: { format: 'json', editable: true, parse: parseDoc, serialize: (doc, previous) => (previous === undefined || !codecText ? serialize(doc) : codecText.patchJson(previous, doc)) },
+  json: { format: 'json', editable: true, parse: parseDoc, serialize: (doc, previous, options) => (previous === undefined ? serialize(doc) : patchJson(previous, doc, options)) },
   oak: { format: 'oak', editable: true, parse: parseOakDoc, serialize: writeOak },
 };
 

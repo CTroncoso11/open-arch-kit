@@ -164,7 +164,7 @@ const busy = (err: unknown): boolean => err instanceof Error && 'code' in err &&
 /** A step on the disk, which fails with the error of the system as it is. */
 const onDisk = (step: () => Promise<void>): Effect.Effect<void, unknown> => Effect.tryPromise({ try: step, catch: (err) => err });
 
-const ifMissing =
+export const ifMissing =
   <T>(value: T) =>
   (err: unknown): T => {
     if (isErrno(err, 'ENOENT')) return value;

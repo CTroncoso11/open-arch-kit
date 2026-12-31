@@ -1,6 +1,6 @@
 import { validateSource } from '../../../src/assist/validate.ts';
 import { noFileRefs, type RefResolver } from '../../../src/diagram-ref.ts';
-import { drawPreview, ProblemsError } from '../../../src/draw-preview.ts';
+import { drawPreview, HeldDrawingError, ProblemsError } from '../../../src/draw-preview.ts';
 import { convertSource, sheetOf, type SourceRequest } from '../../../src/draw-source.ts';
 import type { Analysis, Problem } from 'oak-format/engine/analysis/types.js';
 import { failureOf, HttpError } from 'oak-format/engine/failure.js';
@@ -129,7 +129,7 @@ async function errorsIn({ text, format }: ValidateJob, icons: IconQueue | undefi
 }
 
 async function previewOf(job: PreviewJob, refs: RefResolver, icons: IconQueue | undefined): Promise<JobResult> {
-  const { drawn, ...out }: Preview = await drawPreview({ ...requestOf(job), ...(job.still ? { still: job.still } : {}) }, refs, problemsOf(job, icons));
+  const { drawn, ...out }: Preview = await drawPreview({ ...requestOf(job), ...(job.still ? { still: job.still } : {}), ...(job.holdsBig ? { holdsBig: job.holdsBig } : {}) }, refs, problemsOf(job, icons));
   return { kind: 'preview', ...out, ...(drawn && job.withDrawn ? { drawn: withoutEditor(drawn) } : {}) };
 }
 
@@ -229,7 +229,8 @@ export async function runJob(job: Job): Promise<JobOutcome> {
         outcome = { type: 'done', result };
       }
     } catch (err) {
-      outcome = { type: 'failed', failure: failureOf(err), ...(err instanceof ProblemsError ? { problems: err.problems } : {}) };
+      if (err instanceof HeldDrawingError) outcome = { type: 'big', message: err.message, problems: err.problems };
+      else outcome = { type: 'failed', failure: failureOf(err), ...(err instanceof ProblemsError ? { problems: err.problems } : {}) };
     }
 
     const problem = takeLoadProblem();

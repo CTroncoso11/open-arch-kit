@@ -171,12 +171,42 @@ describe('undo / redo', () => {
 });
 
 describe('edit', () => {
-  it('re-serializes a .json document with 2-space indent and a trailing newline', () => {
+  it('writes a new field like the rest of a .json on one line', () => {
     useDoc.setState({ file: 'a.json', text: FLOW, saved: FLOW, autosave: false });
     expect(doc().edit((d) => ({ ...d, title: 'Pagos' }))).toBe(true);
-    expect(doc().text).toBe(`${JSON.stringify({ type: 'flow', nodes: [], edges: [], title: 'Pagos' }, null, 2)}\n`);
+    expect(doc().text).toBe('{"type":"flow","nodes":[],"edges":[],"title":"Pagos"}');
     expect(doc().past).toEqual([FLOW]);
     expect(doc().saveState).toBe('dirty');
+  });
+
+  it.each([
+    ['tabs and CRLF', '{\r\n\t"type":  "flow",\r\n\r\n\t"nodes": [ {"id":"a",   "label":"A"} ],\r\n\t"edges": []\r\n}\r\n'],
+    ['no final line break', '{\n    "edges": [], "type": "flow",\n    "nodes": [\n        {"label": "A", "id": "a"}]\n}'],
+  ])('keeps the format of a .json with %s, and undo and redo give the exact texts', (_name, text) => {
+    useDoc.setState({ file: 'a.json', text, saved: text, autosave: false });
+    doc().edit((d) => ({ ...d, nodes: [{ ...(Array.isArray(d.nodes) && isObject(d.nodes[0]) ? d.nodes[0] : {}), label: 'B' }] }));
+    const edited = text.replace('"A"', '"B"');
+    expect(doc().text).toBe(edited);
+    doc().undo();
+    expect(doc().text).toBe(text);
+    doc().redo();
+    expect(doc().text).toBe(edited);
+  });
+
+  it('edits one page and leaves the others as they were written', () => {
+    const other = '{ "id":"q",\n   "name":"Q", "diagram": {"type":"flow","nodes":[  ],"edges":[]} }';
+    const text = `{"type":"pages",\n "pages":[\n  {"id":"p","name":"P","diagram":{"type":"flow","nodes":[],"edges":[]}},\n  ${other}\n ]}\n`;
+    useDoc.setState({ file: 'a.json', text, saved: text, autosave: false, page: 'p' });
+    expect(doc().edit((d) => ({ ...d, title: 'T' }))).toBe(true);
+    expect(doc().text).toBe(text.replace('"edges":[]}},', '"edges":[],"title":"T"}},'));
+    useDoc.setState({ page: '' });
+  });
+
+  it('keeps the format when the whole document is replaced', () => {
+    const text = '{ "type":"flow", "nodes":[ ], "edges":[] }\n';
+    useDoc.setState({ file: 'a.json', text, saved: text, autosave: false });
+    expect(doc().replace({ type: 'flow', nodes: [], edges: [], title: 'T' })).toBe(true);
+    expect(doc().text).toBe('{ "type":"flow", "nodes":[ ], "edges":[], "title":"T" }\n');
   });
 
   it('returns false when the function returns undefined', () => {

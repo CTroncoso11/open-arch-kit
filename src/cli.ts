@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { existsSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import type { LookIssue } from 'oak-format/engine/read-diagram.js';
 import { millisecondsOf, parseCliArgs } from './cli-args.js';
 
 /** The npm package has no cloud/. */
@@ -141,6 +142,10 @@ async function main(): Promise<void> {
         import('oak-format/engine/read-diagram.js'),
         import('oak-format/engine/names.js'),
       ]);
+      // That a drawing is very big is not of its file: who reads what this writes does not get it in between.
+      const tellNotices = (notices: readonly LookIssue[]): void => {
+        for (const notice of notices) (notice.isSize ? console.error : console.log)(`  · aviso: ${noticeLine(notice)}`);
+      };
       const formats = toFormats(values.formats);
       const look = lookOf(values);
       for (const file of args) {
@@ -152,14 +157,14 @@ async function main(): Promise<void> {
           });
           const written = [...res.pages.flatMap((p) => Object.values(p.files)), ...Object.values(res.files)];
           console.log(`${file} → ${res.pages.length} páginas: ${written.join(', ')}`);
-          for (const notice of notices) console.log(`  · aviso: ${noticeLine(notice)}`);
+          tellNotices(notices);
           for (const page of res.pages) for (const warning of page.warnings) console.log(`  · aviso: ${page.name}: ${warning}`);
           continue;
         }
         const { notices } = src.check(readDiagram);
         const res = await exportDiagram(src.data, values.out ?? 'out', nameFrom(file), formats, look);
         console.log(`${file} → ${Object.values(res.files).join(', ')}  (${res.width}×${res.height})`);
-        for (const notice of notices) console.log(`  · aviso: ${noticeLine(notice)}`);
+        tellNotices(notices);
         for (const warning of res.warnings) console.log(`  · aviso: ${warning}`);
         for (const loss of src.losses) console.log(`  · no se pudo llevar: ${loss}`);
       }

@@ -74,14 +74,14 @@ describe('codecFor', () => {
     expect(back?.relations).toEqual(er.relations);
   });
 
-  it('the .oak language and the JSON patcher come on demand: before loadCodecs .oak reads and writes nothing, JSON is rewritten whole', async () => {
+  it('the .oak language comes on demand: before loadCodecs .oak reads and writes nothing, and JSON already keeps its format', async () => {
     vi.resetModules();
     const fresh = await import('./codec');
     const oak = fresh.codecFor('modelo.oak');
     const json = fresh.codecFor('flujo.json');
     const previous = '{ "type": "flow", "title": "a" }\n';
     expect(oak.serialize(er)).toBeUndefined();
-    expect(json.serialize({ type: 'flow', title: 'b' }, previous)).toBe('{\n  "type": "flow",\n  "title": "b"\n}\n');
+    expect(json.serialize({ type: 'flow', title: 'b' }, previous)).toBe(previous.replace('"a"', '"b"'));
     expect(fresh.oakAvailable()).toBe(true);
     await fresh.loadCodecs();
     const text = oak.serialize(er);

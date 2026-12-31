@@ -90,6 +90,37 @@ describe('patchJson', () => {
     expect(out).toContain('{ "id": "b", "label": "B", "status": "prop" }');
   });
 
+  it.each([
+    ['one line', '{"a":1,"b":[1,2]}', '{"a":1,"b":[1,2,3],"c":{"d":1}}'],
+    ['one line with spaces', '{ "a": 1, "b": [ 1, 2 ] }', '{ "a": 1, "b": [ 1, 2, 3 ], "c": { "d": 1 } }'],
+    ['no final line break', '{\n    "a": 1,\n    "b": [1, 2]\n}', '{\n    "a": 1,\n    "b": [1, 2, 3],\n    "c": {\n        "d": 1\n    }\n}'],
+    ['a byte order mark, tabs and CRLF', '\uFEFF{\r\n\t"a": 1,\r\n\t"b": [1, 2]\r\n}\r\n', '\uFEFF{\r\n\t"a": 1,\r\n\t"b": [1, 2, 3],\r\n\t"c": {\r\n\t\t"d": 1\r\n\t}\r\n}\r\n'],
+  ])('writes what is new like the rest of a file with %s', (_name, text, expected) => {
+    expect(patchJson(text, { a: 1, b: [1, 2, 3], c: { d: 1 } })).toBe(expected);
+  });
+
+  it('follows the order of the keys only when it is asked to', () => {
+    const text = '{ "type": "flow",  "title": "T" }\n';
+    const next: JsonValue = { type: 'flow', lang: 'en', title: 'T' };
+    expect(patchJson(text, next)).toBe('{ "type": "flow",  "title": "T",  "lang": "en" }\n');
+    expect(Object.keys(JSON.parse(patchJson(text, next, { keyOrder: true })))).toEqual(['type', 'lang', 'title']);
+  });
+
+  it('writes a text that is not JSON whole', () => {
+    expect(patchJson('{ broken', { a: 1 })).toBe('{\n  "a": 1\n}\n');
+  });
+
+  it('gives any change of a hand-made file its data, and the first text back', () => {
+    const text = '{ "type":"flow",\n\n  "nodes": [\n     {"id":"a","label":"A"},   {"id":"b"},\n   { "id": "c", "at": {"x":1,  "y":2} }\n  ],\n "edges": [ ] }';
+    const nodes = [{ id: 'a', label: 'A' }, { id: 'b' }, { id: 'c', at: { x: 1, y: 2 } }];
+    for (const next of [[], [nodes[2], nodes[0]], [nodes[0], { id: 'z', at: { x: 0 } }, nodes[1], nodes[2]], [{ ...nodes[0], w: 1 }, nodes[2]], [nodes[2], nodes[1], nodes[0]]]) {
+      const data: JsonValue = JSON.parse(JSON.stringify({ type: 'flow', nodes: next, edges: [] }));
+      const out = patchJson(text, data, { keyOrder: true });
+      expect(JSON.stringify(JSON.parse(out))).toBe(JSON.stringify(data));
+      expect(JSON.parse(patchJson(out, JSON.parse(text)))).toEqual(JSON.parse(text));
+    }
+  });
+
   it('replaces an array whose middle changed and its length too', () => {
     const next: JsonValue = { type: 'flow', nodes: [{ id: 'x' }, { id: 'y' }, { id: 'w' }], edges: [{ from: 'a', to: 'b' }] };
     expect(JSON.parse(patchJson(COMPACT, next))).toEqual(next);

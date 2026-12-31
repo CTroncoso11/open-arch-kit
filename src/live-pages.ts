@@ -33,20 +33,25 @@ function pickPage(doc: PagesSpec, id: string | null | undefined): Page {
   return page;
 }
 
+/** Looks at what is said of a diagram that was read and is not drawn yet; it stops the drawing with an error. */
+export type BeforeDrawing = (notices: readonly LookIssue[]) => void;
+
 /**
  * Renders one page of a pages document. `resolveRef` turns a `{ file }` reference into an absolute path inside the
  * watched folder (it throws when it is not).
  */
-export async function renderPage(data: unknown, id: string | null | undefined, resolveRef: RefResolver, editor: boolean): Promise<PageDiagram> {
+export async function renderPage(data: unknown, id: string | null | undefined, resolveRef: RefResolver, editor: boolean, before: BeforeDrawing = () => undefined): Promise<PageDiagram> {
   const { doc, notices } = readPages(data);
   const page = pickPage(doc, id);
   if (!('file' in page.diagram)) {
     const index = doc.pages.indexOf(page);
     const here = notices.filter(({ path }) => path[0] !== 'pages' || path[1] === index);
+    before(here);
     return { page, spec: page.diagram, rendered: await renderDiagram(page.diagram, { editor }), notices: here };
   }
   const source = readSource(resolveRef(page.diagram.file));
   const read = source.check(readDiagram);
+  before(read.notices);
   try {
     return { page, ...read, rendered: await renderDiagram(read.spec, { editor }) };
   } catch (err) {

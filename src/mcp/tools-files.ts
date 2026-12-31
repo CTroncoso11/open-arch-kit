@@ -11,7 +11,7 @@ import { STARTERS } from '../live-data.js';
 import { nameFrom, slug } from 'oak-format/engine/names.js';
 import { formatOf, sourceFormat } from '../source.js';
 import { DIAGRAM_TYPES, type DiagramType } from 'oak-format/engine/types.js';
-import { EDITABLE_FORMATS, runOps, checkDoc, describeChecked, docKind, lineCount, readDoc, writeAtomic } from './document.js';
+import { EDITABLE_FORMATS, runOps, checkDoc, describeChecked, docKind, ifMissing, lineCount, readDoc, writeAtomic } from './document.js';
 import { attempt, lossNote, ok } from './result.js';
 import { FEW_TOOLS, type ToolMode } from './tool-mode.js';
 import { EditableFormatSchema, template, templateText, type EditableFormat } from './tools-catalog.js';
@@ -147,7 +147,7 @@ function registerFileSaver(server: McpServer, isOnline: boolean): void {
           const doc = openText(args.text, 'texto', from);
           losses = doc.losses;
           base = from === format ? args.text : serialize(toJson(doc.data), format);
-        } else if (args.spec !== undefined) base = serialize(toJson(args.spec), format);
+        } else if (args.spec !== undefined) base = serialize(toJson(args.spec), format, await readFile(args.path, 'utf8').catch(ifMissing(undefined)));
         else if (args.ops !== undefined) base = await readFile(args.path, 'utf8');
         else throw new Error('diagram_save: pasa text, spec u ops.');
         const written = openText(base, args.path, format);

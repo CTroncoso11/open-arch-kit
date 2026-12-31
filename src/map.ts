@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { extname } from 'node:path';
 import {
   applyDrift,
@@ -13,10 +13,10 @@ import {
 } from './discover/index.js';
 import type { DrawLang } from 'oak-format/engine/model/kinds.js';
 import { convertTexts } from './i18n/convert.js';
-import { isJsonObject } from './json-value.js';
+import { isJsonObject, toJson } from './json-value.js';
 import { canRead, readDiagram } from 'oak-format/engine/read-diagram.js';
 import { readSource } from './read-source.js';
-import { foundFormat, foundText } from './write-source.js';
+import { foundFormat, foundText, writeSource } from './write-source.js';
 import type { ArchInput } from './convert/shared.js';
 
 interface MapResult {
@@ -74,6 +74,7 @@ export async function checkDrift(dir: string, diagramPath: string, opts: Discove
   const cut = discovery.truncated ? [texts.cut(discovery.scanned), ...(opts.write && !report.clean ? [texts.notWritten(diagramPath)] : [])] : [];
   const summary = [formatDrift(report), ...cut].join('\n');
   if (!opts.write || report.clean || discovery.truncated) return { report, summary, warnings: cut };
-  writeFileSync(diagramPath, specText(applyDrift(diagram, discovery), diagramPath), 'utf8');
+  // Over its own text, so that a .json keeps the format that a person gave it.
+  writeFileSync(diagramPath, writeSource(toJson(applyDrift(diagram, discovery)), foundFormat(diagramPath), readFileSync(diagramPath, 'utf8')), 'utf8');
   return { report, summary, warnings: cut, updated: diagramPath };
 }

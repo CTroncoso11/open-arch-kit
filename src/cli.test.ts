@@ -68,6 +68,17 @@ describe.skipIf(buildError !== undefined).concurrent('open-arch-kit CLI', () => 
   });
 
   describe('render', () => {
+    it('draws a very big diagram, and says it on stderr alone', async () => {
+      const values = Array.from({ length: 201 }, (_, i) => i % 9);
+      const chart = { type: 'chart', kind: 'bar', categories: values.map((_, i) => `C${i}`), series: values.slice(1).map((_, i) => ({ name: `S${i}`, values })) };
+      await writeFile(join(dir, 'giant.json'), JSON.stringify(chart));
+      const res = await cli('render', 'giant.json', '--out', 'giant', '--formats', 'svg');
+      expect(res.code).toBe(0);
+      expect(res.stderr).toContain('40.200');
+      expect(res.stdout).not.toContain('40.200');
+      expect((await stat(join(dir, 'giant', 'giant.svg'))).size).toBeGreaterThan(1_000_000);
+    });
+
     it.each([
       ['flow.json', 'flow'],
       ['mini.oak', 'mini'],

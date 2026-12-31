@@ -2,8 +2,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { panelTexts } from 'oak-format/engine/i18n/panel.js';
+import type { Problem } from 'oak-format/engine/analysis/types.js';
 import type { PreviewMeta } from '../../api/schemas';
-import { DrawingError } from '../../drawing/client';
+import { BigError, DrawingError } from '../../drawing/client';
 import { useDoc } from '../../store/doc';
 import { usePreview } from '../../store/preview';
 import { useUi } from '../../store/ui';
@@ -11,10 +12,12 @@ import { setupDom } from '../../test/setup-dom';
 import { ErrorBanner, NoticeBanner } from './CanvasOverlays';
 
 const previewMock = vi.hoisted(() =>
-  vi.fn<(file: string, text: string, page?: string, signal?: AbortSignal, use?: 'canvas' | 'thumbnail') => Promise<{ html: string; meta: PreviewMeta | undefined }>>(),
+  vi.fn<(file: string, text: string, page?: string, signal?: AbortSignal, use?: 'canvas' | 'thumbnail') => Promise<{ html: string; meta: PreviewMeta | undefined; problems?: Problem[] }>>(),
 );
 
-vi.mock('../../drawing/index', () => ({ drawing: { preview: previewMock, convert: vi.fn(), sheet: vi.fn(), start: vi.fn() } }));
+const drawAnywayMock = vi.hoisted(() => vi.fn<(file: string) => void>());
+
+vi.mock('../../drawing/index', () => ({ drawing: { preview: previewMock, drawAnyway: drawAnywayMock, convert: vi.fn(), sheet: vi.fn(), start: vi.fn() } }));
 
 setupDom();
 
@@ -117,6 +120,22 @@ describe('ErrorBanner', () => {
     usePreview.setState({ error: panelTexts().preview.unsupported, errorReason: 'unsupported' });
     rerender(<ErrorBanner />);
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it.each([['es', 'Dibujar de todos modos'], ['en', 'Draw anyway']])('says calmly in %s why a very big diagram is not drawn, and draws it when asked', async (lang, name) => {
+    document.documentElement.lang = lang;
+    vi.useFakeTimers();
+    const problems = [{ line: 1, col: 1, endCol: 2, message: 'Too big.', path: 'series', fixes: [], isNotice: true as const }];
+    previewMock.mockRejectedValueOnce(new BigError('Too big.', problems)).mockResolvedValue({ html: '<svg/>', meta: undefined, problems: [] });
+    useDoc.setState({ file: 'a.json', text: '{"big":1}' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(usePreview.getState()).toMatchObject({ errorReason: 'big', problems });
+    render(<ErrorBanner />);
+    expect(screen.getByRole('status').textContent).toContain('Too big.');
+    fireEvent.click(screen.getByRole('button', { name }));
+    expect(drawAnywayMock).toHaveBeenLastCalledWith('a.json');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(usePreview.getState()).toMatchObject({ html: '<svg/>', error: undefined, errorReason: undefined });
   });
 
   it('shows the English buttons', () => {

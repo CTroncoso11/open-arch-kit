@@ -41,4 +41,18 @@ describe('checkDrift after a reading that the limit of files cut short', () => {
     expect((await checkDrift(dir, diagram, { write: true })).updated).toBe(diagram);
     expect(await readFile(diagram, 'utf8')).toContain('src/web');
   });
+
+  it('keeps the format of a .json that a person wrote', async () => {
+    const json = join(dir, 'map.json');
+    await mapRepo(dir, { outPath: json });
+    const byHand = (await readFile(json, 'utf8')).replace(/^\{\n {2}/, '{   ').trimEnd();
+    await writeFile(json, byHand);
+    await mkdir(join(dir, 'src', 'mail'), { recursive: true });
+    await writeFile(join(dir, 'src', 'mail', 'send.ts'), "import { user } from '../users/user.js';\n");
+    expect((await checkDrift(dir, json, { write: true })).updated).toBe(json);
+    const written = await readFile(json, 'utf8');
+    expect(written).toContain('src/mail');
+    expect(written.startsWith('{   "')).toBe(true);
+    expect(written.endsWith('}')).toBe(true);
+  });
 });
