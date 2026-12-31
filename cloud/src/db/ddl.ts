@@ -263,6 +263,9 @@ export const DDL: readonly string[] = [
   `CREATE INDEX IF NOT EXISTS oauth_tokens_expires_idx ON oauth_tokens(expires_at)`,
   `CREATE INDEX IF NOT EXISTS oauth_grants_client_idx ON oauth_grants(client_id)`,
   `CREATE INDEX IF NOT EXISTS oauth_clients_unused_idx ON oauth_clients(created_at) WHERE used_at IS NULL`,
+  `CREATE INDEX IF NOT EXISTS packages_by_likes_idx ON packages((likes::float8) DESC, owner, name) WHERE level = 'public' AND NOT hidden AND removed_at IS NULL`,
+  `CREATE INDEX IF NOT EXISTS packages_by_uses_idx ON packages((uses::float8) DESC, owner, name) WHERE level = 'public' AND NOT hidden AND removed_at IS NULL`,
+  `CREATE INDEX IF NOT EXISTS packages_by_newest_idx ON packages((floor(extract(epoch from updated_at at time zone 'UTC') * 1000)::float8) DESC, owner, name) WHERE level = 'public' AND NOT hidden AND removed_at IS NULL`,
 
   `ALTER TABLE package_versions ADD COLUMN IF NOT EXISTS is_anonymous boolean NOT NULL DEFAULT false`,
   /** Reports used to hide the packages of Oak too. A reviewer always leaves a reason, so those stay as they were left. */

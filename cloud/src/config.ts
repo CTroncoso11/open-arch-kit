@@ -71,6 +71,9 @@ export interface Limits {
   connectRequestsPerIp: number;
   connectRequestsPerSite: number;
   connectionsPerMinute: number;
+  /** Personal tokens that one account can have. The apps that it let in do not count. */
+  tokensPerAccount: number;
+  tokensPerMinute: number;
   /** Requests of the apps over MCP, by account and by address: the people of one app share a few addresses. */
   mcpPerMinute: number;
   mcpPerMinuteAndIp: number;
@@ -116,6 +119,8 @@ export const DEFAULT_LIMITS: Limits = {
   connectRequestsPerIp: 100,
   connectRequestsPerSite: 500,
   connectionsPerMinute: 60,
+  tokensPerAccount: 100,
+  tokensPerMinute: 30,
   mcpPerMinute: 120,
   mcpPerMinuteAndIp: 1200,
   appLoginsPerMinute: 100,

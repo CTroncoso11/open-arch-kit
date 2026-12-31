@@ -1,4 +1,4 @@
-import { endOffsets, placeEvents, topicProblems } from 'oak-format/engine/model/data/topic/place.js';
+import { endOffsets, placeEvents } from 'oak-format/engine/model/data/topic/place.js';
 import { DATA_LIMITS } from 'oak-format/engine/model/data/types.js';
 import type { Json, JsonObject } from 'oak-format/engine/model/model.js';
 import { objects } from 'oak-format/engine/model/parts/common.js';
@@ -29,25 +29,33 @@ export function healSankey(diagram: JsonObject): JsonObject {
   return open === links ? named : { ...named, links: open };
 }
 
+const isOffset = (value: Json): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
+
 const without = (event: JsonObject, key: 'partition' | 'offset'): JsonObject => Object.fromEntries(Object.entries(event).filter(([name]) => name !== key));
 
-/** The place that an event cannot have goes: it takes the one of its key, or the next one. */
+/**
+ * The place that an event cannot have goes: it takes the one of its key, or the next one. An event never moves the ones
+ * before it, and its offset never changes a partition, so one look at each is enough.
+ */
 function healEvents(events: Json[], partitions: number): Json[] {
-  let healed = events;
-  for (;;) {
-    const read = TopicEventSchema.array().safeParse(healed);
-    if (!read.success) return events;
-    const wrong = topicProblems(read.data, partitions).find(({ code }) => code === 'badPartition' || code === 'repeatedOffset' || code === 'smallerOffset');
-    if (!wrong) return healed;
-    const at = Number(wrong.path[1]);
-    const key = wrong.code === 'badPartition' ? 'partition' : 'offset';
-    const list = objects(healed);
-    if (list[at]?.[key] === undefined) return healed;
-    healed = list.map((event, i) => (i === at ? without(event, key) : event));
-  }
+  const read = TopicEventSchema.array().safeParse(events);
+  if (!read.success) return events;
+  const isIn = (partition: number | undefined): boolean => partition === undefined || (isOffset(partition) && partition < partitions);
+  const placed = placeEvents(read.data.map(({ partition, ...event }) => (isIn(partition) ? { ...event, partition } : event)), partitions);
+  /** The next offset of each partition. */
+  const next = new Map<number, number>();
+  const healed = objects(events).map((event, i) => {
+    const written = read.data[i];
+    const partition = placed[i]?.partition ?? 0;
+    const own = isIn(written?.partition) ? event : without(event, 'partition');
+    const free = next.get(partition) ?? 0;
+    const offset = written?.offset ?? free;
+    if (!isOffset(offset)) return own;
+    next.set(partition, Math.max(offset, free) + 1);
+    return offset < free ? without(own, 'offset') : own;
+  });
+  return healed.every((event, i) => event === events[i]) ? events : healed;
 }
-
-const isOffset = (value: Json): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
 
 /** What a group has read, with a place for each partition and none past its end. */
 function healGroup(group: JsonObject, ends: readonly number[]): JsonObject {

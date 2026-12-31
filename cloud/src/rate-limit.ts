@@ -55,6 +55,7 @@ const PER_MINUTE = {
   connectClaim: 'connectClaimsPerMinute',
   join: 'joinsPerMinute',
   connections: 'connectionsPerMinute',
+  createToken: 'tokensPerMinute',
   readPackage: 'packageReadsPerMinute',
   publishPackage: 'packagePublishesPerMinute',
   reportPackage: 'packageReportsPerMinute',

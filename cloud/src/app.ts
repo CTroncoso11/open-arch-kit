@@ -76,6 +76,9 @@ export async function createCloudApp(opts: CloudOptions): Promise<CloudApp> {
       reply.header('cache-control', 'no-store');
       /** Another site cannot show the editor inside its page and make the user press something there. */
       reply.header('content-security-policy', "frame-ancestors 'self'");
+      reply.header('x-content-type-options', 'nosniff');
+      /** The addresses hold the ids of documents and the tokens of links. */
+      reply.header('referrer-policy', 'same-origin');
       done();
     });
     jsonBody(http);

@@ -36,6 +36,7 @@ export const connectorsEn: typeof connectorsEs = {
   publicRest: 'Copying makes a link that does not expire. You can revoke it.',
   publicExists: 'It is the same link for every place.',
   seeLink: 'See the link',
+  linksFailed: (reason) => `Could not see if there is a link already: ${reason}`,
   imageNote: 'The picture stays in your repository. Oak does not keep it.',
   copyNote: 'The note stays on your computer. Oak does not follow it.',
   guestStrong: 'Sign in with Google to make the link.',

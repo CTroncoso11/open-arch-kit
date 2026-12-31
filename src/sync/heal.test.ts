@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { topicProblems } from 'oak-format/engine/model/data/topic/place.js';
+import type { TopicEvent } from 'oak-format/engine/model/data/types.js';
 import type { Json, JsonObject } from 'oak-format/engine/model/model.js';
 import { canRead, checkDiagram } from 'oak-format/engine/read-diagram.js';
 import { everything } from 'oak-format/engine/test-utils/hostile.js';
@@ -142,6 +144,24 @@ describe('the data of format 3', () => {
       { id: 'g', committed: [1, 0] },
       { id: 'g-2', title: 'Otro', stopMs: 900 },
     ]);
+  });
+
+  it('leaves every event of a topic in a place that it can have, whatever two people wrote', () => {
+    let seed = 7;
+    const pick = <T>(from: readonly T[]): T => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return from[Math.floor((seed / 2147483648) * from.length)] as T;
+    };
+    for (let round = 0; round < 300; round++) {
+      const events = Array.from({ length: 12 }, (): JsonObject => ({
+        label: 'e',
+        ...pick<JsonObject>([{}, { key: 'a' }, { key: 'b' }]),
+        ...pick<JsonObject>([{}, {}, { partition: 0 }, { partition: 1 }, { partition: 4 }]),
+        ...pick<JsonObject>([{}, {}, { offset: 0 }, { offset: 1 }, { offset: 3 }, { offset: 6 }]),
+      }));
+      const healed = alone({ type: 'topic', format: 3, id: 't', partitions: 2, events }).events as TopicEvent[];
+      expect(topicProblems(healed, 2)).toEqual([]);
+    }
   });
 
   it('gives back the same object when all is right', () => {

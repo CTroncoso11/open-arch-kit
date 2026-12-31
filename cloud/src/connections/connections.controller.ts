@@ -19,7 +19,6 @@ import {
   Res,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { timingSafeEqual } from 'node:crypto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { ConnectionProviderSchema, type Connection, type ConnectionProvider, type ConnectorLink, type SendTarget } from '../../../src/cloud-api.js';
@@ -32,13 +31,13 @@ import { LinksService } from '../docs/links.service.js';
 import { SendDocBody } from '../docs/schemas.js';
 import { errorMessage, readCookie, requestOrigin } from '../http.js';
 import { newToken } from '../ids.js';
+import { forgetTrip, rememberTrip, sameSecret } from '../provider-login.js';
 import { RateLimitService } from '../rate-limit.js';
 import { ConnectionsService } from './connections.service.js';
 import { DONE_HEADERS, DONE_STATUS, renderDonePage, type DoneKind } from './done-page.js';
 import { ProviderError, type Provider } from './provider.js';
 
 const CONNECT_COOKIE = 'oak_connect_state';
-const CONNECT_COOKIE_SECONDS = 10 * 60;
 const MAX_QUERY = 200;
 
 const CallbackQuery = z.object({
@@ -52,12 +51,6 @@ const TargetsQuery = z
   .transform(({ q }) => (q ?? '').trim().slice(0, MAX_QUERY));
 
 const stateDigest = (session: Session, provider: ConnectionProvider, state: string): string => hashToken(`${session.token}:${provider}:${state}`);
-
-const sameDigest = (expected: string, got: string | undefined): boolean => {
-  const a = Buffer.from(expected);
-  const b = Buffer.from(got ?? '');
-  return a.length === b.length && timingSafeEqual(a, b);
-};
 
 interface Offered {
   name: ConnectionProvider;
@@ -90,17 +83,14 @@ export class ConnectionsController {
     const offered = this.offered(providerParam);
     this.limits.take(req, 'connections');
     const state = newToken();
-    res.setCookie(CONNECT_COOKIE, stateDigest(session, offered.name, state), {
-      ...this.sessions.cookieOptions(req),
-      maxAge: CONNECT_COOKIE_SECONDS,
-    });
+    rememberTrip(res, this.sessions.cookieOptions(req), { [CONNECT_COOKIE]: stateDigest(session, offered.name, state) });
     res.redirect(offered.provider.authUrl(this.redirectUri(req, offered.name), state), 302);
   }
 
   @Get('connections/:provider/callback')
   async callback(@Req() req: FastifyRequest, @Res() res: FastifyReply, @Param('provider') providerParam: string): Promise<void> {
     const offered = this.offered(providerParam);
-    res.clearCookie(CONNECT_COOKIE, this.sessions.cookieOptions(req));
+    forgetTrip(res, this.sessions.cookieOptions(req), [CONNECT_COOKIE]);
     const kind = await this.finish(req, offered);
     res.status(DONE_STATUS[kind]).headers(DONE_HEADERS).type('text/html; charset=utf-8').send(renderDonePage(kind));
   }
@@ -153,7 +143,7 @@ export class ConnectionsController {
     const session = await this.sessions.find(req);
     if (!query.success || session?.via !== 'cookie' || session.user.kind !== 'google') return 'failed';
     const { code, state, error } = query.data;
-    if (!sameDigest(stateDigest(session, name, state), readCookie(req.headers.cookie, CONNECT_COOKIE))) return 'failed';
+    if (!sameSecret(stateDigest(session, name, state), readCookie(req.headers.cookie, CONNECT_COOKIE))) return 'failed';
     if (error === 'access_denied') return 'cancelled';
     if (error !== undefined || code === undefined) return 'failed';
     try {

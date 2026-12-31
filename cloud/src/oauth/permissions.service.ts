@@ -3,7 +3,7 @@ import type { AppAnswer, AppRequest } from '../../../src/connect/contract.js';
 import { cloudTexts } from '../../../src/i18n/cloud.js';
 import { networksOf } from '../../../src/private-address.js';
 import { remoteMcpTexts } from '../../../src/i18n/remote-mcp.js';
-import { codeChallenge } from '../auth/google.js';
+import { codeChallenge } from '../provider-login.js';
 import type { UserRow } from '../db/schema.js';
 import { hashToken } from '../auth/tokens.service.js';
 import { CONFIG, type CloudConfig } from '../config.js';
@@ -30,6 +30,8 @@ interface Code {
   permission: Permission;
   user: UserRow;
   isTaken: boolean;
+  /** Somebody came with it again after it was taken. */
+  isRepeated: boolean;
   /** The connection it was changed for: the same code again means that somebody else has it. */
   grantId?: string;
 }
@@ -37,8 +39,8 @@ interface Code {
 interface Redemption {
   permission: Permission;
   user: UserRow;
-  /** Notes what the code was changed for. */
-  done(grantId: string): void;
+  /** Notes what the code was changed for. False when the code came again in the meantime: then the connection must go. */
+  done(grantId: string): boolean;
 }
 
 /** Back to the app, with the answer and with who gives it. */
@@ -83,7 +85,7 @@ export class PermissionsService {
     const permission = this.open(id, now);
     if (user.kind === 'guest' && this.config.google) throw new ForbiddenException(remoteMcpTexts().guestRefused);
     const code = newToken();
-    if (!this.codes.add(hashToken(code), { value: { permission, user, isTaken: false }, owners: [user.id], expiresAt: now + CODE_MS }, now)) throw new HttpException(cloudTexts().http.tooManyRequests, HttpStatus.TOO_MANY_REQUESTS);
+    if (!this.codes.add(hashToken(code), { value: { permission, user, isTaken: false, isRepeated: false }, owners: [user.id], expiresAt: now + CODE_MS }, now)) throw new HttpException(cloudTexts().http.tooManyRequests, HttpStatus.TOO_MANY_REQUESTS);
     this.pending.delete(id);
     await this.clients.noteUsed(permission.client.id);
     return { redirect: backTo(permission, { code }) };
@@ -102,6 +104,7 @@ export class PermissionsService {
     const refusal = new OauthError('invalid_grant', 'the code is wrong, expired or already used');
     if (!found) throw refusal;
     if (found.isTaken) {
+      found.isRepeated = true;
       if (found.grantId !== undefined) await onStolen(found.grantId);
       throw refusal;
     }
@@ -110,9 +113,10 @@ export class PermissionsService {
     const isRight = permission.client.id === sent.clientId && permission.redirectUri === sent.redirectUri && permission.challenge === codeChallenge(sent.verifier);
     if (!isRight) throw refusal;
     if (sent.resource !== undefined && sent.resource !== permission.resource) throw new OauthError('invalid_target', 'resource');
-    const done = (grantId: string): void => {
+    const done = (grantId: string): boolean => {
       found.grantId = grantId;
       this.codes.keepUntil(hash, now + PERSON_MS);
+      return !found.isRepeated;
     };
     return { permission, user, done };
   }

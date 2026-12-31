@@ -55,6 +55,20 @@ describe('the search', () => {
     for (const bad of ['q=%00', 'kind=other', 'order=other', 'list=other', `q=${'x'.repeat(101)}`]) expect(await anybody().status('GET', `${API}/packages?${bad}`), bad).toBe(400);
   });
 
+  it('lists for the community only what everybody sees, also to who made the rest', async () => {
+    const ana = await author(app, 'ana', 'acme');
+    const ownerUserId = await idOf(ana);
+    await app.db.insert(packages).values([
+      rowOf('open', { ownerUserId }),
+      rowOf('hidden', { ownerUserId, hidden: true }),
+      rowOf('link', { ownerUserId, level: 'link' }),
+      rowOf('private', { ownerUserId, level: 'private' }),
+      rowOf('gone', { ownerUserId, removedAt: new Date() }),
+    ]);
+    for (const c of [ana, anybody()]) for (const order of PACKAGE_ORDERS) expect(names(await page(c, `order=${order}`)), order).toEqual(['acme/open']);
+    expect(names(await page(ana, 'list=mine')).sort()).toEqual(['acme/hidden', 'acme/link', 'acme/open', 'acme/private']);
+  });
+
   it.each(PACKAGE_ORDERS)('goes by %s in pages that neither repeat nor skip, also with equal counts', async (order) => {
     const now = Date.now();
     const rows = Array.from({ length: 60 }, (_, i) => rowOf(`p-${String((i * 37) % 60).padStart(2, '0')}`, { owner: i % 2 ? 'acme' : 'beto', likes: i % 3, uses: i % 2, updatedAt: new Date(now - (i % 4)) }));

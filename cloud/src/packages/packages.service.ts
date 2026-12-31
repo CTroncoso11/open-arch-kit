@@ -26,15 +26,19 @@ const NO_DERIVATIVES = 'all-rights-reserved';
 
 export type PackageLikes = z.infer<typeof PackageLikesSchema>;
 
-/** What a list is ordered by, as a number: a date goes in whole milliseconds, the ones that a cursor carries. */
+/**
+ * What a list is ordered by, as a number: a date goes in whole milliseconds, the ones that a cursor carries. The
+ * indexes `packages_by_*` have these same expressions, with `::float8`.
+ */
 const ORDERED_BY: Record<PackageOrder, SQL> = {
   likes: sql`${packages.likes}`,
   uses: sql`${packages.uses}`,
-  newest: sql`floor(extract(epoch from ${packages.updatedAt}) * 1000)`,
+  newest: sql`floor(extract(epoch from ${packages.updatedAt} at time zone 'UTC') * 1000)`,
 };
 
+/** The first condition is in the others too: it is the one that lets the database start at the place of the cursor. */
 const after = (rank: SQL<number>, cursor: PackageCursor): SQL =>
-  sql`(${rank} < ${cursor.rank}::float8 or (${rank} = ${cursor.rank}::float8 and (${packages.owner}, ${packages.name}) > (${cursor.owner}, ${cursor.name})))`;
+  sql`(${rank} <= ${cursor.rank}::float8 and (${rank} < ${cursor.rank}::float8 or (${packages.owner}, ${packages.name}) > (${cursor.owner}, ${cursor.name})))`;
 
 const utcDay = (date = new Date()): string => date.toISOString().slice(0, 10);
 
@@ -131,7 +135,7 @@ export class PackagesService implements OnModuleInit {
   }
 
   private listed(list: PackageList, account: string | undefined): SQL | undefined {
-    if (list === 'community') return eq(packages.level, 'public');
+    if (list === 'community') return and(eq(packages.level, 'public'), eq(packages.hidden, false), isNull(packages.removedAt));
     if (account === undefined) return undefined;
     if (list === 'mine') return eq(packages.ownerUserId, account);
     return list === 'team' ? ofTeamsOf(this.db, account) : favouriteOf(this.db, account);
@@ -145,9 +149,10 @@ export class PackagesService implements OnModuleInit {
     const cursor = query.cursor === undefined ? undefined : decodeCursor(query.cursor);
     if (query.cursor !== undefined && cursor?.order !== order) throw new BadRequestException(cloudTexts().packages.badCursor);
 
-    const visible = visibleTo(this.db, account);
+    /** What the community lists, everybody sees. Without the question, the database reads the page from an index. */
+    const visible = list === 'community' ? sql<boolean>`true` : visibleTo(this.db, account);
     /** Neither the order, the search nor the cursor tells more than the name of a favourite that is not available. */
-    const rank = sql<number>`(case when ${visible} then ${ORDERED_BY[order]} else 0 end)::float8`;
+    const rank = list === 'community' ? sql<number>`(${ORDERED_BY[order]})::float8` : sql<number>`(case when ${visible} then ${ORDERED_BY[order]} else 0 end)::float8`;
     const text = normalizeSearch(query.q?.trim() ?? '');
     const rows = await this.db
       .select({ ...packageFields(this.db, account), visible, rank })
@@ -156,7 +161,7 @@ export class PackagesService implements OnModuleInit {
         and(
           listed,
           list === 'favourites' ? undefined : visible,
-          list === 'community' || list === 'team' ? eq(packages.hidden, false) : undefined,
+          list === 'team' ? eq(packages.hidden, false) : undefined,
           text ? or(and(visible, sql`strpos(${packages.search}, ${text}) > 0`), sql`strpos(${packages.owner} || '/' || ${packages.name}, ${text}) > 0`) : undefined,
           query.kind ? and(visible, sql`${query.kind} = any(${packages.kinds})`) : undefined,
           cursor && after(rank, cursor),
@@ -181,8 +186,11 @@ export class PackagesService implements OnModuleInit {
     return teamId;
   }
 
-  /** The credit of the package this one was made from; one that lets nobody change it is refused. */
-  private async basedOn(session: Session, source: string | undefined): Promise<string | undefined> {
+  /**
+   * The credit of the package that `pack` was made from. Refused when nobody may change that one, and when the caller
+   * cannot see it: the answer does not say whether it exists. A credit that `pack` already has stays when its base goes.
+   */
+  private async basedOn(session: Session, source: string | undefined, pack: { owner: string; name: string }): Promise<string | undefined> {
     if (!source) return undefined;
     const [owner = '', name = ''] = source.split('/');
     const [base] = await this.db
@@ -190,7 +198,12 @@ export class PackagesService implements OnModuleInit {
       .from(packages)
       .where(and(at(owner, name), visibleTo(this.db, session.user.id)))
       .limit(1);
-    if (base?.license === NO_DERIVATIVES && base.ownerUserId !== session.user.id) throw new BadRequestException(cloudTexts().packages.noDerivatives(source));
+    if (!base) {
+      const credited = await this.db.$count(packageVersions, and(about(packageVersions, pack.owner, pack.name), eq(packageVersions.basedOn, source)));
+      if (credited === 0) throw new NotFoundException(cloudTexts().packages.noBase(source));
+      return source;
+    }
+    if (base.license === NO_DERIVATIVES && base.ownerUserId !== session.user.id) throw new BadRequestException(cloudTexts().packages.noDerivatives(source));
     return source;
   }
 
@@ -216,7 +229,7 @@ export class PackagesService implements OnModuleInit {
     if (pack.owner !== owner) throw new BadRequestException(texts.otherOwner(owner));
     if (isReservedName(name)) throw new BadRequestException(texts.reserved(name));
     const teamId = await this.teamFor(session, body.level, body.teamId);
-    const basedOn = await this.basedOn(session, body.basedOn);
+    const basedOn = await this.basedOn(session, body.basedOn, { owner, name });
 
     await this.db.transaction(async (tx) => {
       // One at a time for each account: two versions at once, the limit of a day and a block cannot cross.

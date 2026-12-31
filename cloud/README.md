@@ -192,6 +192,8 @@ automatic ones and, of the earlier ones, the last of each day). `GET /docs/:id/v
   there are files that point to them.
 - A reviewer can block and unblock an author. After unblocking, their packages stay hidden until "Keep visible" is
   chosen on each one.
+- Per account: 100 personal tokens, and 30 new ones per IP and minute. The apps that the person let in do not count, and
+  no token is deleted to make room.
 - `DELETE /me` deletes a Google account: its own diagrams, sessions, tokens, connections and the packages that are not
   public. Its diagrams in a team space pass to another admin; if it is the only admin of a space with more people, 409.
 

@@ -34,6 +34,7 @@ export const connectorsEs = {
   publicRest: 'Al copiar se crea un link que no vence. Lo puedes revocar.',
   publicExists: 'Es el mismo link para todos los sitios.',
   seeLink: 'Ver el link',
+  linksFailed: (reason: string) => `No se pudo ver si ya hay un link: ${reason}`,
   imageNote: 'La imagen queda en tu repositorio. Oak no la guarda.',
   copyNote: 'La nota queda en tu computador. Oak no la sigue.',
   guestStrong: 'Entra con Google para crear el link.',

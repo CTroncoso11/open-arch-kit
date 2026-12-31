@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CloudApp } from '../src/app.js';
 import type { Me } from '../src/auth/sessions.service.js';
 import type { DocSummary } from '../src/docs/docs.service.js';
@@ -126,6 +126,46 @@ describe('Google sign-in', () => {
     expect(await new Client(app.url).json('GET', '/api/cloud/config')).toMatchObject({ analytics });
     expect(landing(await signInWithGoogle(new Client(app.url), 'ana'))).toEqual([302, '/?signup=google']);
     expect(landing(await signInWithGoogle(new Client(app.url), 'ana'))).toEqual([302, '/']);
+  });
+
+  it('does not wait without an end for a Google that does not answer', async () => {
+    const answer = Response.json({ access_token: 'ana' });
+    for (const hangs of ['https://oauth2.googleapis.com/token', 'https://openidconnect.googleapis.com/v1/userinfo']) {
+      const google: FetchFn = async (url, init) =>
+        url === hangs ? new Promise((_ok, reject) => init?.signal?.addEventListener('abort', () => reject(new Error('too long')))) : answer.clone();
+      app = await startApp({ mode: 'cloud', google: GOOGLE, fetch: google });
+      const limit = new AbortController();
+      const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+        setTimeout(() => limit.abort(), 50);
+        return limit.signal;
+      });
+      try {
+        expect(landing(await signInWithGoogle(new Client(app.url), 'ana'))).toEqual([302, '/?login=error']);
+        expect(timeout).toHaveBeenCalledWith(10_000);
+      } finally {
+        timeout.mockRestore();
+      }
+      await app.close();
+    }
+  }, 5000);
+
+  it('makes one account for a person who comes in for the first time in several tabs at once', async () => {
+    // Google answers all of them at the same moment.
+    const waiting: (() => void)[] = [];
+    const together: FetchFn = async (url, init) => {
+      if (url.includes('userinfo')) {
+        await new Promise<void>((ok) => {
+          if (waiting.push(ok) === 6) for (const go of waiting) go();
+        });
+      }
+      return fakeGoogle(url, init);
+    };
+    app = await startApp({ mode: 'cloud', google: GOOGLE, fetch: together });
+    const tabs = Array.from({ length: 6 }, () => new Client(app?.url ?? ''));
+    const landings = await Promise.all(tabs.map((tab) => signInWithGoogle(tab, 'ana')));
+    expect(landings.map(landing)).toEqual(tabs.map(() => [302, '/']));
+    const ids = await Promise.all(tabs.map(async (tab) => (await tab.json<Me>('GET', '/api/cloud/me')).id));
+    expect(new Set(ids).size).toBe(1);
   });
 
   it('a callback without the verifier cookie does not sign in', async () => {

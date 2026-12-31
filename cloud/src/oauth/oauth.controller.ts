@@ -23,12 +23,13 @@ const AuthorizeQuery = z.object({
   code_challenge_method: z.literal('S256'),
   resource: Text.optional(),
 });
-const StateQuery = z.object({ state: Text.optional() });
+const StateQuery = z.object({ state: z.string().max(4000).optional() });
 const TokenBody = z.discriminatedUnion('grant_type', [
   z.object({ grant_type: z.literal('authorization_code'), code: Text, redirect_uri: Text, client_id: Text, code_verifier: Text, resource: Text.optional() }),
   z.object({ grant_type: z.literal('refresh_token'), refresh_token: Text, client_id: Text, resource: Text.optional() }),
 ]);
-const GrantType = z.object({ grant_type: z.enum(['authorization_code', 'refresh_token']) });
+const GrantType = z.object({ grant_type: Text });
+const GRANT_TYPES: readonly string[] = ['authorization_code', 'refresh_token'];
 const RevokeBody = z.object({ token: Text, client_id: Text });
 
 /** Lets the apps of the internet (claude.ai, ChatGPT) into an account with the yes of the person: OAuth 2.1, public clients and PKCE. */
@@ -75,8 +76,11 @@ export class OauthController {
     if (!isOwnRedirect(redirectUri, client.redirectUris)) return fail(400, ({ badReturn }) => badReturn);
 
     const issuer = this.origin(req);
-    const { state } = StateQuery.catch({}).parse(query);
-    const back = { redirectUri, issuer, ...(state !== undefined && { state }) };
+    const sent = StateQuery.safeParse(query);
+    // An app takes an answer without its state for an attack, so one that cannot go back whole stays here.
+    if (!sent.success) return fail(400, ({ badRequest }) => badRequest('invalid_request'));
+    const { state } = sent.data;
+    const back = { redirectUri, issuer, ...(state && { state }) };
     // Anyone can make an app: only one that this person let in gets the browser back without asking (RFC 9700, 4.11.2).
     const refuse = async (error: string): Promise<void> => {
       const session = await this.sessions.find(req);
@@ -98,7 +102,7 @@ export class OauthController {
   @Header('pragma', 'no-cache')
   async token(@Req() req: FastifyRequest, @Body() body: unknown): Promise<OAuthTokens> {
     this.limits.take(req, 'appToken');
-    if (!GrantType.safeParse(body).success) throw new OauthError('unsupported_grant_type', 'grant_type');
+    if (!GRANT_TYPES.includes(GrantType.parse(body).grant_type)) throw new OauthError('unsupported_grant_type', 'grant_type');
     const sent = TokenBody.parse(body);
     if (sent.grant_type === 'refresh_token') return this.grants.refresh({ token: sent.refresh_token, clientId: sent.client_id, ...(sent.resource !== undefined && { resource: sent.resource }) });
     const { permission, user, done } = await this.permissions.redeem(
@@ -106,7 +110,10 @@ export class OauthController {
       (grantId) => this.grants.remove(grantId),
     );
     const { id, tokens } = await this.grants.create(permission, user.id);
-    done(id);
+    if (!done(id)) {
+      await this.grants.remove(id);
+      throw new OauthError('invalid_grant', 'the code was used twice');
+    }
     return tokens;
   }
 

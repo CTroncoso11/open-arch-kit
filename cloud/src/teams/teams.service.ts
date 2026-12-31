@@ -1,5 +1,5 @@
 import { ConflictException, ForbiddenException, GoneException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, count, desc, eq } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray } from 'drizzle-orm';
 import { DAY_MS } from '../config.js';
 import { DB, type Db } from '../db/client.js';
 import { documents, invites, teamMembers, teams, users, type TeamRole, type UserKind } from '../db/schema.js';
@@ -71,7 +71,8 @@ export class TeamsService {
   }
 
   async list(userId: string): Promise<TeamSummary[]> {
-    const counts = this.db.select({ teamId: teamMembers.teamId, members: count().as('members') }).from(teamMembers).groupBy(teamMembers.teamId).as('counts');
+    const mine = this.db.select({ teamId: teamMembers.teamId }).from(teamMembers).where(eq(teamMembers.userId, userId));
+    const counts = this.db.select({ teamId: teamMembers.teamId, members: count().as('members') }).from(teamMembers).where(inArray(teamMembers.teamId, mine)).groupBy(teamMembers.teamId).as('counts');
     const rows = await this.db
       .select({ team: teams, role: teamMembers.role, members: counts.members })
       .from(teamMembers)

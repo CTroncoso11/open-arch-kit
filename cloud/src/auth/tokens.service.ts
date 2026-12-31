@@ -1,8 +1,9 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, desc, eq } from 'drizzle-orm';
+import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { and, desc, eq, notExists, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
+import { CONFIG, type CloudConfig } from '../config.js';
 import { DB, type Db } from '../db/client.js';
-import { apiTokens, users, type UserRow } from '../db/schema.js';
+import { apiTokens, oauthGrants, users, type UserRow } from '../db/schema.js';
 import { newId, newToken } from '../ids.js';
 import { cloudTexts } from '../../../src/i18n/cloud.js';
 
@@ -32,13 +33,31 @@ export const hashToken = (token: string): string => createHash('sha256').update(
 /** Personal API tokens: only their hash is stored, and the token itself is shown once when it is made. */
 @Injectable()
 export class TokensService {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(CONFIG) private readonly config: CloudConfig,
+  ) {}
 
-  async create(userId: string, name: string): Promise<CreatedToken> {
-    const id = newId();
-    const token = `${TOKEN_PREFIX}${newToken()}`;
-    await this.db.insert(apiTokens).values({ id, userId, name, tokenHash: hashToken(token) });
-    return { id, token };
+  /** 403 when the account cannot have `more` tokens. */
+  async needRoom(userId: string, more: number, db: Db = this.db): Promise<void> {
+    const max = this.config.limits.tokensPerAccount;
+    const ofApp = db
+      .select({ one: sql`1` })
+      .from(oauthGrants)
+      .where(eq(oauthGrants.id, apiTokens.id));
+    if ((await db.$count(apiTokens, and(eq(apiTokens.userId, userId), notExists(ofApp)))) + more > max) throw new ForbiddenException(cloudTexts().auth.tokensFull(max));
+  }
+
+  /** One token for each name, or none at all when the account has no room for them. */
+  async create(userId: string, names: readonly string[]): Promise<CreatedToken[]> {
+    const made = names.map((name) => ({ id: newId(), name, token: `${TOKEN_PREFIX}${newToken()}` }));
+    await this.db.transaction(async (tx) => {
+      // One at a time for each account: several at once cannot pass the limit together.
+      await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('no key update');
+      await this.needRoom(userId, made.length, tx);
+      await tx.insert(apiTokens).values(made.map(({ id, name, token }) => ({ id, userId, name, tokenHash: hashToken(token) })));
+    });
+    return made.map(({ id, token }) => ({ id, token }));
   }
 
   async list(userId: string): Promise<TokenSummary[]> {

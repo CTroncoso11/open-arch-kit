@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Req } fro
 import type { FastifyRequest } from 'fastify';
 import { TokenBody } from '../docs/schemas.js';
 import { GrantsService } from '../oauth/grants.service.js';
+import { RateLimitService } from '../rate-limit.js';
 import { SessionsService } from './sessions.service.js';
 import { TokensService, type CreatedToken, type TokenSummary } from './tokens.service.js';
 
@@ -11,12 +12,17 @@ export class TokensController {
     @Inject(SessionsService) private readonly sessions: SessionsService,
     @Inject(TokensService) private readonly tokens: TokensService,
     @Inject(GrantsService) private readonly grants: GrantsService,
+    @Inject(RateLimitService) private readonly limits: RateLimitService,
   ) {}
 
   @Post()
   async create(@Req() req: FastifyRequest, @Body() body: unknown): Promise<CreatedToken> {
     const { name } = TokenBody.parse(body);
-    return this.tokens.create((await this.sessions.requireBrowser(req)).user.id, name);
+    const { user } = await this.sessions.requireBrowser(req);
+    this.limits.take(req, 'createToken');
+    const [made] = await this.tokens.create(user.id, [name]);
+    if (!made) throw new Error('No se pudo crear el token.');
+    return made;
   }
 
   @Get()

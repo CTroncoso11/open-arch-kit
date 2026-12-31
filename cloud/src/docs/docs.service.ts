@@ -1,5 +1,6 @@
 import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, desc, eq, isNotNull, or, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, or, type SQL } from 'drizzle-orm';
+import { union } from 'drizzle-orm/pg-core';
 import type { z } from 'zod';
 import { slug } from 'oak-format/engine/names.js';
 import { UnsupportedConversionError, toOak } from 'oak-format/engine/dsl/index.js';
@@ -97,6 +98,12 @@ export class DocsService {
       return rows.map(({ doc, team }) => summary(doc, doc.ownerId === session.user.id ? 'owner' : 'edit', teamRef(team)));
     }
     const { user, guestUserId } = session;
+    // Each way in on its own, by its index: an OR over the joins makes the database read all the documents.
+    const reachable = union(
+      this.db.select({ id: documents.id }).from(documents).where(inArray(documents.ownerId, guestUserId === null ? [user.id] : [user.id, guestUserId])),
+      this.db.select({ id: documents.id }).from(teamMembers).innerJoin(documents, eq(documents.teamId, teamMembers.teamId)).where(eq(teamMembers.userId, user.id)),
+      this.db.select({ id: sessionAccess.docId }).from(sessionAccess).where(eq(sessionAccess.token, session.token)),
+    );
     const rows = await this.db
       .select({ doc: documents, linkRole: sessionAccess.role, member: teamMembers.userId, team: TEAM_REF })
       .from(documents)
@@ -106,6 +113,7 @@ export class DocsService {
       .leftJoin(shareLinks, and(eq(shareLinks.token, sessionAccess.linkToken), linkValid()))
       .where(
         and(
+          inArray(documents.id, reachable),
           notExpired(),
           inTeam,
           or(eq(documents.ownerId, user.id), guestUserId === null ? undefined : eq(documents.ownerId, guestUserId), isNotNull(teamMembers.userId), isNotNull(shareLinks.token)),

@@ -39,6 +39,19 @@ describe('connecting the agents of a computer', () => {
     expect(await terminal.status('POST', `${BASE}/claim`, { device })).toBe(404);
   });
 
+  it('says in the browser that the account has no room for the tokens, and the request still waits', async () => {
+    app = await startApp({ mode: 'cloud', limits: { tokensPerAccount: 2 } });
+    const terminal = new Client(app.url);
+    const ana = await guest(app.url, 'Ana');
+    const { id } = await ana.json<CreatedToken>('POST', '/api/cloud/tokens', { name: 'CI' }, 201);
+    const { device, code } = await start(terminal);
+    expect(await ana.status('POST', `${BASE}/${code}/approve`)).toBe(403);
+    expect(await claim(terminal, device)).toEqual({ state: 'waiting' });
+    expect(await ana.status('DELETE', `/api/cloud/tokens/${id}`)).toBe(204);
+    expect(await ana.status('POST', `${BASE}/${code}/approve`)).toBe(204);
+    expect(await claim(terminal, device)).toMatchObject({ state: 'approved' });
+  });
+
   it('gives the tokens to only one of two claims at once', async () => {
     app = await startApp({ mode: 'cloud' });
     const terminal = new Client(app.url);
@@ -88,7 +101,7 @@ describe('connecting the agents of a computer', () => {
   });
 
   const REQUEST_OF_ONE = { agents: ['claude' as const], computer: '' };
-  const serviceOf = (limits: Partial<Limits> = {}): ConnectService => new ConnectService(new TokensService((app as CloudApp).db), resolveConfig({ mode: 'cloud', limits }));
+  const serviceOf = (limits: Partial<Limits> = {}): ConnectService => new ConnectService(new TokensService((app as CloudApp).db, resolveConfig({ mode: 'cloud', limits })), resolveConfig({ mode: 'cloud', limits }));
 
   it('forgets a request when its time is over', async () => {
     app = await startApp({ mode: 'cloud' });

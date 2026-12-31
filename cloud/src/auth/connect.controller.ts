@@ -5,6 +5,7 @@ import { ConnectRequestSchema, type ConnectClaim, type ConnectRequest, type Conn
 import { RateLimitService } from '../rate-limit.js';
 import { ConnectService } from './connect.service.js';
 import { SessionsService } from './sessions.service.js';
+import { TokensService } from './tokens.service.js';
 
 const ClaimBody = z.object({ device: z.string().min(1).max(200) });
 
@@ -14,6 +15,7 @@ export class ConnectController {
     @Inject(ConnectService) private readonly connect: ConnectService,
     @Inject(SessionsService) private readonly sessions: SessionsService,
     @Inject(RateLimitService) private readonly limits: RateLimitService,
+    @Inject(TokensService) private readonly tokens: TokensService,
   ) {}
 
   @Post()
@@ -41,6 +43,8 @@ export class ConnectController {
   async approve(@Req() req: FastifyRequest, @Param('code') code: string): Promise<void> {
     const { user } = await this.sessions.requireBrowser(req);
     this.limits.take(req, 'connect');
+    // Said here, where the person reads why: the terminal only knows that it got nothing.
+    await this.tokens.needRoom(user.id, this.connect.find(code).agents.length);
     this.connect.approve(code, user.id);
   }
 

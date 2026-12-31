@@ -24,6 +24,7 @@ export const cloudEn: typeof cloudEs = {
     tokensFromPanel: 'Tokens are created and revoked from the panel, not with another token.',
     connectGone: 'This code expired or was already used. Run the command again in your terminal.',
     noToken: 'The token does not exist.',
+    tokensFull: (max: number) => `An account can have up to ${max} tokens. Delete the ones you no longer use and try again.`,
     accountGoogleOnly: 'Only a Google account can be deleted. Guest accounts are deleted on their own.',
   },
   names: {
@@ -132,6 +133,7 @@ export const cloudEn: typeof cloudEs = {
     empty: 'The package holds nothing: add styles, effects, transitions, templates or icons.',
     license: 'The package has no licence.',
     noDerivatives: (source: string) => `The licence of "${source}" does not allow another version.`,
+    noBase: (source: string) => `The package "${source}", which this one is based on, does not exist or you don’t have access.`,
     alreadyReported: 'You already reported this package.',
     alreadyAnswered: 'You already answered this time.',
     notHidden: 'The package is not hidden.',

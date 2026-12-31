@@ -9,7 +9,8 @@ import { GuestLoginBody, LocalLoginBody } from '../docs/schemas.js';
 import { AccessService } from '../docs/access.service.js';
 import { EventsService } from '../events/events.service.js';
 import { errorMessage, readCookie, requestOrigin } from '../http.js';
-import { newToken } from '../ids.js';
+import { newId, newToken } from '../ids.js';
+import { forgetTrip, rememberTrip, sameSecret } from '../provider-login.js';
 import { RateLimitService } from '../rate-limit.js';
 import { RoomsService } from '../sync/rooms.service.js';
 import { AccountService } from './account.service.js';
@@ -20,7 +21,6 @@ import { cloudTexts } from '../../../src/i18n/cloud.js';
 
 const STATE_COOKIE = 'oak_oauth_state';
 const VERIFIER_COOKIE = 'oak_oauth_verifier';
-const OAUTH_COOKIE_SECONDS = 10 * 60;
 
 /** Whether the request comes from this machine: only then may a local login take a name someone already uses. */
 const fromThisMachine = (req: FastifyRequest): boolean => isLoopbackAddress(req.socket.remoteAddress);
@@ -108,9 +108,7 @@ export class AuthController {
     const google = this.requireGoogle();
     const state = newToken();
     const verifier = newToken();
-    const options = { ...this.sessions.cookieOptions(req), maxAge: OAUTH_COOKIE_SECONDS };
-    res.setCookie(STATE_COOKIE, state, options);
-    res.setCookie(VERIFIER_COOKIE, verifier, options);
+    rememberTrip(res, this.sessions.cookieOptions(req), { [STATE_COOKIE]: state, [VERIFIER_COOKIE]: verifier });
     res.redirect(google.authUrl(this.redirectUri(req), state, verifier), 302);
   }
 
@@ -126,7 +124,7 @@ export class AuthController {
       this.forgetOAuth(req, res);
       return this.failed(res, error === 'access_denied' ? 'cancelado' : 'error');
     }
-    if (!code || !state || !verifier || state !== expected) return this.failed(res, 'vencido');
+    if (!code || !state || !verifier || !sameSecret(state, expected)) return this.failed(res, 'vencido');
     this.forgetOAuth(req, res);
     const profile = await this.profile(google, code, req, verifier);
     if (!profile) return this.failed(res, 'error');
@@ -163,7 +161,7 @@ export class AuthController {
   }
 
   private forgetOAuth(req: FastifyRequest, res: FastifyReply): void {
-    for (const name of [STATE_COOKIE, VERIFIER_COOKIE]) res.clearCookie(name, this.sessions.cookieOptions(req));
+    forgetTrip(res, this.sessions.cookieOptions(req), [STATE_COOKIE, VERIFIER_COOKIE]);
   }
 
   private failed(res: FastifyReply, reason: LoginFailure): void {
@@ -176,7 +174,14 @@ export class AuthController {
 
   private async googleUser(profile: GoogleProfile): Promise<{ user: UserRow; isNew: boolean }> {
     const fields = { name: profile.name ?? profile.email ?? cloudTexts().names.googleUser, email: profile.email ?? null, avatar: profile.picture ?? null };
-    const [updated] = await this.db.update(users).set(fields).where(eq(users.googleId, profile.sub)).returning();
-    return updated ? { user: updated, isNew: false } : { user: await this.sessions.createUser({ kind: 'google', googleId: profile.sub, ...fields }), isNew: true };
+    const id = newId();
+    // In one statement: the same person can come in for the first time in two tabs at once.
+    const [user] = await this.db
+      .insert(users)
+      .values({ id, kind: 'google', googleId: profile.sub, ...fields })
+      .onConflictDoUpdate({ target: users.googleId, set: fields })
+      .returning();
+    if (!user) throw new Error('No se pudo guardar la cuenta de Google.');
+    return { user, isNew: user.id === id };
   }
 }

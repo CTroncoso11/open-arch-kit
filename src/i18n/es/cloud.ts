@@ -22,6 +22,7 @@ export const cloudEs = {
     tokensFromPanel: 'Los tokens se crean y revocan desde el panel, no con otro token.',
     connectGone: 'Este código venció o ya se usó. Repite el comando en tu terminal.',
     noToken: 'El token no existe.',
+    tokensFull: (max: number) => `Una cuenta puede tener hasta ${max} tokens. Borra los que ya no uses e inténtalo de nuevo.`,
     accountGoogleOnly: 'Solo se puede borrar una cuenta de Google. Las de invitado se borran solas.',
   },
   names: {
@@ -130,6 +131,7 @@ export const cloudEs = {
     empty: 'El paquete no trae nada: agrega estilos, efectos, transiciones, plantillas o íconos.',
     license: 'Falta la licencia del paquete.',
     noDerivatives: (source: string) => `La licencia de "${source}" no permite hacer otra versión.`,
+    noBase: (source: string) => `El paquete "${source}", en el que se basa este, no existe o no tienes acceso.`,
     alreadyReported: 'Ya reportaste este paquete.',
     alreadyAnswered: 'Ya respondiste esta vez.',
     notHidden: 'El paquete no está oculto.',

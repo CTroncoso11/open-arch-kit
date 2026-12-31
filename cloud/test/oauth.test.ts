@@ -12,7 +12,7 @@ import type { CloudApp } from '../src/app.js';
 import { DEFAULT_LIMITS, resolveConfig, type CloudOptions } from '../src/config.js';
 import { oauthClients } from '../src/db/schema.js';
 import { ClientsService } from '../src/oauth/clients.service.js';
-import { LOST_ANSWER_MS } from '../src/oauth/grants.service.js';
+import { GrantsService, LOST_ANSWER_MS } from '../src/oauth/grants.service.js';
 import { App, approve, CALLBACK, connectApp, openMcp, openRequest } from './app-client.js';
 import { Client, fakeGoogle, googleUser, guest, startApp, until } from './helpers.js';
 
@@ -205,6 +205,20 @@ describe('a wrong request', () => {
     const res = await ana.send('GET', url.pathname + url.search);
     expect([res.status, res.headers.get('location')]).toEqual([400, null]);
     expect(await res.text()).not.toContain('evil.example');
+  });
+
+  it('with a state that cannot go back whole stays here, and one as long as it can be goes back', async () => {
+    const id = await register();
+    const long = page(id, { state: 'x'.repeat(4001) });
+    const twice = page(id);
+    twice.searchParams.append('state', 'e2');
+    for (const url of [long, twice]) {
+      const res = await ana.send('GET', url.pathname + url.search);
+      expect([res.status, res.headers.get('location')]).toEqual([400, null]);
+      expect(await res.text()).toContain('invalid_request');
+    }
+    expect((await approve(ana, page(id, { state: 'x'.repeat(4000) }))).searchParams.get('state')).toHaveLength(4000);
+    expect((await approve(ana, page(id, { state: '' }))).searchParams.has('state')).toBe(false);
   });
 
   it('of an unknown app stays here', async () => {
@@ -456,6 +470,26 @@ describe('the code', () => {
     expect((await list(tokens.access_token)).status).toBe(401);
   });
 
+  it('puts the app out also when the copy comes while the first one still gets its tokens', async () => {
+    const id = await register();
+    const code = await codeFor(id);
+    const create = GrantsService.prototype.create;
+    let copy: Promise<unknown> | undefined;
+    vi.spyOn(GrantsService.prototype, 'create').mockImplementation(async function (this: GrantsService, ...args) {
+      const made = await create.apply(this, args);
+      copy = change(id, code).then(refused);
+      await copy;
+      return made;
+    });
+    try {
+      expect(await refused(await change(id, code))).toEqual([400, 'invalid_grant']);
+      expect(await copy).toEqual([400, 'invalid_grant']);
+      expect(await ana.json('GET', '/api/cloud/tokens')).toEqual([]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it('lasts a minute', async () => {
     const id = await register();
     const code = await codeFor(id);
@@ -608,6 +642,7 @@ describe('the tokens', () => {
 describe('what an app cannot do', () => {
   it('send other kinds of request', async () => {
     expect(await refused(await post('/oauth/token', { grant_type: 'password' }))).toEqual([400, 'unsupported_grant_type']);
+    expect(await refused(await post('/oauth/token', { client_id: 'a' }))).toEqual([400, 'invalid_request']);
     expect(await refused(await fetch(`${server.url}/oauth/token`, { method: 'POST', body: new URLSearchParams([['grant_type', 'refresh_token'], ['client_id', 'a'], ['client_id', 'b'], ['refresh_token', 'x']]) }))).toEqual([400, 'invalid_request']);
   });
 

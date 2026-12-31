@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { SendTarget } from '../../../src/cloud-api.js';
 import type { FetchFn } from '../config.js';
+import { withTimeLimit } from '../provider-login.js';
 import { ProviderError, type Granted, type Provider } from './provider.js';
 
 const AUTHORIZE_URL = 'https://api.notion.com/v1/oauth/authorize';
@@ -9,7 +10,6 @@ const REVOKE_URL = 'https://api.notion.com/v1/oauth/revoke';
 const SEARCH_URL = 'https://api.notion.com/v1/search';
 const BLOCKS_URL = 'https://api.notion.com/v1/blocks';
 const NOTION_VERSION = '2026-12-01';
-const TIMEOUT_MS = 10_000;
 const PAGE_SIZE = 50;
 
 const TokenAnswer = z.object({
@@ -92,10 +92,14 @@ async function answerOf<T>(res: Response, schema: z.ZodType<T>): Promise<T> {
 
 /** Notion's OAuth and pages; everything that goes wrong comes out as a `ProviderError`. */
 export class NotionProvider implements Provider {
+  private readonly fetchFn: FetchFn;
+
   constructor(
     private readonly config: { clientId: string; clientSecret: string },
-    private readonly fetchFn: FetchFn,
-  ) {}
+    fetchFn: FetchFn,
+  ) {
+    this.fetchFn = withTimeLimit(fetchFn);
+  }
 
   private async call(stage: Stage, method: 'POST' | 'PATCH', url: string, authorization: string, body: object): Promise<Response> {
     try {
@@ -103,7 +107,6 @@ export class NotionProvider implements Provider {
         method,
         headers: { authorization, 'notion-version': NOTION_VERSION, 'content-type': 'application/json' },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch {
       throw new ProviderError(stage === 'append' ? 'unsure' : 'down', 'Notion no respondió.');

@@ -2,10 +2,11 @@ import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 import * as syncProtocol from 'y-protocols/sync';
 import * as Y from 'yjs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DOC_SOURCE, type JsonObject } from '../../src/sync/index.js';
 import { MESSAGE_SYNC } from '../../src/sync/protocol.js';
 import { Room, type PeerSocket, type RoomStore } from '../src/sync/room.js';
+import { reachesTexts } from '../src/sync/shared-text.js';
 import { yjsSync } from '../src/sync/ydoc.js';
 import { FLOW } from './helpers.js';
 
@@ -50,7 +51,7 @@ class Peer implements PeerSocket {
   }
 }
 
-function setUp(): { room: Room; ana: Peer; beto: Peer; authors: Array<string | null> } {
+function setUp({ relayMs = 0, others = 0, flushEvery = 1 } = {}): { room: Room; ana: Peer; beto: Peer; authors: Array<string | null> } {
   const authors: Array<string | null> = [];
   const store: RoomStore = {
     append: async (_id, _update, userId) => authors.push(userId),
@@ -62,11 +63,12 @@ function setUp(): { room: Room; ana: Peer; beto: Peer; authors: Array<string | n
   };
   const doc = new Y.Doc();
   yjsSync.setDoc(doc, FLOW);
-  const room = new Room('d1', doc, 0, 0, { store, autoVersionMs: 60_000, compactEvery: 1000, flushMs: 60_000, flushEvery: 1, relayMs: 0, maxDocBytes: 1024 * 1024 });
+  const room = new Room('d1', doc, 0, 0, { store, autoVersionMs: 60_000, compactEvery: 1000, flushMs: 60_000, flushEvery, relayMs, maxDocBytes: 1024 * 1024 });
   const ana = new Peer(room);
   const beto = new Peer(room);
   room.add(ana, { userId: 'ana', userName: 'Ana', sessionToken: 's-ana', access: 'edit', trusted: false });
   room.add(beto, { userId: 'beto', userName: 'Beto', sessionToken: 's-beto', access: 'edit', trusted: false });
+  for (let i = 0; i < others; i++) room.add(new Peer(room), { userId: `u${i}`, userName: `U${i}`, sessionToken: `s${i}`, access: 'edit', trusted: false });
   ana.doc.getMap(DOC_SOURCE).set('json', new Y.Text(JSON_TEXT));
   return { room, ana, beto, authors };
 }
@@ -132,4 +134,99 @@ describe('Room: shared text', () => {
     expect(beto.text().toString()).toBe(JSON_TEXT.replace('"Recibir"', '"Junto"'));
     expect(room.content()).toEqual(relabelled('Junto'));
   });
+});
+
+describe('Room: shared text, with many people', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  /** A change of the diagram alone by a person. */
+  const relabel = (peer: Peer, at: number, label: string): void => {
+    (peer.doc.getMap('doc').get('nodes') as Y.Array<Y.Map<unknown>>).get(at).set('label', label);
+  };
+  const crowd = () => {
+    const made = setUp({ relayMs: 50, others: 10, flushEvery: 50 });
+    vi.advanceTimersByTime(1000);
+    return made;
+  };
+  const written = (...labels: string[]): string => ['Recibir', 'Procesar', 'Entregar'].reduce((text, old, i) => text.replace(`"${old}"`, `"${labels[i] ?? old}"`), JSON_TEXT);
+
+  it('reads the diagram once for the changes of one window, and the text ends with all of them', async () => {
+    const { room, ana, beto, authors } = crowd();
+    relabel(ana, 0, 'One');
+    expect(room.doc.getMap(DOC_SOURCE).get('json')?.toString()).toBe(written('One'));
+    const read = vi.spyOn(room, 'content');
+    relabel(ana, 1, 'Two');
+    relabel(beto, 2, 'Three');
+    relabel(ana, 0, 'Four');
+    expect(read).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(50);
+    expect(read).toHaveBeenCalledTimes(1);
+    for (const peer of [ana, beto]) expect(peer.text().toString()).toBe(written('Four', 'Two', 'Three'));
+    await room.flush();
+    // The text of several people has no author.
+    expect(authors.at(-1)).toBeNull();
+  });
+
+  it('writes what waits before the letters of who types, also when they leave the text half written', () => {
+    const { room, ana, beto } = crowd();
+    relabel(ana, 0, 'One');
+    vi.advanceTimersByTime(10);
+    relabel(ana, 1, 'Two');
+    beto.text().insert(0, '{');
+    vi.advanceTimersByTime(1000);
+    for (const peer of [ana, beto]) expect(peer.text().toString()).toBe(`{${written('One', 'Two')}`);
+    expect(room.content()).toMatchObject({ nodes: [{ label: 'One' }, { label: 'Two' }, { label: 'Entregar' }] });
+  });
+
+  it('stores the text together with the diagram', async () => {
+    const { room, ana } = crowd();
+    relabel(ana, 0, 'One');
+    relabel(ana, 1, 'Two');
+    await room.flush();
+    expect(room.doc.getMap(DOC_SOURCE).get('json')?.toString()).toBe(written('One', 'Two'));
+  });
+
+  it('gives the text also to a person whose connection was full', () => {
+    const { ana, beto } = crowd();
+    const slow = beto as { buffered: number };
+    slow.buffered = 10 * 1024 * 1024;
+    relabel(ana, 0, 'One');
+    relabel(ana, 1, 'Two');
+    vi.advanceTimersByTime(100);
+    slow.buffered = 0;
+    vi.advanceTimersByTime(1000);
+    expect(beto.text().toString()).toBe(written('One', 'Two'));
+  });
+});
+
+it('tells which updates reach the shared texts', () => {
+  const doc = new Y.Doc();
+  yjsSync.setDoc(doc, FLOW);
+  doc.getMap(DOC_SOURCE).set('json', new Y.Text(JSON_TEXT));
+  const reaches = (change: (copy: Y.Doc) => void): boolean => {
+    const copy = new Y.Doc();
+    Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc));
+    const updates: Uint8Array[] = [];
+    copy.on('update', (update: Uint8Array) => updates.push(update));
+    copy.transact(() => change(copy));
+    return reachesTexts(doc, Y.mergeUpdates(updates));
+  };
+  const text = (copy: Y.Doc): Y.Text => copy.getMap(DOC_SOURCE).get('json') as Y.Text;
+  const nodes = (copy: Y.Doc): Y.Array<Y.Map<unknown>> => copy.getMap('doc').get('nodes') as Y.Array<Y.Map<unknown>>;
+  expect(reaches((copy) => text(copy).insert(0, 'a'))).toBe(true);
+  expect(reaches((copy) => text(copy).insert(5, 'a'))).toBe(true);
+  expect(reaches((copy) => text(copy).delete(3, 2))).toBe(true);
+  expect(reaches((copy) => copy.getMap(DOC_SOURCE).set('oak', new Y.Text('x')))).toBe(true);
+  expect(reaches((copy) => copy.getMap(DOC_SOURCE).delete('json'))).toBe(true);
+  expect(reaches((copy) => (nodes(copy).get(0).set('label', 'x'), text(copy).insert(9, 'x')))).toBe(true);
+  expect(reaches((copy) => nodes(copy).get(0).set('label', 'x'))).toBe(false);
+  expect(reaches((copy) => nodes(copy).push([new Y.Map([['id', 'z']])]))).toBe(false);
+  expect(reaches((copy) => nodes(copy).delete(0, 1))).toBe(false);
+  expect(reaches((copy) => copy.getMap('meta').set('title', 'x'))).toBe(false);
 });

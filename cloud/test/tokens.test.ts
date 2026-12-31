@@ -9,7 +9,8 @@ import { hashToken, type CreatedToken, type TokenSummary } from '../src/auth/tok
 import { apiTokens } from '../src/db/schema.js';
 import type { DocSummary } from '../src/docs/docs.service.js';
 import { yjsSync } from '../src/sync/ydoc.js';
-import { Client, FLOW, startApp } from './helpers.js';
+import { connectApp } from './app-client.js';
+import { Client, FLOW, guest, startApp } from './helpers.js';
 
 let app: CloudApp | undefined;
 const providers: WebsocketProvider[] = [];
@@ -92,6 +93,27 @@ describe('personal tokens', () => {
     expect(await c.json<TokenSummary[]>('GET', '/api/cloud/tokens')).toEqual([]);
     expect((await bearer(app.url, '/api/cloud/docs', created.token)).status).toBe(401);
     expect(await wsStatus(`${wsBase}/sync/${docId}?token=${created.token}`)).toBe(401);
+  });
+
+  it('are so many in one account, also at once, and the apps that came in do not count', async () => {
+    app = await startApp({ mode: 'cloud', limits: { tokensPerAccount: 3 } });
+    const ana = await guest(app.url, 'Ana');
+    await connectApp(ana);
+    const make = (c: Client): Promise<number> => c.status('POST', '/api/cloud/tokens', { name: 'x' });
+    expect((await Promise.all(Array.from({ length: 6 }, () => make(ana)))).sort()).toEqual([201, 201, 201, 403, 403, 403]);
+    expect(await make(await guest(app.url, 'Beto'))).toBe(201);
+    const listed = await ana.json<TokenSummary[]>('GET', '/api/cloud/tokens');
+    expect(listed).toHaveLength(4);
+    expect(await ana.status('DELETE', `/api/cloud/tokens/${listed.find(({ name }) => name === 'x')?.id}`)).toBe(204);
+    expect(await make(ana)).toBe(201);
+  });
+
+  it('are not made without an end in one minute', async () => {
+    app = await startApp({ mode: 'cloud', limits: { tokensPerMinute: 2 } });
+    const ana = await guest(app.url, 'Ana');
+    const made: number[] = [];
+    for (let i = 0; i < 3; i++) made.push(await ana.status('POST', '/api/cloud/tokens', { name: 'x' }));
+    expect(made).toEqual([201, 201, 429]);
   });
 
   it('cannot open share links, which belong to a browser session', async () => {

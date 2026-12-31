@@ -69,10 +69,11 @@ export class ConnectService {
     const { approvedBy, agents, computer } = found;
     if (!approvedBy) return { state: 'waiting' };
     this.pending.delete(code);
-    const made = await Promise.all(
-      agents.map(async (agent) => [agent, (await this.tokens.create(approvedBy, [AGENT_NAMES[agent], computer].filter(Boolean).join(' · '))).token] as const),
+    const made = await this.tokens.create(
+      approvedBy,
+      agents.map((agent) => [AGENT_NAMES[agent], computer].filter(Boolean).join(' · ')),
     );
-    return { state: 'approved', tokens: Object.fromEntries(made) };
+    return { state: 'approved', tokens: Object.fromEntries(agents.map((agent, i) => [agent, made[i]?.token])) };
   }
 
   private open(code: string, now: number): Pending {

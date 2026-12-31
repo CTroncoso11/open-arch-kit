@@ -109,10 +109,10 @@ describe('cleanup', () => {
 describe('personal tokens', () => {
   it('note when they were used at most once a minute', async () => {
     app = await startApp({ mode: 'local' });
-    const tokens = new TokensService(app.db);
+    const tokens = new TokensService(app.db, app.config);
     const userId = newId();
     await app.db.insert(users).values({ id: userId, kind: 'local', name: 'Ana' });
-    const { id, token } = await tokens.create(userId, 'CI');
+    const [{ id, token } = { id: '', token: '' }] = await tokens.create(userId, ['CI']);
     const lastUsed = async (): Promise<number | undefined> => (await app?.db.select({ at: apiTokens.lastUsedAt }).from(apiTokens).where(eq(apiTokens.id, id)))?.[0]?.at?.getTime();
     const t0 = new Date('2026-12-17T12:00:00Z');
     expect(await tokens.owner(token, t0)).toMatchObject({ id, user: { id: userId } });

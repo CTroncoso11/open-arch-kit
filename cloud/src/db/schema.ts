@@ -1,5 +1,5 @@
-import { isNotNull, isNull } from 'drizzle-orm';
-import { boolean, customType, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import { boolean, customType, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { DocFormat } from '../../../src/sync/index.js';
 import type { ConnectionProvider, ConnectorSite, PackageKind, PackageLevel, ReportReason } from '../../../src/cloud-api.js';
 
@@ -273,6 +273,8 @@ export const packageOwners = pgTable('package_owners', {
   createdAt: createdAt(),
 });
 
+const inCommunity = (t: Record<'level' | 'hidden' | 'removedAt', AnyPgColumn>): SQL => sql`${t.level} = 'public' and not ${t.hidden} and ${t.removedAt} is null`;
+
 export const packages = pgTable(
   'packages',
   {
@@ -303,6 +305,9 @@ export const packages = pgTable(
     index('packages_owner_user_idx').on(t.ownerUserId),
     index('packages_team_idx').on(t.teamId),
     index('packages_list_idx').on(t.level, t.hidden),
+    index('packages_by_likes_idx').on(sql`(${t.likes}::float8) desc`, t.owner, t.name).where(inCommunity(t)),
+    index('packages_by_uses_idx').on(sql`(${t.uses}::float8) desc`, t.owner, t.name).where(inCommunity(t)),
+    index('packages_by_newest_idx').on(sql`(floor(extract(epoch from ${t.updatedAt} at time zone 'UTC') * 1000)::float8) desc`, t.owner, t.name).where(inCommunity(t)),
   ],
 );
 

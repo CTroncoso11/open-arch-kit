@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { FetchFn, GoogleConfig } from '../config.js';
+import { codeChallenge, withTimeLimit } from '../provider-login.js';
 
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -17,15 +17,16 @@ export type GoogleProfile = z.infer<typeof ProfileSchema>;
 
 class GoogleError extends Error {}
 
-/** The PKCE S256 challenge of a code verifier. */
-export const codeChallenge = (verifier: string): string => createHash('sha256').update(verifier).digest('base64url');
-
 /** The OAuth 2 authorization-code flow with PKCE against Google, with plain fetch. */
 export class GoogleAuth {
+  private readonly fetchFn: FetchFn;
+
   constructor(
     private readonly config: GoogleConfig,
-    private readonly fetchFn: FetchFn,
-  ) {}
+    fetchFn: FetchFn,
+  ) {
+    this.fetchFn = withTimeLimit(fetchFn);
+  }
 
   authUrl(redirectUri: string, state: string, verifier: string): string {
     const params = new URLSearchParams({

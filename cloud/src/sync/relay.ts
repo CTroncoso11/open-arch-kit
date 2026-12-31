@@ -60,6 +60,8 @@ export class Relay {
     private readonly doc: Y.Doc,
     private readonly awareness: awarenessProtocol.Awareness,
     private readonly windowMs: () => number,
+    /** Makes the changes that follow from the ones that wait, so they go in the same message. */
+    private readonly beforeFlush: () => void = () => undefined,
   ) {}
 
   /** `origin` made the change: it gets no copy unless other people's changes go in the same message. */
@@ -80,6 +82,9 @@ export class Relay {
 
   /** Sends what waits now. */
   flush(): void {
+    // From before the changes that follow: when they are made inside another change, they come here only after this flush.
+    const vector = [...this.peers.keys()].some(({ buffered }) => buffered > MAX_BUFFERED_BYTES) ? Y.encodeStateVector(this.doc) : undefined;
+    this.beforeFlush();
     this.stop();
     const edits = this.edits.length > 1 ? Y.mergeUpdates(this.edits) : this.edits[0];
     const sender = this.origins.size === 1 ? [...this.origins][0] : undefined;
@@ -87,7 +92,7 @@ export class Relay {
     this.edits = [];
     this.origins.clear();
     this.clients.clear();
-    if (this.peers.size > 0) this.deliver(edits, sender, clients);
+    if (this.peers.size > 0) this.deliver(edits, sender, clients, vector);
     this.flushedAt = performance.now();
     if (this.behind.size > 0) this.timer = setTimeout(() => this.flush(), Math.max(MIN_RETRY_MS, this.windowMs()));
   }
@@ -104,12 +109,12 @@ export class Relay {
     else this.timer = setTimeout(() => this.flush(), wait);
   }
 
-  private deliver(edits: Uint8Array | undefined, sender: unknown, clients: number[]): void {
+  private deliver(edits: Uint8Array | undefined, sender: unknown, clients: number[], before: Uint8Array | undefined): void {
     const messages = [
       ...(edits ? [{ data: updateMessage(edits), except: sender }] : []),
       ...(clients.length > 0 ? [{ data: awarenessMessage(this.awareness, clients), except: undefined }] : []),
     ];
-    let vector: Uint8Array | undefined;
+    let vector = before;
     for (const socket of this.peers.keys()) {
       const missed = this.behind.get(socket);
       if (socket.buffered > MAX_BUFFERED_BYTES) {

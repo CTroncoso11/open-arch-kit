@@ -35,6 +35,48 @@ export function followDiagram(text: string, format: DocFormat, before: JsonObjec
   }
 }
 
+type AnyType = Y.AbstractType<unknown>;
+
+const rootOf = (type: AnyType): AnyType => {
+  let root = type;
+  while (root._item) root = root._item.parent as AnyType;
+  return root;
+};
+
+/** Whether `update` may write in the shared texts of `doc`, or in the list of them; true when it cannot be told. */
+export function reachesTexts(doc: Y.Doc, update: Uint8Array): boolean {
+  const { store } = doc;
+  if (store.pendingStructs !== null || store.pendingDs !== null) return true;
+  const texts = doc.getMap(DOC_SOURCE);
+  const isKnown = ({ client, clock }: Y.ID): boolean => clock < Y.getState(store, client);
+  const isInTexts = (id: Y.ID): boolean => {
+    const item = Y.getItem(store, id) as Y.Item | Y.GC;
+    if (!(item instanceof Y.Item)) return true;
+    return rootOf(item.parent as AnyType) === texts;
+  };
+  const { structs, ds } = Y.decodeUpdate(update);
+  for (const struct of structs) {
+    if (!(struct instanceof Y.Item)) continue;
+    const parent = struct.parent as string | Y.ID | null;
+    if (parent === DOC_SOURCE) return true;
+    // What hangs from something else of the same update goes where that one goes.
+    for (const id of [struct.origin, struct.rightOrigin, typeof parent === 'string' ? null : parent]) if (id && isKnown(id) && isInTexts(id)) return true;
+  }
+  for (const [client, ranges] of ds.clients) {
+    const known = store.clients.get(client);
+    if (!known) continue;
+    for (const { clock, len } of ranges) {
+      if (len === 0 || clock >= Y.getState(store, client)) continue;
+      for (let i = Y.findIndexSS(known, clock); i < known.length; i++) {
+        const item = known[i];
+        if (!item || item.id.clock >= clock + len) break;
+        if (item instanceof Y.Item && !item.deleted && rootOf(item.parent as AnyType) === texts) return true;
+      }
+    }
+  }
+  return false;
+}
+
 /** Writes the change from `before` to `after` into every shared text of `doc` with the fewest edits, as one transaction tagged `origin`. */
 export function followDiagramInTexts(doc: Y.Doc, before: JsonObject | undefined, after: JsonObject, origin: unknown): void {
   const writes: Array<[Y.Text, string]> = [];

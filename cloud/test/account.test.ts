@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm';
 import WebSocket from 'ws';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CloudApp } from '../src/app.js';
+import { TicketsService } from '../src/auth/tickets.service.js';
 import { documents, sessions, users } from '../src/db/schema.js';
 import { Client, closeCode, createDoc, createTeam, googleUser, guest, invite, join, joinRoom } from './helpers.js';
 import { API, at, author, idOf, publish, startCloud } from './packages-helpers.js';
@@ -12,7 +13,10 @@ let app: CloudApp;
 beforeEach(async () => {
   app = await startCloud();
 });
-afterEach(() => app.close());
+afterEach(() => {
+  vi.restoreAllMocks();
+  return app.close();
+});
 
 describe('deleting an account', () => {
   it('takes its diagrams, its sessions and its packages, and leaves the public ones', async () => {
@@ -53,6 +57,50 @@ describe('deleting an account', () => {
     expect(await app.db.select({ ownerId: documents.ownerId }).from(documents).where(eq(documents.id, docId))).toEqual([{ ownerId: await idOf(carla) }]);
     expect(await beto.status('GET', `${API}/docs/${docId}`)).toBe(200);
     expect(await app.db.select().from(documents).where(eq(documents.id, lost))).toEqual([]);
+  });
+
+  it('puts out what its apps are doing', async () => {
+    const seen = vi.spyOn(TicketsService.prototype, 'find');
+    const ana = await googleUser(app.url, 'ana');
+    const beto = await googleUser(app.url, 'beto');
+    const tickets = seen.mock.contexts[0] as TicketsService | undefined;
+    if (!tickets) throw new Error('nobody asked for a ticket');
+    const inside = async (c: Client): Promise<{ me: () => Promise<number>; out: AbortSignal; end: () => void }> => {
+      const [user] = await app.db.select().from(users).where(eq(users.id, await idOf(c)));
+      if (!user) throw new Error('no account');
+      return new Promise((ok) => {
+        void tickets.lend({ id: 'app', user }, (ticket, out) => {
+          const me = async (): Promise<number> => (await fetch(`${app.url}${ME}`, { headers: { authorization: `Bearer ${ticket}` } })).status;
+          return new Promise<void>((end) => ok({ me, out, end }));
+        });
+      });
+    };
+    const [hers, his] = [await inside(ana), await inside(beto)];
+    expect([await hers.me(), await his.me()]).toEqual([200, 200]);
+
+    expect(await ana.status('DELETE', ME)).toBe(204);
+
+    expect([hers.out.aborted, his.out.aborted]).toEqual([true, false]);
+    expect([await hers.me(), await his.me()]).toEqual([401, 200]);
+    hers.end();
+    his.end();
+  });
+
+  it('goes on with what is left when it is asked again after a failure', async () => {
+    const [ana, beto] = [await googleUser(app.url, 'ana'), await googleUser(app.url, 'beto')];
+    const team = await createTeam(ana);
+    await join(beto, await invite(ana, team.id, { role: 'admin' }));
+    const { id: shared } = await createDoc(ana, team.id);
+    const { id: own } = await createDoc(ana);
+    const id = await idOf(ana);
+    vi.spyOn(app.rooms, 'evictAround').mockRejectedValueOnce(new Error('the database does not answer'));
+
+    expect(await ana.status('DELETE', ME)).toBe(500);
+    expect((await ana.json<{ id: string }[]>('GET', `${API}/docs`)).map((doc) => doc.id)).toEqual([own]);
+    expect(await ana.status('DELETE', ME)).toBe(204);
+
+    expect(await app.db.select().from(users).where(eq(users.id, id))).toEqual([]);
+    expect(await beto.status('GET', `${API}/docs/${shared}`)).toBe(200);
   });
 
   it('changes nothing while a team depends on it', async () => {

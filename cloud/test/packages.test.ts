@@ -134,6 +134,31 @@ describe('publishing', () => {
     expect((await publish(ana, 'acme/mine', { basedOn: 'acme/closed' })).basedOn).toBe('acme/closed');
   });
 
+  it('takes no credit of a package that is not there or that the author cannot see, and says the same of both', async () => {
+    const ana = await author(app, 'ana', 'acme');
+    const beto = await author(app, 'beto');
+    await publish(ana, 'acme/secret', { level: 'private', license: 'all-rights-reserved' });
+    const refusal = async (basedOn: string): Promise<[number, string]> => {
+      const res = await beto.send('POST', `${API}/packages`, publishBody('beto/copy', { basedOn }));
+      return [res.status, (await res.text()).replaceAll(basedOn, 'X')];
+    };
+    const missing = await refusal('nobody/nothing');
+    expect(missing[0]).toBe(404);
+    expect(await refusal('acme/secret')).toEqual(missing);
+    expect((await publish(ana, 'acme/mine', { basedOn: 'acme/secret' })).basedOn).toBe('acme/secret');
+  });
+
+  it('keeps the credit in the next versions when the base goes away', async () => {
+    const ana = await author(app, 'ana', 'acme');
+    const beto = await author(app, 'beto');
+    await publish(ana, 'acme/open');
+    await publish(beto, 'beto/copy', { basedOn: 'acme/open' });
+    expect(await ana.status('DELETE', at('acme/open'))).toBeLessThan(300);
+    expect((await publish(beto, 'beto/copy', { version: 2, basedOn: 'acme/open' })).basedOn).toBe('acme/open');
+    expect((await publish(beto, 'beto/copy', { version: 3 })).basedOn).toBe('acme/open');
+    expect(await publishStatus(beto, 'beto/other', { basedOn: 'acme/open' })).toBe(404);
+  });
+
   it('has a limit of new packages in a day, also at once, and of versions', async () => {
     const ana = await author(app, 'ana', 'acme');
     await age(app, ana, 1);

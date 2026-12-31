@@ -18,7 +18,7 @@ import { changesNothing, commentEditAllowed, commentLists, onlyCommentPaths } fr
 import { CursorRelay } from './cursor-relay.js';
 import type { DocStore } from './doc-store.js';
 import { awarenessMessage, MAX_BUFFERED_BYTES, Relay, relayWindow, type RelaySocket } from './relay.js';
-import { followDiagramInTexts } from './shared-text.js';
+import { followDiagramInTexts, reachesTexts } from './shared-text.js';
 import { kindOf, yjsSync } from './ydoc.js';
 import { cloudTexts } from '../../../src/i18n/cloud.js';
 
@@ -176,6 +176,8 @@ export class Room {
   private probe: Y.Doc | undefined;
   /** The diagram after the last transaction, kept while the document has a shared text: the base the texts follow from. */
   private model: JsonObject | undefined;
+  /** The diagram changed since `model` and the texts do not have it yet: they get it once per relay window. `author` is null when several people made it. */
+  private toFollow: { author: string | null } | undefined;
 
   constructor(
     readonly id: string,
@@ -187,7 +189,7 @@ export class Room {
     this.size = this.state().length;
     this.awareness = new awarenessProtocol.Awareness(doc);
     this.awareness.setLocalState(null);
-    this.relay = new Relay(this.peers, doc, this.awareness, () => relayWindow(this.peers.size, opts.relayMs));
+    this.relay = new Relay(this.peers, doc, this.awareness, () => relayWindow(this.peers.size, opts.relayMs), () => this.followNow());
     this.cursors = new CursorRelay({
       peers: this.peers,
       ownerOf: (client) => this.awarenessOwners.get(client),
@@ -207,7 +209,9 @@ export class Room {
     return yjsSync.readDoc(this.doc);
   }
 
+  /** The whole document, with its texts up to date. */
   state(): Uint8Array {
+    this.followNow();
     return Y.encodeStateAsUpdate(this.doc);
   }
 
@@ -256,6 +260,7 @@ export class Room {
 
   /** Resolves once every update received so far is stored; rejects with NotStored when the database does not take them now. */
   flush(): Promise<void> {
+    if (!this.discarded) this.followNow();
     if (this.discarded || (!this.batch && !this.writing && !this.isBehind)) return Promise.resolve();
     this.isAwaited = true;
     return (this.writing ??= this.write());
@@ -326,7 +331,10 @@ export class Room {
     }
     const verdict = peer.access === 'edit' ? 'apply' : this.vet(peer, update);
     if (verdict === 'denied') return this.deny(socket);
-    if (verdict === 'apply') Y.applyUpdate(this.doc, update, socket);
+    if (verdict !== 'apply') return;
+    // Who types must find in the text what the diagram already said.
+    if (this.toFollow && reachesTexts(this.doc, update)) this.followNow();
+    Y.applyUpdate(this.doc, update, socket);
   }
 
   /**
@@ -486,27 +494,37 @@ export class Room {
     if (touched.size > 0) yjsSync.ensureContainersIn(this.doc, touched, SHARED_ORIGIN);
   }
 
-  /**
-   * After a change of the diagram that left the shared texts alone (the agent, the connector, a restore, a comment),
-   * writes it into each text with the fewest edits, so the carets of people typing there stay on their letters. The
-   * room is the only one that does it; a text that does not parse is left to whoever is typing it.
-   */
+  /** Notes a change of the diagram that left the shared texts alone (the agent, the connector, a restore, a comment). */
   private followDiagram(tr: Y.Transaction): void {
     const texts = this.doc.getMap(DOC_SOURCE);
     if (texts.size === 0) {
       this.model = undefined;
+      this.toFollow = undefined;
       return;
     }
     const changed = [...tr.changedParentTypes.keys()];
     if (!changed.some((type) => Object.is(type, this.doc.getMap(DOC_ROOT)))) {
-      this.model ??= this.content();
+      if (!this.toFollow) this.model ??= this.content();
       return;
     }
-    const before = this.model;
-    this.model = this.content();
-    if (tr.origin === STORED_ORIGIN || changed.some((type) => Object.is(type, texts))) return;
+    if (tr.origin === STORED_ORIGIN || changed.some((type) => Object.is(type, texts))) {
+      if (!this.toFollow) this.model = this.content();
+      return;
+    }
     const author = this.peers.get(tr.origin as PeerSocket)?.userId ?? this.actor;
-    followDiagramInTexts(this.doc, before, this.model, new TextOrigin(author));
+    this.toFollow = { author: this.toFollow && this.toFollow.author !== author ? null : author };
+  }
+
+  /**
+   * Writes the noted changes into each text with the fewest edits, so the carets of people typing there stay on their
+   * letters. The room is the only one that does it; a text that does not parse is left to whoever is typing it.
+   */
+  private followNow(): void {
+    const { toFollow, model: before } = this;
+    if (!toFollow) return;
+    this.toFollow = undefined;
+    this.model = this.content();
+    followDiagramInTexts(this.doc, before, this.model, new TextOrigin(toFollow.author));
   }
 
   private addToBatch(update: Uint8Array, userId: string | null, isEdit: boolean): void {
@@ -523,6 +541,8 @@ export class Room {
 
   private writeSoon(): void {
     this.flushTimer = undefined;
+    // Stored together: a room that is opened again finds the texts as the diagram.
+    this.followNow();
     // `write` logged the failure and set the next try.
     (this.writing ??= this.write()).catch(() => undefined);
   }
@@ -613,6 +633,7 @@ export class Room {
     }
     const { updates, seq } = await this.opts.store.since(this.id, this.seq);
     if (this.discarded) return;
+    this.followNow();
     this.doc.transact(() => {
       for (const update of updates) Y.applyUpdate(this.doc, update);
     }, STORED_ORIGIN);
