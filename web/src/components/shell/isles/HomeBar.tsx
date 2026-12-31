@@ -10,17 +10,18 @@ import { PACKAGES_HASH } from '../../cloud/route';
 import { useCloud, useCollab } from '../../cloud/state';
 import { ActionButton, Isle, controlClass } from '../../ui/Isle';
 import { Glyph } from '../../ui/Glyph';
-import { ActionsProvider, pick, useActions } from '../actions/catalog';
+import { pick, useHomeActions } from '../actions/home';
 import { PresenceChips } from '../PresenceChips';
 import { AccountMenu } from './AccountMenu';
-import { OfflineNotice } from './IsleRight';
-import { OakMark } from './OakMenu';
+import { OfflineNotice } from './OfflineNotice';
+import { OakMark } from './OakMark';
 
-function HomeIsles() {
+/** The top of the screens without a diagram: the list, the start screen and the login. */
+export function HomeBar() {
   const { mobile } = useLayout();
   const collab = useCollab();
   const signedIn = useCloud((s) => s.user !== null && s.user !== undefined);
-  const actions = useActions();
+  const actions = useHomeActions();
   const { theme, motion, lang, keys } = actions;
   /** Phones with an account have no room for the settings in the bar: they go in its menu. */
   const inMenu = mobile && collab && signedIn;
@@ -57,14 +58,5 @@ function HomeIsles() {
         </Isle>
       </div>
     </header>
-  );
-}
-
-/** The top of the screens without a diagram: the list, the start screen and the login. */
-export function HomeBar() {
-  return (
-    <ActionsProvider>
-      <HomeIsles />
-    </ActionsProvider>
   );
 }

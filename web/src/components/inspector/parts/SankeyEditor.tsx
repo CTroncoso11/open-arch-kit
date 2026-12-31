@@ -1,4 +1,5 @@
 import type { Json, JsonObject } from 'oak-format/engine/model/model.js';
+import { langOf } from 'oak-format/engine/size/node.js';
 import { objects, str, strings } from 'oak-format/engine/model/parts/common.js';
 import { sampleDataset } from '../../../../../src/model/parts/chart-query.ts';
 import type { DataQuery, Dataset } from 'oak-format/engine/model/data/types.js';
@@ -14,12 +15,13 @@ import { CAPTION } from '../../ui/Field';
 import { IconButton } from '../../ui/IconButton';
 import { Segmented } from '../../ui/Segmented';
 import { Select } from '../../ui/Select';
+import { NumberInput } from '../../ui/NumberInput';
 import { TextInput } from '../../ui/TextInput';
 import { Glyph } from '../../ui/Glyph';
 import { FieldControl } from '../FieldControl';
 import type { FieldDef } from '../fields';
-import { parseNumber } from './ChartTable';
 import { DELETE, HEADING } from './classes';
+import { numberIn } from './HandData';
 import { columnOptions, Labeled, MeasureSelect } from './QueryFields';
 import type { PartExtraProps } from './types';
 import { useDatasets } from './useDatasets';
@@ -70,15 +72,12 @@ function ByHand({ doc, path }: PartExtraProps) {
             </IconButton>
             <Select label={t.to(i + 1)} value={str(link.to)} options={options} onChange={(to) => edit({ action: 'set_link', index: i, to })} />
             <Glyph name="down" className="size-3.5 justify-self-center text-muted" />
-            <TextInput
+            <NumberInput
               aria-label={t.value(i + 1)}
-              inputMode="decimal"
+              lang={langOf(doc)}
               mode="blur"
-              value={String(link.value ?? '')}
-              onCommit={(text) => {
-                const value = parseNumber(text);
-                if (value !== undefined) edit({ action: 'set_link', index: i, value });
-              }}
+              value={numberIn(link.value)}
+              onCommit={(value) => edit({ action: 'set_link', index: i, value })}
               className="text-right tabular-nums"
             />
           </li>

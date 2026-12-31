@@ -4,6 +4,7 @@ import { ICON_BYTES_MAX } from 'oak-format/engine/model/limits.js';
 import type { JsonObject } from 'oak-format/engine/model/model.js';
 import { getAt } from 'oak-format/engine/model/path.js';
 import { currentFileDoc, useDoc } from '../../store/doc';
+import { useUi } from '../../store/ui';
 import { setupDom } from '../../test/setup-dom';
 import { docNow, openPartDoc } from '../inspector/parts/test-utils';
 import { addIconFiles, iconNameFor, readSvgFile } from './svg-files';
@@ -75,6 +76,14 @@ describe('addIconFiles', () => {
   it('writes nothing when every file is refused', async () => {
     expect((await addIconFiles([svgFile('nota.svg', 'hola')])).names).toEqual([]);
     expect(docNow()).toEqual(FLOW);
+  });
+
+  it('writes nothing in another document or page that was opened while the file was read', async () => {
+    const adding = addIconFiles([svgFile('caja.svg', BOX_SVG)]);
+    openPartDoc(FLOW, 'flow', [], 'other.json');
+    expect((await adding).names).toEqual([]);
+    expect(docNow()).toEqual(FLOW);
+    expect(useUi.getState().toast).toContain('otro diagrama');
   });
 
   it('puts them in the level that is asked for', async () => {

@@ -3,7 +3,7 @@ import { api } from '../../../api/client';
 import type { DiagramType } from '../../../api/schemas';
 import { pagesOf } from 'oak-format/engine/model/pages.js';
 import { runUi } from '../../../commands/run';
-import { currentFileDoc, useDoc } from '../../../store/doc';
+import { currentFileDoc, useDoc, watchPlace } from '../../../store/doc';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { Field } from '../../ui/Field';
@@ -37,7 +37,9 @@ export function AddPageDialog({ open, onClose }: { open: boolean; onClose: () =>
     setBusy(true);
     setError('');
     try {
+      const isStillHere = watchPlace();
       const diagram = await api.starter(type);
+      if (!isStillHere()) return close();
       const { changed, result } = runUi('page_add', { name: name.trim() || fallback, diagram });
       const id = result?.touched[0];
       if (changed && id) useDoc.getState().setPage(id);

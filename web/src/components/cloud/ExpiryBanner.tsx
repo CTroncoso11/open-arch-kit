@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState, type RefCallback } from 'react';
 import { errorText } from '../../api/errors';
 import { downloadDocument } from '../../export/actions';
-import { readTab, writeTab } from '../../store/tab-storage';
+import { KEYS, readTab, writeTab } from '../../store/browser-storage';
 import { EDGE, useLayout, useUi } from '../../store/ui';
 import { useMode } from '../../sync/mode';
 import { noticeClass } from '../shell/isles/places';
@@ -13,7 +13,7 @@ import { noticeTexts } from '../../../../src/i18n/isle-notices.ts';
 
 const ACTION = 'cursor-pointer rounded-md font-bold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand pointer-coarse:min-h-11';
 
-const FOLDED_KEY = 'oak-expiry-folded';
+const FOLDED_KEY = KEYS.expiryFolded;
 
 /** Tells the canvas what the notice takes under the top islands, so the drawing fits in the rest. On a desktop it is beside them. */
 function useBannerRoom(): RefCallback<HTMLElement> {

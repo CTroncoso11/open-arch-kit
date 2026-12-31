@@ -1,14 +1,16 @@
-import { useLayoutEffect, useRef, useState, type RefObject, type SyntheticEvent } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef, useState, type RefObject, type SyntheticEvent } from 'react';
 import type { FileKind } from '../../../api/schemas';
 import type { Template } from '../../../api/templates';
 import { usePreview } from '../../../store/preview';
 import { Button } from '../../ui/Button';
-import { ErrorBanner } from '../../canvas/CanvasOverlays';
 import { STARTER_CHOICES } from '../KindPicker';
 import { KindThumb } from '../ShapeThumb';
 import { useTemplatePreview, useTemplates } from './templates';
 import { shellTexts } from '../../../../../src/i18n/shell.ts';
 import type { Box } from 'oak-format/engine/model/model.js';
+
+/** It comes with the canvas, which this screen does without: only a worker that cannot draw needs it here. */
+const ErrorBanner = lazy(() => import('../../canvas/CanvasOverlays').then((m) => ({ default: m.ErrorBanner })));
 
 const TYPE_NAME = new Map<FileKind, string>(STARTER_CHOICES);
 
@@ -147,7 +149,11 @@ export function TemplateGallery({ onUse, busy = false, className = '' }: Gallery
 
   return (
     <div className={`relative flex min-w-0 flex-col gap-3 ${className}`}>
-      {fatal && <ErrorBanner />}
+      {fatal && (
+        <Suspense fallback={null}>
+          <ErrorBanner />
+        </Suspense>
+      )}
       {types.length > 1 && (
         <div role="group" aria-label={t.filter} className="flex flex-wrap gap-1.5">
           {chip('all', t.all)}

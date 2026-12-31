@@ -4,6 +4,7 @@ import { persist } from 'zustand/middleware';
 import { z } from 'zod';
 import { errorText } from '../api/errors';
 import { readKept, writeKept } from '../assist/kept';
+import { KEYS, keptFields } from './browser-storage';
 import type { AssistStep, Progress } from '../assist/progress';
 import { SERVICE_IDS, SERVICES, type ServiceId } from '../assist/services';
 import type { Connection } from '../assist/transport';
@@ -24,7 +25,7 @@ import { useWorkspace } from './workspace';
 import { panelTexts } from 'oak-format/engine/i18n/panel.js';
 
 export const KEY_STORAGE = 'oak-assist-key';
-const SETTINGS_STORAGE = 'oak-assist';
+const SETTINGS_STORAGE = KEYS.assist;
 
 export type { AssistStep };
 
@@ -369,7 +370,7 @@ export const useAssist = create<AssistState>()(
         },
       };
     },
-    { name: SETTINGS_STORAGE, partialize: (s) => ({ settings: s.settings }) },
+    { name: SETTINGS_STORAGE, storage: keptFields(), partialize: (s) => ({ settings: s.settings }) },
   ),
 );
 

@@ -359,3 +359,18 @@ describe('Palette · catálogo', () => {
     expect(screen.getByRole('button', { name: 'Más formas…' })).toBeTruthy();
   });
 });
+
+describe('Palette · the menu of options', () => {
+  it('closes with a press outside and with Escape', async () => {
+    openPartDoc(MAP, 'mindmap', ['root.children.0']);
+    render(<Palette />);
+    const options = screen.getByRole('button', { name: 'Más opciones de la paleta' });
+    await userEvent.click(options);
+    expect(options.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.pointerDown(document.body);
+    expect(options.getAttribute('aria-expanded')).toBe('false');
+    await userEvent.click(options);
+    await userEvent.keyboard('{Escape}');
+    expect(options.getAttribute('aria-expanded')).toBe('false');
+  });
+});

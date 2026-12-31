@@ -2,7 +2,9 @@ import { create } from 'zustand';
 import { countUse } from '../../api/analytics';
 import { cloud, CloudError, type CloudDoc, type CloudUser, type DocRole, type NewDoc, type Team } from '../../api/cloud';
 import { useAssist } from '../../store/assist';
+import { KEYS, readLocal, readTab, writeLocal, writeTab } from '../../store/browser-storage';
 import { useUi, type Notice } from '../../store/ui';
+import { markUnsent, unsentDocs } from '../../store/unsent-docs';
 import { dropLocalCopy, pruneLocalCopies } from '../../sync/local-copies';
 import { isCollabMode, useMode, type Mode } from '../../sync/mode';
 import { canManage } from '../../sync/status';
@@ -13,6 +15,7 @@ import { numbered } from '../../../../src/new-names.ts';
 import { forgetPlaces } from './connectors/places';
 import { docHash, HOME_HASH, navigate } from './route';
 import { collabTexts } from '../../../../src/i18n/collab.ts';
+import { shellTexts } from '../../../../src/i18n/shell.ts';
 
 interface CloudState {
   /** undefined: not asked yet; null: no session. */
@@ -37,27 +40,11 @@ interface CloudState {
   setSpace: (space: string | null) => void;
 }
 
-const SPACE_KEY = 'oak-space';
-
 /** How often a visible list asks the server again, in case the event stream (watchLists) missed a change. */
 export const LIST_POLL_MS = 30_000;
 
-function savedSpace(): string | null {
-  try {
-    return localStorage.getItem(SPACE_KEY) || null;
-  } catch {
-    return null;
-  }
-}
-
-function saveSpace(space: string | null): void {
-  try {
-    if (space) localStorage.setItem(SPACE_KEY, space);
-    else localStorage.removeItem(SPACE_KEY);
-  } catch {
-    return;
-  }
-}
+const savedSpace = (): string | null => readLocal(KEYS.space) || null;
+const saveSpace = (space: string | null): void => void writeLocal(KEYS.space, space || undefined);
 
 /** The server forgot the session (401) or the user left: back to the login screen, with nothing of the old session left. */
 export function endSession(): void {
@@ -137,7 +124,7 @@ export const useCloud = create<CloudState>()((set, get) => ({
       if (get().space !== space) return;
       set({ docs, listed: true, listError: '' });
       const open = get().current?.id;
-      if (space === null) void pruneLocalCopies([...docs.map((d) => d.id), ...(open ? [open] : [])]);
+      if (space === null) void pruneLocalCopies([...docs.map((d) => d.id), ...(open ? [open] : []), ...unsentDocs()]);
     } catch (err) {
       if (get().space !== space || endedSession(err)) return;
       if (space !== null && err instanceof CloudError && err.status === 404) {
@@ -264,6 +251,7 @@ export async function deleteDoc(doc: CloudDoc): Promise<void> {
   try {
     await cloud.deleteDoc(doc.id);
     dropLocalCopy(doc.id);
+    markUnsent(doc.id, false);
     if (useCloud.getState().current?.id === doc.id) navigate(HOME_HASH);
     await useCloud.getState().refresh();
     notify(t.deleted(doc.title));
@@ -289,19 +277,21 @@ export async function logout(): Promise<void> {
   leaveSession();
 }
 
-const CLAIM_KEY = 'oak-claim';
-
 /** Google login leaves the page: remember which guest document to keep, then go. */
 export function signInToKeep(docId: string): void {
-  sessionStorage.setItem(CLAIM_KEY, docId);
+  // Without that note the login would leave the document behind, with a session that ends.
+  if (!writeTab(KEYS.claim, docId)) {
+    writeTab(KEYS.claim, undefined);
+    return notify(shellTexts().common.noStorage, 'bad');
+  }
   location.assign(cloud.googleUrl);
 }
 
 /** After the Google redirect: moves the remembered guest document to the account and opens it. */
 export async function finishClaim(user: CloudUser): Promise<void> {
-  const id = sessionStorage.getItem(CLAIM_KEY);
+  const id = readTab(KEYS.claim);
   if (!id || user.kind !== 'google') return;
-  sessionStorage.removeItem(CLAIM_KEY);
+  writeTab(KEYS.claim, undefined);
   try {
     await cloud.claimDoc(id);
     navigate(docHash(id), true);
@@ -336,29 +326,25 @@ export async function enterTeam(team: Team): Promise<void> {
   setSpace(team.id);
 }
 
-const CONNECT_KEY = 'oak-connect';
-
 /** The page of an agent or an app that waits for the user to sign in: Google leaves the page, and comes back to the start. */
-export const rememberConnect = (hash: string): void => sessionStorage.setItem(CONNECT_KEY, hash);
+export const rememberConnect = (hash: string): void => void writeTab(KEYS.connect, hash);
 
 /** After the login: back to the agent or the app that waits, if any. */
 export function finishConnect(): void {
-  const hash = sessionStorage.getItem(CONNECT_KEY);
+  const hash = readTab(KEYS.connect);
   if (!hash) return;
-  sessionStorage.removeItem(CONNECT_KEY);
+  writeTab(KEYS.connect, undefined);
   navigate(hash, true);
 }
 
-const INVITE_KEY = 'oak-invite';
-
 /** An invite opened without a session: remembered across the login (Google leaves the page). */
-export const rememberInvite = (token: string): void => sessionStorage.setItem(INVITE_KEY, token);
+export const rememberInvite = (token: string): void => void writeTab(KEYS.invite, token);
 
 /** Joins the team of the remembered invite, if any, and shows its documents; a refusal throws. */
 export async function finishInvite(user: CloudUser): Promise<void> {
-  const token = sessionStorage.getItem(INVITE_KEY);
+  const token = readTab(KEYS.invite);
   if (!token) return;
-  sessionStorage.removeItem(INVITE_KEY);
+  writeTab(KEYS.invite, undefined);
   if (user.kind === 'guest') throw new Error(t.inviteNeedsGoogle);
   const team = await cloud.joinTeam(token);
   await enterTeam(team);

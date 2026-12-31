@@ -1,6 +1,6 @@
 import { collabTexts } from '../../../../src/i18n/collab.ts';
 import { Button } from '../ui/Button';
-import { downloadText } from './AccessLostBanner';
+import { downloadText } from './download-text';
 import { HOME_HASH } from './route';
 
 /** What this browser still had of a document that is gone, offered as a file before it is deleted. */

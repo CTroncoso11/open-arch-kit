@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { KEYS, keptFields } from './browser-storage';
 import type { EditableFormat } from '../api/schemas';
 import { FAMILY_ORDER, type PaletteKind, type ShapeFamily } from 'oak-format/engine/model/catalog.js';
-import { ICON_LIB_IDS, type IconLibId } from '../../../src/model/index.ts';
+import { ICON_LIB_IDS, type IconLibId } from 'oak-format/engine/model/icons/types.js';
 
 export type ToastTone = 'info' | 'good' | 'bad';
 
@@ -515,7 +516,8 @@ export const useUi = create<UiState>()(
       };
     },
     {
-      name: 'oak-ui',
+      name: KEYS.ui,
+      storage: keptFields(),
       version: CANVAS_FIRST,
       migrate: migrateUi,
       merge: (persisted, current) => {

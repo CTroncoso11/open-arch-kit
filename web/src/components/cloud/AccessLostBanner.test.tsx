@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { useUi } from '../../store/ui';
 import { IDLE_SYNC, useSync } from '../../sync/status';
 import { setupDom } from '../../test/setup-dom';
-import { FullBanner, RefusedBanner } from './AccessLostBanner';
+import { FullBanner, RefusedBanner, TooBigBanner } from './AccessLostBanner';
 import { keepTalk, readTalks } from '../../assist/talk';
 import { endSession, useCloud } from './state';
 
@@ -39,6 +39,20 @@ describe('FullBanner', () => {
     act(() => useSync.setState({ full: true }));
     expect(screen.getByRole('alert').textContent).toContain('Este diagrama está lleno');
     act(() => useSync.setState({ full: undefined }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('TooBigBanner', () => {
+  it('stays with a copy to download until the server takes the document again', () => {
+    render(<TooBigBanner />);
+    expect(screen.queryByRole('alert')).toBeNull();
+    act(() => useSync.setState({ tooBig: true }));
+    expect(screen.getByRole('alert').textContent).toContain('pasa el tamaño máximo');
+    expect(screen.getByRole('button', { name: 'Descargar copia' })).toBeTruthy();
+    act(() => useSync.setState({ lost: 'revoked' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    act(() => useSync.setState({ lost: undefined, tooBig: undefined }));
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });

@@ -1,24 +1,23 @@
 import { ZodError } from 'zod';
-import { inspect } from 'oak-format/engine/read-diagram.js';
 import { isObject } from 'oak-format/engine/model/model.js';
 import { collabTexts } from '../../../../src/i18n/collab.ts';
 import { shellTexts } from '../../../../src/i18n/shell.ts';
 import type { NewDoc } from '../../api/cloud';
 import { FileKindSchema } from '../../api/schemas';
+import { KEYS, readTab, writeTab } from '../../store/browser-storage';
 import { createDoc, freeTitle, useCloud } from './state';
 
 export const MAX_NEW_TEXT = 100_000;
 const MAX_TITLE = 200;
-const NEW_KEY = 'oak-new';
 
 /** The text of a link, until there is a session (Google leaves the page). One letter over the limit is enough to refuse it. */
-export const rememberNewText = (text: string): void => sessionStorage.setItem(NEW_KEY, text.slice(0, MAX_NEW_TEXT + 1));
-export const newTextWaits = (): boolean => sessionStorage.getItem(NEW_KEY) !== null;
-export const forgetNewText = (): void => sessionStorage.removeItem(NEW_KEY);
+export const rememberNewText = (text: string): void => void writeTab(KEYS.newText, text.slice(0, MAX_NEW_TEXT + 1));
+export const newTextWaits = (): boolean => readTab(KEYS.newText) !== undefined;
+export const forgetNewText = (): void => void writeTab(KEYS.newText, undefined);
 
 /** The text that waits, only for the first who asks: one link makes one diagram. */
 export function takeNewText(): string | undefined {
-  const text = sessionStorage.getItem(NEW_KEY) ?? undefined;
+  const text = readTab(KEYS.newText);
   forgetNewText();
   return text;
 }
@@ -39,7 +38,7 @@ const cleanTitle = (title: string): string =>
 export async function docOfText(text: string): Promise<NewDoc> {
   const t = collabTexts().app;
   if (text.length > MAX_NEW_TEXT) throw new BadTextError(t.newTooLong(MAX_NEW_TEXT));
-  const { loadEditable } = await import('oak-format/engine/editable-source.js');
+  const [{ loadEditable }, { inspect }] = await Promise.all([import('oak-format/engine/editable-source.js'), import('oak-format/engine/read-diagram.js')]);
   const { data: content, errors, diagnose } = loadEditable(text, 'oak');
   const { value, issues } = inspect(content, false);
   const [wrong] = errors.length > 0 ? errors : issues.length > 0 ? diagnose(new ZodError(issues)) : [];

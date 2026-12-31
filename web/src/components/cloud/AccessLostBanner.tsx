@@ -1,8 +1,8 @@
-import { saveBlob } from '../../export/actions';
 import { useDoc } from '../../store/doc';
 import { isReadOnlyRole, useSync, type AccessLoss, type ReadOnlyRole } from '../../sync/status';
 import { noticeClass } from '../shell/isles/places';
 import { Button } from '../ui/Button';
+import { downloadText } from './download-text';
 import { HOME_HASH } from './route';
 import { endSession, useCloud } from './state';
 import { collabTexts } from '../../../../src/i18n/collab.ts';
@@ -21,11 +21,6 @@ const NOW_ONLY: Record<ReadOnlyRole, string> = {
   view: t.nowView,
   comment: t.nowComment,
 };
-
-/** Saves the text on screen (with what was typed and never reached the server) as a file. */
-export function downloadText(text: string, name: string): void {
-  saveBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), name);
-}
 
 /** The open document's file name, for a downloaded copy. */
 const useCopyName = (): string => {
@@ -66,6 +61,21 @@ export function FullBanner() {
       <span>
         <b>{t.full}</b> · {t.fullHint}
       </span>
+    </div>
+  );
+}
+
+/** The server does not take the last changes for their size: they stay here until the document is smaller. */
+export function TooBigBanner() {
+  const tooBig = useSync((s) => s.tooBig && !s.lost);
+  const name = useCopyName();
+  if (!tooBig) return null;
+  return (
+    <div role="alert" className={noticeClass('bad', 'order-1')}>
+      <span>{t.tooBig}</span>
+      <Button variant="primary" className="rounded-full" onClick={() => downloadText(useDoc.getState().text, name)}>
+        {common.downloadCopy}
+      </Button>
     </div>
   );
 }

@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type { CommentView } from 'oak-format/engine/model/comments.js';
 import { uiLang } from 'oak-format/engine/i18n/lang.js';
+import { useComments, writtenKey } from '../../store/comments';
+import { docPlace, useDoc } from '../../store/doc';
 import { Button } from '../ui/Button';
 import { INPUT } from '../ui/TextInput';
 import { focusComment, remove, reply, resolve } from './comment-actions';
@@ -20,11 +22,13 @@ function Byline({ by, at }: { by: string; at: string }) {
   );
 }
 
-function ReplyBox({ id }: { id: string }) {
-  const [text, setText] = useState('');
+function ReplyBox({ c }: { c: CommentView }) {
+  const key = writtenKey(useDoc(docPlace), c);
+  const text = useComments((s) => s.written[key] ?? '');
+  const setText = (next: string): void => useComments.getState().write(key, next);
   const t = collabTexts().comments;
   const send = (): void => {
-    if (reply(id, text)) setText('');
+    if (reply(c.id, text)) setText('');
   };
   return (
     <div className="flex gap-1.5">
@@ -78,7 +82,7 @@ export function CommentThread({ c, focused, commentable }: { c: CommentView; foc
       )}
       {commentable && (
         <>
-          <ReplyBox id={c.id} />
+          <ReplyBox c={c} />
           <div className="flex gap-1.5">
             <Button onClick={() => resolve(c.id, !c.resolved)}>{c.resolved ? t.reopen : t.resolve}</Button>
             <Button variant="danger" onClick={() => remove(c.id)}>

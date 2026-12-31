@@ -23,6 +23,8 @@ export const shellEn: typeof shellEs = {
     retry: 'Try again',
     reset: 'Reset',
     undo: 'Undo',
+    leftBehind: 'Another diagram or page was opened before this ended, so nothing changed. Try again.',
+    noStorage: 'This browser does not let the page keep data. Allow it and try again, so that the diagram is not lost.',
     home: 'Home',
     files: 'Files',
     format: 'Format',
@@ -172,7 +174,10 @@ export const shellEn: typeof shellEs = {
     list: 'File list',
     empty: `${EMPTY_FOLDER} Create one with “New” or use “Import…”.`,
     discard: (file) => `There are unsaved changes in ${file}. Discard them?`,
-    currentFile: 'the current file',
+    editorFailed: 'Could not load the editor. There may be a new version: reload the page.',
+    reload: 'Reload',
+    openFailed: (file, reason) => `Could not open ${file}: ${reason}`,
+    saveFailed: (file, reason) => `Could not save the changes in ${file}: ${reason}`,
   },
   newDiagram: {
     blank: 'Blank',
@@ -240,6 +245,10 @@ export const shellEn: typeof shellEs = {
     toSql: 'Export to SQL',
     dialect: 'Dialect',
     copySql: 'Copy SQL',
+  },
+  numbers: {
+    ambiguous: (text, whole, decimal) => `“${text}” can be two numbers. Write ${whole} or ${decimal}.`,
+    unreadable: (text, example) => `“${text}” does not read as a number. Write it like this: ${example}.`,
   },
   chartPanel: {
     kinds: {

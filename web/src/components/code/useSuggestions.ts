@@ -69,8 +69,12 @@ function menuIn(text: string, at: number, level: Level | undefined, isManual: bo
   return !level || (asked && asked.from !== level.from) ? menuAt(text, at, { isManual }) : asked;
 }
 
-/** What can be written at the caret. `at` is undefined where nothing can: a selection, or a text that is only to read. */
-export function useSuggestions(text: string, at: number | undefined, mode: CodeMode): SuggestionState {
+/**
+ * What can be written at the caret. `at` is undefined where nothing can: a selection, or a text that is only to read.
+ * `isAlways`: the list is on screen also when nobody asked for it, as on a phone. Otherwise a caret that only moves does
+ * not look for it: that reads the whole text.
+ */
+export function useSuggestions(text: string, at: number | undefined, mode: CodeMode, isAlways: boolean): SuggestionState {
   const vocab = useWorkspace((s) => s.vocab);
   const [lastAsked, setAsked] = useState<Asked>();
   const [away, setAway] = useState<Place>();
@@ -79,11 +83,12 @@ export function useSuggestions(text: string, at: number | undefined, mode: CodeM
 
   const asked = lastAsked?.at === at ? lastAsked : undefined;
   const isManual = asked?.isManual === true;
+  const isWanted = isAlways || asked !== undefined;
 
   const fits = useMemo((): Menu | undefined => {
-    if (at === undefined || mode === 'plain') return undefined;
+    if (at === undefined || mode === 'plain' || !isWanted) return undefined;
     return mode === 'oak' ? menuIn(text, at, level, isManual) : jsonSuggestions(text, at, vocab);
-  }, [text, at, mode, vocab, level, isManual]);
+  }, [text, at, mode, vocab, level, isManual, isWanted]);
   const brands = useBrands(fits?.brands, mode === 'oak' ? '"' : '');
   const isAway = away !== undefined && away.at === at && away.text === text;
   const found = useMemo((): Menu | undefined => {

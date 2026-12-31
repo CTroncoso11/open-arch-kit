@@ -60,7 +60,7 @@ describe('Salir as a guest', () => {
     render(<Bar />);
     await user.click(screen.getByRole('button', { name: 'Cuenta: Invitado 77' }));
     await user.click(screen.getByRole('menuitem', { name: 'Salir' }));
-    const dialog = within(screen.getByRole('dialog', { name: '¿Salir de la sesión de invitado?' }));
+    const dialog = within(await screen.findByRole('dialog', { name: '¿Salir de la sesión de invitado?' }));
     expect(dialog.getByText(/pierdes el acceso a tu diagrama de invitado/)).toBeTruthy();
     expect(dialog.getByRole('button', { name: 'Descargar copia (.json)' })).toBeTruthy();
     expect(dialog.queryByRole('link', { name: 'Descargar copia (.json)' })).toBeNull();
@@ -72,7 +72,7 @@ describe('Salir as a guest', () => {
 
     await user.click(screen.getByRole('button', { name: 'Cuenta: Invitado 77' }));
     await user.click(screen.getByRole('menuitem', { name: 'Salir' }));
-    await user.click(within(screen.getByRole('dialog', { name: '¿Salir de la sesión de invitado?' })).getByRole('button', { name: 'Salir' }));
+    await user.click(within(await screen.findByRole('dialog', { name: '¿Salir de la sesión de invitado?' })).getByRole('button', { name: 'Salir' }));
     await waitFor(() => expect(useCloud.getState().user).toBeNull());
     expect(calls.some((c) => c.url === '/api/cloud/auth/logout')).toBe(true);
   });
@@ -88,7 +88,7 @@ describe('Salir as a guest', () => {
     render(<Bar />);
     await user.click(screen.getByRole('button', { name: 'Cuenta: Invitado 77' }));
     await user.click(screen.getByRole('menuitem', { name: 'Salir' }));
-    const dialog = within(screen.getByRole('dialog', { name: '¿Salir de la sesión de invitado?' }));
+    const dialog = within(await screen.findByRole('dialog', { name: '¿Salir de la sesión de invitado?' }));
     await user.click(dialog.getByRole('button', { name: 'Descargar copia (.json)' }));
     await waitFor(() => expect(click.mock.contexts).toHaveLength(1));
     const link = click.mock.contexts[0];

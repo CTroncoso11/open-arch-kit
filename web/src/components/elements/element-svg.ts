@@ -5,12 +5,18 @@ import { drawing } from '../../drawing/index';
 
 /* The drawing of one element, made by the engine that draws the diagrams. */
 
-const KEPT = 60;
+/** More than the elements that are offered at once, the ready ones and those of a file: with fewer, each look at the palette would draw all of them again. */
+const KEPT = 400;
 const kept = new Map<string, Promise<string>>();
 
 function draw(text: string): Promise<string> {
   const known = kept.get(text);
-  if (known) return known;
+  if (known) {
+    // The last one used is the last one to go.
+    kept.delete(text);
+    kept.set(text, known);
+    return known;
+  }
   const asked = drawing.sheet({ file: 'element.json', text, format: 'svg', options: { background: 'transparent' } }).then(({ svg }) => svg);
   kept.set(text, asked);
   asked.catch(() => kept.delete(text));

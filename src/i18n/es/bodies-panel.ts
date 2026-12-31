@@ -20,6 +20,10 @@ export const bodiesPanelEs = {
   editLocked: 'Muestra los datos privados para editar.',
   save: 'Guardar',
   cancel: 'Cancelar',
+  overtaken: 'Este cuerpo cambió mientras escribías. Elige qué texto se queda. Ahora el archivo dice:',
+  theirText: 'Lo que dice ahora el archivo',
+  useTheirs: 'Usar ese',
+  keepMine: 'Seguir con el mío',
   editor: 'Texto del cuerpo',
   errorAt: (line: number, reason: string) => `Línea ${line}: ${reason}`,
   problems: {

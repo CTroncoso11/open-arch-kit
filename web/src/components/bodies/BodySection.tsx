@@ -44,7 +44,7 @@ export function CarriedBody({ value, bodies, level, onChange }: CarriedBodyProps
             onChange={onChange}
           />
         </div>
-        {name !== undefined && body && <BodyViewer key={name} body={body} onChange={(text) => void runBody(name, level, { action: 'set', text })} />}
+        {name !== undefined && body && <BodyViewer key={name} body={body} name={name} level={level} onChange={(text) => runBody(name, level, { action: 'set', text })} />}
       </div>
     </Section>
   );

@@ -20,6 +20,10 @@ export const bodiesPanelEn: typeof bodiesPanelEs = {
   editLocked: 'Show the private data to edit.',
   save: 'Save',
   cancel: 'Cancel',
+  overtaken: 'This body changed while you were writing. Choose which text stays. The file says now:',
+  theirText: 'What the file says now',
+  useTheirs: 'Use that one',
+  keepMine: 'Go on with mine',
   editor: 'Text of the body',
   errorAt: (line, reason) => `Line ${line}: ${reason}`,
   problems: {

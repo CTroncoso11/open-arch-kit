@@ -3,7 +3,6 @@ import { shellTexts } from '../../../src/i18n/shell.ts';
 import { pendingWork, undoable, useDoc } from '../store/doc';
 import { keepPage } from '../store/kept-page';
 import { useUi } from '../store/ui';
-import { keepSidePanel } from '../components/shell/side-panels';
 import { switchLang } from './detect';
 
 interface LangSwitch {
@@ -26,7 +25,6 @@ export function langSwitch(): LangSwitch {
     }
     const { file, page } = useDoc.getState();
     keepPage(file, page);
-    keepSidePanel();
     switchLang(other);
   };
   const ask = (): void => {

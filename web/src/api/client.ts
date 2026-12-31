@@ -2,15 +2,8 @@
 import { DATA_BASE } from 'virtual:panel-data';
 import { z } from 'zod';
 import { RelayedGestureSchema, type GestureMessage } from '../../../src/gesture.ts';
-import {
-  IconBodiesFileSchema,
-  IconIndexFileSchema,
-  IconManifestSchema,
-  type IconBodiesFile,
-  type IconIndexFile,
-  type IconLibMeta,
-  type IconManifest,
-} from '../../../src/model/index.ts';
+import { IconBodiesFileSchema, IconIndexFileSchema, IconManifestSchema } from 'oak-format/engine/model/icons/schema.js';
+import type { IconBodiesFile, IconIndexFile, IconLibMeta, IconManifest } from 'oak-format/engine/model/icons/types.js';
 import { BrandIndexSchema, searchBrandIndex } from '../../../src/model/icons/brands.ts';
 import type { JsonObject } from 'oak-format/engine/model/model.js';
 import { SqlDialectSchema, type SqlDialect } from '../../../src/convert/to-sql/dialects.ts';
@@ -86,6 +79,8 @@ export const jsonBody = (method: string, body: unknown, signal?: AbortSignal): R
   body: JSON.stringify(body),
   signal,
 });
+
+export const saveBody = (file: string, text: string, base?: string): string => JSON.stringify({ file, text, client: PANEL_CLIENT_ID, ...(base === undefined ? {} : { base }) });
 
 const q = (file: string): string => encodeURIComponent(file);
 
@@ -167,7 +162,13 @@ export const api = {
    * that text; without it the save overwrites. `client` lets the change event say this tab wrote the file.
    */
   async save(file: string, text: string, base?: string): Promise<void> {
-    const res = await fetch('/api/source', jsonBody('PUT', { file, text, client: PANEL_CLIENT_ID, ...(base === undefined ? {} : { base }) }));
+    const res = await fetch('/api/source', { ...jsonBody('PUT', {}), body: saveBody(file, text, base) });
+    if (!res.ok) throw await failure(res);
+  },
+
+  /** A save that goes on when the page is gone. */
+  async saveOnLeave(body: string): Promise<void> {
+    const res = await fetch('/api/source', { ...jsonBody('PUT', {}), body, keepalive: true });
     if (!res.ok) throw await failure(res);
   },
 

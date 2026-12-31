@@ -1,6 +1,4 @@
 import type { RefObject } from 'react';
-import favicon from '../../../assets/oak/favicon.svg';
-import faviconDark from '../../../assets/oak/favicon-oscuro.svg';
 import { SEARCH_KEYS } from '../../../hooks/useShortcuts';
 import { usePopup, usePopups } from '../../../store/popup';
 import { useLayout } from '../../../store/ui';
@@ -12,14 +10,7 @@ import { controlClass } from '../../ui/Isle';
 import { Kbd } from '../../ui/Kbd';
 import { pick, useActions } from '../actions/catalog';
 import { AccountRows, MenuLine, WhoAmI } from './AccountMenu';
-
-/** The mark of Oak without its name, in the colours of each theme. */
-export const OakMark = () => (
-  <>
-    <img src={favicon} alt="" className="size-7 dark:hidden" />
-    <img src={faviconDark} alt="" className="hidden size-7 dark:block" />
-  </>
-);
+import { OakMark } from './OakMark';
 
 /** The logo button and everything about the file, the view and the settings. On phones it also has the zoom and the account. */
 export function OakMenu({ trigger }: { trigger: RefObject<HTMLButtonElement | null> }) {

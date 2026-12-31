@@ -1,19 +1,19 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { isPublicRoute, parseRoute, useHash } from './components/cloud/route';
+import { loadSession } from './components/cloud/session-port';
 import { useCloud } from './components/cloud/state';
 import { AuthorDialog } from './components/comments/AuthorDialog';
 import { AgentToast } from './components/shell/AgentToast';
 import { useHelpKey } from './components/shell/help-key';
 import { Notice } from './components/shell/Notice';
 import { HomeBar } from './components/shell/isles/HomeBar';
+import { opensDiagram, useWorkbenchAhead, Workbench } from './components/shell/load-workbench';
 import { Toast } from './components/shell/Toast';
-import { Workbench } from './components/shell/Workbench';
 import { BUSY } from './components/ui/Busy';
 import { IconSprite } from './components/ui/Icon';
 import { LoadWhen } from './components/ui/LoadWhen';
 import { TipLayer } from './components/ui/TipLayer';
 import { keepFocus } from './hooks/keep-focus';
-import { useAgentView } from './hooks/useAgentView';
 import { useAssist } from './store/assist';
 import { useAssistKey } from './hooks/useAssistKey';
 import { usePanelReport } from './hooks/usePanelReport';
@@ -58,7 +58,7 @@ function FilesWorkspace() {
   const ready = useWorkspace((s) => s.ready);
   const home = useWorkspace((s) => s.current === undefined);
   useEffect(() => useWorkspace.getState().start(), []);
-  return !ready ? BUSY : home ? <Suspense fallback={BUSY}><StartScreen /></Suspense> : <Workbench />;
+  return !ready ? BUSY : <Suspense fallback={BUSY}>{home ? <StartScreen /> : <Workbench />}</Suspense>;
 }
 
 export function App() {
@@ -73,7 +73,9 @@ export function App() {
 
   useEffect(() => {
     void detectMode().then(async () => {
-      if (isCollab()) (await import('./components/cloud/ahead')).openAhead();
+      if (!isCollab()) return;
+      if (opensDiagram(location.hash)) loadSession().catch(() => undefined);
+      (await import('./components/cloud/ahead')).openAhead();
     });
   }, []);
   useEffect(() => applyTheme(theme), [theme]);
@@ -82,11 +84,11 @@ export function App() {
     if (!(collab ? docOpen : fileOpen)) useUi.getState().closeFiles();
   }, [collab, docOpen, fileOpen]);
   useViewport();
+  useWorkbenchAhead();
   useShortcuts();
   useEffect(() => keepFocus(document), []);
   usePanelReport();
   usePresenceReport();
-  useAgentView();
   useAssistKey();
 
   const overDoc = isPublicRoute(parseRoute(useHash()));
@@ -98,7 +100,13 @@ export function App() {
         BUSY
       ) : collab ? (
         <Suspense fallback={BUSY}>
-          <CloudApp workbench={<Workbench />} />
+          <CloudApp
+            workbench={
+              <Suspense fallback={BUSY}>
+                <Workbench />
+              </Suspense>
+            }
+          />
           <CloudLayer />
         </Suspense>
       ) : (

@@ -5,6 +5,7 @@ import { inspectorTexts } from '../../../../src/i18n/inspector.ts';
 import { sameJson } from '../../../../src/model/list-pairs.ts';
 import { BODY_FORMATS, type Body, type BodyFormat } from 'oak-format/engine/model/data/types.js';
 import { offerUndo } from '../../commands/offer-undo';
+import { docPlace } from '../../store/doc';
 import { useUi } from '../../store/ui';
 import { TextField } from '../canvas/player/DataFields';
 import { removeDefined, whyDefinedStays } from '../data/commands';
@@ -15,6 +16,7 @@ import { Select } from '../ui/Select';
 import { BodyViewer } from './BodyViewer';
 import { backTo, formatOp, goesFlat } from './change-format';
 import { runBody } from './commands';
+import { bodyKey, moveDraft } from './drafts';
 
 const FORMATS = BODY_FORMATS.map((value) => ({ value, label: value.toUpperCase() }));
 /** Changes the format. While the editor is open, the first format brings its text back if nobody wrote since. */
@@ -58,7 +60,9 @@ export function BodyDetail({ name, body, bodies, level, places, locked, onRename
   const rename = (typed: string): void => {
     const to = lookNameFrom(typed);
     if (to === undefined) return useUi.getState().notify(inspectorTexts().styles.badName, 'bad');
-    if (to !== name && runBody(name, level, { action: 'rename', to })) onRename(to);
+    if (to === name || !runBody(name, level, { action: 'rename', to })) return;
+    moveDraft(bodyKey(docPlace(), name, level), bodyKey(docPlace(), to, level));
+    onRename(to);
   };
   return (
     <div className="flex min-w-0 flex-col gap-2.5">
@@ -81,7 +85,7 @@ export function BodyDetail({ name, body, bodies, level, places, locked, onRename
           <Select id={`${id}-compare`} value={against} blank={texts.noCompare} options={others.map((value) => ({ value, label: value }))} onChange={setAgainst} />
         </Field>
       )}
-      <BodyViewer body={body} {...(compared ? { compareWith: compared } : {})} {...(locked ? {} : { onChange: (text: string) => void runBody(name, level, { action: 'set', text }) })} />
+      <BodyViewer body={body} name={name} level={level} {...(compared ? { compareWith: compared } : {})} {...(locked ? {} : { onChange: (text: string) => runBody(name, level, { action: 'set', text }) })} />
       {!locked && <RemoveDatum kind="body" name={name} places={places} stays={() => whyDefinedStays('body_edit', name, level)} onRemove={(force) => removeDefined('body_edit', name, level, force) && onRemoved()} />}
     </div>
   );

@@ -1,27 +1,18 @@
 import { z } from 'zod';
+import { KEYS, parsedOf, readTab, writeTab } from './browser-storage';
 
-const KEY = 'oak-kept-page';
 const KeptSchema = z.object({ file: z.string(), page: z.string() });
 
 /** Remembers the open page of a document over a reload of this tab. */
 export function keepPage(file: string | undefined, page: string | undefined): void {
-  if (file === undefined || page === undefined) return;
-  try {
-    sessionStorage.setItem(KEY, JSON.stringify({ file, page }));
-  } catch {
-    // Without storage the document opens on its first page.
-  }
+  if (file !== undefined && page !== undefined) writeTab(KEYS.keptPage, JSON.stringify({ file, page }));
 }
 
 /** The page to open `file` on after that reload; it counts once. */
 export function takeKeptPage(file: string): string | undefined {
-  try {
-    const raw = sessionStorage.getItem(KEY);
-    if (raw === null) return undefined;
-    sessionStorage.removeItem(KEY);
-    const kept = KeptSchema.safeParse(JSON.parse(raw));
-    return kept.success && kept.data.file === file ? kept.data.page : undefined;
-  } catch {
-    return undefined;
-  }
+  const raw = readTab(KEYS.keptPage);
+  if (raw === undefined) return undefined;
+  writeTab(KEYS.keptPage, undefined);
+  const kept = KeptSchema.safeParse(parsedOf(raw));
+  return kept.success && kept.data.file === file ? kept.data.page : undefined;
 }

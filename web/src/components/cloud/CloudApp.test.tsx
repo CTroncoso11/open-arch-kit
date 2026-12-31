@@ -133,7 +133,7 @@ describe('CloudApp', () => {
     expect(await screen.findByText('lienzo')).toBeTruthy();
     expect(session.openCloudDoc).toHaveBeenCalledWith({ id: 'd1', title: 'Pedidos', format: 'oak', role: 'comment', kind: 'flow' }, expect.objectContaining({ onTitle: expect.any(Function) }));
     expect(useCloud.getState().current?.id).toBe('d1');
-    expect(screen.getByText('Este diagrama compartido se borra en 3 días', { exact: false })).toBeTruthy();
+    expect(await screen.findByText('Este diagrama compartido se borra en 3 días', { exact: false })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Google/ })).toBeNull();
   });
 

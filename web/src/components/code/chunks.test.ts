@@ -6,6 +6,7 @@ type Chunk = Rolldown.OutputChunk;
 
 const CONFIG = fileURLToPath(new URL('../../../vite.config.ts', import.meta.url));
 const YJS = /\/node_modules\/yjs\//;
+const EDITOR = /\/components\/(shell\/Workbench|shell\/actions\/catalog|canvas\/(controller|actions)|inspector\/Inspector)\.tsx?$|\/web\/src\/sync\/session\.ts$/;
 const CODEC_TEXT = /\/src\/dsl\/|\/node_modules\/jsonc-parser\//;
 
 let chunks: Chunk[] = [];
@@ -53,5 +54,11 @@ describe('production chunks', () => {
     const entry = chunkOf((c) => c.isEntry && c.name === 'index');
     expect(staticModules(entry).filter((id) => CODEC_TEXT.test(id))).toEqual([]);
     expect(chunkOf((c) => c.facadeModuleId?.endsWith('spec/codec-text.ts') === true).isEntry).toBe(false);
+  });
+
+  it('the first chunk, the list, the start screen and the login go without the editor', () => {
+    const entry = chunkOf((c) => c.isEntry && c.name === 'index');
+    const screens = ['cloud/CloudApp.tsx', 'cloud/CloudLayer.tsx', 'shell/start/StartScreen.tsx'].map((file) => chunkOf((c) => c.facadeModuleId?.endsWith(`components/${file}`) === true));
+    for (const chunk of [entry, ...screens]) expect(staticModules(chunk).filter((id) => EDITOR.test(id))).toEqual([]);
   });
 });

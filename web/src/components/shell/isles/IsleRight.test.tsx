@@ -50,7 +50,7 @@ describe('IsleRight', () => {
     stubFetch(() => json([]));
     renderIsle();
     await userEvent.click(screen.getByRole('button', { name: 'Compartir' }));
-    expect(screen.getByRole('dialog', { name: 'Compartir' }).hasAttribute('open')).toBe(true);
+    expect((await screen.findByRole('dialog', { name: 'Compartir' })).hasAttribute('open')).toBe(true);
   });
 
   it('en el teléfono deja reproducir y Compartir, que se apaga sin conexión y no sale para quien solo mira', async () => {
@@ -61,7 +61,7 @@ describe('IsleRight', () => {
     expect(screen.queryByRole('button', { name: /^Cuenta/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Asistente IA' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Compartir' }));
-    expect(screen.getByRole('dialog', { name: 'Compartir' }).hasAttribute('open')).toBe(true);
+    expect((await screen.findByRole('dialog', { name: 'Compartir' })).hasAttribute('open')).toBe(true);
     act(() => useCloudDialog.setState({ open: undefined }));
     act(() => useSync.setState({ status: 'offline' }));
     const share = screen.getByRole('button', { name: 'Compartir' });

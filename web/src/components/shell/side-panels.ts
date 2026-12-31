@@ -1,5 +1,5 @@
 import { useComments } from '../../store/comments';
-import { readTab, writeTab } from '../../store/tab-storage';
+import { readTab, writeTab } from '../../store/browser-storage';
 import { layoutOf, useUi } from '../../store/ui';
 import { useAnimationPanel } from '../canvas/player/store';
 import { openData, useDataPanel } from '../data/store';

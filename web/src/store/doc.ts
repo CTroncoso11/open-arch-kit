@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { ApiError, api } from '../api/client';
+import { ApiError, api, saveBody } from '../api/client';
+import { errorText } from '../api/errors';
 import { codecFor, formatOf, loadCodecs, type Codec } from '../spec/codec';
 import { detachOrphans, onlyCommentsChanged } from 'oak-format/engine/model/comments.js';
 import { definitionsFor } from 'oak-format/engine/model/look/definitions.js';
@@ -10,9 +11,11 @@ import type { Box, JsonObject } from 'oak-format/engine/model/model.js';
 import { movedIds } from 'oak-format/engine/model/ops.js';
 import { activePage, editView, isPagesDoc, viewOf, type DocView } from 'oak-format/engine/model/pages.js';
 import type { Definitions } from 'oak-format/engine/specs/look.js';
+import { KEYS, keptFields } from './browser-storage';
 import { takeKeptPage } from './kept-page';
 import { useUi } from './ui';
 import { panelTexts } from 'oak-format/engine/i18n/panel.js';
+import { shellTexts } from '../../../src/i18n/shell.ts';
 
 export type SaveState = 'saved' | 'dirty' | 'saving' | 'error';
 /** Whether a change is an undo step of its own or goes on with the last one. */
@@ -24,6 +27,8 @@ export type DocAccess = 'edit' | 'comment' | 'view';
 const HISTORY_CAP = 100;
 const COALESCE_MS = 800;
 const AUTOSAVE_MS = 700;
+/** The browser lets 64 KB in all outlive a page; the rest is room for the headers and the small reports of this tab. */
+export const LEAVE_BYTES = 60_000;
 /** In a document slow to convert, typing reaches the shared document this long after the last key. */
 export const COLLAB_PUSH_MS = 200;
 /** In the others it goes out at once, and at most this often while it goes on. */
@@ -126,6 +131,10 @@ let autosaveTimer: ReturnType<typeof setTimeout> | undefined;
 let lastWrite: string | undefined;
 /** The file save in flight: the next one waits for it, so its base is the text that save wrote. */
 let fileSave: Promise<void> | undefined;
+/** The text the save in flight writes: while it runs, the disk can hold it already or not yet. */
+let writing: string | undefined;
+/** Counts the files opened: what started with one never ends in another, nor in a later opening of the same one. */
+let openings = 0;
 let collab: CollabLink | undefined;
 /** The text holds local edits not pushed yet (waiting for the pause, or not parsing), so remote changes must not replace them. */
 let unpushed = false;
@@ -140,6 +149,13 @@ let queuedMoves: MovedNode[] = [];
 
 /** A .oak file is read and written only once its language is loaded (its own chunk, fetched on demand). */
 const codecsFor = (file: string): Promise<void> | undefined => (formatOf(file) === 'oak' ? loadCodecs() : undefined);
+
+/** What the file holds on the disk; undefined when it is not there any more. */
+const diskText = (file: string): Promise<string | undefined> =>
+  api.source(file).catch((err: unknown) => {
+    if (err instanceof ApiError && err.status === 404) return undefined;
+    throw err;
+  });
 
 /** The access the session has now: a shared document's (which can drop while open), else full. */
 const sessionAccess = (): DocAccess => collab?.access ?? 'edit';
@@ -158,6 +174,61 @@ export function pendingWork(): PendingWork {
   if (!collab) return useDoc.getState().saveState === 'saved' ? 'none' : 'unsaved';
   if (!collab.online()) return 'sending';
   return unpushed || collab.typed?.() === 'converting' ? 'unsaved' : 'none';
+}
+
+/** Lets the save in flight end, and saves what autosave would save later: whoever leaves the file then reads `saveState`. */
+export async function settleSave(): Promise<void> {
+  await fileSave;
+  // What is typed while a save runs needs another one.
+  for (let tries = 0; tries < 3; tries++) {
+    const s = useDoc.getState();
+    if (s.saveState === 'saved' || !s.autosave || s.diskConflict || !currentFileDoc()) return;
+    await s.persist();
+    if (useDoc.getState().saveState === 'error') return;
+  }
+}
+
+/**
+ * The requests that keep the unsaved text when the page goes away, or undefined when they cannot. A save in flight can
+ * die with the page before or after it wrote, so there is one request for each text the disk can hold: the server takes
+ * only the one whose base is on the disk.
+ */
+function leaveBodies(): string[] | undefined {
+  const { file, text, saved, autosave, diskConflict, loading } = useDoc.getState();
+  if (collab || !file || loading || !autosave || diskConflict || !currentFileDoc()) return undefined;
+  const bases = writing === undefined || writing === text ? [saved] : [saved, writing];
+  if (bases.length * text.length > LEAVE_BYTES) return undefined;
+  const bodies = bases.map((base) => saveBody(file, text, base));
+  const size = bodies.reduce((sum, body) => sum + new TextEncoder().encode(body).length, 0);
+  return size <= LEAVE_BYTES ? bodies : undefined;
+}
+
+/** Whether `saveOnLeave` can keep every change of the open file. */
+export function canSaveOnLeave(): boolean {
+  const { saveState } = useDoc.getState();
+  return saveState === 'saved' || (saveState !== 'error' && leaveBodies() !== undefined);
+}
+
+/** The page goes away: sends what is not saved with requests that outlive it. */
+export function saveOnLeave(): void {
+  const { saveState, text } = useDoc.getState();
+  const bodies = saveState === 'saved' ? undefined : leaveBodies();
+  if (!bodies) return;
+  clearTimeout(autosaveTimer);
+  lastWrite = text;
+  // The page can come back as it was (back/forward cache): the next save waits for these.
+  const sent = Promise.allSettled([fileSave, ...bodies.map((body) => api.saveOnLeave(body))]).then(() => undefined);
+  fileSave = sent;
+  void sent.finally(() => {
+    if (fileSave === sent) fileSave = undefined;
+  });
+}
+
+/** The page came back from the back/forward cache: finds out what the disk holds now and goes on from there. */
+export async function resumeAfterLeave(): Promise<void> {
+  await fileSave;
+  await useDoc.getState().onDiskChange();
+  if (useDoc.getState().saveState !== 'saved') await settleSave();
 }
 
 /** The diagram itself (not its comments) cannot be changed. */
@@ -195,6 +266,19 @@ function mayChange(comparing: boolean, access: DocAccess, file: string | undefin
   }
   return refuse(LOCKED_NOTICE[access]);
 }
+
+/** A file with nothing in it yet. */
+const NO_TEXT = {
+  text: '',
+  saved: '',
+  past: [],
+  future: [],
+  lastPush: 0,
+  saveState: 'saved',
+  saveError: undefined,
+  diskConflict: false,
+  agentChange: undefined,
+} satisfies Partial<DocState>;
 
 export const useDoc = create<DocState>()(
   persist(
@@ -242,6 +326,7 @@ export const useDoc = create<DocState>()(
         editMoves = [];
         const s = get();
         if (text === s.text) return true;
+        if (s.loading && !collab) return false;
         if (!mayChange(s.comparing, sessionAccess(), s.file, s.text, text)) return false;
         if (collab) {
           commitCollab(collab, text, mode, moved);
@@ -262,19 +347,24 @@ export const useDoc = create<DocState>()(
       };
 
       /** Writes the text only if the disk still holds the last saved text; otherwise flags the conflict and keeps the text. */
-      const saveFile = async (): Promise<void> => {
-        const { file, text, saved } = get();
-        if (!file || !codecFor(file).editable) return;
+      const saveFile = async (opening: number): Promise<void> => {
+        const { file, text, saved, loading } = get();
+        if (opening !== openings || loading || !file || !codecFor(file).editable) return;
+        const isOpen = (): boolean => opening === openings && get().file === file;
         clearTimeout(autosaveTimer);
         set({ saveState: 'saving' });
+        writing = text;
         try {
           await codecsFor(file);
           lastWrite = text;
           await api.save(file, text, saved);
-          set((s) => ({ saved: text, saveState: s.text === text ? 'saved' : 'dirty', saveError: undefined, diskConflict: false }));
+          if (isOpen()) set((s) => ({ saved: text, saveState: s.text === text ? 'saved' : 'dirty', saveError: undefined, diskConflict: false }));
         } catch (err) {
-          if (err instanceof ApiError && err.status === 409) set({ diskConflict: true, saveState: 'dirty' });
+          if (!isOpen()) useUi.getState().notify(shellTexts().files.saveFailed(file, errorText(err)), 'bad');
+          else if (err instanceof ApiError && err.status === 409) set({ diskConflict: true, saveState: 'dirty' });
           else set({ saveState: 'error', saveError: err instanceof Error ? err.message : String(err) });
+        } finally {
+          writing = undefined;
         }
       };
 
@@ -310,10 +400,19 @@ export const useDoc = create<DocState>()(
         async open(file) {
           if (collab) return;
           clearTimeout(autosaveTimer);
-          set({ file, loading: true, diskConflict: false, agentChange: undefined, page: takeKeptPage(file) });
-          const [text] = await Promise.all([api.source(file), codecsFor(file)]);
-          if (get().file !== file) return;
-          set({ text, saved: text, past: [], future: [], lastPush: 0, saveState: 'saved', saveError: undefined, loading: false });
+          const opening = ++openings;
+          lastWrite = undefined;
+          const { file: open, page } = get();
+          // The text of the file before must not stay under the name of this one, not even while it loads.
+          set({ ...NO_TEXT, file, loading: true, page: open === file ? page : takeKeptPage(file) });
+          try {
+            const [text] = await Promise.all([api.source(file), codecsFor(file)]);
+            if (opening === openings) set({ text, saved: text, loading: false });
+          } catch (err) {
+            if (opening !== openings) return;
+            set({ file: undefined, loading: false, page: undefined });
+            throw err;
+          }
         },
 
         setText: (text, mode = 'coalesce') => {
@@ -346,7 +445,7 @@ export const useDoc = create<DocState>()(
           const s = get();
           const prev = s.past[s.past.length - 1];
           if (prev === undefined) return;
-          set({ text: prev, past: s.past.slice(0, -1), future: [s.text, ...s.future], saveState: prev === s.saved ? 'saved' : 'dirty' });
+          set({ text: prev, past: s.past.slice(0, -1), future: [s.text, ...s.future], lastPush: 0, saveState: prev === s.saved ? 'saved' : 'dirty' });
           scheduleAutosave();
         },
 
@@ -356,13 +455,14 @@ export const useDoc = create<DocState>()(
           const s = get();
           const next = s.future[0];
           if (next === undefined) return;
-          set({ text: next, past: [...s.past, s.text], future: s.future.slice(1), saveState: next === s.saved ? 'saved' : 'dirty' });
+          set({ text: next, past: [...s.past, s.text], future: s.future.slice(1), lastPush: 0, saveState: next === s.saved ? 'saved' : 'dirty' });
           scheduleAutosave();
         },
 
         async persist() {
           if (collab) return flushCollab();
-          const save = fileSave ? fileSave.then(saveFile) : saveFile();
+          const opening = openings;
+          const save = fileSave ? fileSave.then(() => saveFile(opening)) : saveFile(opening);
           fileSave = save;
           void save.finally(() => {
             if (fileSave === save) fileSave = undefined;
@@ -378,12 +478,25 @@ export const useDoc = create<DocState>()(
         async onDiskChange(agentSummary) {
           const { file } = get();
           if (collab || !file) return;
+          const byAgent = agentSummary !== undefined;
+          if (get().loading) {
+            // The text on its way can be from before the change.
+            await get().open(file);
+            if (byAgent && get().file === file) get().noteAgentChange(file, agentSummary);
+            return;
+          }
+          const opening = openings;
           const disk = await api.source(file);
           const s = get();
-          const byAgent = agentSummary !== undefined;
-          if (s.file !== file || disk === s.saved || (!byAgent && disk === lastWrite)) return;
+          if (opening !== openings || s.file !== file || disk === s.saved) return;
           const note = (extra: Partial<AgentChange> = {}): AgentChange | undefined =>
             byAgent ? { file, summary: agentSummary, ...extra } : s.agentChange;
+          // Our own text got there (a save of this tab whose answer did not come yet, or never will): nothing to choose.
+          if (disk === s.text || (!byAgent && disk === lastWrite)) {
+            const state = disk === s.text ? 'saved' : 'dirty';
+            set({ saved: disk, diskConflict: false, saveError: undefined, saveState: s.saveState === 'saving' ? 'saving' : state, agentChange: note() });
+            return;
+          }
           if (s.text !== s.saved) {
             set({ diskConflict: true, agentChange: note() });
             return;
@@ -416,17 +529,29 @@ export const useDoc = create<DocState>()(
         async resolveConflict(keep) {
           const { file } = get();
           if (!file) return;
-          if (collab || keep === 'mine') {
-            const disk = collab ? undefined : await api.source(file);
-            set((s) => ({ diskConflict: false, saved: disk ?? s.saved }));
+          if (collab) {
+            set({ diskConflict: false });
             return get().persist();
           }
-          const disk = await api.source(file);
-          set((s) => ({ text: disk, saved: disk, past: [...s.past, s.text].slice(-HISTORY_CAP), future: [], diskConflict: false, saveState: 'saved' }));
+          const opening = openings;
+          const disk = await diskText(file);
+          if (opening !== openings || get().file !== file) return;
+          if (keep === 'mine') {
+            // A file that was deleted is written again.
+            if (disk === undefined) {
+              lastWrite = get().text;
+              await api.createFile(file, lastWrite);
+            }
+            if (opening !== openings) return;
+            set((s) => ({ diskConflict: false, saved: disk ?? s.saved }));
+            if (disk === undefined) return void (await get().onDiskChange());
+            return get().persist();
+          }
+          set((s) => (disk === undefined ? { ...NO_TEXT } : { text: disk, saved: disk, past: [...s.past, s.text].slice(-HISTORY_CAP), future: [], lastPush: 0, diskConflict: false, saveState: 'saved' }));
         },
       };
     },
-    { name: 'oak-doc', partialize: (s) => ({ autosave: s.autosave }) },
+    { name: KEYS.doc, storage: keptFields(), partialize: (s) => ({ autosave: s.autosave }) },
   ),
 );
 
@@ -477,6 +602,7 @@ export function attachCollab(file: string, link: CollabLink): void {
   clearTimeout(autosaveTimer);
   clearTimeout(pushTimer);
   pushTimer = undefined;
+  openings++;
   collab = link;
   unpushed = false;
   lastSend = -Infinity;
@@ -589,6 +715,27 @@ export function currentFileDoc(): JsonObject | undefined {
 /** What the canvas shows and edits: the file, or the active page of a pages document. */
 export function currentView(): DocView | undefined {
   return viewFor(currentFileDoc(), useDoc.getState().page);
+}
+
+/** Which document and page is on screen, as a key; undefined while there is none. */
+export function docPlace(): string | undefined {
+  const { file, page, loading } = useDoc.getState();
+  if (file === undefined || loading) return undefined;
+  const doc = currentFileDoc();
+  return `${file}\n${doc && isPagesDoc(doc) ? (activePage(doc, page)?.id ?? '') : ''}`;
+}
+
+/**
+ * For work that waits for a file or for the network and then writes in the open document: call it before the wait, and
+ * its answer after it. When the person went to another document or page meanwhile, it says so and nothing may be written.
+ */
+export function watchPlace(): () => boolean {
+  const place = docPlace();
+  return () => {
+    if (docPlace() === place) return true;
+    useUi.getState().notify(shellTexts().common.leftBehind, 'bad');
+    return false;
+  };
 }
 
 /** The diagram the canvas edits (the active inline page of a pages file); undefined when there is none. */

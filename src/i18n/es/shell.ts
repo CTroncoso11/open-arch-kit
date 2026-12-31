@@ -24,6 +24,8 @@ export const shellEs = {
     retry: 'Reintentar',
     reset: 'Restablecer',
     undo: 'Deshacer',
+    leftBehind: 'Se abrió otro diagrama o página antes de terminar, así que no se cambió nada. Inténtalo otra vez.',
+    noStorage: 'Este navegador no deja guardar datos de la página. Permítelo y vuelve a intentarlo: así no se pierde el diagrama.',
     home: 'Inicio',
     files: 'Archivos',
     format: 'Formato',
@@ -173,7 +175,10 @@ export const shellEs = {
     list: 'Lista de archivos',
     empty: `${EMPTY_FOLDER} Crea uno con «Nuevo» o usa «Importar…».`,
     discard: (file: string) => `Hay cambios sin guardar en ${file}. ¿Descartarlos?`,
-    currentFile: 'el archivo actual',
+    editorFailed: 'No se pudo cargar el editor. Puede haber una versión nueva: recarga la página.',
+    reload: 'Recargar',
+    openFailed: (file: string, reason: string) => `No se pudo abrir ${file}: ${reason}`,
+    saveFailed: (file: string, reason: string) => `No se pudieron guardar los cambios de ${file}: ${reason}`,
   },
   newDiagram: {
     blank: 'En blanco',
@@ -241,6 +246,10 @@ export const shellEs = {
     toSql: 'Exportar a SQL',
     dialect: 'Dialecto',
     copySql: 'Copiar SQL',
+  },
+  numbers: {
+    ambiguous: (text: string, whole: string, decimal: string) => `«${text}» puede ser dos números. Escribe ${whole} o ${decimal}.`,
+    unreadable: (text: string, example: string) => `«${text}» no se lee como un número. Se escribe así: ${example}.`,
   },
   chartPanel: {
     kinds: {

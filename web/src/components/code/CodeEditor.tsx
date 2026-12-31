@@ -98,8 +98,8 @@ export function CodeEditor({ startAt }: { startAt?: number | undefined }) {
   const caretLine = caret ? lineAt(starts, caret.from) : 0;
   const point = caret && caret.from === caret.to ? caret.from : undefined;
 
-  const hints = useSuggestions(text, (isWriting || isSeeking) && isEditable ? point : undefined, mode);
-  const offered = isFinger || hints.isAsked ? hints.found : undefined;
+  const hints = useSuggestions(text, (isWriting || isSeeking) && isEditable ? point : undefined, mode, isFinger);
+  const offered = hints.found;
   const { words, index, pick: pickProblem } = useProblems(text, caret, offered);
   const wrong = words[index];
   const isLineWrong = wrong !== undefined && wrong.line === caretLine;

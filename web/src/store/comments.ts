@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Point } from 'oak-format/engine/model/model.js';
-import { useDoc } from './doc';
+import { KEYS, keptFields } from './browser-storage';
+import { docPlace, useDoc } from './doc';
 import { isGuestName } from '../api/identity';
 import { usePresence } from './presence';
 
@@ -17,6 +18,8 @@ interface CommentsState {
   unresolvedOnly: boolean;
   focus: string | undefined;
   draft: CommentDraft | undefined;
+  /** What is written and not sent yet, by document, page and thread (`writtenKey`). */
+  written: Readonly<Record<string, string>>;
   /** The name confirmed before the first comment; it renamed this tab's presence, which then signs every comment. */
   author: string | undefined;
   /** The signed-in user of a shared document: signs the comments instead of the presence name, without asking. */
@@ -28,6 +31,7 @@ interface CommentsState {
   setUnresolvedOnly: (on: boolean) => void;
   setFocus: (id: string | undefined) => void;
   setDraft: (draft: CommentDraft | undefined) => void;
+  write: (key: string, text: string) => void;
   setAuthor: (name: string) => void;
   setSigner: (name: string | undefined) => void;
   setAskAuthor: (ask: boolean) => void;
@@ -40,6 +44,7 @@ export const useComments = create<CommentsState>()(
       unresolvedOnly: true,
       focus: undefined,
       draft: undefined,
+      written: {},
       author: undefined,
       signer: undefined,
       askAuthor: false,
@@ -48,6 +53,7 @@ export const useComments = create<CommentsState>()(
       setUnresolvedOnly: (unresolvedOnly) => set({ unresolvedOnly }),
       setFocus: (focus) => set(focus === undefined ? { focus } : { focus, open: true }),
       setDraft: (draft) => set(draft ? { draft, open: true, focus: undefined } : { draft }),
+      write: (key, text) => set(({ written: { [key]: _old, ...rest } }) => ({ written: text === '' ? rest : { ...rest, [key]: text } })),
       setAuthor(name) {
         usePresence.getState().rename(name);
         set({ author: usePresence.getState().me.name, askAuthor: false });
@@ -55,7 +61,7 @@ export const useComments = create<CommentsState>()(
       setSigner: (signer) => set({ signer }),
       setAskAuthor: (askAuthor) => set({ askAuthor }),
     }),
-    { name: 'oak-comments', partialize: ({ author, unresolvedOnly }) => ({ author, unresolvedOnly }) },
+    { name: KEYS.comments, storage: keptFields(), partialize: ({ author, unresolvedOnly }) => ({ author, unresolvedOnly }) },
   ),
 );
 
@@ -71,8 +77,23 @@ export function startComment(draft: CommentDraft): void {
   if (s.author === undefined && s.signer === undefined) s.setAskAuthor(true);
 }
 
+/** The key of a text in `written`: that of a thread, or of the new comment. The date tells a thread from a later one with the same id. */
+export const writtenKey = (place: string | undefined, thread?: { id: string; at: string }): string => `${place ?? ''}\n${thread ? `${thread.id} ${thread.at}` : ''}`;
+
+/** The new comments left half-written in other documents and pages: each one waits where it was placed. */
+const parked = new Map<string, CommentDraft>();
+let place = docPlace();
+
 useDoc.subscribe((s, prev) => {
-  if (s.file !== prev.file || s.page !== prev.page) useComments.setState({ draft: undefined, focus: undefined });
+  if (s.file === prev.file && s.page === prev.page && s.loading === prev.loading) return;
+  const next = docPlace();
+  if (next === place) return;
+  const { draft, written } = useComments.getState();
+  if (place !== undefined && draft && written[writtenKey(place)]) parked.set(place, draft);
+  place = next;
+  const waiting = next === undefined ? undefined : parked.get(next);
+  if (next !== undefined) parked.delete(next);
+  useComments.setState({ draft: waiting, focus: undefined });
 });
 
 /** A name confirmed for comments before they shared the presence name stays this browser's name. */

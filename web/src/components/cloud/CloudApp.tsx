@@ -1,38 +1,39 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { CloudError, type DocRole } from '../../api/cloud';
 import { errorText } from '../../api/errors';
 import { useDoc } from '../../store/doc';
+import { markUnsent, watchUnsent } from '../../store/unsent-docs';
 import { useWorkspace } from '../../store/workspace';
-import { InNotices } from '../shell/isles/places';
 import { dropLocalCopy } from '../../sync/local-copies';
-import { closeCloudDoc, openCloudDoc, readLocalCopy } from '../../sync/session';
 import { BUSY } from '../ui/Busy';
-import { PackagesExplore } from '../community/Explore';
-import { PackagePage } from '../community/PackagePage';
 import { applyPendingPackageUse } from '../community/package-actions';
-import { TryBanner } from '../community/TryBanner';
-import { AccessLostBanner, FullBanner, RefusedBanner } from './AccessLostBanner';
 import { loadDoc, openShareLink } from './ahead';
 import { AppRequestPage } from './AppRequestPage';
 import { CloudStart } from './CloudStart';
 import { ConnectPage } from './ConnectPage';
-import { ExpiryBanner } from './ExpiryBanner';
 import { Failure, type LocalCopy } from './Failure';
 import { LoginScreen } from './LoginScreen';
 import { NewFromLink } from './NewFromLink';
 import { forgetNewText, newTextWaits, rememberNewText } from './new-text';
 import { connectHash, docHash, isPublicRoute, leaveForGood, legalUrl, NEW_HASH, navigate, parseRoute, useHash, type CloudRoute } from './route';
+import { closeCloudDoc, loadSession } from './session-port';
 import { endedSession, finishClaim, finishConnect, finishInvite, rememberConnect, rememberInvite, useCloud } from './state';
 import { appRequestHash } from '../../../../src/connect/contract.ts';
 import { collabTexts } from '../../../../src/i18n/collab.ts';
+
+/** The list and the login do without these. */
+const DocNotices = lazy(() => import('./DocNotices').then((m) => ({ default: m.DocNotices })));
+const PackagesExplore = lazy(() => import('../community/Explore').then((m) => ({ default: m.PackagesExplore })));
+const PackagePage = lazy(() => import('../community/PackagePage').then((m) => ({ default: m.PackagePage })));
 
 /** The document is gone or no longer shared with this session: its browser copy goes too. */
 const isGone = (err: unknown): boolean => err instanceof CloudError && (err.status === 403 || err.status === 404);
 
 /** Reads the browser copy of a document that is gone, then deletes it. */
 async function takeLocalCopy(docId: string): Promise<LocalCopy | undefined> {
-  const doc = await readLocalCopy(docId);
+  const doc = await (await loadSession()).readLocalCopy(docId);
   dropLocalCopy(docId);
+  markUnsent(docId, false);
   return doc && { name: collabTexts().app.copyName(docId), text: `${JSON.stringify(doc, null, 2)}\n` };
 }
 
@@ -65,6 +66,7 @@ export function CloudApp({ workbench }: { workbench: ReactNode }) {
   const key = routeKey(route);
 
   useEffect(() => useWorkspace.getState().loadVocab(), []);
+  useEffect(watchUnsent, []);
 
   useEffect(() => {
     setFailure('');
@@ -157,7 +159,7 @@ export function CloudApp({ workbench }: { workbench: ReactNode }) {
     if (!alreadyOpen) {
       void (async () => {
         try {
-          const doc = await loadDoc(key);
+          const [doc, { openCloudDoc }] = await Promise.all([loadDoc(key), loadSession()]);
           if (!alive) return;
           const onTitle = (title: string): void => useCloud.getState().retitle(doc.id, title);
           const onRole = (role: DocRole): void => useCloud.getState().setRole(doc.id, role);
@@ -187,11 +189,11 @@ export function CloudApp({ workbench }: { workbench: ReactNode }) {
 
   if (route.kind === 'packages' || route.kind === 'package' || route.kind === 'legal') {
     return (
-      <>
+      <Suspense fallback={BUSY}>
         {route.kind === 'packages' && <PackagesExplore />}
         {route.kind === 'package' && <PackagePage key={key} owner={route.owner} name={route.name} version={route.version} />}
         {route.kind === 'legal' && <GoToSite url={legalUrl(route.page)} />}
-      </>
+      </Suspense>
     );
   }
 
@@ -205,13 +207,9 @@ export function CloudApp({ workbench }: { workbench: ReactNode }) {
   if (current?.id !== key) return BUSY;
   return (
     <>
-      <InNotices>
-        <AccessLostBanner />
-        <FullBanner />
-        <RefusedBanner />
-        <TryBanner />
-        <ExpiryBanner key={current.id} />
-      </InNotices>
+      <Suspense fallback={null}>
+        <DocNotices docId={current.id} />
+      </Suspense>
       {workbench}
     </>
   );

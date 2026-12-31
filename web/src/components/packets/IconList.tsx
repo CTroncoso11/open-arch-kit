@@ -3,6 +3,7 @@ import { inspectorTexts } from '../../../../src/i18n/inspector.ts';
 import { packetsPanelTexts } from '../../../../src/i18n/packets-panel.ts';
 import { usesOf } from '../../../../src/model/look/edit.ts';
 import type { JsonObject } from 'oak-format/engine/model/model.js';
+import { watchPlace } from '../../store/doc';
 import { useUi } from '../../store/ui';
 import { lookNameFrom, placesOf, type PanelLevel } from '../styles/look';
 import { TextInput } from '../ui/TextInput';
@@ -41,7 +42,9 @@ export function IconList({ file, level, title, paged, onRemoved }: IconListProps
   };
   const replace = async (name: string, [picked]: readonly File[]): Promise<void> => {
     if (!picked) return;
+    const isStillHere = watchPlace();
     const reading = await readSvgFile(picked);
+    if (!isStillHere()) return;
     setRefused(reading.ok ? undefined : { name, reason: texts.refused(picked.name, reading.reason) });
     setSaid(reading.ok && definePacket({ action: 'set_icon', name, svg: reading.svg, ...place }).changed ? texts.replaced(name) : '');
   };

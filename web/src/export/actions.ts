@@ -1,3 +1,4 @@
+import { saveBlob } from './save-blob';
 import type { SqlDialect } from '../../../src/convert/to-sql/dialects.ts';
 import type { MotionPreset } from '../api/client';
 import type { ExportFormat } from '../api/schemas';
@@ -64,13 +65,7 @@ export async function exportMotionBlob(request: MotionExportRequest): Promise<Bl
   return blob;
 }
 
-export function saveBlob(blob: Blob, name: string): void {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
+export { saveBlob };
 
 /** Saves the open document as JSON or .oak. */
 export function downloadDocument(format: DocFormat): void {

@@ -9,7 +9,7 @@ import { useCloud, useCollab } from '../../cloud/state';
 import { ActionMenu, ROW, type MenuEntry } from '../../ui/ActionMenu';
 import { Glyph } from '../../ui/Glyph';
 import { controlClass } from '../../ui/Isle';
-import { pick, useActions } from '../actions/catalog';
+import { pick, useHomeActions } from '../actions/home';
 
 const t = collabTexts().bar;
 
@@ -50,7 +50,7 @@ export function WhoAmI() {
 
 /** Connect the assistant, tokens, leaving and deleting the account, as rows of a menu. */
 export function AccountRows({ onClose }: { onClose: () => void }) {
-  const actions = useActions();
+  const actions = useHomeActions();
   return pick(actions, ['connect', 'tokens', 'exit', 'account'])
     .filter((action) => !action.hidden)
     .map((action) => (

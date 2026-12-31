@@ -1,7 +1,7 @@
 import { cloud, type CloudDoc, type OpenedLink } from '../../api/cloud';
-import { AHEAD_MS, connectAhead } from '../../sync/session';
 import { askUserAhead } from '../../sync/user';
 import { parseRoute } from './route';
+import { loadSession } from './session-port';
 
 interface Asked<T> {
   key: string;
@@ -19,10 +19,15 @@ function ask<T>(key: string, answer: Promise<T>): Asked<T> {
 function docAhead(id: string): void {
   const asked = ask(id, cloud.doc(id));
   doc = asked;
-  setTimeout(() => {
-    if (doc === asked) doc = undefined;
-  }, AHEAD_MS);
-  connectAhead(id);
+  void loadSession().then(
+    ({ AHEAD_MS, connectAhead }) => {
+      setTimeout(() => {
+        if (doc === asked) doc = undefined;
+      }, AHEAD_MS);
+      connectAhead(id);
+    },
+    () => undefined,
+  );
 }
 
 /**

@@ -1,3 +1,4 @@
+import { langOf } from 'oak-format/engine/size/node.js';
 import { chartPart, pathAfterRemoval, pointName } from '../../../spec/parts/chart';
 import { objects, str, strings } from '../../../spec/parts/common';
 import { runUi } from '../../../commands/run';
@@ -6,25 +7,18 @@ import { addPart } from '../../canvas/part-actions';
 import { Button } from '../../ui/Button';
 import { CAPTION } from '../../ui/Field';
 import { IconButton } from '../../ui/IconButton';
+import { NumberInput } from '../../ui/NumberInput';
 import { TextInput } from '../../ui/TextInput';
 import { Glyph } from '../../ui/Glyph';
 import { Section } from '../InspectorParts';
 import type { PartExtraProps } from './types';
 import { inspectorTexts } from '../../../../../src/i18n/inspector.ts';
 import { DELETE } from './classes';
-import { shown } from './HandData';
+import { numberIn } from './HandData';
 
 const texts = inspectorTexts();
 
 type Removed = { s: number } | { c: number };
-
-/** Accepts `1234.5`, `1.234,5` and `−5`; undefined while the text is not a number yet. */
-export function parseNumber(text: string): number | undefined {
-  const t = text.replace(/\s/g, '').replace('−', '-');
-  const plain = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t;
-  const n = Number(plain);
-  return t === '' || !Number.isFinite(n) ? undefined : n;
-}
 
 function removeAndReselect(path: string, removed: Removed): void {
   const args = 's' in removed ? { action: 'remove', series: removed.s } : { action: 'remove', categories: removed.c };
@@ -35,10 +29,7 @@ function removeAndReselect(path: string, removed: Removed): void {
   else if (next !== path) useSelection.getState().select({ kind: 'node', ids: [next] });
 }
 
-function commitValue(s: number, c: number, text: string): void {
-  const n = parseNumber(text);
-  if (n !== undefined) runUi('chart_edit', { action: 'value', series: s, category: c, value: n }, { mode: 'coalesce', keepSelection: true });
-}
+const commitValue = (series: number, category: number, value: number): void => void runUi('chart_edit', { action: 'value', series, category, value }, { mode: 'coalesce', keepSelection: true });
 
 const ON = 'bg-soft';
 
@@ -104,10 +95,10 @@ export function ChartTable({ doc, path }: PartExtraProps) {
                     const cell = row === si && col === ci;
                     return (
                       <td key={ci} data-on={cell || undefined} className={`p-1 ${cell ? 'bg-brand/15' : col === ci ? ON : ''}`}>
-                        <TextInput
+                        <NumberInput
                           aria-label={pointName(doc, si, ci)}
-                          inputMode="decimal"
-                          value={shown(values[ci])}
+                          lang={langOf(doc)}
+                          value={numberIn(values[ci])}
                           onCommit={(x) => commitValue(si, ci, x)}
                           className="w-14! min-w-14! text-right tabular-nums"
                         />

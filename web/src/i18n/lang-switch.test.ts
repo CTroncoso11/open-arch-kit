@@ -37,6 +37,8 @@ describe('langSwitch', () => {
     openSidePanel('data');
     langSwitch().change();
     await vi.waitFor(() => expect(go).toHaveBeenCalled());
+    // The language change loads the page again.
+    window.dispatchEvent(new Event('pagehide'));
     closeSidePanels();
     openKeptPanel();
     expect(useDataPanel.getState().open).toBe(true);

@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { panelTexts } from 'oak-format/engine/i18n/panel.js';
+import { KEYS } from '../store/browser-storage';
 
 /** Distinct hues, all with white text above 4.5:1; none near the canvas selection green or the agent's color. */
 export const PRESENCE_COLORS = ['#c2255c', '#862e9c', '#5f3dc4', '#364fc7', '#1864ab', '#0b7285', '#087f5b', '#c92a2a'] as const;
 export const AGENT_CLIENT_ID = 'agent';
 export const MAX_NAME = 40;
-export const IDENTITY_KEY = 'oak-presence';
+export const IDENTITY_KEY = KEYS.identity;
 
 export interface Identity {
   name: string;
@@ -36,8 +37,14 @@ export function initials(name: string): string {
   return (second ? `${first.charAt(0)}${second.charAt(0)}` : first.slice(0, 2)).toUpperCase();
 }
 
-/** The browser's localStorage; undefined where there is none (tests outside a DOM). */
-export const browserStorage = (): Storage | undefined => (typeof localStorage === 'undefined' ? undefined : localStorage);
+/** The browser's localStorage; undefined where there is none (tests outside a DOM) or the browser refuses it. */
+export function browserStorage(): Storage | undefined {
+  try {
+    return typeof localStorage === 'undefined' ? undefined : localStorage;
+  } catch {
+    return undefined;
+  }
+}
 
 /** This browser's name and color: kept in storage; the first visit gets a guest name and a color from `seed`. */
 export function loadIdentity(storage: Storage | undefined, seed: string): Identity {

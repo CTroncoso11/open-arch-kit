@@ -103,7 +103,7 @@ export function EndpointEditor({ box, id, locked, onKey, onRemoved }: EndpointEd
           />
         )}
       </fieldset>
-      {bodyName !== undefined && body && <BodyViewer key={bodyName} body={body} {...(locked ? {} : { onChange: (next: string) => void runBody(bodyName, undefined, { action: 'set', text: next }) })} />}
+      {bodyName !== undefined && body && <BodyViewer key={bodyName} body={body} name={bodyName} {...(locked ? {} : { onChange: (next: string) => runBody(bodyName, undefined, { action: 'set', text: next }) })} />}
       {!locked && (
         <RemoveDatum kind="endpoint" name={name} places={() => endpointPlaces(doc, box, id)} about={texts.linesStay} onRemove={() => runEndpoint(box, id, { action: 'delete' }).changed && onRemoved()}>
           <IconChip glyph="up" label={texts.up(name)} disabled={at === 0} onClick={() => runEndpoint(box, id, { action: 'move', at: at - 1 })} />

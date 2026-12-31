@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, type CSSProperties } from 'react';
+import { useAgentView } from '../../hooks/useAgentView';
 import { usePageTitle } from '../../hooks/usePageTitle';
 import { watchFormatRaise } from '../../store/format-raised';
 import { usePopups } from '../../store/popup';
@@ -33,6 +34,7 @@ export function Workbench() {
   const isQuiet = useOrderBar((s) => s.pressing);
   const isPlaying = usePlayer((s) => s.preset !== undefined);
   usePageTitle();
+  useAgentView();
   useEffect(openKeptPanel, []);
   useEffect(() => watchFormatRaise(), []);
   useEffect(() => watchReview(), []);

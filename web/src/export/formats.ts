@@ -11,6 +11,7 @@ import {
   type ExportTheme,
 } from '../api/schemas';
 import { panelTexts } from 'oak-format/engine/i18n/panel.js';
+import { KEYS, parsedOf, readLocal, writeLocal } from '../store/browser-storage';
 
 interface FormatInfo {
   label: string;
@@ -61,40 +62,16 @@ export function optionsFor(choice: ExportChoice): ExportOptions {
 /** The thumbnail is always an SVG: the animated one for formats that move. */
 export const previewFormat = (format: ExportFormat): ExportFormat => (FORMAT_INFO[format].animated ? 'svg-animated' : 'svg');
 
-const STORAGE_KEY = 'oak-export';
-
 export function loadChoice(): ExportChoice {
-  try {
-    const parsed = ChoiceSchema.safeParse(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null'));
-    return parsed.success ? parsed.data : DEFAULT_CHOICE;
-  } catch {
-    return DEFAULT_CHOICE;
-  }
+  const parsed = ChoiceSchema.safeParse(parsedOf(readLocal(KEYS.exportChoice)));
+  return parsed.success ? parsed.data : DEFAULT_CHOICE;
 }
 
-export function saveChoice(choice: ExportChoice): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(choice));
-  } catch {
-    return;
-  }
-}
-
-const SQL_DIALECT_STORAGE_KEY = 'oak-sql-dialect';
+export const saveChoice = (choice: ExportChoice): void => void writeLocal(KEYS.exportChoice, JSON.stringify(choice));
 
 export function loadSqlDialect(): SqlDialect {
-  try {
-    const parsed = SqlDialectSchema.safeParse(JSON.parse(localStorage.getItem(SQL_DIALECT_STORAGE_KEY) ?? 'null'));
-    return parsed.success ? parsed.data : DEFAULT_SQL_DIALECT;
-  } catch {
-    return DEFAULT_SQL_DIALECT;
-  }
+  const parsed = SqlDialectSchema.safeParse(parsedOf(readLocal(KEYS.sqlDialect)));
+  return parsed.success ? parsed.data : DEFAULT_SQL_DIALECT;
 }
 
-export function saveSqlDialect(dialect: SqlDialect): void {
-  try {
-    localStorage.setItem(SQL_DIALECT_STORAGE_KEY, JSON.stringify(dialect));
-  } catch {
-    return;
-  }
-}
+export const saveSqlDialect = (dialect: SqlDialect): void => void writeLocal(KEYS.sqlDialect, JSON.stringify(dialect));

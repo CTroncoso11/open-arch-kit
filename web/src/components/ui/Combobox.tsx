@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { watchPlace } from '../../store/doc';
 import { INPUT, blurOnKeys, useDraft } from './TextInput';
 
 export interface ComboItem {
@@ -42,8 +43,11 @@ export function Combobox({ id, value, onCommit, suggest, check, placeholder, mon
     value,
     (next) => {
       const wrong = check(next);
-      if (wrong instanceof Promise) void wrong.then((found) => settle(next, found));
-      else settle(next, wrong);
+      if (!(wrong instanceof Promise)) return settle(next, wrong);
+      const isStillHere = watchPlace();
+      void wrong.then((found) => {
+        if (isStillHere()) settle(next, found);
+      });
     },
     'blur',
   );

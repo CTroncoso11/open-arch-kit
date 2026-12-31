@@ -45,6 +45,7 @@ import { edgeRef, runUi } from '../../commands/run';
 import { Button } from '../ui/Button';
 import { INPUT } from '../ui/TextInput';
 import { Glyph } from '../ui/Glyph';
+import { usePopover } from '../ui/usePopover';
 import { FORMAT_NAME } from './kinds';
 import type { Definitions } from 'oak-format/engine/specs/look.js';
 import { NO_DEFINITIONS } from 'oak-format/engine/model/look/definitions.js';
@@ -697,7 +698,7 @@ const PaletteList = memo(function PaletteList({
 export function Palette() {
   const vocab = useWorkspace((s) => s.vocab);
   const [query, setQuery] = useState('');
-  const [menuOpen, setMenuOpen] = useState(false);
+  const { open: menuOpen, setOpen: setMenuOpen, root: menu } = usePopover();
   const [moreOpen, setMoreOpen] = useState(false);
   const graph = useEditableKind();
   const part = usePartKind();
@@ -711,7 +712,7 @@ export function Palette() {
   const openMore = useCallback(() => {
     setMenuOpen(false);
     setMoreOpen(true);
-  }, []);
+  }, [setMenuOpen]);
 
   const firstMatch = (): PaletteItem | undefined => {
     const iconMatch = (): PaletteItem | undefined => {
@@ -801,7 +802,7 @@ export function Palette() {
           className={`${INPUT} py-1 text-xs`}
         />
         {kind && (
-          <div className="relative">
+          <div ref={menu} className="relative">
             <Button type="button" aria-label={TEXTS.options} aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="px-1.5">
               <Glyph name="more" className="size-4" />
             </Button>

@@ -8,9 +8,12 @@ import type { Body } from 'oak-format/engine/model/data/types.js';
 import { uiLang } from 'oak-format/engine/i18n/lang.js';
 import { Button, TOUCH_TARGET } from '../ui/Button';
 import { Glyph } from '../ui/Glyph';
+import { docPlace, useDoc } from '../../store/doc';
 import { byteSize, coveredText, hasSecrets, shownTable, uncovered } from './body-view';
+import type { StyleLevel } from '../styles/look';
 import { BodyChanges } from './BodyChanges';
 import { BodyEditor } from './BodyEditor';
+import { bodyKey, dropUntouched, followed, isOvertaken, useBodyDrafts, writeDraft } from './drafts';
 import { BodyRows } from './BodyRows';
 import { BodyTree } from './BodyTree';
 import { CodeLines } from './CodeLines';
@@ -21,8 +24,11 @@ type Tab = (typeof TABS)[number];
 
 interface BodyViewerProps {
   body: Body;
-  /** Without it the body cannot be edited. */
-  onChange?: (text: string) => void;
+  /** Which body of the document it is: what is written waits for it when the person goes to another place. */
+  name?: string;
+  level?: StyleLevel | undefined;
+  /** Without it the body cannot be edited. False when the document did not take the text: the editor keeps it. */
+  onChange?: (text: string) => boolean | void;
   compareWith?: Body;
 }
 
@@ -37,20 +43,17 @@ function Variables({ view, revealed }: { view: BodyView; revealed: boolean }) {
   );
 }
 
-export function BodyViewer({ body, onChange, compareWith }: BodyViewerProps) {
+export function BodyViewer({ body, name, level, onChange, compareWith }: BodyViewerProps) {
   const texts = bodiesPanelTexts();
   const id = useId();
   const [picked, setPicked] = useState<Tab>('text');
   const [revealed, setRevealed] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const key = bodyKey(useDoc(docPlace), name ?? id, level);
+  const kept = useBodyDrafts((s) => s.drafts[key]);
+  const draft = kept && followed(kept, body);
   const [copied, setCopied] = useState<'copied' | 'copyFailed'>();
   const head = useRef<HTMLElement>(null);
-  const wasEditing = useRef(false);
-  useEffect(() => {
-    // Without the editor, which is taller, the body can be out of sight.
-    if (wasEditing.current && !editing) head.current?.scrollIntoView?.({ block: 'nearest' });
-    wasEditing.current = editing;
-  }, [editing]);
+  useEffect(() => () => dropUntouched(key), [key]);
   const view = useMemo(() => readBody(body), [body]);
   const other = useMemo(() => (compareWith ? readBody(compareWith) : undefined), [compareWith]);
   const changes = useMemo(() => (compareWith ? diffBodies(compareWith, body) : undefined), [compareWith, body]);
@@ -69,6 +72,15 @@ export function BodyViewer({ body, onChange, compareWith }: BodyViewerProps) {
   const tab = present[picked] ? picked : 'text';
   const secrets = hasSecrets(view.tokens) || (other !== undefined && hasSecrets(other.tokens));
   const covered = secrets && !revealed;
+
+  // The editor shows the private values, so it waits until they are asked for again.
+  const editing = draft !== undefined && onChange !== undefined && !covered;
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    // Without the editor, which is taller, the body can be out of sight.
+    if (wasEditing.current && !editing) head.current?.scrollIntoView?.({ block: 'nearest' });
+    wasEditing.current = editing;
+  }, [editing]);
 
   const move = (e: KeyboardEvent<HTMLDivElement>): void => {
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
@@ -105,7 +117,7 @@ export function BodyViewer({ body, onChange, compareWith }: BodyViewerProps) {
             {texts.copy}
           </Button>
           {onChange && !editing && (
-            <Button disabled={covered} title={covered ? texts.editLocked : undefined} onClick={() => setEditing(true)}>
+            <Button disabled={covered} title={covered ? texts.editLocked : undefined} onClick={() => writeDraft(key, { start: body.text, text: body.text })}>
               {texts.edit}
             </Button>
           )}
@@ -115,14 +127,17 @@ export function BodyViewer({ body, onChange, compareWith }: BodyViewerProps) {
         </div>
         {onChange && covered && <p className="m-0 text-[11px] text-muted">{texts.editLocked}</p>}
       </header>
-      {editing && onChange ? (
+      {editing ? (
         <BodyEditor
           body={body}
-          onSave={(text) => {
-            setEditing(false);
-            if (text !== body.text) onChange(text);
+          text={draft.text}
+          isOvertaken={isOvertaken(draft, body)}
+          onText={(text) => writeDraft(key, { ...draft, text })}
+          onChoose={(which) => writeDraft(key, { start: body.text, text: which === 'mine' ? draft.text : body.text })}
+          onSave={() => {
+            if (draft.text === body.text || onChange(draft.text) !== false) writeDraft(key, undefined);
           }}
-          onCancel={() => setEditing(false)}
+          onCancel={() => writeDraft(key, undefined)}
         />
       ) : (
         <>

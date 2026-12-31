@@ -1,7 +1,6 @@
-import { useState } from 'react';
 import { commentsOf } from 'oak-format/engine/model/comments.js';
-import { useComments } from '../../store/comments';
-import { useCommentable, useParsedDoc } from '../../store/doc';
+import { useComments, writtenKey } from '../../store/comments';
+import { docPlace, useCommentable, useDoc, useParsedDoc } from '../../store/doc';
 import { Button } from '../ui/Button';
 import { Checkbox } from '../ui/Checkbox';
 import { INPUT } from '../ui/TextInput';
@@ -12,7 +11,9 @@ import { collabTexts } from '../../../../src/i18n/collab.ts';
 
 function Composer() {
   const draft = useComments((s) => s.draft);
-  const [text, setText] = useState('');
+  const key = writtenKey(useDoc(docPlace));
+  const text = useComments((s) => s.written[key] ?? '');
+  const setText = (next: string): void => useComments.getState().write(key, next);
   if (!draft) return null;
   const t = collabTexts().comments;
   const cancel = (): void => {

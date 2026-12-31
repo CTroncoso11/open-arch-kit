@@ -3,7 +3,7 @@ import { sceneTexts } from 'oak-format/engine/i18n/scene.js';
 import { readOwnIcon } from 'oak-format/engine/model/icons/own-svg.js';
 import { iconTextProblem } from 'oak-format/engine/model/icons/own.js';
 import { ICON_BYTES_MAX } from 'oak-format/engine/model/limits.js';
-import { currentFileDoc, useDoc } from '../../store/doc';
+import { currentFileDoc, useDoc, watchPlace } from '../../store/doc';
 import { isNameTaken, lookNameFrom, panelLevels, type StyleLevel } from '../styles/look';
 import { definePackets, iconsOf } from './packet-data';
 
@@ -48,8 +48,10 @@ export interface IconsAdded {
 
 /** Puts .svg files in the open file as own icons, all in one undo step. `level` goes only in a file with pages. */
 export async function addIconFiles(files: readonly File[], level?: StyleLevel): Promise<IconsAdded> {
+  const isStillHere = watchPlace();
   const readings = await Promise.all(files.map(async (file) => ({ file: file.name, reading: await readSvgFile(file) })));
   const problems = readings.flatMap(({ file, reading }) => (reading.ok ? [] : [texts.refused(file, reading.reason)]));
+  if (!isStillHere()) return { names: [], problems };
   const doc = currentFileDoc();
   const levels = doc ? panelLevels(doc, useDoc.getState().page) : [];
   const known = new Map(levels.filter((l) => level === undefined || l.level === level).flatMap((l) => Object.entries(iconsOf(l)).map(([name, svg]) => [svg, name] as const)));
