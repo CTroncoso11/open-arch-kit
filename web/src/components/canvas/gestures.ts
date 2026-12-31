@@ -119,6 +119,10 @@ export function paintSelection(svg: SVGSVGElement, sel: Selection): void {
   if (decorate && sel.kind === 'node') decorate(svg, layer(svg, 'sel'), sel.ids);
 }
 
+/** Click handled by the part drawing: something small that does one thing (select tool only). */
+export const partClick = (svg: SVGSVGElement, e: PointerAt): boolean =>
+  isElement(e.target) && useTools.getState().tool === 'select' && isCanvasEditable() && gestureOf(svg)?.click?.(e.target) === true;
+
 /** Double-click handled by a bend handle or by the part drawing (select tool only). */
 export function partDoubleClick(svg: SVGSVGElement, e: PointerAt): boolean {
   if (useTools.getState().tool === 'select' && routeDoubleClick(svg, e.target)) return true;

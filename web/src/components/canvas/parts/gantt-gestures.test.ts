@@ -9,7 +9,7 @@ import { useUi } from '../../../store/ui';
 import { setupDom } from '../../../test/setup-dom';
 import { docNow, openPartDoc } from '../../inspector/parts/test-utils';
 import { boxOf, groupOf } from '../dom';
-import { paintSelection, partDoubleClick, planFor } from '../gestures';
+import { paintSelection, partClick, partDoubleClick, planFor } from '../gestures';
 import { layer } from '../overlay';
 import { ganttGesture } from './gantt';
 import { dayAt, ganttLayout, timelineLeft } from './gantt-rows';
@@ -187,13 +187,20 @@ describe('gantt double-click', () => {
     expect(ids(1)).toEqual(['c']);
   });
 
-  it('on a section title folds and unfolds it', () => {
+  it('leaves a section title for the text editor, and its triangle folds and unfolds it with one click', () => {
     openPartDoc(PLAN, 'gantt');
     const svg = drawing();
-    const title = groupOf(svg, 'oak-node', 'sections.1')?.querySelector('rect') ?? null;
-    expect(dbl(svg, title, 200, 88)).toBe(true);
+    const section = groupOf(svg, 'oak-node', 'sections.1');
+    expect(dbl(svg, section?.querySelector('rect') ?? null, 200, 88)).toBe(false);
+    section?.insertAdjacentHTML('beforeend', '<path class="g-fold" d="M2 88h5l-2.5 4Z"/>');
+    const triangle = section?.querySelector('.g-fold') ?? null;
+    const click = (target: Element | null): boolean => partClick(svg, { target, clientX: 0, clientY: 0 });
+    expect(click(section?.querySelector('rect') ?? null)).toBe(false);
+    expect(click(triangle)).toBe(true);
     expect(getAt(docNow(), 'sections.1.collapsed')).toBe(true);
-    expect(dbl(svg, title, 200, 88)).toBe(true);
+    // The second click of a double one unfolds it, and nothing more happens.
+    expect(dbl(svg, triangle, 4, 88)).toBe(true);
+    expect(click(triangle)).toBe(true);
     expect(objectAt(docNow(), 'sections.1')).not.toHaveProperty('collapsed');
   });
 });

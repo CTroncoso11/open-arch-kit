@@ -67,6 +67,7 @@ export const FRAME_CSS =
   '.oak-ov .pg-tbox{fill:var(--oak-paper);fill-opacity:.94;stroke:var(--c);stroke-width:calc(var(--u)*2px)}' +
   `.oak-ov .pg-tval{font:600 13px ${FONT};fill:var(--oak-navy);text-anchor:middle;dominant-baseline:central;white-space:pre}` +
   '.oak-ov .pg-caret{fill:var(--c);animation:oak-blink 1s steps(1) infinite}' +
+  '.g-fold{fill:var(--oak-brand)}.g-fold,.g-caret{cursor:pointer;pointer-events:all;stroke:transparent;stroke-width:8px}' +
   '.oak-ov .qadd{pointer-events:all;cursor:pointer}.oak-ov .qadd-k,.oak-ov .lock-k{transform:scale(var(--u))}' +
   '.oak-ov .qadd-hit{fill:transparent;stroke:none;pointer-events:all}' +
   '.oak-ov .qadd-dot{fill:var(--oak-paper);stroke:var(--oak-brand-dark);stroke-width:1.5px}.oak-ov .qadd path{fill:none;stroke:var(--oak-brand-dark);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}' +

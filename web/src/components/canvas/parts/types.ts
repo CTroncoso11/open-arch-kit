@@ -29,6 +29,8 @@ export interface PartGesture {
   textsOf?: (svg: SVGSVGElement, path: string, text: string) => SVGTextElement[];
   /** The piece whose text is at `p`, out of its group. */
   textAt?: (svg: SVGSVGElement, p: Point) => string | undefined;
+  /** Click on `target`, before it selects what is there; true when it was handled. */
+  click?: (target: Element) => boolean;
   /** Double-click on the drawing at `p`; true when it was handled. */
   doubleClick?: (svg: SVGSVGElement, target: Element, p: Point) => boolean;
 }

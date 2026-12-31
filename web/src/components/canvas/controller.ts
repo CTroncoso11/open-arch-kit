@@ -21,7 +21,7 @@ import { echoDone, echoing } from './echo';
 import { closestIn, idOf, readBoxes, toSvgPoint, visualSvg, type PointerAt } from './dom';
 import { traitsOf } from './kinds';
 import { turnDoubleClick } from './rotate-handle';
-import { finishGesture, moveGesture, paintSelection, partDoubleClick, planFor, restoreGesture, startGesture, type Gesture, type Plan } from './gestures';
+import { finishGesture, moveGesture, paintSelection, partClick, partDoubleClick, planFor, restoreGesture, startGesture, type Gesture, type Plan } from './gestures';
 import { drawnFrom, placeEdges, placeOf } from './drawn-edges';
 import { clearLayer, drawHandles, rescaleOverlay } from './overlay';
 import { hasResizeGrip, joinAt, shapeEl } from './shape-dom';
@@ -881,7 +881,7 @@ export class CanvasController implements CanvasHandle {
 
   private click(e: PointerAt & { shiftKey: boolean }): void {
     const svg = this.svg();
-    if (!svg || closestIn(e.target, '.rsz, .trn') || overlayClick(svg, e)) return;
+    if (!svg || closestIn(e.target, '.rsz, .trn') || overlayClick(svg, e) || partClick(svg, e)) return;
     const plus = plusAt(e.target);
     if (plus) {
       if (e.shiftKey) quickAddFrom(plus.id, plus.side);

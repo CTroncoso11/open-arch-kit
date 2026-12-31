@@ -418,8 +418,8 @@ export const shellEs = {
       'Con una tarea seleccionada, arrastra el círculo a su derecha hasta otra tarea para que dependa de ella; repetirlo quita la dependencia.',
       'El punto bajo la barra seleccionada fija el avance, de 5 en 5 %.',
       'Doble clic en un espacio vacío de una sección: tarea nueva de 5 días ese día.',
-      'Doble clic en el título de una sección: la pliega o despliega.',
-      'Doble clic en una tarea o en su nombre: cambia el nombre. F2 lo hace también con una sección.',
+      'Clic en el triángulo de una sección: la pliega o despliega.',
+      'Doble clic en una tarea, en su nombre o en el título de una sección: cambia el texto. F2 también.',
     ],
     styles: 'Estilos y colores con nombre',
     stylesTips: [

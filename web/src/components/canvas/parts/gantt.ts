@@ -16,7 +16,6 @@ import { bandAt, dayAt, ganttLayout, rowAt, slotAt, timelineLeft, type RowSlot, 
 import type { PartDrag, PartGesture, PartPress } from './types';
 import { canvasTexts } from '../../../../../src/i18n/canvas.ts';
 
-const SECTION = /^sections\.\d+$/;
 const MARKER = /^markers\.\d+$/;
 const EDGE_PX = 6;
 const LINK_GAP_PX = 11;
@@ -224,25 +223,25 @@ function decorate(svg: SVGSVGElement, l: SVGGElement, ids: readonly string[]): v
   grip(l, path, 'progress', { cx: b.x + (b.w * pct) / 100, cy: b.y + b.h }, canvasTexts().parts.ganttProgress);
 }
 
-/** Double-click: a section title folds or unfolds it; an empty spot of a section's timeline adds a task on that day. */
+/** The small triangle of a section folds or unfolds it. */
+const FOLD = '.g-fold, .g-caret';
+
+function click(target: Element): boolean {
+  const section = closestIn(target, FOLD) && closestIn(target, 'g.oak-node');
+  return section ? runUi('gantt_edit', { action: 'collapse', section: idOf(section) }).changed : false;
+}
+
+/** Double-click: an empty spot of a section's timeline adds a task on that day. */
 function doubleClick(svg: SVGSVGElement, target: Element, p: Point): boolean {
-  if (closestIn(target, '.g-load, .oak-ov')) return false;
-  const node = closestIn(target, 'g.oak-node');
-  if (node) {
-    const path = idOf(node);
-    return SECTION.test(path) && runUi('gantt_edit', { action: 'collapse', section: path }).changed;
-  }
+  // Its two clicks have already done something.
+  if (closestIn(target, FOLD)) return true;
+  if (closestIn(target, '.g-load, .oak-ov, g.oak-node')) return false;
   if (p.x < timelineLeft(svg)) return false;
   const band = bandAt(ganttLayout(svg), p.y);
   const day = band && dayAt(svg, p.x);
   return band !== undefined && day !== undefined && runUi('gantt_edit', { action: 'add_task', section: band.index, day }).changed;
 }
 
-/**
- * Drag a bar or milestone along the timeline (whole days, weekends and holidays skipped) and to another row; drag a
- * bar's right edge to change its duration; drag a date marker to any day. The handles of a selected task draw
- * dependencies and set its progress.
- */
 /** The name of a task in the table, which is out of the group of its bar; a long one is cut there. */
 function nameTexts(svg: SVGSVGElement, path: string, text: string): SVGTextElement[] {
   const row = ganttLayout(svg).flatMap((s) => s.rows).find((r) => r.path === path);
@@ -252,6 +251,11 @@ function nameTexts(svg: SVGSVGElement, path: string, text: string): SVGTextEleme
   return whole.length > 0 ? whole : inRow.slice(0, 1);
 }
 
+/**
+ * Drag a bar or milestone along the timeline (whole days, weekends and holidays skipped) and to another row; drag a
+ * bar's right edge to change its duration; drag a date marker to any day. The handles of a selected task draw
+ * dependencies and set its progress.
+ */
 export const ganttGesture: PartGesture = {
   grip: (group, _target, p) => ganttGrip(group, p),
   start(svg, press) {
@@ -273,5 +277,6 @@ export const ganttGesture: PartGesture = {
   decorate,
   textsOf: nameTexts,
   textAt: (svg, p) => (p.x < timelineLeft(svg) ? rowAt(ganttLayout(svg), p.y)?.path : undefined),
+  click,
   doubleClick,
 };
