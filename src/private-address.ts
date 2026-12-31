@@ -67,5 +67,13 @@ export function networksOf(address: string): [visitor: string, site: string] {
   return [`${groups.slice(0, 4).join(':')}::/64`, `${groups.slice(0, 3).join(':')}::/48`];
 }
 
+/** Where to connect for `url` once `address` was checked: to that address, not to the name again, which could answer another one. */
+export const connectionTo = (url: URL, address: string): { host: string; port: number; path: string; servername?: string } => ({
+  host: address,
+  port: Number(url.port) || (url.protocol === 'https:' ? 443 : 80),
+  path: `${url.pathname}${url.search}`,
+  ...(url.protocol === 'https:' && isIP(url.hostname.replace(/^\[|\]$/g, '')) === 0 ? { servername: url.hostname } : {}),
+});
+
 export type ResolveHost = (host: string) => Promise<string[]>;
 export const resolveHost: ResolveHost = async (host) => (await lookup(host, { all: true })).map((a) => a.address);

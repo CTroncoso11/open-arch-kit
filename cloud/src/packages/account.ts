@@ -1,8 +1,9 @@
-import { and, count, eq, inArray, ne, sql } from 'drizzle-orm';
+import { setImmediate } from 'node:timers/promises';
+import { and, count, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
-import { packageLikes, packageVersions, packages, users } from '../db/schema.js';
+import { packageLikes, packageVersions, packages, users, type PackageRow, type PackageVersionRow } from '../db/schema.js';
 import { signedBy } from './pack-text.js';
-import { about, at } from './rows.js';
+import { OFFICIAL, about, at } from './rows.js';
 import { searchTextOf } from './search.js';
 
 /** Who signs in the files the public packages of an account that is gone. */
@@ -15,13 +16,32 @@ async function forgetAuthor(tx: Db, userIds: string[]): Promise<void> {
       .update(packages)
       .set({ ownerUserId: null, author: ANONYMOUS, search: searchTextOf({ owner, name, title, author: '', description }) })
       .where(at(owner, name));
-    const published = await tx.select({ version: packageVersions.version, text: packageVersions.text }).from(packageVersions).where(about(packageVersions, owner, name));
-    for (const { version, text } of published) {
-      await tx
-        .update(packageVersions)
-        .set({ text: signedBy(text, ANONYMOUS) })
-        .where(and(about(packageVersions, owner, name), eq(packageVersions.version, version)));
-    }
+  }
+}
+
+/** The text of a version to show: never with the name of a person who is gone, also before `signAnonymous` gets to it. */
+export const shownText = ({ text, isAnonymous }: Pick<PackageVersionRow, 'text' | 'isAnonymous'>, { owner, ownerUserId }: Pick<PackageRow, 'owner' | 'ownerUserId'>): string =>
+  ownerUserId !== null || owner === OFFICIAL || isAnonymous ? text : signedBy(text, ANONYMOUS);
+
+/**
+ * Writes the versions that people who are gone published without their name. Reading and writing one of 145 KB takes
+ * more than 20 ms, so it goes one at a time and lets the other requests pass in between.
+ */
+export async function signAnonymous(db: Db): Promise<void> {
+  const named = and(isNull(packages.ownerUserId), ne(packages.owner, OFFICIAL), eq(packageVersions.isAnonymous, false));
+  for (;;) {
+    const [kept] = await db
+      .select({ owner: packageVersions.owner, name: packageVersions.name, version: packageVersions.version, text: packageVersions.text })
+      .from(packageVersions)
+      .innerJoin(packages, and(eq(packages.owner, packageVersions.owner), eq(packages.name, packageVersions.name)))
+      .where(named)
+      .limit(1);
+    if (!kept) return;
+    await db
+      .update(packageVersions)
+      .set({ text: signedBy(kept.text, ANONYMOUS), isAnonymous: true })
+      .where(and(about(packageVersions, kept.owner, kept.name), eq(packageVersions.version, kept.version)));
+    await setImmediate();
   }
 }
 

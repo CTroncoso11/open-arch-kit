@@ -15,15 +15,15 @@ import { RoomsService } from '../sync/rooms.service.js';
 import { AccountService } from './account.service.js';
 import { GoogleAuth, type GoogleProfile } from './google.js';
 import { SessionsService, guestName, toMe, type Me } from './sessions.service.js';
+import { isLoopbackAddress } from '../../../src/http-guard.js';
 import { cloudTexts } from '../../../src/i18n/cloud.js';
 
 const STATE_COOKIE = 'oak_oauth_state';
 const VERIFIER_COOKIE = 'oak_oauth_verifier';
 const OAUTH_COOKIE_SECONDS = 10 * 60;
-const LOOPBACK_PEERS = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
 /** Whether the request comes from this machine: only then may a local login take a name someone already uses. */
-const fromThisMachine = (req: FastifyRequest): boolean => LOOPBACK_PEERS.has(req.socket.remoteAddress ?? '');
+const fromThisMachine = (req: FastifyRequest): boolean => isLoopbackAddress(req.socket.remoteAddress);
 const CallbackQuery = z.object({ code: z.string().min(1).optional(), state: z.string().min(1).optional(), error: z.string().optional() });
 
 /** Why the Google login came back without a session: the panel reads `/?login=<reason>` and says it in the reader's language. */

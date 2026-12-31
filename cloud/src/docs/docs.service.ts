@@ -5,10 +5,10 @@ import { slug } from 'oak-format/engine/names.js';
 import { UnsupportedConversionError, toOak } from 'oak-format/engine/dsl/index.js';
 import { editView, pagesOf } from 'oak-format/engine/model/pages.js';
 import type { LinkContent } from '../../../src/cloud-api.js';
-import type { JsonObject } from '../../../src/sync/index.js';
+import type { DocFormat, JsonObject } from '../../../src/sync/index.js';
 import { CONFIG, DAY_MS, GUEST_DAYS, type CloudConfig } from '../config.js';
 import { DB, type Db } from '../db/client.js';
-import { documents, sessionAccess, shareLinks, teamMembers, teams, type DocFormat, type DocumentRow, type LinkRole, type Role } from '../db/schema.js';
+import { documents, sessionAccess, shareLinks, teamMembers, teams, users, type DocumentRow, type LinkRole, type Role } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
 import { newId } from '../ids.js';
 import type { Session } from '../auth/sessions.service.js';
@@ -133,19 +133,24 @@ export class DocsService {
   }
 
   async create(session: Session, body: z.infer<typeof CreateDocBody>): Promise<string> {
-    if (session.user.kind === 'guest') {
-      const owned = await this.db.$count(documents, eq(documents.ownerId, session.user.id));
-      const max = this.config.limits.guestDocs;
-      if (owned >= max) throw new ForbiddenException(cloudTexts().docs.guestLimit(max));
-    }
+    const isGuest = session.user.kind === 'guest';
     const id = newId();
     const teamId = body.teamId ?? null;
     if (teamId !== null) await this.access.needTeam(session, teamId);
-    const expiresAt = session.user.kind === 'guest' ? new Date(Date.now() + GUEST_DAYS * DAY_MS) : null;
-    await this.events.aroundDocs([id], async () => {
-      await this.db.insert(documents).values({ id, ownerId: session.user.id, title: body.title, format: body.format, kind: kindOf(body.content), expiresAt, teamId });
-      await this.store.initial(id, newDocState(body.content, body.format, body.title));
-    });
+    const expiresAt = isGuest ? new Date(Date.now() + GUEST_DAYS * DAY_MS) : null;
+    const state = newDocState(body.content, body.format, body.title);
+    await this.events.aroundDocs([id], () =>
+      this.db.transaction(async (tx) => {
+        if (isGuest) {
+          // One at a time for each guest: several at once cannot pass the limit together.
+          await tx.select({ id: users.id }).from(users).where(eq(users.id, session.user.id)).for('no key update');
+          const max = this.config.limits.guestDocs;
+          if ((await tx.$count(documents, eq(documents.ownerId, session.user.id))) >= max) throw new ForbiddenException(cloudTexts().docs.guestLimit(max));
+        }
+        await tx.insert(documents).values({ id, ownerId: session.user.id, title: body.title, format: body.format, kind: kindOf(body.content), expiresAt, teamId });
+        await this.store.initial(id, state, tx);
+      }),
+    );
     return id;
   }
 

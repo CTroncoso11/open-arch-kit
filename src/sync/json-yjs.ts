@@ -11,12 +11,13 @@
 
 import { KEEP, MAX_LINE_EDITS, REMOVE, commonEnds, lineOps, pairItems, sameJson } from '../model/list-pairs.js';
 import { isObject } from 'oak-format/engine/model/model.js';
+import { DOC_FORMATS, type DocFormat } from './doc-formats.js';
 import { goneEntries, parseGone, withDefinitionsBack } from './gone.js';
 import { healDiagram, healDoc } from './heal.js';
 import { newIdsApart, withIdsApart } from './ids-apart.js';
 import { editMemory } from './moved-edits.js';
 import { SHARED_CONTAINERS, isEmptiedAnimation, isOrdered, isWhole, keptKind, own, placeAt, placeIn, placeOf, sameDoc, withoutEmptyContainers, type Place } from './places.js';
-import { ROW_KEY, dropRowAliases, packRows, parseRenames, renameEntries, unpackRows, type RowRenames } from './rows.js';
+import { ROW_KEY, dropOrphanCells, dropRowAliases, keyParts, packRows, parseRenames, renameEntries, unpackRows, type RowRenames } from './rows.js';
 import { mergeStepTrees, type MergeOwn } from './step-tree.js';
 import { keyOf, originOf, parentOf } from './yjs-item.js';
 
@@ -64,11 +65,29 @@ export const DOC_ROOT = 'doc';
 /** Name of the map with the document's settings: `format` ('json' | 'oak') and `title`. */
 export const DOC_META = 'meta';
 /** Name of the root map with the old names of renamed columns and the definitions that were taken out, kept apart so old readers see only the document. */
-const DOC_RENAMES = '\u0000row-renames';
+export const DOC_RENAMES = '\u0000row-renames';
+/** In that same map, `[NOTED_AT, <key of a note>]` says when the server first saw the note. Who reads notes passes over it. */
+const NOTED_AT = 'at';
+const notedAtKey = (note: string): string => JSON.stringify([NOTED_AT, note]);
+const isNote = (key: string): boolean => keyParts(key)?.[0] !== NOTED_AT || keyParts(key)?.length !== 2;
 
-/** The text formats a document is written in; the room keeps it in `DOC_META.format`. */
-export const DOC_FORMATS = ['json', 'oak'] as const;
-export type DocFormat = (typeof DOC_FORMATS)[number];
+/** How long the notes stay: who edited without a connection for longer loses the repair, not the edit. */
+const KEEP_NOTES_MS = 24 * 60 * 60 * 1000;
+/** Past this size, only those of the last minutes stay: they count for the size limit of the document. */
+const MAX_NOTES_CHARS = 512 * 1024;
+const KEEP_MANY_NOTES_MS = 10 * 60 * 1000;
+
+export interface PruneOptions {
+  now?: number;
+  /** When a note that has no time yet was written, at the latest. Default: now. */
+  unknownAt?: number;
+  /** The notes written again since the last call: their time is not the one they have. */
+  rewritten?: ReadonlySet<string>;
+  /** Takes out every note, however new: before the document is shown to somebody else. */
+  all?: boolean;
+}
+
+export { DOC_FORMATS, type DocFormat };
 
 /** The format of a room's document: .oak, unless it says JSON or nothing. */
 export const docFormatOf = (meta: Pick<YMapLike, 'get'>): DocFormat => ([undefined, 'json'].includes(meta.get('format') as string | undefined) ? 'json' : 'oak');
@@ -105,6 +124,12 @@ export interface JsonSync<D extends YDocLike = YDocLike> {
   setDoc(doc: YDocLike, next: JsonObject, origin?: unknown): void;
   /** The diagram of `doc`. */
   readDoc(doc: YDocLike): JsonObject;
+  /**
+   * Takes out the old notes about deleted definitions and renamed columns, which hold what people deleted, and writes down
+   * the time of the new ones. What a note still gives to the diagram is written into it first, so `readDoc` says the
+   * same. One transaction tagged with `origin`; returns whether it changed the doc.
+   */
+  pruneNotes(doc: YDocLike, options?: PruneOptions, origin?: unknown): boolean;
   /** A new Y.Doc holding `json`. */
   docFromJson(json: JsonObject): D;
   /**
@@ -380,6 +405,58 @@ export function jsonSync<D extends YDocLike>(Y: YjsLike<D>): JsonSync<D> {
     const notes = notesOf(root);
     const read = unpackRows(json, parseRenames(notes));
     return withoutEmptyContainers(sameJson(unhealed.get(root), json) ? read : healDoc(withDefinitionsBack(read, parseGone(notes))));
+  }
+
+  function pruneNotes(doc: YDocLike, { now = Date.now(), unknownAt = now, rewritten, all = false }: PruneOptions = {}, origin?: unknown): boolean {
+    const map = doc.getMap(DOC_RENAMES);
+    const keys = [...map.keys()];
+    if (keys.length === 0) return false;
+    const notes = keys.filter(isNote);
+    const known = new Set(notes);
+    const forgotten = keys.filter((key) => !isNote(key) && !known.has(keyParts(key)?.[1] ?? ''));
+    const isBig = JSON.stringify(notesOf(doc.getMap(DOC_ROOT))).length > MAX_NOTES_CHARS;
+    const keepMs = isBig ? KEEP_MANY_NOTES_MS : KEEP_NOTES_MS;
+    const old: string[] = [];
+    const timed: [string, number][] = [];
+    for (const key of notes) {
+      const written = map.get(notedAtKey(key));
+      const isTimed = typeof written === 'number' && !rewritten?.has(key);
+      const at = isTimed ? written : rewritten?.has(key) ? now : unknownAt;
+      if (all || now - at >= keepMs) old.push(key);
+      else if (!isTimed) timed.push([key, at]);
+    }
+    if (old.length + timed.length + forgotten.length === 0) return false;
+    doc.transact(() => {
+      for (const key of forgotten) map.delete(key);
+      for (const [key, at] of timed) map.set(notedAtKey(key), at);
+      if (old.length > 0) takeOut(doc, map, old);
+    }, origin);
+    return true;
+  }
+
+  /** Deletes `notes`, and what they left in the rows, without a change in what the diagram says. */
+  function takeOut(doc: YDocLike, map: YMapLike, notes: readonly string[]): void {
+    const root = doc.getMap(DOC_ROOT);
+    const said = readDoc(doc);
+    const isAsWritten = sameJson(unhealed.get(root), toJson(root));
+    const drop = (keys: readonly string[]): void => {
+      for (const key of keys) {
+        map.delete(key);
+        map.delete(notedAtKey(key));
+      }
+      edited.aside(() => {
+        const live = toJson(root);
+        const now = readDoc(doc);
+        if (!sameJson(now, said)) changes(root, packRows(now), packRows(said), 'diagram', false);
+        const left = toJson(root);
+        const clean = dropOrphanCells(left, renamesOf(root));
+        if (clean !== left) changes(root, left, clean, 'diagram', false);
+        if (isAsWritten && !sameJson(live, toJson(root))) unhealed.set(root, toJson(root));
+      });
+    };
+    drop(notes);
+    // A cell can depend on two notes, one that goes and one that stays. Without any note a cell says what is written in it.
+    if (!sameJson(readDoc(doc), said)) drop([...map.keys()].filter(isNote));
   }
 
   /**
@@ -739,6 +816,7 @@ export function jsonSync<D extends YDocLike>(Y: YjsLike<D>): JsonSync<D> {
     toJson: (map) => unpackRows(toJson(map), renamesOf(map)),
     setDoc: (doc, next, origin) => doc.transact(() => writeDoc(doc.getMap(DOC_ROOT), next), origin),
     readDoc,
+    pruneNotes,
     ensureContainers: (doc, origin) => ensureContainersIn(doc, [doc.getMap(DOC_ROOT)], origin),
     ensureContainersIn,
     docFromJson(json) {

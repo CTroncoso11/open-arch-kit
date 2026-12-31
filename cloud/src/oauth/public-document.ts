@@ -1,7 +1,7 @@
 import type { IncomingMessage } from 'node:http';
 import { request, type RequestOptions } from 'node:https';
 import { isIP } from 'node:net';
-import { isPrivate, resolveHost, type ResolveHost } from '../../../src/private-address.js';
+import { connectionTo, isPrivate, resolveHost, type ResolveHost } from '../../../src/private-address.js';
 
 interface PublicDocument {
   text: string;
@@ -45,7 +45,7 @@ export async function readPublicDocument(address: string, deps: DocumentDeps = {
   if (ip === undefined || addresses.some(isPrivate)) throw new Error('La dirección no es pública.');
   const answer = new Promise<PublicDocument>((ok, reject) => {
     const req = open(
-      { host: ip, servername: host, port: 443, path: `${url.pathname}${url.search}`, method: 'GET', headers: { host, accept: 'application/json', 'user-agent': 'oak' }, agent: false, signal },
+      { ...connectionTo(url, ip), method: 'GET', headers: { host, accept: 'application/json', 'user-agent': 'oak' }, agent: false, signal },
       (res) => {
         const type = res.headers['content-type'] ?? '';
         if (res.statusCode !== 200 || !/^application\/(?:[\w.-]+\+)?json\b/i.test(type)) {

@@ -6,6 +6,7 @@ import { DB, type Db } from '../db/client.js';
 import { oauthClients, oauthGrants } from '../db/schema.js';
 import { newId } from '../ids.js';
 import { networksOf } from '../../../src/private-address.js';
+import { RateLimiter } from '../rate-limit.js';
 import { OauthError } from './oauth-error.js';
 import { isRedirect } from './redirects.js';
 import { WaitingList } from './waiting-list.js';
@@ -54,7 +55,10 @@ const REGISTERED = 'app_';
 const [UNUSED_MS, LEFT_MS] = [DAY_MS, 90 * DAY_MS];
 const DOCUMENT_MS = 60 * 60_000;
 const [MIN_DOCUMENT_MS, MAX_DOCUMENT_MS] = [5 * 60_000, DAY_MS];
+const FAILED_MS = 60_000;
 const MAX_DOCUMENTS = 500;
+/** Documents that this server reads at a time, and from one site in a minute: nobody uses it to send many requests to another. */
+const [READS_AT_ONCE, READS_PER_SITE] = [50, 30];
 const MAX_ID = 500;
 
 /** Whether `id` is the address of a document that says who the app is: HTTPS, with a path, and written in one way only. */
@@ -67,15 +71,19 @@ function isDocumentAddress(id: string): boolean {
 /** Who the apps are: some have an address with a document, the others register themselves. None has a secret. */
 @Injectable()
 export class ClientsService {
-  private readonly documents = new Map<string, { client: AppClient; until: number }>();
-  /** The apps that nobody let in yet, by the address that registered them, which is never written in the database. */
+  /** What each address said; without an app when it gave none. */
+  private readonly documents = new Map<string, { client: AppClient | undefined; until: number }>();
+  /** The ones that are being read: who asks meanwhile waits for the same answer. */
+  private readonly reading = new Map<string, Promise<AppClient | undefined>>();
+  private readonly reads = new RateLimiter(READS_PER_SITE);
+  /** The apps that nobody let in yet, by the address that registered them, which is never written in the database. `makePlace` keeps them to `unusedApps`. */
   private readonly unused: WaitingList<true>;
 
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(CONFIG) private readonly config: CloudConfig,
   ) {
-    this.unused = new WaitingList({ each: [config.limits.unusedAppsPerIp, config.limits.unusedAppsPerSite], all: config.limits.unusedApps });
+    this.unused = new WaitingList({ each: [config.limits.unusedAppsPerIp, config.limits.unusedAppsPerSite], all: Infinity });
   }
 
   /** The addresses that Oak does not take are left out: Cursor sends one that only its own program opens, beside two good ones. */
@@ -85,10 +93,15 @@ export class ClientsService {
     const name = parsed.data.client_name;
     const redirectUris = parsed.data.redirect_uris.filter(isRedirect);
     if (redirectUris.length === 0) throw new OauthError('invalid_redirect_uri', 'redirect_uris: https, or http on localhost');
-    if ((await this.db.$count(oauthClients, isNull(oauthClients.usedAt))) >= this.config.limits.unusedApps) throw new OauthError('temporarily_unavailable', 'too many new apps today; try again later', 503);
     const id = `${REGISTERED}${newId()}`;
     if (!this.unused.add(id, { value: true, owners: networksOf(ip), expiresAt: now + UNUSED_MS }, now)) throw new OauthError('temporarily_unavailable', 'too many new apps from this address; try again later', 429);
-    await this.db.insert(oauthClients).values({ id, name, redirectUris });
+    try {
+      await this.makePlace(id);
+      await this.db.insert(oauthClients).values({ id, name, redirectUris });
+    } catch (err) {
+      this.unused.delete(id);
+      throw err;
+    }
     return {
       client_id: id,
       client_id_issued_at: Math.floor(now / 1000),
@@ -98,6 +111,20 @@ export class ClientsService {
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
     };
+  }
+
+  /** Full, the app that somebody of the biggest network registered first goes: a flood from a few places does not close the door to the rest. */
+  private async makePlace(newcomer: string): Promise<void> {
+    const kept = await this.db.$count(oauthClients, isNull(oauthClients.usedAt));
+    if (kept < this.config.limits.unusedApps) return;
+    // Those from before this server started have no address here, and they are the oldest.
+    // The newcomer is in the list and not in the table yet.
+    const isAnyOlder = kept > this.unused.size - 1;
+    const [oldest] = isAnyOlder ? await this.db.select({ id: oauthClients.id }).from(oauthClients).where(isNull(oauthClients.usedAt)).orderBy(oauthClients.createdAt).limit(1) : [];
+    const id = oldest?.id ?? this.unused.dropFromBiggest();
+    if (id === undefined || id === newcomer) return;
+    this.unused.delete(id);
+    await this.db.delete(oauthClients).where(and(eq(oauthClients.id, id), isNull(oauthClients.usedAt)));
   }
 
   async find(id: string, now = Date.now()): Promise<AppClient | undefined> {
@@ -124,12 +151,23 @@ export class ClientsService {
   private async byDocument(id: string, now: number): Promise<AppClient | undefined> {
     const known = this.documents.get(id);
     if (known && known.until > now) return known.client;
+    const underWay = this.reading.get(id);
+    if (underWay) return underWay;
+    if (this.reading.size >= READS_AT_ONCE || !this.reads.take(new URL(id).host)) return known?.client;
+    const reading = this.readClient(id, now).finally(() => this.reading.delete(id));
+    this.reading.set(id, reading);
+    return reading;
+  }
+
+  /** An address that gives no app is remembered too, for less time: each request about it would make this server ask again. */
+  private async readClient(id: string, now: number): Promise<AppClient | undefined> {
     const read = await this.config.readDocument(id).catch(() => undefined);
-    if (!read) return undefined;
-    const client = clientFrom(id, read.text);
-    if (!client) return undefined;
-    if (this.documents.size >= MAX_DOCUMENTS) this.documents.clear();
-    this.documents.set(id, { client, until: now + Math.min(Math.max(read.maxAgeMs ?? DOCUMENT_MS, MIN_DOCUMENT_MS), MAX_DOCUMENT_MS) });
+    const client = read && clientFrom(id, read.text);
+    const forMs = client ? Math.min(Math.max(read.maxAgeMs ?? DOCUMENT_MS, MIN_DOCUMENT_MS), MAX_DOCUMENT_MS) : FAILED_MS;
+    this.documents.delete(id);
+    const [oldest] = this.documents.keys();
+    if (this.documents.size >= MAX_DOCUMENTS && oldest !== undefined) this.documents.delete(oldest);
+    this.documents.set(id, { client, until: now + forMs });
     return client;
   }
 }

@@ -1,8 +1,9 @@
 import { PGlite } from '@electric-sql/pglite';
 import { createHash } from 'node:crypto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { scratchPool } from '../src/db/client.js';
 import { DDL } from '../src/db/ddl.js';
+import { makeIndexes, migrate as migrateTables, migrateLive, type Runner } from '../src/db/migrate.js';
 
 /** The tables as the first release created them. */
 const FIRST_RELEASE = [
@@ -64,6 +65,70 @@ const keyColumns = async (pg: Raw, schema: string): Promise<string[]> =>
       `SELECT column_name FROM information_schema.key_column_usage WHERE table_schema = '${schema}' AND table_name = 'session_access' AND constraint_name = 'session_access_pkey' ORDER BY column_name`,
     )
   ).rows.map((r) => r.column_name);
+
+describe('a start with the tables already up to date', () => {
+  /** A database that says what it was asked, and refuses `refuse` with a lock that somebody else has. */
+  const recorded = (pg: Raw, refuse: (statement: string) => boolean = () => false): { asked: string[]; runner: Runner } => {
+    const asked: string[] = [];
+    const query = async (statement: string): Promise<Record<string, unknown>[]> => {
+      asked.push(statement);
+      if (refuse(statement)) throw Object.assign(new Error('canceling statement due to lock timeout'), { code: '55P03' });
+      return (await pg.query<Record<string, unknown>>(statement)).rows;
+    };
+    return { asked, runner: { query } };
+  };
+  const STRONG = /^(ALTER|CREATE|DROP)/;
+
+  it('changes nothing, so it waits for nobody and nobody waits for it', async () => {
+    const pg = await ENGINES[0]?.[1]();
+    if (!pg) throw new Error('no engine');
+    db = pg;
+    const first = recorded(pg);
+    await migrateTables(first.runner, DDL);
+    expect(first.asked.some((s) => s.startsWith('CREATE TABLE'))).toBe(true);
+    const second = recorded(pg);
+    await migrateTables(second.runner, DDL);
+    expect(second.asked.filter((s) => STRONG.test(s))).toEqual([]);
+    const live = recorded(pg);
+    expect(await migrateLive(live.runner, DDL)).toEqual([]);
+    expect(live.asked.filter((s) => STRONG.test(s) || s.includes('pg_advisory_lock'))).toEqual([]);
+  });
+
+  it('leaves the new indexes of tables with rows for after the start, and makes them without stopping anybody', async () => {
+    const pg = await ENGINES[0]?.[1]();
+    if (!pg) throw new Error('no engine');
+    db = pg;
+    await migrateTables(recorded(pg).runner, DDL);
+    await pg.query('DROP INDEX sessions_user_idx');
+    await pg.query('ALTER TABLE package_versions DROP COLUMN is_anonymous');
+    const start = recorded(pg);
+    const later = await migrateLive(start.runner, DDL);
+    expect(later).toEqual([expect.stringContaining('sessions_user_idx')]);
+    expect(start.asked.filter((s) => STRONG.test(s))).toEqual([expect.stringContaining('is_anonymous')]);
+    await makeIndexes(start.runner, later);
+    expect(start.asked.at(-1)).toMatch(/^CREATE INDEX CONCURRENTLY IF NOT EXISTS sessions_user_idx/);
+    expect(await migrateLive(recorded(pg).runner, DDL)).toEqual([]);
+  });
+
+  it('lets the others pass while it waits for a table that somebody reads', async () => {
+    const pg = await ENGINES[0]?.[1]();
+    if (!pg) throw new Error('no engine');
+    db = pg;
+    await migrateTables(recorded(pg).runner, DDL);
+    await pg.query('ALTER TABLE package_versions DROP COLUMN is_anonymous');
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      let tries = 0;
+      const busy = recorded(pg, (s) => s.includes('ADD COLUMN IF NOT EXISTS is_anonymous') && ++tries < 3);
+      const done = migrateLive(busy.runner, DDL);
+      while (tries < 3) await vi.advanceTimersByTimeAsync(1000);
+      expect(await done).toEqual([]);
+      expect(busy.asked).toContain('SET lock_timeout = 2000');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
 
 describe.each(ENGINES)('DDL on %s', (_engine, connect) => {
   it('brings a first-release database up to date, keeping sessions and link accesses', async () => {

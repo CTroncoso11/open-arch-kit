@@ -2,12 +2,14 @@ import { randomBytes } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
-import { sql } from 'drizzle-orm';
+import { Logger } from '@nestjs/common';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import { drizzle as drizzlePglite } from 'drizzle-orm/pglite';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import pg from 'pg';
 import { DDL } from './ddl.js';
+import { failureReason } from './failure.js';
+import { makeIndexes, migrate, migrateLive, type Runner } from './migrate.js';
 import { schema } from './schema.js';
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
@@ -68,10 +70,16 @@ function lockDataDir(dataDir: string): () => void {
 
 const pgliteClient = (dataDir?: string): PGlite => new PGlite({ ...(dataDir === undefined ? {} : { dataDir }), postgresqlconf: PGLITE_CONF });
 
-function pglite(dataDir: string | null): Database {
+interface LocalDatabase extends Database {
+  runner: Runner;
+}
+
+const runnerOf = (client: PGlite): Runner => ({ query: async (statement) => (await client.query<Record<string, unknown>>(statement)).rows });
+
+function pglite(dataDir: string | null): LocalDatabase {
   if (dataDir === null) {
     const client = pgliteClient();
-    return { db: drizzlePglite(client, { schema }), close: () => client.close() };
+    return { db: drizzlePglite(client, { schema }), runner: runnerOf(client), close: () => client.close() };
   }
   mkdirSync(dataDir, { recursive: true });
   const unlock = lockDataDir(dataDir);
@@ -79,6 +87,7 @@ function pglite(dataDir: string | null): Database {
     const client = pgliteClient(join(dataDir, 'db'));
     return {
       db: drizzlePglite(client, { schema }),
+      runner: runnerOf(client),
       close: async () => {
         try {
           await client.close();
@@ -93,9 +102,123 @@ function pglite(dataDir: string | null): Database {
   }
 }
 
-function postgres(url: string): Database {
-  const pool = new pg.Pool({ connectionString: url });
-  return { db: drizzlePg(pool, { schema }), close: () => pool.end() };
+/**
+ * Time limits of the database. Without them a database that stopped answering keeps every request, and the server that
+ * wants to close, waiting for it. Whoever waits for a lock gives up before the ones who wait for its connection do.
+ */
+const CONNECT_MS = 5000;
+const LOCK_MS = 4000;
+/** Above the longest work of the hourly cleanup. */
+const STATEMENT_MS = 30_000;
+/** For a database that does not even answer that the time is over. */
+const ANSWER_MS = STATEMENT_MS + 2000;
+const LIMITS = `SET statement_timeout = ${STATEMENT_MS}; SET lock_timeout = ${LOCK_MS}; SET idle_in_transaction_session_timeout = ${STATEMENT_MS}`;
+
+const logger = new Logger('db');
+
+type Connected = Parameters<pg.Pool['connect']>[0];
+
+/**
+ * Drizzle asks for `begin` before the part that gives the connection back, so one that broke right then would never
+ * come back to the pool; ten of them would leave the server without a database until it starts again. And one whose
+ * query got no answer goes back as if it were fine. Here both are thrown away.
+ */
+function leased(client: pg.PoolClient): pg.PoolClient {
+  const query = client.query.bind(client) as unknown as (...args: unknown[]) => unknown;
+  const release = client.release.bind(client);
+  let broken: Error | undefined;
+  let isFirst = true;
+  let isReleased = false;
+  const giveBack = (err?: Error | boolean): void => {
+    if (isReleased) return;
+    isReleased = true;
+    Reflect.deleteProperty(client, 'query');
+    release(err ?? broken);
+  };
+  Object.assign(client, {
+    query: (...args: unknown[]): unknown => {
+      const opens = isFirst;
+      isFirst = false;
+      const answer = query(...args);
+      if (answer instanceof Promise) {
+        answer.catch((err: unknown) => {
+          if (!(err instanceof pg.DatabaseError)) broken = err instanceof Error ? err : new Error(String(err));
+          if (opens && broken) giveBack();
+        });
+      }
+      return answer;
+    },
+    release: giveBack,
+  });
+  return client;
+}
+
+class SafePool extends pg.Pool {
+  override connect(): Promise<pg.PoolClient>;
+  override connect(callback: Connected): void;
+  override connect(callback?: Connected): Promise<pg.PoolClient> | void {
+    return callback ? super.connect(callback) : super.connect().then(leased);
+  }
+}
+
+function safePool(url: string, max?: number): pg.Pool {
+  const pool = new SafePool({
+    connectionString: url,
+    ...(max === undefined ? {} : { max }),
+    keepAlive: true,
+    connectionTimeoutMillis: CONNECT_MS,
+    query_timeout: ANSWER_MS,
+    // Not in the connection string: a pooler in front of Postgres refuses the settings it does not know there.
+    onConnect: (client) => client.query(LIMITS) as unknown as void,
+  });
+  // Without a listener, a connection that Postgres closes stops the whole process, whether it was at rest or lent.
+  const lost = (err: Error): void => logger.warn(`Se perdió una conexión con la base: ${failureReason(err)}`);
+  pool.on('error', lost);
+  pool.on('connect', (client) => client.on('error', lost));
+  return pool;
+}
+
+/** A connection apart from the pool, without its limits, for the changes of the tables. */
+async function withRunner<T>(url: string, work: (db: Runner) => Promise<T>, onOpen?: (client: pg.Client) => void): Promise<T> {
+  const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: CONNECT_MS, keepAlive: true });
+  client.on('error', () => undefined);
+  await client.connect();
+  onOpen?.(client);
+  try {
+    return await work({ query: async (statement) => (await client.query<Record<string, unknown>>(statement)).rows });
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+}
+
+/** Brings the tables of `url` up to date. The indexes it may start without are made after; `stop` leaves the ones that are not done for the next start. */
+async function prepare(url: string): Promise<{ stop: () => Promise<void> }> {
+  const later = await withRunner(url, (db) => migrateLive(db, DDL));
+  if (later.length === 0) return { stop: async () => undefined };
+  let connection: pg.Client | undefined;
+  let isStopped = false;
+  const work = withRunner(url, async (db) => { if (!isStopped) await makeIndexes(db, later); }, (client) => (connection = client)).catch((err: unknown) => {
+    if (!isStopped) logger.warn(`Faltan índices de la base; se harán al volver a arrancar: ${failureReason(err)}`);
+  });
+  return {
+    stop: async () => {
+      isStopped = true;
+      await connection?.end().catch(() => undefined);
+      await work;
+    },
+  };
+}
+
+async function postgres(url: string): Promise<Database> {
+  const indexes = await prepare(url);
+  const pool = safePool(url);
+  return {
+    db: drizzlePg(pool, { schema }),
+    close: async () => {
+      await indexes.stop();
+      await pool.end();
+    },
+  };
 }
 
 interface ScratchPool {
@@ -111,7 +234,7 @@ export async function scratchPool(url: string): Promise<ScratchPool> {
   const name = `oak_test_${randomBytes(8).toString('hex')}`;
   const scoped = new URL(url);
   scoped.searchParams.set('options', `-c search_path=${name}`);
-  const pool = new pg.Pool({ connectionString: scoped.href, max: 4 });
+  const pool = safePool(scoped.href, 4);
   try {
     await pool.query(`CREATE SCHEMA ${name}`);
   } catch (err) {
@@ -132,25 +255,38 @@ export async function scratchPool(url: string): Promise<ScratchPool> {
 }
 
 async function postgresScratch(url: string): Promise<Database> {
-  const { pool, drop } = await scratchPool(url);
-  return { db: drizzlePg(pool, { schema }), close: drop };
-}
-
-function connect(opts: DatabaseOptions): Database | Promise<Database> {
-  if (opts.databaseUrl) return postgres(opts.databaseUrl);
-  const scratch = opts.dataDir === null ? process.env.OAK_TEST_DATABASE_URL : undefined;
-  return scratch ? postgresScratch(scratch) : pglite(opts.dataDir);
-}
-
-export async function openDatabase(opts: DatabaseOptions): Promise<Database> {
-  const database = await connect(opts);
+  const { pool, url: scoped, drop } = await scratchPool(url);
   try {
-    for (const statement of DDL) await database.db.execute(sql.raw(statement));
+    const indexes = await prepare(scoped);
+    return {
+      db: drizzlePg(pool, { schema }),
+      close: async () => {
+        await indexes.stop();
+        await drop();
+      },
+    };
+  } catch (err) {
+    await drop();
+    throw err;
+  }
+}
+
+async function local(dataDir: string | null): Promise<Database> {
+  const database = pglite(dataDir);
+  try {
+    await migrate(database.runner, DDL);
   } catch (err) {
     await database.close();
     throw err;
   }
   return database;
+}
+
+/** Opens the database with its tables up to date. */
+export function openDatabase(opts: DatabaseOptions): Promise<Database> {
+  if (opts.databaseUrl) return postgres(opts.databaseUrl);
+  const scratch = opts.dataDir === null ? process.env.OAK_TEST_DATABASE_URL : undefined;
+  return scratch ? postgresScratch(scratch) : local(opts.dataDir);
 }
 
 export const DB = Symbol('DB');

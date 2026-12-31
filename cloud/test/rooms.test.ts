@@ -2,10 +2,12 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { DOC_ROOT, type JsonObject } from '../../src/sync/index.js';
+import { DOC_RENAMES } from '../../src/sync/json-yjs.js';
 import { resolveConfig, type CloudOptions } from '../src/config.js';
 import { openDatabase, type Database } from '../src/db/client.js';
 import { documents, users } from '../src/db/schema.js';
-import { CLOSE, type PeerInfo, type PeerSocket } from '../src/sync/room.js';
+import { CLOSE } from '../../src/sync/protocol.js';
+import type { PeerInfo, PeerSocket } from '../src/sync/room.js';
 import { DocStore, type LoadedDoc } from '../src/sync/doc-store.js';
 import { JoinRefused, ROOM_FULL, RoomsService } from '../src/sync/rooms.service.js';
 import { newDocState, yjsSync } from '../src/sync/ydoc.js';
@@ -15,6 +17,16 @@ import { FLOW, until } from './helpers.js';
 class FlakyStore extends DocStore {
   failures = 0;
   gate: Promise<void> | undefined;
+  /** While true, no write is taken. */
+  isAway = false;
+  /** While set, the writes get no answer. */
+  silence: Promise<void> | undefined;
+
+  override async append(...args: Parameters<DocStore['append']>): Promise<number | undefined> {
+    if (this.silence) await this.silence;
+    if (this.isAway) throw new Error('la base no responde');
+    return super.append(...args);
+  }
 
   override async load(docId: string): Promise<LoadedDoc> {
     if (this.failures > 0) {
@@ -161,6 +173,34 @@ describe('RoomsService', () => {
     expect(ana2.closed).toBe(CLOSE.policy);
   });
 
+  it('what somebody deleted goes from the document when it loads, and that is not an edit', async () => {
+    const old = new Date(Date.now() - 48 * 60 * 60_000);
+    const { doc } = await store.load('d1');
+    const from = Y.encodeStateVector(doc);
+    doc.getMap(DOC_RENAMES).set('["deleted","sales"]', '{"rows":["A-SECRET"]}');
+    await store.append('d1', Y.encodeStateAsUpdate(doc, from), 'u1', true);
+    await database.db.update(documents).set({ updatedAt: old }).where(eq(documents.id, 'd1'));
+    const service = rooms({ roomGraceMs: 0 });
+    const room = await service.open('d1');
+    const sent = Buffer.from(Y.encodeStateAsUpdate(room.doc)).toString('latin1');
+    expect(sent).not.toContain('A-SECRET');
+    await service.closeAll();
+    expect(Buffer.from(Y.encodeStateAsUpdate((await store.load('d1')).doc)).toString('latin1')).not.toContain('A-SECRET');
+    const [row] = await database.db.select({ updatedAt: documents.updatedAt }).from(documents).where(eq(documents.id, 'd1'));
+    expect(row?.updatedAt).toEqual(old);
+  });
+
+  it('what somebody deleted a moment ago stays for the others, and goes before the first link', async () => {
+    const service = rooms();
+    const sent = async (): Promise<string> => Buffer.from(Y.encodeStateAsUpdate((await service.open('d1')).doc)).toString('latin1');
+    const before = yjsSync.readDoc((await service.open('d1')).doc);
+    await service.mutate('d1', 'u1', (doc) => void doc.getMap(DOC_RENAMES).set('["deleted","sales"]', '{"rows":["A-SECRET"]}'));
+    expect(await sent()).toContain('A-SECRET');
+    await service.forgetDeleted('d1', 'u1');
+    expect(await sent()).not.toContain('A-SECRET');
+    expect(yjsSync.readDoc((await service.open('d1')).doc)).toEqual(before);
+  });
+
   it('evict drops a room right away and closes its peers', async () => {
     const service = rooms({ roomGraceMs: 10_000 });
     const socket = new FakeSocket();
@@ -233,5 +273,108 @@ describe('RoomsService', () => {
     });
     await expect(joining).rejects.toMatchObject({ code: 1000 });
     expect(service.openRooms).toBe(0);
+  });
+
+  it('a change that the database does not take is a 503, and the document does not leave memory until it is stored', async () => {
+    const service = rooms({ roomGraceMs: 0 });
+    store.isAway = true;
+    await expect(service.mutate('d1', 'u1', (doc) => yjsSync.setDoc(doc, { ...FLOW, title: 'Waits' }))).rejects.toMatchObject({ status: 503 });
+    await new Promise((ok) => setTimeout(ok, 100));
+    expect(service.openRooms).toBe(1);
+    store.isAway = false;
+    await until(() => service.openRooms === 0, 10_000);
+    expect(yjsSync.readDoc((await store.load('d1')).doc)).toMatchObject({ title: 'Waits' });
+  });
+
+  it('closes in time when the database does not answer', async () => {
+    const service = rooms();
+    let answer = (): void => undefined;
+    store.silence = new Promise<void>((ok) => (answer = ok));
+    const room = await service.open('d1');
+    yjsSync.setDoc(room.doc, { ...FLOW, title: 'Waits' });
+    const start = Date.now();
+    await service.closeAll(300);
+    expect(Date.now() - start).toBeLessThan(2000);
+    store.silence = undefined;
+    answer();
+  });
+
+  it('past the memory for what is not stored, all the editors are disconnected until the database is back', async () => {
+    const service = rooms({ limits: { unstoredBytes: 1 } });
+    const socket = new FakeSocket();
+    await service.join('d1', socket, info('ana'));
+    const room = await service.open('d1');
+    store.isAway = true;
+    yjsSync.setDoc(room.doc, { ...FLOW, title: 'Waits' });
+    await until(() => !room.isStored);
+    const update = Y.encodeStateAsUpdate(yjsSync.docFromJson({ ...FLOW, title: 'More' }) as Y.Doc);
+    room.receive(socket, Uint8Array.from([0, 2, ...varUint(update.length), ...update]));
+    expect(socket.closed).toBe(CLOSE.restart);
+    store.isAway = false;
+  });
+});
+
+it('the writes that wait leave connections of the pool for the rest', async () => {
+  let [now, most, ended] = [0, 0, 0];
+  const slow = new Proxy(database.db, {
+    get: (db, key, self): unknown =>
+      key !== 'transaction'
+        ? Reflect.get(db, key, self)
+        : async () => {
+            most = Math.max(most, ++now);
+            await new Promise((ok) => setTimeout(ok, 5));
+            now -= 1;
+            if (++ended % 7 === 0) throw new Error('one of them fails');
+            return 1;
+          },
+  });
+  const busy = new DocStore(slow);
+  const results = await Promise.allSettled(Array.from({ length: 40 }, () => busy.append('d1', Uint8Array.of(0, 0), 'u1', false)));
+  expect(results).toHaveLength(40);
+  expect([most, now]).toEqual([6, 0]);
+});
+
+const varUint = (n: number): number[] => (n < 128 ? [n] : [(n & 127) | 128, ...varUint(n >> 7)]);
+
+describe('two servers on one database', () => {
+  const title = (label: string) => (doc: Y.Doc) => void doc.getMap('probe').set(label, true);
+  const probes = async (): Promise<string[]> => [...(await store.load('d1')).doc.getMap('probe').keys()].sort();
+
+  it('lose no change, whoever writes and whoever compacts, and each one reads what the other stored', async () => {
+    const [a, b] = [rooms({ compactEvery: 3 }), rooms({ compactEvery: 4 })];
+    await Promise.all([a.open('d1'), b.open('d1')]);
+    const all: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      all.push(`a${i}`, `b${i}`);
+      await Promise.all([a.mutate('d1', 'u1', title(`a${i}`)), b.mutate('d1', 'u1', title(`b${i}`))]);
+    }
+    expect(await probes()).toEqual(all.sort());
+    await a.mutate('d1', 'u1', title('last'));
+    expect([...(await a.open('d1')).doc.getMap('probe').keys()].sort()).toEqual([...all, 'last'].sort());
+  });
+
+  it('a snapshot of one keeps what the other stored after it, and is not made over a newer one', async () => {
+    const other = new Y.Doc();
+    other.getMap('probe').set('other', true);
+    const seq = await store.append('d1', Y.encodeStateAsUpdate(other), null, false);
+    expect(seq).toBe(1);
+    const { doc } = await store.load('d2');
+    expect(await store.compact('d1', 0, Y.encodeStateAsUpdate(doc))).toBe(true);
+    expect(await probes()).toEqual(['other']);
+    const merged = (await store.load('d1')).doc;
+    expect(await store.compact('d1', 1, Y.encodeStateAsUpdate(merged))).toBe(true);
+    expect(await store.compact('d1', 0, Y.encodeStateAsUpdate(doc))).toBe(false);
+    expect(await probes()).toEqual(['other']);
+  });
+
+  it('a document that the other server deleted leaves this one too', async () => {
+    const service = rooms();
+    const socket = new FakeSocket();
+    await service.join('d1', socket, info('ana'));
+    const room = await service.open('d1');
+    await database.db.delete(documents).where(eq(documents.id, 'd1'));
+    title('late')(room.doc);
+    await until(() => socket.closed === CLOSE.gone);
+    await until(() => service.openRooms === 0);
   });
 });

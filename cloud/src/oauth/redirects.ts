@@ -1,4 +1,4 @@
-import { isLoopback } from '../config.js';
+import { isLoopback } from '../../../src/http-guard.js';
 
 const parsed = (uri: string): URL | undefined => (URL.canParse(uri) ? new URL(uri) : undefined);
 

@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { DIAGRAM_TYPES } from 'oak-format/engine/model/diagram-types.js';
 import type { Json, JsonObject } from '../../../src/sync/index.js';
-import { DOC_FORMATS, ROLES, TEAM_ROLES } from '../db/schema.js';
+import { ROLES, TEAM_ROLES } from '../db/schema.js';
+import { DOC_FORMATS } from '../../../src/sync/index.js';
 import { cloudTexts } from '../../../src/i18n/cloud.js';
 import { ConnectionProviderSchema, ConnectorSiteSchema, VERSIONS_PAGE } from '../../../src/cloud-api.js';
 

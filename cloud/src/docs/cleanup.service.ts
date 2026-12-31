@@ -2,9 +2,10 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { and, eq, gt, inArray, lt, lte, notExists, sql } from 'drizzle-orm';
 import { DB, type Db } from '../db/client.js';
+import { failureTrace } from '../db/failure.js';
 import { documents, invites, sessionAccess, sessions, shareLinks, users, versions } from '../db/schema.js';
 import { GrantsService } from '../oauth/grants.service.js';
-import { deleteAccounts } from '../packages/account.js';
+import { deleteAccounts, signAnonymous } from '../packages/account.js';
 import { PackagesService } from '../packages/packages.service.js';
 import { RoomsService } from '../sync/rooms.service.js';
 import { AccessService } from './access.service.js';
@@ -18,6 +19,7 @@ interface CleanupResult {
 
 /** Automatic versions always kept per document; older ones are thinned to the last of each day. */
 export const KEEP_AUTO_VERSIONS = 48;
+const DOCS_AT_ONCE = 200;
 
 /**
  * Every minute: live connections of sessions, links and documents that just expired close. Every hour: expired
@@ -28,6 +30,8 @@ export class CleanupService {
   private readonly logger = new Logger('cleanup');
   /** Expiries up to this moment were already enforced on live connections. */
   private enforcedUntil = new Date();
+  /** The passes of `enforce`, one after another: each one starts where the last that ended well stopped. */
+  private passes: Promise<unknown> = Promise.resolve();
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -39,17 +43,22 @@ export class CleanupService {
 
   @Cron(CronExpression.EVERY_MINUTE)
   async minutely(): Promise<void> {
-    await this.enforce();
+    await this.enforce().catch((err: unknown) => this.logger.error(`No se cerraron los accesos vencidos, se reintenta en un minuto: ${failureTrace(err)}`));
   }
 
   /**
    * Closes what expired since the last pass: rooms of expired documents, connections of expired sessions, and
    * connections above the role a session keeps once one of its links expired.
    */
-  async enforce(now = new Date()): Promise<number> {
+  enforce(now = new Date()): Promise<number> {
+    const pass = this.passes.then(() => this.enforceUntil(now));
+    this.passes = pass.catch(() => undefined);
+    return pass;
+  }
+
+  private async enforceUntil(now: Date): Promise<number> {
     const from = this.enforcedUntil;
     if (now <= from) return 0;
-    this.enforcedUntil = now;
     const docs = await this.db.select({ id: documents.id }).from(documents).where(and(gt(documents.expiresAt, from), lte(documents.expiresAt, now)));
     for (const { id } of docs) await this.rooms.evict(id);
     const ended = await this.db.select({ token: sessions.token }).from(sessions).where(and(gt(sessions.expiresAt, from), lte(sessions.expiresAt, now)));
@@ -64,12 +73,15 @@ export class CleanupService {
     const holders = new Map<string, string[]>();
     for (const a of lapsed) holders.set(a.docId, [...(holders.get(a.docId) ?? []), a.token]);
     for (const [docId, tokens] of holders) closed += await this.access.enforce([docId], { tokens });
+    // Only now: what a pass that failed did not close is for the next one.
+    this.enforcedUntil = now;
     return closed;
   }
 
   @Cron(CronExpression.EVERY_HOUR)
   async hourly(): Promise<void> {
-    const out = await this.run();
+    const out = await this.run().catch((err: unknown) => void this.logger.error(`La limpieza no terminó, se reintenta en una hora: ${failureTrace(err)}`));
+    if (!out) return;
     if (out.documents + out.sessions + out.versions + out.guests > 0) {
       this.logger.log(`Borrados ${out.documents} documentos vencidos, ${out.sessions} sesiones vencidas, ${out.versions} versiones automáticas y ${out.guests} invitados.`);
     }
@@ -79,9 +91,11 @@ export class CleanupService {
     await this.enforce(now);
     const docs = await this.db.select({ id: documents.id }).from(documents).where(lt(documents.expiresAt, now));
     const ids = docs.map((d) => d.id);
-    if (ids.length > 0) {
-      await this.rooms.evictAround(ids, async () => {
-        await this.db.delete(documents).where(inArray(documents.id, ids));
+    // Some at a time: each one takes its whole history with it, and a statement has a time limit.
+    for (let at = 0; at < ids.length; at += DOCS_AT_ONCE) {
+      const some = ids.slice(at, at + DOCS_AT_ONCE);
+      await this.rooms.evictAround(some, async () => {
+        await this.db.delete(documents).where(inArray(documents.id, some));
       });
     }
     const gone = await this.db.delete(sessions).where(lt(sessions.expiresAt, now)).returning({ token: sessions.token });
@@ -101,6 +115,7 @@ export class CleanupService {
     const guestIds = guests.map(({ id }) => id);
     await deleteAccounts(this.db, guestIds);
     await this.grants.closeAccounts(guestIds);
+    await signAnonymous(this.db);
     await this.packages.forgetOldUses(now);
 
     const thinned = await this.db

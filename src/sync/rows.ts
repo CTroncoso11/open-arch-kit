@@ -239,6 +239,22 @@ export function parseRenames(meta: JsonObject): RowRenames {
   return out;
 }
 
+/** `doc`, as a shared document keeps it, without the cells of the columns that are not there: neither one of `renames` nor a column has their name. */
+export function dropOrphanCells(doc: JsonObject, renames: RowRenames): JsonObject {
+  return inDoc(doc, (set, scope, name) => {
+    const names = columnNames(set);
+    if (!names || !Array.isArray(set.rows) || !set.rows.some(isPacked)) return set;
+    const known = new Set([...names, ...(renames.get(scopeKey(scope, name))?.keys() ?? [])].map(cellKey));
+    let isDropped = false;
+    const rows = set.rows.map((row) => {
+      if (!isPacked(row) || Object.keys(row[CELLS]).every((key) => known.has(key))) return row;
+      isDropped = true;
+      return { ...row, [CELLS]: Object.fromEntries(Object.entries(row[CELLS]).filter(([key]) => known.has(key))) };
+    });
+    return isDropped ? { ...set, rows } : set;
+  });
+}
+
 function packedRows(set: JsonObject): Map<string, JsonObject> {
   const rows = new Map<string, JsonObject>();
   if (!Array.isArray(set.rows)) return rows;

@@ -1,12 +1,14 @@
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import * as Y from 'yjs';
 import type { JsonObject } from '../../../src/sync/index.js';
 import { CONFIG, type CloudConfig } from '../config.js';
 import type { LinkRole } from '../db/schema.js';
 import { DocStore } from './doc-store.js';
-import { CLOSE, Room, SHARED_ORIGIN, type PeerInfo, type PeerSocket } from './room.js';
+import { DOC_DELETED, NotStored, Room, SHARED_ORIGIN, type PeerInfo, type PeerSocket } from './room.js';
 import { yjsSync } from './ydoc.js';
 import { cloudTexts } from '../../../src/i18n/cloud.js';
+import { CLOSE } from '../../../src/sync/protocol.js';
+import { errorMessage } from '../http.js';
 
 export interface DocState {
   content: JsonObject;
@@ -29,8 +31,33 @@ export class JoinRefused extends Error {
 }
 
 export const ACCESS_REVOKED = 'Acceso revocado';
-export const DOC_DELETED = 'Documento borrado';
+export { DOC_DELETED };
 export const ROOM_FULL = 'Diagrama lleno';
+
+/** A room that could not be stored waits at least this long before it tries to leave again. */
+const UNLOAD_RETRY_MS = 1000;
+/** Longest wait for the database when the server closes: Docker ends it after 10 s. */
+const CLOSE_MS = 7000;
+
+/** Longest wait of a change made by the server for the database: whoever asked for it gets an answer. */
+const STORE_MS = 10_000;
+
+class TookTooLong extends Error {}
+
+const pause = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
+
+/** `work`, or a failure once `ms` went by. */
+async function within<T>(ms: number, work: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<never>((_ok, reject) => {
+    timer = setTimeout(() => reject(new TookTooLong('Se agotó el tiempo')), Math.max(ms, 0));
+  });
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** Checks a peer's access again when access changed somewhere while it was joining. */
 interface JoinGuard {
@@ -65,7 +92,7 @@ export class RoomsService {
     const existing = this.loading.get(docId);
     if (existing) return existing;
     const { config, store } = this;
-    const pending = store.load(docId).then(({ doc, seq, sinceSnapshot }) => {
+    const pending = store.load(docId).then(({ doc, seq, sinceSnapshot, updatedAt }) => {
       const room = new Room(docId, doc, seq, sinceSnapshot, {
         store,
         autoVersionMs: config.autoVersionMs,
@@ -74,7 +101,15 @@ export class RoomsService {
         flushEvery: config.flushEvery,
         relayMs: config.relayMs,
         maxDocBytes: config.limits.maxDocBytes,
+        mayKeepMore: () => this.unstoredBytes < config.limits.unstoredBytes,
+        onGone: () => void this.evict(docId),
       });
+      if (this.closed) {
+        room.discarded = true;
+        room.destroy();
+        return room;
+      }
+      room.pruneNotes({ unknownAt: updatedAt?.getTime() });
       yjsSync.ensureContainers(doc, SHARED_ORIGIN);
       if (this.loading.get(docId) === pending) this.live.set(docId, room);
       return room;
@@ -109,9 +144,11 @@ export class RoomsService {
         }
         access = now;
       }
-      if (room.discarded) throw new JoinRefused(1000, DOC_DELETED);
+      if (room.discarded) throw new JoinRefused(CLOSE.gone, DOC_DELETED);
       if (this.live.get(docId) !== room) continue;
-      if (room.peers.size >= this.config.limits.peersPerDoc) throw new JoinRefused(CLOSE.full, ROOM_FULL);
+      let own = 0;
+      for (const peer of room.peers.values()) if (peer.userId === info.userId) own += 1;
+      if (room.peers.size >= this.config.limits.peersPerDoc || own >= this.config.limits.peersPerPerson) throw new JoinRefused(CLOSE.full, ROOM_FULL);
       this.cancelUnload(docId);
       room.add(socket, { ...info, access });
       return {
@@ -132,8 +169,20 @@ export class RoomsService {
     return closed;
   }
 
-  /** Changes the live document as `userId`; peers get the change and it is stored like any other update. 404 once the document is gone. */
-  async mutate(docId: string, userId: string, change: (doc: Y.Doc) => void): Promise<void> {
+  /**
+   * Changes the live document as `userId`; peers get the change and it is stored like any other update. 404 once the
+   * document is gone; 503 when the database does not take the change: it stays in the room, which keeps trying.
+   */
+  mutate(docId: string, userId: string, change: (doc: Y.Doc) => void): Promise<void> {
+    return this.inRoom(docId, userId, (room) => change(room.doc));
+  }
+
+  /** Takes what people deleted out of the document for good, before somebody else can read it. */
+  forgetDeleted(docId: string, userId: string): Promise<void> {
+    return this.inRoom(docId, userId, (room) => room.pruneNotes({ all: true }));
+  }
+
+  private async inRoom(docId: string, userId: string, change: (room: Room) => void): Promise<void> {
     this.changing.set(docId, (this.changing.get(docId) ?? 0) + 1);
     let room: Room | undefined;
     try {
@@ -144,11 +193,15 @@ export class RoomsService {
       }
       room.actor = userId;
       try {
-        change(room.doc);
+        change(room);
       } finally {
         room.actor = null;
       }
-      await room.flush();
+      await within(STORE_MS, room.flush());
+      if (room.discarded) throw new NotFoundException(cloudTexts().docs.gone);
+    } catch (err) {
+      if (err instanceof NotStored || err instanceof TookTooLong) throw new ServiceUnavailableException(cloudTexts().docs.notStored);
+      throw err;
     } finally {
       const left = (this.changing.get(docId) ?? 1) - 1;
       if (left > 0) this.changing.set(docId, left);
@@ -179,7 +232,7 @@ export class RoomsService {
     this.live.delete(docId);
     const room = await pending;
     room.discarded = true;
-    room.closePeers(undefined, 1000, DOC_DELETED);
+    room.closePeers(undefined, CLOSE.gone, DOC_DELETED);
     room.destroy();
   }
 
@@ -190,33 +243,62 @@ export class RoomsService {
     for (const id of docIds) await this.evict(id);
   }
 
-  async closeAll(): Promise<void> {
+  /** Stores what is left and closes every room; what the database does not take in `ms` is said in the log. */
+  async closeAll(ms = CLOSE_MS): Promise<void> {
     this.closed = true;
     for (const timer of this.unloads.values()) clearTimeout(timer);
     this.unloads.clear();
-    const rooms = await Promise.all(this.loading.values());
+    const end = Date.now() + ms;
+    // One that is still loading has nothing to store.
+    await within(ms, Promise.allSettled(this.loading.values())).catch(() => undefined);
+    const rooms = [...this.live.values()];
     this.loading.clear();
     this.live.clear();
-    await Promise.all(
-      rooms.map(async (room) => {
-        room.closePeers();
-        await room.finish();
-        room.destroy();
-      }),
-    );
+    await Promise.all(rooms.map((room) => this.close(room, end)));
+  }
+
+  private async close(room: Room, end: number): Promise<void> {
+    room.closePeers();
+    for (let wait = 100; ; wait *= 2) {
+      try {
+        await within(end - Date.now(), room.finish());
+        break;
+      } catch (err) {
+        if (Date.now() + wait < end) {
+          await pause(wait);
+          continue;
+        }
+        const { unstoredBytes } = room;
+        if (unstoredBytes > 0) this.logger.error(`El documento ${room.id} se cerró con ${unstoredBytes} bytes de cambios sin guardar: ${errorMessage(err)}. Los navegadores que los hicieron los tienen y los envían al volver.`);
+        else this.logger.warn(`El documento ${room.id} se cerró sin su última versión automática: ${errorMessage(err)}`);
+        break;
+      }
+    }
+    room.discarded = true;
+    room.destroy();
+  }
+
+  private get unstoredBytes(): number {
+    let bytes = 0;
+    for (const room of this.live.values()) bytes += room.unstoredBytes;
+    return bytes;
   }
 
   get openRooms(): number {
     return this.loading.size;
   }
 
-  private release(room: Room): void {
+  private release(room: Room, graceMs = this.config.roomGraceMs): void {
     if (room.peers.size > 0 || room.discarded || this.closed) return;
     this.cancelUnload(room.id);
     const timer = setTimeout(() => {
       this.unloads.delete(room.id);
-      this.unload(room).catch((err: unknown) => this.logger.error(`No se pudo cerrar el documento ${room.id}: ${String(err)}`));
-    }, this.config.roomGraceMs);
+      this.unload(room).catch((err: unknown) => {
+        // The room said it already when the database did not take its changes.
+        if (!(err instanceof NotStored)) this.logger.error(`No se pudo cerrar el documento ${room.id}: ${errorMessage(err)}`);
+        if (this.live.get(room.id) === room) this.release(room, Math.max(this.config.roomGraceMs, UNLOAD_RETRY_MS));
+      });
+    }, graceMs);
     timer.unref();
     this.unloads.set(room.id, timer);
   }

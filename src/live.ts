@@ -32,6 +32,7 @@ import { diagramOf, drawSource, guarded, load, sheetOf } from './draw-source.js'
 import { HttpError, SpecError } from 'oak-format/engine/failure.js';
 import { isGoneRoute } from './gone-routes.js';
 import { panelTexts } from 'oak-format/engine/i18n/panel.js';
+import { LONGEST_TIMEOUT_S } from './cli-args.js';
 import { agentRoutes } from './live-agent.js';
 import { FileLocks, assertDiagramText, listFiles, listedEntry, readExisting, readIfExists, type LiveFile } from './live-files.js';
 import { SKIP, inside, isErrno, json, readBody, send, sendFailure, servedFile, type Route, type Routes } from './live-http.js';
@@ -101,6 +102,8 @@ const DiscoverDbBody = z.object({
   schemas: z.array(z.string()).optional(),
   tables: z.array(z.string()).optional(),
   full: z.boolean().optional(),
+  /** How long to wait for the database in all. */
+  timeoutSeconds: z.number().min(1).max(LONGEST_TIMEOUT_S).optional(),
 });
 
 const SHOT_SCALE = 2;
@@ -211,10 +214,10 @@ export async function startLive(opts: LiveOptions): Promise<LiveServer> {
     ...agentRoutes({ root, targetFile, emit: writeAll }),
     'POST /api/discover-db': async (req, res) => {
       if (!isLoopbackAddress(req.socket.remoteAddress)) throw new HttpError(403, liveGuardTexts().databaseFromHere);
-      const body = DiscoverDbBody.parse(await readBody(req));
+      const { timeoutSeconds, ...body } = DiscoverDbBody.parse(await readBody(req));
       const name = databaseName(body);
       try {
-        const result = await introspectDatabase(body, { name });
+        const result = await introspectDatabase(body, { name, ...(timeoutSeconds !== undefined && { timeoutMs: timeoutSeconds * 1000 }) });
         json(res, 200, { text: diagramText({ ...result.diagram, ...ownLang() }), name, dialect: result.dialect, warnings: result.warnings });
       } catch (err) {
         throw new HttpError(400, maskUrl(formatError(err)));
@@ -235,7 +238,8 @@ export async function startLive(opts: LiveOptions): Promise<LiveServer> {
         if (body.base !== undefined && disk !== body.base) throw new HttpError(409, serverTexts().live.changedOnDisk(body.file));
         if (body.client) panelEcho.set(relOf(abs), { text: body.text, client: body.client });
         try {
-          await writeFile(abs, body.text, { encoding: 'utf8', flag: body.create ? 'wx' : 'w' });
+          if (body.create) await writeFile(abs, body.text, { encoding: 'utf8', flag: 'wx' });
+          else await writeAtomic(abs, body.text);
         } catch (err) {
           if (isErrno(err, 'EEXIST')) throw new HttpError(409, serverTexts().live.alreadyExists(body.file));
           throw err;
@@ -371,8 +375,10 @@ export async function startLive(opts: LiveOptions): Promise<LiveServer> {
     if (rel.split('/').some((part) => SKIP.has(part))) return;
     changed.add(rel);
     clearTimeout(timer);
-    timer = setTimeout(() => void flush(), 150);
+    timer = setTimeout(() => void flush().catch((err: unknown) => console.error(formatError(err))), 150);
   });
+  // The folder went away, or the system watches no more: the editor still opens and saves.
+  watcher.on('error', (err) => console.error(formatError(err)));
   const flush = async (): Promise<void> => {
     const files = [...changed];
     changed.clear();

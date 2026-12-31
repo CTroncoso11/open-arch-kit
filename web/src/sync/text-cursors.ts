@@ -2,7 +2,7 @@ import { DOC_SOURCE } from 'oak-sync';
 import type { Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';
 import { z } from 'zod';
-import { peersOf } from './presence';
+import { peersOf, type AwarenessChange } from './presence';
 import { setTextCursorReporter, useTextCursors, type TextCursor, type TextSelection } from './text-cursor-store';
 import { sourceOf } from './text-source';
 
@@ -60,6 +60,22 @@ export function bindTextCursors(awareness: Awareness, ydoc: Y.Doc, format: strin
     if (!sameCursors(cursors, useTextCursors.getState().cursors)) useTextCursors.setState({ cursors });
   };
 
+  /** What this module reads of each client: a frame of a drag or a move of the pointer changes the state too, and must not read everybody again. */
+  const shown = new Map<number, string>();
+  const changed = (client: number): boolean => {
+    const state = awareness.getStates().get(client);
+    const next = state && JSON.stringify([state.user, state.page, state.text]);
+    if (next === shown.get(client)) return false;
+    if (next === undefined) shown.delete(client);
+    else shown.set(client, next);
+    return true;
+  };
+  const onChange = ({ added, updated, removed }: AwarenessChange): void => {
+    // Each client is noted, also after the first one that changed.
+    const news = [...added, ...updated, ...removed].filter((client) => client !== awareness.clientID && changed(client));
+    if (news.length > 0) read();
+  };
+
   const onText = (): void => {
     if (mine && sourceOf(ydoc, format) !== publishedIn) publish();
     read();
@@ -69,12 +85,13 @@ export function bindTextCursors(awareness: Awareness, ydoc: Y.Doc, format: strin
     mine = selection;
     publish();
   });
-  awareness.on('change', read);
+  awareness.on('change', onChange);
+  for (const client of awareness.getStates().keys()) changed(client);
   source.observeDeep(onText);
   read();
   return () => {
     setTextCursorReporter(undefined);
-    awareness.off('change', read);
+    awareness.off('change', onChange);
     source.unobserveDeep(onText);
     awareness.setLocalStateField('text', null);
     useTextCursors.setState({ cursors: [], writing: false });

@@ -75,6 +75,8 @@ interface BindOptions {
   file: string;
   access: DocAccess;
   online: () => boolean;
+  /** Gives the undo history, which keeps what the person deleted. */
+  onHistory?: (history: Y.UndoManager) => void;
 }
 
 /**
@@ -88,12 +90,13 @@ interface BindOptions {
  * pause in a big document); whoever makes a diagram change writes it into the text with the fewest edits. Text that
  * does not parse stays shared while the canvas keeps the last diagram. Returns the unbind.
  */
-export function bindDoc(ydoc: Y.Doc, { file, access, online }: BindOptions): () => void {
+export function bindDoc(ydoc: Y.Doc, { file, access, online, onHistory }: BindOptions): () => void {
   const root = ydoc.getMap(DOC_ROOT);
   const source = ydoc.getMap(DOC_SOURCE);
   const codec = codecFor(file);
   const format = codec.format;
   const history = new Y.UndoManager([root, source], { trackedOrigins: new Set([LOCAL_ORIGIN]), captureTimeout: UNDO_CAPTURE_MS });
+  onHistory?.(history);
   /** Counts the changes made by others; `shownAt` and `heldAt` say which of them `shown` and `base` include. */
   let remote = 0;
   let shown: JsonObject | undefined;

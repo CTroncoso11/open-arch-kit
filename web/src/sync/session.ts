@@ -11,11 +11,15 @@ import { codecFor, loadCodecs } from '../spec/codec';
 import { docKind } from 'oak-format/engine/model/ops.js';
 import { isPagesDoc } from 'oak-format/engine/model/pages.js';
 import { MESSAGE_CURSOR, readSamples, type CursorSample } from '../../../src/cursors.ts';
+import { CLOSE, MESSAGE_STORED, ROLE_RANK } from '../../../src/sync/protocol.ts';
+import { collabTexts } from '../../../src/i18n/collab.ts';
+import { useUi } from '../store/ui';
 import { useComments } from '../store/comments';
 import { dropCursor, moveCursor } from '../store/cursors';
 import { collabLoaded, currentFileDoc, flushCollab, lockCollab, refreshCollabSave, useDoc } from '../store/doc';
 import { usePresence } from '../store/presence';
 import { usePreview } from '../store/preview';
+import { markUnsent } from '../store/unsent-docs';
 import { useWorkspace } from '../store/workspace';
 import { bindDoc } from './binding';
 import { dropLocalCopy, localCopyName, oldCopyOf } from './local-copies';
@@ -53,6 +57,8 @@ export interface ProviderEvents {
   closed: (code: number | undefined) => void;
   /** The server refused a change of this tab (y-protocols auth «permission denied»). */
   denied: () => void;
+  /** False while the database of the server did not take the last changes; true once it has them all. */
+  stored: (stored: boolean) => void;
   /** Where the pointers of the others are now. */
   cursors: (samples: CursorSample[]) => void;
 }
@@ -80,6 +86,7 @@ const websocketProvider: ProviderFactory = (url, room, doc, on) => {
   provider.on('connection-close', (event) => on.closed(event?.code));
   provider.messageHandlers[messageAuth] = (_encoder, decoder) => readAuthMessage(decoder, doc, () => on.denied());
   provider.messageHandlers[MESSAGE_CURSOR] = (_encoder, decoder) => on.cursors(readSamples(decoder.arr.subarray(decoder.pos)));
+  provider.messageHandlers[MESSAGE_STORED] = (_encoder, decoder) => on.stored(decoder.arr[decoder.pos] === 1);
   const send = (message: Uint8Array): void => {
     if (provider.wsconnected) provider.ws?.send(new Uint8Array(message));
   };
@@ -151,10 +158,12 @@ export function connectAhead(docId: string): void {
   const ydoc = new Y.Doc();
   let status: SyncStatus = 'connecting';
   let synced = false;
+  let stored = true;
   let taker: ProviderEvents | undefined;
   const provider = deps.provider(`${deps.wsBase()}/sync`, docId, ydoc, {
     status(next) {
       status = next;
+      if (next !== 'online') stored = true;
       taker?.status(next);
     },
     synced(next) {
@@ -163,6 +172,10 @@ export function connectAhead(docId: string): void {
     },
     closed: (code) => (taker ? taker.closed(code) : opened.drop()),
     denied: () => taker?.denied(),
+    stored(next) {
+      stored = next;
+      taker?.stored(next);
+    },
     cursors: (samples) => taker?.cursors(samples),
   });
   const forget = (): void => {
@@ -178,6 +191,7 @@ export function connectAhead(docId: string): void {
       taker = on;
       return () => {
         on.status(status);
+        if (!stored) on.stored(false);
         if (synced) on.synced(true);
       };
     },
@@ -217,15 +231,21 @@ export function subscribeOpenDoc(listener: OpenDocListener): () => void {
 
 /** A close the server chose (document deleted, access revoked) asks at once; other drops ask at most this often. */
 export const ACCESS_CHECK_MS = 10_000;
-/** The server closes with this when the session lost access; it closes a deleted document with 1000. */
-const ACCESS_CLOSE = 1008;
-/** The document is full. The socket opens and closes again on each try: only a sync means there was a place. */
-const FULL_CLOSE = 1013;
-const DELIBERATE_CLOSE = new Set([1000, ACCESS_CLOSE]);
+const DELIBERATE_CLOSE = new Set<number>([CLOSE.gone, CLOSE.policy]);
+/** After a change that was too big, how long the person has to stop editing before the socket tries with what is left. */
+export const SMALLER_MS = 1000;
+/** Size of the document as a new reader of it has it. In this tab the undo history also keeps what was deleted. */
+function bytesWithoutDeleted(ydoc: Y.Doc): number {
+  const copy = new Y.Doc();
+  Y.applyUpdate(copy, Y.encodeStateAsUpdate(ydoc));
+  const { length } = Y.encodeStateAsUpdate(copy);
+  copy.destroy();
+  return length;
+}
+
 const LOCAL_COPY_WAIT_MS = 3000;
 /** A second refusal this soon after reopening from the server's copy stops the socket for good: never a reconnect loop. */
 export const REFUSAL_RETRY_MS = 10_000;
-const ROLE_RANK: Record<DocRole, number> = { view: 0, comment: 1, edit: 2, owner: 3 };
 
 /** What the canvas showed belongs to the document left behind: nobody else may see it. */
 function clearPreview(): void {
@@ -305,20 +325,37 @@ async function startSession(doc: CloudDocRef, options: OpenOptions, refusedAt: n
   };
   /** This tab changed the shared document while it was not synced: the server may not have those changes yet. */
   let unsent = false;
+  /** The list of diagrams keeps the note of it, also after this tab is closed. */
+  const setUnsent = (next: boolean): void => {
+    unsent = next;
+    markUnsent(doc.id, next);
+  };
+  /** False while the server says that its database did not take the last changes. */
+  let isStored = true;
+  /** Size of the document when the server refused it for its size. */
+  let refusedBytes: number | undefined;
+  let smallerTimer: ReturnType<typeof setTimeout> | undefined;
   const onUpdate = (_update: Uint8Array, _origin: unknown, _doc: Y.Doc, tr: Y.Transaction): void => {
+    if (tr.local && refusedBytes !== undefined) {
+      clearTimeout(smallerTimer);
+      smallerTimer = setTimeout(tryIfSmaller, SMALLER_MS);
+    }
     if (!tr.local || unsent || connected()) return;
-    unsent = true;
+    setUnsent(true);
     refreshCollabSave();
   };
   ydoc.on('update', onUpdate);
-  const unbind = bindDoc(ydoc, { file, access, online: () => connected() || !unsent });
+  let history: Y.UndoManager | undefined;
+  const unbind = bindDoc(ydoc, { file, access, online: () => (connected() && isStored) || !unsent, onHistory: (made) => (history = made) });
   /** A document with content stops loading when the binding shows it, never before (an empty text would be drawn). */
   const loadedEmpty = (): void => {
     if (ydoc.getMap(DOC_ROOT).size === 0) collabLoaded();
   };
   const local = deps.persistence(localCopyName(doc.id), ydoc, () => undefined);
   const setStatus = (next: SyncStatus): void => {
-    if (next === 'online' && useSync.getState().full) return;
+    if (next !== 'online') isStored = true;
+    // The socket of a full or refused document opens on each try, and then closes: only a sync means it is in.
+    if (next === 'online' && (useSync.getState().full || useSync.getState().tooBig)) return;
     const status = nextStatus(useSync.getState().status, next);
     useSync.setState(status === 'online' ? { status } : { status, synced: false });
     useWorkspace.setState({ online: status === 'online' });
@@ -333,6 +370,28 @@ async function startSession(doc: CloudDocRef, options: OpenOptions, refusedAt: n
     lockCollab();
     useSync.setState({ lost: loss, access: 'view' });
     setStatus('offline');
+  };
+  /**
+   * The server does not take this tab's changes for their size, and sending them again gives the same answer. The
+   * socket stops and the changes stay in this browser, where the person can make them smaller.
+   */
+  const refuseSize = (): void => {
+    if (ticket !== generation || useSync.getState().lost) return;
+    provider.disconnect();
+    refusedBytes = bytesWithoutDeleted(ydoc);
+    setUnsent(true);
+    useSync.setState({ tooBig: true });
+    setStatus('offline');
+    useUi.getState().notify(collabTexts().access.tooBig, 'bad');
+  };
+  const tryIfSmaller = (): void => {
+    if (refusedBytes === undefined || ticket !== generation || useSync.getState().lost) return;
+    if (bytesWithoutDeleted(ydoc) >= refusedBytes) return;
+    refusedBytes = undefined;
+    // The history holds the big part that the person took out, and it would go to the server again.
+    history?.clear();
+    Y.tryGc(Y.createDeleteSetFromStructStore(ydoc.store), ydoc.store, () => true);
+    provider.connect();
   };
   /**
    * Opens the document again from the server's copy with the role the server gives now. The browser copy goes first:
@@ -389,13 +448,13 @@ async function startSession(doc: CloudDocRef, options: OpenOptions, refusedAt: n
   const events: ProviderEvents = {
     status: setStatus,
     synced(synced) {
-      if (synced && useSync.getState().full) {
-        useSync.setState({ full: undefined });
+      if (synced && (useSync.getState().full || useSync.getState().tooBig)) {
+        useSync.setState({ full: undefined, tooBig: undefined });
         setStatus('online');
       }
       useSync.setState({ synced });
       if (synced) {
-        unsent = false;
+        setUnsent(!isStored);
         loadedEmpty();
         // The server forgot this tab, and takes its state again only with a newer clock.
         provider.awareness.setLocalState(provider.awareness.getLocalState());
@@ -404,8 +463,15 @@ async function startSession(doc: CloudDocRef, options: OpenOptions, refusedAt: n
       refreshCollabSave();
     },
     closed(code) {
-      if (code === FULL_CLOSE) return void useSync.setState({ full: true });
-      if (code !== undefined && !refusing) void checkAccess(DELIBERATE_CLOSE.has(code), code === ACCESS_CLOSE);
+      if (code === CLOSE.full) return void useSync.setState({ full: true });
+      if (code === CLOSE.tooBig) return refuseSize();
+      if (code !== undefined && !refusing) void checkAccess(DELIBERATE_CLOSE.has(code), code === CLOSE.policy);
+    },
+    stored(stored) {
+      isStored = stored;
+      if (!stored) setUnsent(true);
+      else if (connected()) setUnsent(false);
+      refreshCollabSave();
     },
     denied: () => void refuse(),
     cursors(samples) {
@@ -426,7 +492,7 @@ async function startSession(doc: CloudDocRef, options: OpenOptions, refusedAt: n
     setStatus('offline');
   };
   const goOnline = (): void => {
-    if (!useSync.getState().lost) provider.connect();
+    if (!useSync.getState().lost && refusedBytes === undefined) provider.connect();
   };
   window.addEventListener('offline', goOffline);
   window.addEventListener('online', goOnline);
@@ -460,6 +526,7 @@ async function startSession(doc: CloudDocRef, options: OpenOptions, refusedAt: n
   session = {
     stop() {
       setOpenDoc(undefined);
+      clearTimeout(smallerTimer);
       flushCollab();
       window.removeEventListener('pagehide', flushCollab);
       window.removeEventListener('offline', goOffline);

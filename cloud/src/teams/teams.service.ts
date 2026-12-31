@@ -4,6 +4,7 @@ import { DAY_MS } from '../config.js';
 import { DB, type Db } from '../db/client.js';
 import { documents, invites, teamMembers, teams, users, type TeamRole, type UserKind } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
+import { RoomsService } from '../sync/rooms.service.js';
 import { newId } from '../ids.js';
 import { hashToken } from '../auth/tokens.service.js';
 import type { Session } from '../auth/sessions.service.js';
@@ -49,6 +50,7 @@ export class TeamsService {
     @Inject(DB) private readonly db: Db,
     @Inject(AccessService) private readonly access: AccessService,
     @Inject(EventsService) private readonly events: EventsService,
+    @Inject(RoomsService) private readonly rooms: RoomsService,
   ) {}
 
   /** Guests have no teams: their documents expire and they have no account to keep a membership. */
@@ -215,6 +217,7 @@ export class TeamsService {
     }
     if (doc.teamId === teamId) return;
     const from = doc.teamId;
+    if (teamId !== null) await this.rooms.forgetDeleted(doc.id, session.user.id);
     await this.events.aroundDocs([doc.id], async () => {
       await this.db.update(documents).set({ teamId }).where(eq(documents.id, doc.id));
       if (from === null) return;

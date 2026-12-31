@@ -252,4 +252,19 @@ export const DDL: readonly string[] = [
   `ALTER TABLE oauth_tokens ADD COLUMN IF NOT EXISTS seed text`,
   `ALTER TABLE oauth_tokens ADD COLUMN IF NOT EXISTS parent text`,
   `CREATE INDEX IF NOT EXISTS oauth_tokens_parent_idx ON oauth_tokens(parent)`,
+
+  `CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions(user_id)`,
+  `CREATE INDEX IF NOT EXISTS sessions_guest_idx ON sessions(guest_user_id) WHERE guest_user_id IS NOT NULL`,
+  `CREATE INDEX IF NOT EXISTS sessions_expires_idx ON sessions(expires_at)`,
+  `CREATE INDEX IF NOT EXISTS session_access_doc_idx ON session_access(doc_id)`,
+  `CREATE INDEX IF NOT EXISTS session_access_link_idx ON session_access(link_token)`,
+  `CREATE INDEX IF NOT EXISTS documents_expires_idx ON documents(expires_at) WHERE expires_at IS NOT NULL`,
+  `CREATE INDEX IF NOT EXISTS share_links_expires_idx ON share_links(expires_at) WHERE expires_at IS NOT NULL`,
+  `CREATE INDEX IF NOT EXISTS oauth_tokens_expires_idx ON oauth_tokens(expires_at)`,
+  `CREATE INDEX IF NOT EXISTS oauth_grants_client_idx ON oauth_grants(client_id)`,
+  `CREATE INDEX IF NOT EXISTS oauth_clients_unused_idx ON oauth_clients(created_at) WHERE used_at IS NULL`,
+
+  `ALTER TABLE package_versions ADD COLUMN IF NOT EXISTS is_anonymous boolean NOT NULL DEFAULT false`,
+  /** Reports used to hide the packages of Oak too. A reviewer always leaves a reason, so those stay as they were left. */
+  `UPDATE packages SET hidden = false WHERE owner = 'oak' AND hidden AND hidden_reason IS NULL`,
 ];

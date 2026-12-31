@@ -19,12 +19,13 @@ export class ConnectController {
   @Post()
   start(@Req() req: FastifyRequest, @Body() body: unknown): ConnectStarted {
     this.limits.take(req, 'connect');
-    return this.connect.start(ConnectRequestSchema.parse(body));
+    return this.connect.start(ConnectRequestSchema.parse(body), req.ip);
   }
 
   @Post('claim')
   @HttpCode(200)
-  claim(@Body() body: unknown): Promise<ConnectClaim> {
+  claim(@Req() req: FastifyRequest, @Body() body: unknown): Promise<ConnectClaim> {
+    this.limits.take(req, 'connectClaim');
     return this.connect.claim(ClaimBody.parse(body).device);
   }
 

@@ -4,7 +4,7 @@ import * as syncProtocol from 'y-protocols/sync';
 import * as Y from 'yjs';
 import { describe, expect, it } from 'vitest';
 import { DOC_SOURCE, type JsonObject } from '../../src/sync/index.js';
-import { MESSAGE_SYNC } from '../src/sync/relay.js';
+import { MESSAGE_SYNC } from '../../src/sync/protocol.js';
 import { Room, type PeerSocket, type RoomStore } from '../src/sync/room.js';
 import { yjsSync } from '../src/sync/ydoc.js';
 import { FLOW } from './helpers.js';
@@ -53,8 +53,9 @@ class Peer implements PeerSocket {
 function setUp(): { room: Room; ana: Peer; beto: Peer; authors: Array<string | null> } {
   const authors: Array<string | null> = [];
   const store: RoomStore = {
-    append: async (_id, _seq, _update, userId) => void authors.push(userId),
-    compact: async () => undefined,
+    append: async (_id, _update, userId) => authors.push(userId),
+    compact: async () => true,
+    since: async (_id, seq) => ({ updates: [], seq }),
     saveVersion: async () => 'v1',
     setKind: async () => undefined,
     touch: async () => undefined,

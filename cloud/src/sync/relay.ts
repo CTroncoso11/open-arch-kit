@@ -3,9 +3,8 @@ import * as awarenessProtocol from 'y-protocols/awareness';
 import * as syncProtocol from 'y-protocols/sync';
 import * as Y from 'yjs';
 import { pace } from '../../../src/cursors.js';
+import { MESSAGE_AWARENESS, MESSAGE_SYNC } from '../../../src/sync/protocol.js';
 
-export const MESSAGE_SYNC = 0;
-export const MESSAGE_AWARENESS = 1;
 
 /** A peer with more than this waiting in its connection gets nothing new until it drains; then it gets what it missed. */
 export const MAX_BUFFERED_BYTES = 1024 * 1024;

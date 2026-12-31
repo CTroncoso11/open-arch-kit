@@ -4,7 +4,8 @@ import * as encoding from 'lib0/encoding';
 import * as syncProtocol from 'y-protocols/sync';
 import * as Y from 'yjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAX_BUFFERED_BYTES, MESSAGE_AWARENESS, MESSAGE_SYNC, Relay, type RelaySocket } from '../src/sync/relay.js';
+import { MESSAGE_AWARENESS, MESSAGE_SYNC } from '../../src/sync/protocol.js';
+import { MAX_BUFFERED_BYTES, Relay, type RelaySocket } from '../src/sync/relay.js';
 
 const WINDOW_MS = 50;
 

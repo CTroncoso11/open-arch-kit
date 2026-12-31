@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import { defaultDataDir } from '../../src/brand.js';
+import { isLoopback } from '../../src/http-guard.js';
 import { WEB_DIR } from '../../src/root.js';
 import { readPublicDocument, type ReadDocument } from './oauth/public-document.js';
 
@@ -43,6 +44,12 @@ export interface Limits {
   bytesPerSecond: number;
   /** Connections one document takes at once: each change goes to every one of them. */
   peersPerDoc: number;
+  /** Places of a document that one person can take, with all their tabs and agents. */
+  peersPerPerson: number;
+  /** Live connections that one person can open. */
+  joinsPerMinute: number;
+  /** Memory for the changes of all the documents that wait for a database that is away. Past it, the editors are disconnected and keep their changes. */
+  unstoredBytes: number;
   /** Documents one guest may own. */
   guestDocs: number;
   /** Versions that people saved: in one document, and the bytes of all of them in the documents of one account. */
@@ -57,6 +64,12 @@ export interface Limits {
   linkOpensPerMinute: number;
   linkViewsPerMinute: number;
   connectsPerMinute: number;
+  /** A terminal asks every few seconds until the person says yes. */
+  connectClaimsPerMinute: number;
+  /** Terminals that wait for a yes, in all and by address; each one waits ten minutes. */
+  connectRequests: number;
+  connectRequestsPerIp: number;
+  connectRequestsPerSite: number;
   connectionsPerMinute: number;
   /** Requests of the apps over MCP, by account and by address: the people of one app share a few addresses. */
   mcpPerMinute: number;
@@ -85,6 +98,9 @@ export const DEFAULT_LIMITS: Limits = {
   messagesPerSecond: 200,
   bytesPerSecond: 1024 * 1024,
   peersPerDoc: 200,
+  peersPerPerson: 20,
+  joinsPerMinute: 240,
+  unstoredBytes: 64 * 1024 * 1024,
   guestDocs: 20,
   versionsPerDoc: 20,
   versionBytes: 200 * 1024 * 1024,
@@ -95,6 +111,10 @@ export const DEFAULT_LIMITS: Limits = {
   linkOpensPerMinute: 30,
   linkViewsPerMinute: 120,
   connectsPerMinute: 30,
+  connectClaimsPerMinute: 1200,
+  connectRequests: 5000,
+  connectRequestsPerIp: 100,
+  connectRequestsPerSite: 500,
   connectionsPerMinute: 60,
   mcpPerMinute: 120,
   mcpPerMinuteAndIp: 1200,
@@ -206,8 +226,6 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const CONFIG = Symbol('CONFIG');
 
-const LOOPBACK = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
-export const isLoopback = (host: string): boolean => LOOPBACK.has(host.toLowerCase());
 
 const DEFAULT_PACKAGE_REPORTS_TO_HIDE = 3;
 export const DEFAULT_PACKAGES_DIR = resolve(import.meta.dirname, '../packages');

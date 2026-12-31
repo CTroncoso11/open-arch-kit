@@ -149,7 +149,7 @@ draws for the internet apps. Without `DATABASE_URL` it uses PGlite in `/data` (m
 | `HOST` | Interface; default `127.0.0.1` in local and `0.0.0.0` in cloud. |
 | `OAK_WEB_DIR` | Built panel to serve; default `dist/web` of the root. |
 | `OAK_PACKAGES_DIR` | Folder of the official `.oakpack` files; default `cloud/packages`. Their new versions are loaded at startup as `oak/<name>`. |
-| `OAK_REVIEWERS` | Account ids that see and decide the list of package reports, comma separated; empty: nobody. |
+| `OAK_REVIEWERS` | Account ids that see and decide the list of package reports, comma separated; empty: nobody, and then a package that reports hide does not come back (the server says so at startup). |
 | `PACKAGE_REPORTS_TO_HIDE` | Reports from accounts older than a day that hide a package; default 3. |
 | `POSTHOG_KEY`, `POSTHOG_HOST` | Project token of PostHog, to count without cookies that the login screen opened, guests, new accounts and new diagrams (only in `cloud`). It never gets names, contents or addresses. Without the token nothing is sent. Host by default: `https://eu.i.posthog.com`. |
 | `TRUST_PROXY` | Fastify's `trustProxy`: `true`, a number of hops or a list of networks (`loopback, 10.0.0.0/8`). Off by default: `X-Forwarded-*` is ignored. Turn it on only behind your proxy, and preferably with the number of hops or the proxy's network rather than `true`: with `true` the IP is the first of `X-Forwarded-For`, which the client sends, and the limits per IP can be skipped. If there is a proxy in front and it stays off, all people count as one address and share the limits. |
@@ -181,8 +181,9 @@ automatic ones and, of the earlier ones, the last of each day). `GET /docs/:id/v
 - Only the guest who created a document can keep it (`claim`) after signing in with Google.
 - Awareness: each `clientID` belongs to the socket that used it first; the server sets `user.id` and `user.name` from
   the session (only personal tokens, and everyone in local mode, can present themselves as `agent` or `link`).
+- A person can have 20 connections open on one diagram, and each session opens up to 240 a minute.
 - WebSocket: messages up to 4 MiB, 200 messages/s and 1 MiB/s per socket (1008 if exceeded), documents up to
-  10 MiB (1009). REST, per IP and minute: 10 guest sign-ins, 30 new documents, 30 links opened (429). A guest can have
+  10 MiB (1009: the editor stops, keeps the copy in the browser and sends it again when the document is smaller). REST, per IP and minute: 10 guest sign-ins, 30 new documents, 30 links opened (429). A guest can have
   up to 20 documents.
 - Packages: what a person cannot see answers 404, never 403. Per IP and minute: 600 reads, 10 versions published,
   30 reports and 120 of everything else. Per account: 20 new packages a day (3 in the first week) and 100 versions per
@@ -207,6 +208,9 @@ and none farther away. The editor plays them back a few milliseconds late so tha
 
 Rooms stay in memory 30 s after the last peer leaves, so that a reload or the connector's next pass does not load them
 again. Changes are saved in batches (every 250 ms or 50 changes) and `updated_at` is written at most every 30 s.
+
+When the database does not answer, the changes stay in memory, the server tries again and the editor does not say
+"saved". Above 64 MB of unsaved changes the connections close (1012) and each browser keeps its copy.
 
 ## Publish on the web
 
@@ -238,6 +242,17 @@ location / {
   client_max_body_size 20m;
 }
 ```
+
+### Update without losing changes
+
+- **Stop the old server first, then start the new one.** Two servers on the same database lose nothing, but people on
+  one see the changes of the other late. This matters most the first time you leave a version older than this one,
+  because it numbers the changes in its own way. `docker compose up -d --build app` already does it in this order; with
+  a platform that starts the new one before it stops the old one, turn that off.
+- Give it 10 s or more to stop (`stop_grace_period`, 20 s in the compose file): it saves what is left before it goes.
+- `GET /api/cloud/ready` says 200 when the database answers and 503 when it does not. Use it to know when a new server
+  can take people. The check of the image looks only at `/api/cloud/config`: a server that waits for its database still
+  holds the changes of the people, so it must not be restarted for that.
 
 ### Sign in with Google
 

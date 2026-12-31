@@ -36,8 +36,10 @@ import {
   type UserKind,
   type Version,
 } from '../../../src/cloud-api.ts';
+import { DOCS_CHANGED } from '../../../src/sync/protocol.ts';
 import type { JsonObject } from 'oak-format/engine/model/model.js';
 import { parseJson } from './client';
+import { holdWhileRecent } from './live-tabs';
 import { FileKindSchema, type EditableFormat } from './schemas';
 import { panelTexts } from 'oak-format/engine/i18n/panel.js';
 
@@ -155,39 +157,40 @@ async function run(path: string, method: string, body?: unknown): Promise<void> 
   await send(path, method, body);
 }
 
-/** What the server's event stream sends when a document list or the teams of the user changed. */
-export const DOCS_CHANGED = 'docs-changed';
 /** How long a stream the browser gave up on (refused, server down) waits before it opens again. */
 export const EVENTS_RETRY_MS = 10_000;
 
 /**
  * Calls `onChange` on each `docs-changed` of the user's event stream, and once more when a dropped stream comes back
- * (it may have missed some). A stream the browser gives up on opens again after EVENTS_RETRY_MS. Returns the stop.
+ * (it may have missed some). A stream the browser gives up on opens again after EVENTS_RETRY_MS. A tab hidden behind
+ * many others lets its stream go until it is seen (`holdWhileRecent`). Returns the stop.
  */
 function watchDocs(onChange: () => void): () => void {
   if (typeof EventSource === 'undefined') return () => undefined;
-  let source: EventSource | undefined;
-  let timer: ReturnType<typeof setTimeout> | undefined;
   let opened = false;
-  const connect = (): void => {
-    const current = new EventSource(`${BASE}${cloudPaths.events}`);
-    source = current;
-    current.addEventListener(DOCS_CHANGED, onChange);
-    current.addEventListener('open', () => {
-      if (opened) onChange();
-      opened = true;
-    });
-    current.addEventListener('error', () => {
-      if (current.readyState !== EventSource.CLOSED || source !== current) return;
-      timer = setTimeout(connect, EVENTS_RETRY_MS);
-    });
-  };
-  connect();
-  return () => {
-    clearTimeout(timer);
-    source?.close();
-    source = undefined;
-  };
+  return holdWhileRecent(() => {
+    let source: EventSource | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const connect = (): void => {
+      const current = new EventSource(`${BASE}${cloudPaths.events}`);
+      source = current;
+      current.addEventListener(DOCS_CHANGED, onChange);
+      current.addEventListener('open', () => {
+        if (opened) onChange();
+        opened = true;
+      });
+      current.addEventListener('error', () => {
+        if (current.readyState !== EventSource.CLOSED || source !== current) return;
+        timer = setTimeout(connect, EVENTS_RETRY_MS);
+      });
+    };
+    connect();
+    return () => {
+      clearTimeout(timer);
+      source?.close();
+      source = undefined;
+    };
+  });
 }
 
 const doc = cloudPaths.doc;

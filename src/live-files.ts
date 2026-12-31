@@ -1,10 +1,11 @@
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { HttpError } from 'oak-format/engine/failure.js';
 import { isErrno, isRecord, SKIP } from './live-http.js';
 import { classifyPages, isPagesInput } from './live-pages.js';
 import { canRead } from 'oak-format/engine/read-diagram.js';
 import { formatOf, loadSource, type SourceFormat } from './source.js';
+import { uiLang, type Lang } from 'oak-format/engine/i18n/lang.js';
 import { DIAGRAM_TYPES, type DiagramType } from 'oak-format/engine/types.js';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
 
@@ -72,14 +73,43 @@ export function listedEntry(rel: string, text: string | undefined): LiveFile | u
 
 /** The diagrams and pages documents under `root` (three levels deep), sorted by path. */
 export async function listFiles(root: string): Promise<LiveFile[]> {
+  const files = await walk(root, 0);
   const out: LiveFile[] = [];
-  for (const file of await walk(root, 0)) {
-    const format = formatOf(file);
-    if (!format) continue;
-    const entry = entryOf(relative(root, file).split(sep).join('/'), format, await readFile(file, 'utf8'));
-    if (entry) out.push(entry);
+  for (let at = 0; at < files.length; at += READS_AT_ONCE) {
+    const found = await Promise.all(files.slice(at, at + READS_AT_ONCE).map((file) => readEntry(root, file)));
+    out.push(...found.filter((entry) => entry !== undefined));
   }
   return out.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+const READS_AT_ONCE = 16;
+/** What the list said of each file, while it does not change: to read a big folder again takes seconds. */
+const known = new Map<string, { stamp: string; lang: Lang; entry: LiveFile | undefined }>();
+const MAX_KNOWN = 2000;
+
+async function readEntry(root: string, file: string): Promise<LiveFile | undefined> {
+  const format = formatOf(file);
+  if (!format) return undefined;
+  const path = relative(root, file).split(sep).join('/');
+  const key = `${root}\0${path}`;
+  try {
+    const { mtimeMs, ctimeMs, size, ino } = await stat(file);
+    const stamp = `${mtimeMs} ${ctimeMs} ${size} ${ino}`;
+    const lang = uiLang();
+    const last = known.get(key);
+    if (last?.stamp === stamp && last.lang === lang) return last.entry && { ...last.entry };
+    const entry = entryOf(path, format, await readFile(file, 'utf8'));
+    known.delete(key);
+    const [oldest] = known.keys();
+    if (known.size >= MAX_KNOWN && oldest !== undefined) known.delete(oldest);
+    // One that has just changed can change again within the same tick of the clock.
+    if (Date.now() - mtimeMs > 1000) known.set(key, { stamp, lang, entry: entry && { ...entry } });
+    return entry;
+  } catch (err) {
+    // It went away since the folder was read.
+    if (isErrno(err, 'ENOENT')) return undefined;
+    throw err;
+  }
 }
 
 /** Refuses to overwrite a file the files list would not show: a JSON file that is not a diagram (package.json…). */

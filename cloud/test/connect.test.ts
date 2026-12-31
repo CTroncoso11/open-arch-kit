@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ConnectClaim, ConnectStarted } from '../../src/connect/contract.js';
 import type { CloudApp } from '../src/app.js';
+import { resolveConfig, type Limits } from '../src/config.js';
 import { CONNECT_MS, ConnectService } from '../src/auth/connect.service.js';
 import type { Me } from '../src/auth/sessions.service.js';
 import { TokensService, type CreatedToken, type TokenSummary } from '../src/auth/tokens.service.js';
@@ -86,13 +87,44 @@ describe('connecting the agents of a computer', () => {
     expect(await terminal.status('POST', BASE, REQUEST)).toBe(429);
   });
 
+  const REQUEST_OF_ONE = { agents: ['claude' as const], computer: '' };
+  const serviceOf = (limits: Partial<Limits> = {}): ConnectService => new ConnectService(new TokensService((app as CloudApp).db), resolveConfig({ mode: 'cloud', limits }));
+
   it('forgets a request when its time is over', async () => {
     app = await startApp({ mode: 'cloud' });
-    const service = new ConnectService(new TokensService(app.db));
-    const { code, device } = service.start({ agents: ['claude'], computer: '' }, 0);
+    const service = serviceOf();
+    const { code, device } = service.start(REQUEST_OF_ONE, '203.0.113.1', 0);
     expect(service.find(code.toLowerCase(), CONNECT_MS - 1).agents).toEqual(['claude']);
     expect(() => service.find(code, CONNECT_MS)).toThrow();
     expect(() => service.approve(code, 'u', CONNECT_MS)).toThrow();
     await expect(service.claim(device, CONNECT_MS)).rejects.toThrow();
+  });
+
+  it('keeps the request of a person however many others ask from a few places', async () => {
+    app = await startApp({ mode: 'cloud' });
+    const service = serviceOf();
+    const { code, device } = service.start(REQUEST_OF_ONE, '203.0.113.1', 0);
+    let refused = 0;
+    for (let site = 0; site < 12; site++) {
+      for (let i = 0; i < 600; i++) {
+        try {
+          service.start(REQUEST_OF_ONE, `2001:db8:${site}:${(i % 10).toString(16)}::1`, 1);
+        } catch {
+          refused += 1;
+        }
+      }
+    }
+    expect(refused).toBeGreaterThan(0);
+    expect(service.find(code, 2).agents).toEqual(['claude']);
+    expect(await service.claim(device, 2)).toEqual({ state: 'waiting' });
+    expect(service.start(REQUEST_OF_ONE, '198.51.100.7', 3).code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  });
+
+  it('takes nothing for a code with another secret', async () => {
+    app = await startApp({ mode: 'cloud' });
+    const service = serviceOf();
+    const { code } = service.start(REQUEST_OF_ONE, '203.0.113.1');
+    await expect(service.claim(`${code}.something`)).rejects.toThrow();
+    await expect(service.claim(code)).rejects.toThrow();
   });
 });

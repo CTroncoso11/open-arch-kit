@@ -5,8 +5,8 @@ import { CONFIG, type CloudConfig } from '../config.js';
 import { DB, type Db } from '../db/client.js';
 import { documents, sessionAccess, sessions, teamMembers } from '../db/schema.js';
 import type { Session } from '../auth/sessions.service.js';
+import { DOCS_CHANGED } from '../../../src/sync/protocol.js';
 
-export const DOCS_CHANGED = 'docs-changed';
 /** A comment line every so often keeps proxies from closing a quiet stream. */
 const HEARTBEAT_MS = 25_000;
 /** What a browser waits before it reconnects a dropped stream. */

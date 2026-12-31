@@ -34,13 +34,15 @@ interface SyncState {
   synced: boolean;
   /** The document has as many people connected as it takes: the socket keeps trying until someone leaves. */
   full?: boolean;
+  /** The server does not take this tab's changes for their size: the socket stops until the document is smaller. The browser keeps them. */
+  tooBig?: boolean;
   /** Set once the server refused the document: the socket stops and the document turns read-only. */
   lost?: AccessLoss;
   /** The document reopened with less access (or after a refused change): what was on screen, to download. */
   refused?: RefusedChanges;
 }
 
-export const IDLE_SYNC: SyncState = { docId: undefined, role: undefined, access: 'edit', status: 'idle', synced: false, full: undefined, lost: undefined, refused: undefined };
+export const IDLE_SYNC: SyncState = { docId: undefined, role: undefined, access: 'edit', status: 'idle', synced: false, full: undefined, tooBig: undefined, lost: undefined, refused: undefined };
 
 /** The open shared document's connection; light on purpose, so the top bar reads it without loading Yjs. */
 export const useSync = create<SyncState>()(() => IDLE_SYNC);

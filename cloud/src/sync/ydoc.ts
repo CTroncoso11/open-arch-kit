@@ -1,6 +1,5 @@
 import * as Y from 'yjs';
-import { DOC_META, jsonSync, type JsonObject, type YjsLike } from '../../../src/sync/index.js';
-import type { DocFormat } from '../db/schema.js';
+import { DOC_META, jsonSync, type DocFormat, type JsonObject, type YjsLike } from '../../../src/sync/index.js';
 
 export const yjsSync = jsonSync(Y as unknown as YjsLike);
 

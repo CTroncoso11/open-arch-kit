@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { linkContentPath } from './link-content.js';
-import { DOC_FORMATS, type JsonObject } from './sync/json-yjs.js';
+import { DOC_FORMATS } from './sync/doc-formats.js';
+import type { JsonObject } from './sync/json-yjs.js';
 import { isObject } from 'oak-format/engine/model/model.js';
 
 export { CLOUD_BASE, LinkContentSchema, type LinkContent } from './link-content.js';

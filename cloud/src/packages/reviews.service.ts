@@ -8,7 +8,7 @@ import { CONFIG, type CloudConfig } from '../config.js';
 import { DB, type Db } from '../db/client.js';
 import { packageBlocks, packageOwners, packageReports, packages, users } from '../db/schema.js';
 import { PackagesService } from './packages.service.js';
-import { about, accountOf, at, packageFields, packageNotFound, reviewable, summaryOf, type FoundPackage } from './rows.js';
+import { OFFICIAL, about, accountOf, at, packageFields, packageNotFound, reviewable, summaryOf, type FoundPackage } from './rows.js';
 
 /** Packages in the list of reviews at a time. */
 const REVIEWS_MAX = 200;
@@ -22,14 +22,15 @@ export class ReviewsService {
     @Inject(PackagesService) private readonly packages: PackagesService,
   ) {}
 
-  /** One for each account and package, also after a review. Those of accounts that were a day old hide it when they are enough. */
+  /** One for each account and package, also after a review. Those of accounts that were a day old hide it when they are enough, but never one of Oak. */
   async report(session: Session, owner: string, name: string, { reason, text }: z.infer<typeof ReportBodySchema>): Promise<void> {
     await this.db.transaction(async (tx) => {
       await tx.select({ name: packages.name }).from(packages).where(at(owner, name)).for('update');
       const { row } = await this.packages.need(session, owner, name, tx);
       const added = await tx.insert(packageReports).values({ userId: session.user.id, owner, name, reason, text }).onConflictDoNothing().returning({ name: packageReports.name });
       if (added.length === 0) throw new ConflictException(cloudTexts().packages.alreadyReported);
-      if (row.hidden) return;
+      // Those of Oak are in the diagrams of everybody: only a reviewer takes one away.
+      if (row.hidden || owner === OFFICIAL) return;
       const counted = await tx
         .select({ name: packageReports.name })
         .from(packageReports)

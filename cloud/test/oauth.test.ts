@@ -1,7 +1,7 @@
 import { auth } from '@modelcontextprotocol/sdk/client/auth.js';
 import type { OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js';
 import { createHash } from 'node:crypto';
-import { sql, type SQL } from 'drizzle-orm';
+import { isNull, sql, type SQL } from 'drizzle-orm';
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -9,7 +9,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CloudApp } from '../src/app.js';
-import { DEFAULT_LIMITS, type CloudOptions } from '../src/config.js';
+import { DEFAULT_LIMITS, resolveConfig, type CloudOptions } from '../src/config.js';
+import { oauthClients } from '../src/db/schema.js';
+import { ClientsService } from '../src/oauth/clients.service.js';
 import { LOST_ANSWER_MS } from '../src/oauth/grants.service.js';
 import { App, approve, CALLBACK, connectApp, openMcp, openRequest } from './app-client.js';
 import { Client, fakeGoogle, googleUser, guest, startApp, until } from './helpers.js';
@@ -278,15 +280,61 @@ describe('the apps that register themselves', () => {
     expect([res.status, await res.json()]).toEqual([201, expect.objectContaining({ redirect_uris: kept })]);
   });
 
-  it('and wait for a first person are so many in all, without harm to the ones in use', async () => {
+  it('are read once when many ask at once, and one that gives nothing is not asked again right away', async () => {
+    const asked: string[] = [];
+    const readDocument = async (id: string): Promise<{ text: string; maxAgeMs: undefined }> => {
+      asked.push(id);
+      await new Promise((ok) => setTimeout(ok, 20));
+      if (id.endsWith('/none.json')) throw new Error('no answer');
+      return { text: JSON.stringify({ client_id: id, redirect_uris: [CALLBACK] }), maxAgeMs: undefined };
+    };
+    const clients = new ClientsService(server.db, resolveConfig({ mode: 'cloud', readDocument }));
+    const id = 'https://apps.example/one.json';
+    const found = await Promise.all(Array.from({ length: 40 }, () => clients.find(id)));
+    expect(asked).toEqual([id]);
+    expect(found.every((client) => client?.id === id)).toBe(true);
+
+    const none = 'https://apps.example/none.json';
+    const now = Date.now();
+    for (let i = 0; i < 5; i++) expect(await clients.find(none, now + i)).toBeUndefined();
+    expect(asked).toEqual([id, none]);
+    await clients.find(none, now + 61_000);
+    expect(asked).toHaveLength(3);
+  });
+
+  it('make this server ask one site only some times in a minute, and keep the first ones of a long list', async () => {
+    let reads = 0;
+    const readDocument = async (id: string): Promise<{ text: string; maxAgeMs: undefined }> => {
+      reads += 1;
+      return { text: JSON.stringify({ client_id: id, redirect_uris: [CALLBACK] }), maxAgeMs: undefined };
+    };
+    const clients = new ClientsService(server.db, resolveConfig({ mode: 'cloud', readDocument }));
+    for (let i = 0; i < 100; i++) await clients.find(`https://one.example/${i}.json`);
+    expect(reads).toBe(30);
+    expect((await clients.find('https://two.example/a.json'))?.id).toBe('https://two.example/a.json');
+    expect((await clients.find('https://one.example/0.json'))?.id).toBe('https://one.example/0.json');
+    expect(reads).toBe(31);
+  });
+
+  it('and wait for a first person are so many in all, and the oldest gives its place, without harm to the ones in use', async () => {
     await restart({ limits: { unusedApps: 2 } });
     const app = await connectApp(ana);
-    const waiting = [await register(), await register()];
-    expect(await refused(await askToRegister())).toEqual([503, 'temporarily_unavailable']);
+    const waiting = [await register(), await register(), await register()];
     expect((await refresh(app)).status).toBe(200);
     await openRequest(ana, page(app.information?.client_id ?? ''));
-    await approve(ana, page(waiting[0] ?? ''));
+    const first = page(waiting[0] ?? '');
+    expect((await ana.send('GET', first.pathname + first.search)).status).toBe(400);
+    await approve(ana, page(waiting[1] ?? ''));
     expect((await askToRegister()).status).toBe(201);
+  });
+
+  it('of a flood from a few networks give their places, and the one of somebody else stays', async () => {
+    await restart({ trustProxy: 1, limits: { unusedApps: 6 } });
+    const waiting = async (): Promise<string[]> => (await server.db.select({ id: oauthClients.id }).from(oauthClients).where(isNull(oauthClients.usedAt))).map(({ id }) => id);
+    const mine = ((await (await askToRegister(undefined, from('203.0.113.9'))).json()) as { client_id: string }).client_id;
+    for (let i = 0; i < 40; i++) expect((await askToRegister(undefined, from(`2001:db8:${i % 3}::${i}`))).status).toBe(201);
+    expect(await waiting()).toContain(mine);
+    expect(await waiting()).toHaveLength(6);
   });
 
   it('are still counted after a restart', async () => {
@@ -295,7 +343,8 @@ describe('the apps that register themselves', () => {
       await restart({ dataDir, limits: { unusedApps: 1 } });
       await register();
       await restart({ dataDir, limits: { unusedApps: 1 } });
-      expect((await askToRegister()).status).toBe(503);
+      await register();
+      expect(await server.db.$count(oauthClients)).toBe(1);
     } finally {
       await restart();
       await rm(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });

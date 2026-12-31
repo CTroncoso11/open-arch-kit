@@ -8,6 +8,7 @@ import { useComments } from '../store/comments';
 import { COLLAB_PUSH_MS, PUSH_BUDGET_MS, TYPING_PUSH_MS, useDoc } from '../store/doc';
 import { usePresence } from '../store/presence';
 import { useUi } from '../store/ui';
+import { unsentDocs } from '../store/unsent-docs';
 import { useWorkspace } from '../store/workspace';
 import { json, notFound, setupDom, stubFetch } from '../test/setup-dom';
 import { CONVERT_BUDGET_MS, MAX_SHOW_MS, SHOW_MS, UNDO_CAPTURE_MS } from './binding';
@@ -17,8 +18,10 @@ import { usePreview } from '../store/preview';
 import { DOC_META } from 'oak-sync';
 import type { CloudDoc, DocRole } from '../api/cloud';
 import { LOST_FIELD_KEYS_MS, LOST_FIELD_NOTICE } from './focus-guard';
-import { ACCESS_CHECK_MS, AHEAD_MS, closeCloudDoc, configureSync, connectAhead, openCloudDoc, readLocalCopy, REFUSAL_RETRY_MS, type CloudDocRef, type OpenOptions, type ProviderEvents } from './session';
+import { ACCESS_CHECK_MS, AHEAD_MS, closeCloudDoc, configureSync, connectAhead, openCloudDoc, readLocalCopy, REFUSAL_RETRY_MS, SMALLER_MS, type CloudDocRef, type OpenOptions, type ProviderEvents } from './session';
 import { useSync } from './status';
+import { CLOSE } from '../../../src/sync/protocol.ts';
+import { collabTexts } from '../../../src/i18n/collab.ts';
 import { readCursorMessage, type CursorSample, type CursorState } from '../../../src/cursors.ts';
 import { cursorTrack } from '../store/cursors';
 import { reportCursor, reportView } from './cursor-port';
@@ -665,6 +668,75 @@ describe('connection', () => {
     p.on.closed(undefined);
     expect(useSync.getState().lost).toBeUndefined();
     expect(p.connected).toBe(true);
+  });
+});
+
+describe('changes that the server does not keep', () => {
+  const add = (...ids: string[]) => useDoc.getState().edit((doc) => ({ ...doc, nodes: nodes(...ids) }));
+
+  it('a change over the size limit stops the socket, says why and never says saved; a smaller document goes out again', async () => {
+    const p = await open();
+    expect(add('a', 'b'.repeat(5000))).toBe(true);
+    settle();
+    p.on.closed(CLOSE.tooBig);
+    p.on.status('offline');
+    expect(p.connected).toBe(false);
+    expect(useSync.getState()).toMatchObject({ tooBig: true, status: 'offline', access: 'edit' });
+    expect(useSync.getState().lost).toBeUndefined();
+    expect(useDoc.getState().saveState).toBe('dirty');
+    expect(useUi.getState().toast).toBe(collabTexts().access.tooBig);
+    expect(unsentDocs()).toEqual(['d1']);
+
+    expect(add('a', 'b'.repeat(5000), 'c')).toBe(true);
+    vi.advanceTimersByTime(SMALLER_MS + COLLAB_PUSH_MS);
+    expect(p.connected).toBe(false);
+
+    expect(add('a', 'c')).toBe(true);
+    vi.advanceTimersByTime(SMALLER_MS + COLLAB_PUSH_MS);
+    expect(p.connected).toBe(true);
+    // Also what the history kept is out, or the server would refuse it again.
+    expect(Y.encodeStateAsUpdate(p.awareness.doc).length).toBeLessThan(5000);
+    p.on.status('online');
+    p.on.synced(true);
+    expect(useSync.getState()).toMatchObject({ status: 'online' });
+    expect(useSync.getState().tooBig).toBeUndefined();
+    expect(useDoc.getState().saveState).toBe('saved');
+    expect(unsentDocs()).toEqual([]);
+  });
+
+  it('leaving a document with a change that was too big keeps the copy of this browser', async () => {
+    const dropped = vi.fn();
+    vi.stubGlobal('indexedDB', { deleteDatabase: dropped });
+    const p = await open();
+    add('a', 'b'.repeat(5000));
+    settle();
+    p.on.closed(CLOSE.tooBig);
+    closeCloudDoc();
+    expect(dropped).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('while the database of the server is away it is not saved, and it is again once the server says so or syncs', async () => {
+    const p = await open();
+    add('a', 'b');
+    settle();
+    expect(useDoc.getState().saveState).toBe('saved');
+    p.on.stored(false);
+    expect(useDoc.getState().saveState).toBe('dirty');
+    expect(unsentDocs()).toEqual(['d1']);
+    p.on.stored(true);
+    expect(useDoc.getState().saveState).toBe('saved');
+    expect(unsentDocs()).toEqual([]);
+
+    p.on.stored(false);
+    p.on.synced(true);
+    expect(useDoc.getState().saveState).toBe('dirty');
+    p.on.status('offline');
+    p.on.synced(false);
+    expect(useDoc.getState().saveState).toBe('dirty');
+    p.on.status('online');
+    p.on.synced(true);
+    expect(useDoc.getState().saveState).toBe('saved');
   });
 });
 

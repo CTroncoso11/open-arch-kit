@@ -5,6 +5,8 @@ import { hostname } from 'node:os';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
 
 const LOOPBACK_NAMES: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+/** Whether a host is a name of this machine. */
+export const isLoopback = (host: string): boolean => LOOPBACK_NAMES.has(host.toLowerCase());
 export const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 export const LAN_COOKIE = 'oak_lan';
 export const LAN_PARAM = 'k';
@@ -17,15 +19,16 @@ export const hostnameOf = (host: string): string | undefined => {
   }
 };
 
+/** Whether a host name cannot be of a web page: a name of this machine, *.localhost or an IP literal. */
+export const isOwnName = (name: string): boolean => isLoopback(name) || name.endsWith('.localhost') || isIP(name.replace(/^\[|\]$/g, '')) !== 0 || name === hostname().toLowerCase();
+
 /**
  * Whether a request may reach a local server under this Host: loopback names, *.localhost, IP literals and this
  * machine's name. A DNS-rebinding page always arrives under its own domain name, so it is refused.
  */
 export function hostAllowed(host: string | undefined): boolean {
   const name = host ? hostnameOf(host) : undefined;
-  if (!name) return false;
-  if (LOOPBACK_NAMES.has(name) || name.endsWith('.localhost') || isIP(name.replace(/^\[|\]$/g, '')) !== 0) return true;
-  return name === hostname().toLowerCase();
+  return name !== undefined && isOwnName(name);
 }
 
 /** Whether a browser `Origin` may change things: absent (curl, the MCP) or the server's own host. */

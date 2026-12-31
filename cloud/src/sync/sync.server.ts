@@ -6,11 +6,14 @@ import { SessionsService, type Session } from '../auth/sessions.service.js';
 import type { CloudConfig } from '../config.js';
 import type { LinkRole, Role } from '../db/schema.js';
 import { AccessService, peerAccess } from '../docs/access.service.js';
-import { bearerToken, pathOf, queryOf } from '../http.js';
+import { isDatabaseAway } from '../db/failure.js';
+import { bearerToken, errorMessage, pathOf, queryOf } from '../http.js';
 import { requestLang } from '../../../src/i18n/request-lang.js';
+import { CLOSE } from '../../../src/sync/protocol.js';
+import { bytesOf } from '../../../src/sync/socket-bytes.js';
 import { refusal } from '../origin.js';
-import { TokenBucket } from '../rate-limit.js';
-import { CLOSE, type PeerSocket } from './room.js';
+import { RateLimitService, TokenBucket } from '../rate-limit.js';
+import type { PeerSocket } from './room.js';
 import { ACCESS_REVOKED, DOC_DELETED, JoinRefused, RoomsService } from './rooms.service.js';
 
 const SYNC_PATH = /^\/sync\/([^/]+)\/?$/;
@@ -21,12 +24,12 @@ export interface SyncDeps {
   sessions: SessionsService;
   access: AccessService;
   rooms: RoomsService;
+  limits: RateLimitService;
 }
 
-const bytesOf = (data: RawData): Uint8Array => (Array.isArray(data) ? Buffer.concat(data) : data instanceof ArrayBuffer ? new Uint8Array(data) : data);
 
 /** Reason phrases stay ASCII: they travel in the HTTP status line. */
-const REASONS = { 401: 'No autorizado', 403: 'Sin permiso', 404: 'No encontrado', 421: 'Host no permitido', 500: 'Error interno' } as const;
+const REASONS = { 401: 'No autorizado', 403: 'Sin permiso', 404: 'No encontrado', 421: 'Host no permitido', 429: 'Demasiadas conexiones', 500: 'Error interno', 503: 'Vuelve en unos segundos' } as const;
 
 function refuse(socket: Duplex, status: keyof typeof REASONS): void {
   if (!socket.writable) return void socket.destroy();
@@ -77,7 +80,7 @@ export function attachSync(server: Server, deps: SyncDeps): { close: () => void 
   const recheck = async (req: IncomingMessage, docId: string): Promise<LinkRole | JoinRefused> => {
     const now = await authorize(req, docId);
     if ('role' in now) return peerAccess(now.role);
-    return now.status === 404 ? new JoinRefused(1000, DOC_DELETED) : new JoinRefused(CLOSE.policy, ACCESS_REVOKED);
+    return now.status === 404 ? new JoinRefused(CLOSE.gone, DOC_DELETED) : new JoinRefused(CLOSE.policy, ACCESS_REVOKED);
   };
 
   const accept = async (req: IncomingMessage, socket: Duplex, head: Buffer, docId: string): Promise<void> => {
@@ -88,6 +91,7 @@ export function attachSync(server: Server, deps: SyncDeps): { close: () => void 
     const caller = await authorize(req, docId);
     if (!('role' in caller)) return refuse(socket, caller.status === 401 ? 401 : 403);
     const { session, role } = caller;
+    if (!deps.limits.allows(session.user.id, 'join')) return refuse(socket, 429);
     if (socket.destroyed) return;
     wss.handleUpgrade(req, socket, head, (ws) => {
       ws.on('error', (err) => logger.warn(`Se cerró un socket de ${docId}: ${err.message}`));
@@ -112,8 +116,8 @@ export function attachSync(server: Server, deps: SyncDeps): { close: () => void 
         },
         (err: unknown) => {
           if (err instanceof JoinRefused) return ws.close(err.code, err.reason);
-          logger.error(`No se pudo abrir el documento ${docId}: ${String(err)}`);
-          ws.close(1011);
+          logger.error(`No se pudo abrir el documento ${docId}: ${errorMessage(err)}`);
+          ws.close(isDatabaseAway(err) ? CLOSE.restart : CLOSE.failed);
         },
       );
     });
@@ -130,8 +134,8 @@ export function attachSync(server: Server, deps: SyncDeps): { close: () => void 
       return refuse(socket, 404);
     }
     accept(req, socket, head, docId).catch((err: unknown) => {
-      logger.error(String(err));
-      refuse(socket, 500);
+      logger.error(`No se pudo entrar a un documento: ${errorMessage(err)}`);
+      refuse(socket, isDatabaseAway(err) ? 503 : 500);
     });
   };
   server.on('upgrade', onUpgrade);

@@ -22,6 +22,8 @@ services:
       context: ..
       dockerfile: cloud/Dockerfile
     restart: unless-stopped
+    # It saves the last changes before it goes.
+    stop_grace_period: 20s
     environment:
       OAK_MODE: cloud
       PORT: 4900

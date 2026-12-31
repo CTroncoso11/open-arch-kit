@@ -33,6 +33,25 @@ export class WaitingList<T> {
     if (item) item.expiresAt = expiresAt;
   }
 
+  get size(): number {
+    return this.items.size;
+  }
+
+  /** Takes out the oldest one of the network that has the most, and answers its key: who fills the list pays for the place. */
+  dropFromBiggest(): string | undefined {
+    const held = new Map<string, { count: number; oldest: string }>();
+    let most: { count: number; oldest: string } | undefined;
+    for (const [key, { owners }] of this.items) {
+      const network = owners.at(-1) ?? '';
+      const found = held.get(network) ?? { count: 0, oldest: key };
+      found.count += 1;
+      held.set(network, found);
+      if (!most || found.count > most.count) most = found;
+    }
+    if (most) this.items.delete(most.oldest);
+    return most?.oldest;
+  }
+
   delete(key: string): void {
     this.items.delete(key);
   }

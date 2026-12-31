@@ -9,30 +9,35 @@ import { uiLang, type Lang } from 'oak-format/engine/i18n/lang.js';
 import { speakIn } from '../../../src/i18n/request-lang.js';
 import { MESSAGE_CURSOR, readCursorMessage, readUint } from '../../../src/cursors.js';
 import { boundGesture, MAX_GESTURE_CHARS } from '../../../src/gesture.js';
-import { DOC_ROOT, DOC_SOURCE, SHARED_CONTAINERS, type JsonObject } from '../../../src/sync/index.js';
+import { DOC_RENAMES, DOC_ROOT, DOC_SOURCE, SHARED_CONTAINERS, type JsonObject } from '../../../src/sync/index.js';
+import { CLOSE, MESSAGE_AUTH, MESSAGE_AWARENESS, MESSAGE_SYNC, storedMessage } from '../../../src/sync/protocol.js';
 import type { LinkRole } from '../db/schema.js';
 import { errorMessage } from '../http.js';
 import { TokenBucket } from '../rate-limit.js';
 import { changesNothing, commentEditAllowed, commentLists, onlyCommentPaths } from './comment-guard.js';
 import { CursorRelay } from './cursor-relay.js';
 import type { DocStore } from './doc-store.js';
-import { awarenessMessage, MAX_BUFFERED_BYTES, MESSAGE_AWARENESS, MESSAGE_SYNC, Relay, relayWindow, type RelaySocket } from './relay.js';
+import { awarenessMessage, MAX_BUFFERED_BYTES, Relay, relayWindow, type RelaySocket } from './relay.js';
 import { followDiagramInTexts } from './shared-text.js';
 import { kindOf, yjsSync } from './ydoc.js';
 import { cloudTexts } from '../../../src/i18n/cloud.js';
 
-export const MESSAGE_AUTH = 2;
-
 /** Origin of the shared containers the server adds itself (no peer made them). */
 export const SHARED_ORIGIN = Symbol('oak-shared-containers');
+
+/** Origin of what the server does to the notes beside the diagram (`pruneNotes`): nobody edited the document. */
+export const NOTES_ORIGIN = Symbol('oak-notes');
 
 /** Origin of the shared texts the room writes again after a change of the diagram alone; `author` made that change. */
 class TextOrigin {
   constructor(readonly author: string | null) {}
 }
 
-/** WebSocket close codes the room hangs up with. */
-export const CLOSE = { invalid: 1007, policy: 1008, tooBig: 1009, full: 1013 } as const;
+/** Origin of the changes that another server stored: they are not stored again, and what follows from them is that server's work. */
+const STORED_ORIGIN = Symbol('oak-stored-elsewhere');
+
+export const DOC_DELETED = 'Documento borrado';
+export const NO_ROOM_TO_KEEP = 'La base no responde';
 
 /** One connected client: `send` delivers a binary message, `close` hangs up. */
 export interface PeerSocket extends RelaySocket {
@@ -59,7 +64,14 @@ interface Peer extends PeerInfo {
 }
 
 /** The writes a room makes. */
-export type RoomStore = Pick<DocStore, 'append' | 'compact' | 'saveVersion' | 'setKind' | 'touch'>;
+export type RoomStore = Pick<DocStore, 'append' | 'compact' | 'saveVersion' | 'setKind' | 'since' | 'touch'>;
+
+/** Some changes of a document are not in the database yet. The room keeps them and tries again. */
+export class NotStored extends Error {
+  constructor(cause: unknown) {
+    super('La base no guardó los últimos cambios.', { cause });
+  }
+}
 
 export interface RoomOptions {
   store: RoomStore;
@@ -69,6 +81,10 @@ export interface RoomOptions {
   flushEvery: number;
   relayMs: number;
   maxDocBytes: number;
+  /** While the database is away: whether the server still has memory for changes that it cannot store. Default: always. */
+  mayKeepMore?: () => boolean;
+  /** Another server deleted the document: the room stores nothing more. */
+  onGone?: () => void;
 }
 
 interface AwarenessChange {
@@ -77,9 +93,14 @@ interface AwarenessChange {
   removed: number[];
 }
 
+/** Changes that wait to be stored together. */
 interface Batch {
   updates: Uint8Array[];
+  bytes: number;
+  /** Who made them; null when they are of several people, or of the server. */
   userId: string | null;
+  /** False when it only has what the server does to the notes: then the document keeps its last edit time. */
+  isEdit: boolean;
 }
 
 interface AwarenessEntry {
@@ -90,6 +111,11 @@ interface AwarenessEntry {
 
 /** documents.updated_at is written at most this often while a room is busy. */
 const TOUCH_MS = 30_000;
+/** Waits between the tries to store what the database did not take: each one is the double of the one before. */
+const FIRST_RETRY_MS = 250;
+const MAX_RETRY_MS = 10_000;
+/** A write that takes longer than this is told to the people as one that failed. */
+const SLOW_MS = 3000;
 const MAX_AWARENESS_STATE = 4096;
 const ASKS_PER_SECOND = 1;
 const ASKS_AT_ONCE = 5;
@@ -109,11 +135,27 @@ export class Room {
   /** Author of updates made by the server itself (restore, rename). */
   actor: string | null = null;
   discarded = false;
-  private queue: Promise<void> = Promise.resolve();
-  private dirty = false;
+  /** Changes since the room opened, and how many of them the last automatic version has. */
+  private edits = 0;
+  private versionedEdits = 0;
+  /** The write under way: one at a time, so the numbers of the history go up in order. */
+  private writing: Promise<void> | undefined;
+  private writingBytes = 0;
+  /** Somebody waits for all that came, so the write does not leave the last changes for the next batch. */
+  private isAwaited = false;
+  /** Writes that failed in a row. */
+  private failures = 0;
+  /** False while the people know that the database did not take, or did not answer about, a change. */
+  private hasToldStored = true;
+  /** Another server stored changes that this one could not read yet. */
+  private isBehind = false;
+  /** A write failed without an answer: the database may have it after all, with a number this room did not see. */
+  private isUnsure = false;
+  private hasWarnedOfOther = false;
   private lang: Lang = 'es';
   private lastVersionAt = Date.now();
   private batch: Batch | undefined;
+  /** Waits to write the batch, or to try again after a failure. */
   private flushTimer: NodeJS.Timeout | undefined;
   private touchedAt = 0;
   private untouched = false;
@@ -125,6 +167,8 @@ export class Room {
   private readonly pages = new Map<number, string | null>();
   private readonly awarenessOwners = new Map<number, PeerSocket>();
   private readonly logger = new Logger('sync');
+  /** The notes written since the last `pruneNotes`. */
+  private readonly newNotes = new Set<string>();
   /**
    * Copy of the document that updates of view and comment peers are tried on before they reach it. Made on first use
    * and kept in step with every applied update; a refused update spoils it, so it is dropped and made again.
@@ -152,6 +196,9 @@ export class Room {
     });
     doc.on('update', (update: Uint8Array, origin: unknown) => this.onUpdate(update, origin));
     doc.getMap(DOC_ROOT).observeDeep((events, tr) => this.addSharedContainers(events, tr));
+    doc.getMap(DOC_RENAMES).observe((event) => {
+      if (event.transaction.origin !== NOTES_ORIGIN) for (const key of event.keysChanged) this.newNotes.add(key);
+    });
     doc.on('afterTransaction', (tr: Y.Transaction) => this.followDiagram(tr));
     this.awareness.on('update', (change: AwarenessChange, origin: unknown) => this.onAwareness(change, origin));
   }
@@ -172,6 +219,7 @@ export class Room {
     socket.send(encoding.toUint8Array(encoder));
     const clients = [...this.awareness.getStates().keys()];
     if (clients.length > 0) socket.send(awarenessMessage(this.awareness, clients));
+    if (!this.isStored) socket.send(storedMessage(false));
     this.cursors.join(socket);
   }
 
@@ -196,22 +244,40 @@ export class Room {
     }
   }
 
-  /** Resolves once every update received so far is stored. */
+  /** False while the database did not take a change that it was asked to store. */
+  get isStored(): boolean {
+    return this.hasToldStored;
+  }
+
+  /** Memory of the changes that wait for the database. */
+  get unstoredBytes(): number {
+    return this.writingBytes + (this.batch?.bytes ?? 0);
+  }
+
+  /** Resolves once every update received so far is stored; rejects with NotStored when the database does not take them now. */
   flush(): Promise<void> {
-    this.writeBatch();
-    return this.queue;
+    if (this.discarded || (!this.batch && !this.writing && !this.isBehind)) return Promise.resolve();
+    this.isAwaited = true;
+    return (this.writing ??= this.write());
   }
 
   /** Last writes before the room leaves memory: the auto version if due, the last edit time and the document kind. */
   async finish(): Promise<void> {
+    if (!this.discarded) this.pruneNotes();
     await this.flush();
     if (this.discarded) return;
-    if (this.dirty) await this.autoVersion(true);
+    await this.autoVersion();
     if (this.untouched) {
       this.untouched = false;
       await this.opts.store.touch(this.id);
     }
     await this.opts.store.setKind(this.id, kindOf(this.content()));
+  }
+
+  /** Old notes hold what people deleted. `unknownAt`: when the ones that have no time were written, at the latest; `all`: also the new ones. */
+  pruneNotes(options: { unknownAt?: number; all?: boolean } = {}): void {
+    yjsSync.pruneNotes(this.doc, { ...options, rewritten: this.newNotes }, NOTES_ORIGIN);
+    this.newNotes.clear();
   }
 
   /** Closes the peers that `match` picks; returns how many. */
@@ -249,6 +315,11 @@ export class Room {
     }
     if (step !== syncProtocol.messageYjsSyncStep2 && step !== syncProtocol.messageYjsUpdate) return;
     const update = decoding.readVarUint8Array(decoder);
+    if (!this.isStored && this.opts.mayKeepMore?.() === false) {
+      // The browser keeps the change and sends it again when it comes back.
+      socket.close(CLOSE.restart, NO_ROOM_TO_KEEP);
+      return;
+    }
     if (!this.fits(update)) {
       socket.close(CLOSE.tooBig, 'Documento demasiado grande');
       return;
@@ -387,8 +458,8 @@ export class Room {
     const peer = this.peers.get(origin as PeerSocket);
     if (peer || this.actor) this.lang = peer?.lang ?? uiLang();
     this.size += update.length;
-    this.dirty = true;
-    this.addToBatch(update, author);
+    if (origin !== NOTES_ORIGIN) this.edits += 1;
+    if (origin !== STORED_ORIGIN) this.addToBatch(update, author, origin !== NOTES_ORIGIN);
   }
 
   /**
@@ -396,7 +467,7 @@ export class Room {
    * so two people adding its first comment or position at once both land in the same list. Looks only at what changed.
    */
   private addSharedContainers(events: Y.YEvent<Y.AbstractType<unknown>>[], tr: Y.Transaction): void {
-    if (tr.origin === SHARED_ORIGIN) return;
+    if (tr.origin === SHARED_ORIGIN || tr.origin === STORED_ORIGIN || tr.origin === NOTES_ORIGIN) return;
     const touched = new Set<Y.AbstractType<unknown>>();
     const add = (value: unknown): void => {
       if (value instanceof Y.AbstractType) touched.add(value);
@@ -433,52 +504,178 @@ export class Room {
     }
     const before = this.model;
     this.model = this.content();
-    if (changed.some((type) => Object.is(type, texts))) return;
+    if (tr.origin === STORED_ORIGIN || changed.some((type) => Object.is(type, texts))) return;
     const author = this.peers.get(tr.origin as PeerSocket)?.userId ?? this.actor;
     followDiagramInTexts(this.doc, before, this.model, new TextOrigin(author));
   }
 
-  private addToBatch(update: Uint8Array, userId: string | null): void {
-    if (this.batch && this.batch.userId !== userId) this.writeBatch();
-    const batch = (this.batch ??= { updates: [], userId });
+  private addToBatch(update: Uint8Array, userId: string | null, isEdit: boolean): void {
+    const batch = (this.batch ??= { updates: [], bytes: 0, userId, isEdit });
+    if (batch.userId !== userId) batch.userId = null;
+    batch.isEdit ||= isEdit;
     batch.updates.push(update);
-    if (batch.updates.length >= this.opts.flushEvery) this.writeBatch();
-    else this.flushTimer ??= setTimeout(() => this.writeBatch(), this.opts.flushMs);
+    batch.bytes += update.length;
+    // After a failure, the next try is already on its way.
+    if (this.failures > 0) return;
+    if (batch.updates.length >= this.opts.flushEvery) this.writeSoon();
+    else this.flushTimer ??= setTimeout(() => this.writeSoon(), this.opts.flushMs);
   }
 
-  /** Queues the buffered updates as one stored row. */
-  private writeBatch(): void {
-    clearTimeout(this.flushTimer);
+  private writeSoon(): void {
     this.flushTimer = undefined;
-    const batch = this.batch;
-    if (!batch) return;
-    this.batch = undefined;
-    const seq = ++this.seq;
+    // `write` logged the failure and set the next try.
+    (this.writing ??= this.write()).catch(() => undefined);
+  }
+
+  /** Stores the batches, one row each; one that is not full waits its time, unless somebody waits for it. What the database does not take stays, for the next try. */
+  private async write(): Promise<void> {
+    let isDue = true;
+    try {
+      while (!this.discarded && (isDue || this.isBehind)) {
+        clearTimeout(this.flushTimer);
+        this.flushTimer = undefined;
+        const { batch } = this;
+        this.batch = undefined;
+        this.writingBytes = batch?.bytes ?? 0;
+        const slow = setTimeout(() => this.tell(false), SLOW_MS);
+        try {
+          if (batch) await this.store(batch);
+          if (this.isBehind) await this.catchUp();
+        } catch (err) {
+          this.retryLater(err);
+          throw new NotStored(err);
+        } finally {
+          clearTimeout(slow);
+          this.writingBytes = 0;
+        }
+        this.settled();
+        await this.tidy();
+        isDue = this.isBatchDue();
+      }
+    } finally {
+      this.writing = undefined;
+      this.isAwaited = false;
+      if (this.batch && !this.discarded) this.flushTimer ??= setTimeout(() => this.writeSoon(), this.opts.flushMs);
+    }
+  }
+
+  /** Whether what came during the last write goes now, and not with the next batch. */
+  private isBatchDue(): boolean {
+    return this.batch !== undefined && (this.isAwaited || this.batch.updates.length >= this.opts.flushEvery);
+  }
+
+  private async store(batch: Batch): Promise<void> {
     const now = Date.now();
-    const touch = now - this.touchedAt >= TOUCH_MS;
-    if (touch) this.touchedAt = now;
-    this.untouched = !touch;
-    this.enqueue(async () => {
+    const touch = batch.isEdit && now - this.touchedAt >= TOUCH_MS;
+    let seq: number | undefined;
+    try {
       const update = batch.updates.length === 1 ? batch.updates[0] : Y.mergeUpdates(batch.updates);
       if (!update) return;
-      await this.opts.store.append(this.id, seq, update, batch.userId, touch);
-      if (++this.sinceSnapshot >= this.opts.compactEvery) {
-        this.sinceSnapshot = 0;
-        const state = this.state();
-        this.size = state.length;
-        await this.opts.store.compact(this.id, seq, state);
-      }
-      await this.autoVersion(false);
-    });
+      // Merged once: a try that fails does not merge them all again.
+      batch.updates = [update];
+      seq = await this.opts.store.append(this.id, update, batch.userId, touch);
+    } catch (err) {
+      this.keep(batch);
+      this.isUnsure = true;
+      throw err;
+    }
+    if (seq === undefined) return this.gone();
+    if (touch) this.touchedAt = now;
+    if (batch.isEdit) this.untouched = !touch;
+    this.sinceSnapshot += 1;
+    if (seq === this.seq + 1) this.seq = seq;
+    else this.isBehind = true;
   }
 
-  private async autoVersion(closing: boolean): Promise<void> {
+  /** Puts back a batch that was not stored, before what came after it. It never takes more memory than the whole document. */
+  private keep(batch: Batch): void {
+    const later = this.batch;
+    const updates = [...batch.updates, ...(later?.updates ?? [])];
+    const userId = !later || later.userId === batch.userId ? batch.userId : null;
+    let bytes = updates.reduce((sum, u) => sum + u.length, 0);
+    // `size` is an upper bound, which counts what was written over since.
+    if (bytes > this.size / 2) {
+      const state = this.state();
+      this.size = state.length;
+      if (bytes > state.length) {
+        updates.splice(0, updates.length, state);
+        bytes = state.length;
+      }
+    }
+    this.batch = { updates, bytes, userId, isEdit: batch.isEdit || (later?.isEdit ?? false) };
+  }
+
+  /** Reads what another server stored: its people see the same, and a compaction here does not lose it. */
+  private async catchUp(): Promise<void> {
+    if (!this.isUnsure && !this.hasWarnedOfOther) {
+      this.hasWarnedOfOther = true;
+      this.logger.warn(`Otro servidor guarda cambios del documento ${this.id} en esta base. No se pierde ninguno, pero la gente de cada servidor ve tarde los del otro: deja uno solo.`);
+    }
+    const { updates, seq } = await this.opts.store.since(this.id, this.seq);
+    if (this.discarded) return;
+    this.doc.transact(() => {
+      for (const update of updates) Y.applyUpdate(this.doc, update);
+    }, STORED_ORIGIN);
+    this.seq = Math.max(this.seq, seq);
+    this.sinceSnapshot += updates.length;
+    this.isBehind = false;
+    this.isUnsure = false;
+  }
+
+  private retryLater(err: unknown): void {
+    if (this.discarded) return;
+    if (this.failures === 0) this.logger.error(`No se pudo guardar el documento ${this.id}, se reintenta: ${errorMessage(err)}`);
+    this.tell(false);
+    const wait = Math.min(FIRST_RETRY_MS * 2 ** this.failures, MAX_RETRY_MS);
+    this.failures += 1;
+    clearTimeout(this.flushTimer);
+    this.flushTimer = setTimeout(() => this.writeSoon(), wait);
+  }
+
+  private settled(): void {
+    if (this.discarded) return;
+    if (this.failures > 0) this.logger.warn(`El documento ${this.id} ya está guardado.`);
+    this.failures = 0;
+    this.tell(true);
+  }
+
+  private tell(stored: boolean): void {
+    if (stored === this.hasToldStored) return;
+    this.hasToldStored = stored;
+    for (const socket of this.peers.keys()) socket.send(storedMessage(stored));
+  }
+
+  /** The document was deleted by another server. */
+  private gone(): void {
+    this.discarded = true;
+    this.closePeers(undefined, CLOSE.gone, DOC_DELETED);
+    this.opts.onGone?.();
+  }
+
+  /** What follows a write, when it is due. Without it nothing is lost, so a failure waits for the next write. */
+  private async tidy(): Promise<void> {
+    if (this.discarded) return;
+    try {
+      if (this.sinceSnapshot >= this.opts.compactEvery && !this.isBehind) {
+        this.pruneNotes();
+        const state = this.state();
+        this.size = state.length;
+        if (await this.opts.store.compact(this.id, this.seq, state)) this.sinceSnapshot = 0;
+        else this.isBehind = true;
+      }
+      await this.autoVersion();
+    } catch (err) {
+      this.logger.warn(`No se pudo ordenar la historia del documento ${this.id}: ${errorMessage(err)}`);
+    }
+  }
+
+  private async autoVersion(): Promise<void> {
     const now = Date.now();
-    if (!this.dirty || now - this.lastVersionAt < this.opts.autoVersionMs) return;
-    if (closing && this.discarded) return;
-    this.lastVersionAt = now;
-    this.dirty = false;
+    const { edits } = this;
+    if (edits === this.versionedEdits || now - this.lastVersionAt < this.opts.autoVersionMs) return;
     await this.opts.store.saveVersion({ docId: this.id, name: speakIn(this.lang, () => autoVersionName(new Date(now))), auto: true, state: this.state(), userId: null });
+    this.lastVersionAt = now;
+    this.versionedEdits = edits;
   }
 
   private onAwareness({ added, updated, removed }: AwarenessChange, origin: unknown): void {
@@ -507,16 +704,5 @@ export class Room {
       this.pages.set(id, page);
       this.cursors.turnedPage(id);
     }
-  }
-
-  private enqueue(task: () => Promise<void>): void {
-    this.queue = this.queue.then(async () => {
-      if (this.discarded) return;
-      try {
-        await task();
-      } catch (err) {
-        this.logger.error(`No se pudo guardar el documento ${this.id}: ${errorMessage(err)}`);
-      }
-    });
   }
 }

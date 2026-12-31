@@ -12,8 +12,8 @@ import { RateLimitService } from '../rate-limit.js';
 import { TicketsService } from './tickets.service.js';
 import { TokensService, hashToken } from './tokens.service.js';
 import { cloudTexts } from '../../../src/i18n/cloud.js';
+import { SESSION_COOKIE } from '../../../src/sync/protocol.js';
 
-export const SESSION_COOKIE = 'oak_session';
 /** The cookie's name before the product was called Oak: a guest has nothing else to get back to their diagrams. */
 const OLD_SESSION_COOKIE = 'dk_session';
 const SESSION_DAYS: Record<UserKind, number> = { local: 365, guest: GUEST_DAYS, google: 30 };

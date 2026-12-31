@@ -1,11 +1,9 @@
 import type { onRequestHookHandler } from 'fastify';
 import type { IncomingMessage } from 'node:http';
-import { isIP } from 'node:net';
-import { hostname } from 'node:os';
-import { isLoopback, type CloudConfig } from './config.js';
+import type { CloudConfig } from './config.js';
 import { bearerToken, isApi } from './http.js';
 import { cloudTexts } from '../../src/i18n/cloud.js';
-import { SAFE_METHODS, hostnameOf } from '../../src/http-guard.js';
+import { SAFE_METHODS, hostnameOf, isOwnName } from '../../src/http-guard.js';
 
 /** A GET that a cross-site page could hold open with the session cookie: checked like a change. */
 const EVENTS_PATH = '/api/cloud/events';
@@ -19,9 +17,7 @@ const publicHost = (publicUrl: string | undefined): string | undefined => (publi
 export function hostAllowed(host: string | undefined, config: Pick<CloudConfig, 'mode' | 'publicUrl'>): boolean {
   if (config.mode !== 'local') return true;
   const name = host ? hostnameOf(host) : undefined;
-  if (!name) return false;
-  if (isLoopback(name) || name.endsWith('.localhost') || isIP(name.replace(/^\[|\]$/g, '')) !== 0) return true;
-  return name === hostname().toLowerCase() || name === publicHost(config.publicUrl);
+  return name !== undefined && (isOwnName(name) || name === publicHost(config.publicUrl));
 }
 
 /** Whether a browser `Origin` may act with the session cookie: absent, PUBLIC_URL's origin, or the server's own host. */

@@ -69,5 +69,8 @@ export function openPack(source: string, authorOf: (written: string) => string):
 /** The same `.oakpack` signed by another name. */
 export function signedBy(source: string, author: string): string {
   const read = readPack(source);
-  return 'errors' in read ? source : written(read.pack, read.pack.copy.title ?? '', author);
+  if ('errors' in read) return source;
+  const { name, copy } = read.pack;
+  // It was within the size when it was published: a longer name does not make it wrong.
+  return writePack({ name, copy: { ...copy, title: copy.title ?? '', author, hash: packageHash(copy) } });
 }

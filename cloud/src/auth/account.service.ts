@@ -1,11 +1,12 @@
-import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable, Logger } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { cloudTexts } from '../../../src/i18n/cloud.js';
 import { ConnectionsService } from '../connections/connections.service.js';
 import { DB, type Db } from '../db/client.js';
 import { apiTokens, documents, sessions } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
-import { deleteAccounts } from '../packages/account.js';
+import { errorMessage } from '../http.js';
+import { deleteAccounts, signAnonymous } from '../packages/account.js';
 import { RoomsService } from '../sync/rooms.service.js';
 import { TeamsService } from '../teams/teams.service.js';
 import { apiSessionKey, type Session } from './sessions.service.js';
@@ -13,6 +14,8 @@ import { apiSessionKey, type Session } from './sessions.service.js';
 /** Deletes an account at the request of its person. */
 @Injectable()
 export class AccountService {
+  private readonly logger = new Logger('account');
+
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(TeamsService) private readonly teams: TeamsService,
@@ -39,5 +42,7 @@ export class AccountService {
     const keys = new Set([...browsers.map(({ token }) => token), ...tokens.map(({ id }) => apiSessionKey(id))]);
     this.rooms.kick((peer) => keys.has(peer.sessionToken));
     for (const key of keys) this.events.end(key);
+    // It can take seconds and nobody waits for it: what it does not finish, the hourly cleanup does.
+    signAnonymous(this.db).catch((err: unknown) => this.logger.warn(`Quedan paquetes por firmar sin nombre: ${errorMessage(err)}`));
   }
 }

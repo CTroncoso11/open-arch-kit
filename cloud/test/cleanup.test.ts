@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import WebSocket from 'ws';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CloudApp } from '../src/app.js';
 import { TokensService } from '../src/auth/tokens.service.js';
 import { DAY_MS } from '../src/config.js';
@@ -9,7 +9,7 @@ import { KEEP_AUTO_VERSIONS } from '../src/docs/cleanup.service.js';
 import type { VersionSummary } from '../src/docs/versions.service.js';
 import { newId } from '../src/ids.js';
 import { yjsSync } from '../src/sync/ydoc.js';
-import { Client, FLOW, startApp, until } from './helpers.js';
+import { Client, closeCode, FLOW, joinRoom, startApp, until } from './helpers.js';
 
 let app: CloudApp | undefined;
 afterEach(async () => {
@@ -123,4 +123,31 @@ describe('personal tokens', () => {
     expect(await lastUsed()).toBe(t0.getTime() + 61_000);
     expect(await tokens.owner('oak_otro')).toBeUndefined();
   });
+});
+
+it('what a pass could not close because the database failed is closed by the next one', async () => {
+  app = await startApp({ mode: 'cloud' });
+  const { c, id } = await withDoc('cloud');
+  const socket = await joinRoom(app.url, id, { cookie: c.cookie });
+  if (typeof socket === 'string') throw new Error(socket);
+  const closed = closeCode(socket);
+  const later = new Date(Date.now() + 8 * DAY_MS);
+  const evict = vi.spyOn(app.rooms, 'evict').mockRejectedValueOnce(new Error('the database does not answer'));
+  await expect(app.cleanup.enforce(later)).rejects.toThrow('does not answer');
+  expect(socket.readyState).toBe(socket.OPEN);
+  expect(await app.cleanup.enforce(new Date(later.getTime() + 60_000))).toBeGreaterThan(0);
+  expect(await closed).toBe(1000);
+  evict.mockRestore();
+});
+
+it('a scheduled pass that fails does not throw, and two at once do not skip anything', async () => {
+  app = await startApp({ mode: 'cloud' });
+  await withDoc('cloud');
+  const evict = vi.spyOn(app.rooms, 'evict').mockRejectedValue(new Error('the database does not answer'));
+  await expect(app.cleanup.minutely()).resolves.toBeUndefined();
+  evict.mockRestore();
+  const later = new Date(Date.now() + 8 * DAY_MS);
+  const passes = await Promise.all([app.cleanup.enforce(later), app.cleanup.enforce(later)]);
+  expect(passes[0]).toBeGreaterThan(0);
+  expect(passes[1]).toBe(0);
 });

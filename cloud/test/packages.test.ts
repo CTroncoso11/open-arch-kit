@@ -5,7 +5,7 @@ import { PackageLikesSchema, PackageOwnerSchema, PackageVersionRowSchema, type P
 import type { CloudApp } from '../src/app.js';
 import { DAY_MS } from '../src/config.js';
 import { packageLikes, packageOwners, packageUses, packageVersions, packages, users } from '../src/db/schema.js';
-import { deleteAccounts } from '../src/packages/account.js';
+import { deleteAccounts, signAnonymous } from '../src/packages/account.js';
 import { Client, createTeam, googleUser, guest, invite, join, startApp } from './helpers.js';
 import { API, age, at, author, idOf, names, open, packText, page, publish, publishBody, publishStatus, startCloud } from './packages-helpers.js';
 
@@ -381,6 +381,19 @@ describe('an account that is deleted', () => {
     expect(await carla.status('PUT', `${API}/packages-owner`, { owner: 'acme' })).toBe(409);
     expect(await app.db.select({ userId: packageOwners.userId }).from(packageOwners).where(eq(packageOwners.owner, 'acme'))).toEqual([{ userId: null }]);
   });
+});
+
+it('never shows the name of a person who is gone, also before the texts are written again', async () => {
+  const ana = await author(app, 'ana', 'acme');
+  await publish(ana, 'acme/kept', { level: 'public', author: 'Ana Perez', title: 'Look' });
+  await publish(ana, 'acme/kept', { version: 2, author: 'Ana Perez', title: 'Look' });
+  await deleteAccounts(app.db, [await idOf(ana)]);
+  const stored = async (): Promise<boolean[]> => (await app.db.select({ text: packageVersions.text }).from(packageVersions)).map(({ text }) => text.includes('Perez'));
+  expect(await stored()).toEqual([true, true]);
+  for (const version of [1, 2]) expect((await anybody().json<PackageVersion>('GET', at('acme/kept', `/versions/${version}`))).text).not.toContain('Perez');
+  await signAnonymous(app.db);
+  expect(await stored()).toEqual([false, false]);
+  expect((await anybody().json<PackageVersion>('GET', at('acme/kept', '/versions/2'))).text).toContain('author: somebody');
 });
 
 it('works on a local server, with its accounts of a name', async () => {

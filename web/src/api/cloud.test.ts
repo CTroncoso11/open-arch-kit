@@ -1,5 +1,8 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cloud, CloudError, DOCS_CHANGED, EVENTS_RETRY_MS, linkUrl } from './cloud';
+import { cloud, CloudError, EVENTS_RETRY_MS, linkUrl } from './cloud';
+import { LIVE_TABS } from './live-tabs';
+import { DOCS_CHANGED } from '../../../src/sync/protocol.ts';
 
 const respond = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
@@ -112,6 +115,37 @@ describe('watchDocs', () => {
     stop();
     vi.advanceTimersByTime(EVENTS_RETRY_MS);
     expect(FakeEventSource.made).toHaveLength(2);
+  });
+
+  it('a tab hidden behind many others lets its stream go, and asks for the list again when it is seen', () => {
+    vi.stubGlobal('EventSource', FakeEventSource);
+    const channels: { onmessage: ((ev: { data: unknown }) => void) | undefined }[] = [];
+    vi.stubGlobal(
+      'BroadcastChannel',
+      class {
+        onmessage: ((ev: { data: unknown }) => void) | undefined;
+        constructor() {
+          channels.push(this);
+        }
+        postMessage(): void {}
+        close(): void {}
+      },
+    );
+    let isHidden = false;
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockImplementation(() => isHidden);
+    const onChange = vi.fn();
+    const stop = cloud.watchDocs(onChange);
+    FakeEventSource.made[0]?.emit('open', 1);
+    isHidden = true;
+    for (let i = 0; i < LIVE_TABS; i++) channels[0]?.onmessage?.({ data: `tab-${i}` });
+    expect(FakeEventSource.made[0]?.readyState).toBe(FakeEventSource.CLOSED);
+    isHidden = false;
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(FakeEventSource.made).toHaveLength(2);
+    FakeEventSource.made[1]?.emit('open', 1);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    stop();
+    hidden.mockRestore();
   });
 
   it('does nothing where there is no EventSource', () => {

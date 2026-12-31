@@ -22,7 +22,7 @@ const AwarenessStateSchema = z.object({
 /** What this tab publishes about itself; the room already says which document it is on. Its pointer goes apart (cursor-port). */
 export type LocalPresence = Pick<PresenceBody, 'name' | 'color' | 'selection' | 'page'>;
 
-interface AwarenessChange {
+export interface AwarenessChange {
   added: number[];
   updated: number[];
   removed: number[];

@@ -9,7 +9,7 @@ import * as Exit from 'effect/Exit';
 import * as Schedule from 'effect/Schedule';
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
-import WebSocket, { type RawData } from 'ws';
+import WebSocket from 'ws';
 import * as authProtocol from 'y-protocols/auth';
 import * as awarenessProtocol from 'y-protocols/awareness';
 import * as syncProtocol from 'y-protocols/sync';
@@ -18,19 +18,16 @@ import { z } from 'zod';
 import { agentName, AGENT_COLOR, AGENT_ID } from './agent-identity.js';
 import { CLOUD_BASE, CloudDocRowSchema, ConnectorLinkSchema, DocRoleSchema, IdSchema, InviteSchema, MemberSchema, SavedVersionSchema, TeamSchema, VersionContentSchema, VersionSchema, cloudPaths, type CloudDocRow, type Invite, type Member, type SavedVersion, type Team, type Version } from './cloud-api.js';
 import { askedWaitMs, attempt, backoff, isTransient, neverSent, outsideFailure, OutsideFailure, reasonOf } from './effects.js';
+import { bytesOf } from './sync/socket-bytes.js';
 import type { DocFormat, JsonObject } from './sync/json-yjs.js';
+import { CLOSE, MESSAGE_AUTH, MESSAGE_AWARENESS, MESSAGE_QUERY_AWARENESS, MESSAGE_STORED, MESSAGE_SYNC, SESSION_COOKIE } from './sync/protocol.js';
 
-const MESSAGE_SYNC = 0;
-const MESSAGE_AWARENESS = 1;
-const MESSAGE_AUTH = 2;
-const MESSAGE_QUERY_AWARENESS = 3;
 const SYNC_TIMEOUT_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 /** Answers of a proxy or a server that is restarting. */
 const UNAVAILABLE = new Set([502, 503, 504]);
 /** WebSocket close codes of a server that goes away or a connection that breaks (not of one that refuses). */
-const SOCKET_LOST = new Set([1001, 1006, 1012, 1013]);
-const SESSION_COOKIE = 'oak_session';
+const SOCKET_LOST = new Set<number>([CLOSE.away, CLOSE.broken, CLOSE.restart, CLOSE.full]);
 /** Longest name the server takes in POST /api/cloud/auth/local. */
 export const MAX_NAME = 80;
 
@@ -65,8 +62,7 @@ export interface SocketHandlers {
 
 export type SocketFactory = (url: string, headers: Record<string, string>, on: SocketHandlers) => SyncSocket;
 
-/** The bytes of a `ws` message, whatever shape the socket handed them in. */
-export const bytesOf = (data: RawData): Uint8Array => (Array.isArray(data) ? Buffer.concat(data) : data instanceof ArrayBuffer ? new Uint8Array(data) : data);
+export { bytesOf };
 
 /** A URL fit for messages and logs: without the `token` a browser would put in the query. */
 function shownUrl(url: string): string {
@@ -123,7 +119,7 @@ export interface DocConnection {
   awareness: awarenessProtocol.Awareness;
   /** Resolves once the server sent the document. */
   synced: Promise<void>;
-  /** Resolves once the server has every change sent so far (a sync round trip). */
+  /** Resolves once the server has every change sent so far (a sync round trip) and does not say that its database is away. */
   flush(): Promise<void>;
   /** Leaves the room (removing this client's presence) and closes the socket. */
   close(): void;
@@ -150,6 +146,9 @@ export function connectDoc(serverUrl: string, id: string, auth: CloudAuth, optio
   const timeoutMs = options.timeoutMs ?? SYNC_TIMEOUT_MS;
   const remote = { id };
   const waiting = new Set<Deferred.Deferred<void, OutsideFailure>>();
+  /** Flushes that wait for the database of the server to take what the server has. */
+  const unstored = new Set<Deferred.Deferred<void, OutsideFailure>>();
+  let stored = true;
   let socket: SyncSocket | undefined;
   let open = false;
   let closed = false;
@@ -158,19 +157,20 @@ export function connectDoc(serverUrl: string, id: string, auth: CloudAuth, optio
   const send = (data: Uint8Array): void => {
     if (open && !closed) socket?.send(data);
   };
-  const settle = (outcome: Effect.Effect<void, OutsideFailure>): void => {
-    for (const answer of waiting) Deferred.doneUnsafe(answer, outcome);
-    waiting.clear();
+  const settle = (outcome: Effect.Effect<void, OutsideFailure>, answers = waiting): void => {
+    for (const answer of answers) Deferred.doneUnsafe(answer, outcome);
+    answers.clear();
   };
   const fail = (err: Error): void => {
     failure ??= outsideFailure(err);
     settle(Effect.fail(failure));
+    settle(Effect.fail(failure), unstored);
   };
   /** The next time the server answers with its state. It listens from this moment on. */
-  const answered = (late: string): Promise<void> => {
+  const answered = (late: string, answers = waiting): Promise<void> => {
     if (failure) return Promise.reject(failure);
     const answer = Deferred.makeUnsafe<void, OutsideFailure>();
-    waiting.add(answer);
+    answers.add(answer);
     return Effect.runPromise(
       Deferred.await(answer).pipe(
         Effect.timeoutOrElse({
@@ -210,6 +210,9 @@ export function connectDoc(serverUrl: string, id: string, auth: CloudAuth, optio
       awarenessProtocol.applyAwarenessUpdate(awareness, decoding.readVarUint8Array(dec), remote);
     } else if (type === MESSAGE_QUERY_AWARENESS) {
       send(awarenessOf([...awareness.getStates().keys()]));
+    } else if (type === MESSAGE_STORED) {
+      stored = decoding.readVarUint(dec) === 1;
+      if (stored) settle(Effect.void, unstored);
     } else if (type === MESSAGE_AUTH) {
       authProtocol.readAuthMessage(dec, doc, (_doc, reason) => fail(new Error(`Sin permiso para el documento ${id}: ${reason}`)));
     }
@@ -235,10 +238,11 @@ export function connectDoc(serverUrl: string, id: string, auth: CloudAuth, optio
     doc,
     awareness,
     synced,
-    flush: () => {
+    flush: async () => {
       const confirmed = answered(`El servidor no confirmó los cambios del documento ${id}`);
       send(syncStep1());
-      return confirmed;
+      await confirmed;
+      if (!stored) await answered(`El servidor no pudo guardar los cambios del documento ${id}`, unstored);
     },
     close: () => {
       if (closed) return;

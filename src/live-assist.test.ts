@@ -49,7 +49,7 @@ describe('chatFor', () => {
     vi.stubEnv('OPENAI_API_KEY', 'sk-openai');
     await ask(openai, 'http://127.0.0.1:11434/v1/');
     await ask(openai);
-    await ask(openai, 'https://otro.example/v1');
+    await ask({ ...openai, resolve: async () => ['93.184.216.34'] }, 'https://otro.example/v1');
     expect(calls.map(({ url }) => url)).toEqual(['http://127.0.0.1:11434/v1/chat/completions', 'https://api.openai.com/v1/chat/completions', 'https://otro.example/v1/chat/completions']);
     expect(calls.map(({ headers }) => headers.authorization)).toEqual([undefined, 'Bearer sk-openai', undefined]);
   });
@@ -66,6 +66,32 @@ describe('chatFor', () => {
     expect(calls).toHaveLength(0);
     await ask({ ...openai, remote: true, resolve: async () => ['93.184.216.34'] }, 'https://api.example/v1');
     expect(calls).toHaveLength(1);
+  });
+
+  it('goes to the address that it checked, and does not ask for the name again', async () => {
+    const hosts: (string | undefined)[] = [];
+    const server = createServer((req, res) => {
+      hosts.push(req.headers.host);
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }] }));
+    });
+    await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+    try {
+      const resolve = vi.fn(async () => ['127.0.0.1']);
+      // Nobody has this name: only the address that was checked can answer.
+      await ask({ provider: 'openai-compatible', model: 'm', resolve }, `http://models.invalid:${portOf(server)}/v1`).catch((err: unknown) => {
+        if (hosts.length === 0) throw err;
+      });
+      expect(hosts).toEqual([`models.invalid:${portOf(server)}`]);
+      expect(resolve).toHaveBeenCalledTimes(1);
+    } finally {
+      server.close();
+    }
+  });
+
+  it('refuses a name that leads to a link-local address, also for a caller on this machine', async () => {
+    const { fetch, calls } = modelService(completionSays('ok'));
+    await expect(ask({ provider: 'openai-compatible', model: 'm', fetch, resolve: async () => ['169.254.169.254'] }, 'http://metadata.example/v1')).rejects.toMatchObject({ status: 400 });
+    expect(calls).toHaveLength(0);
   });
 
   it('does not follow an answer that sends to another address', async () => {

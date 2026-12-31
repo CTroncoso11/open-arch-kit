@@ -6,6 +6,7 @@ import { docSnapshots, docUpdates, documents, shareLinks, type DocumentRow, type
 import { newId } from '../ids.js';
 import type { Session } from '../auth/sessions.service.js';
 import { EventsService } from '../events/events.service.js';
+import { RoomsService } from '../sync/rooms.service.js';
 import { AccessService, notExpired } from './access.service.js';
 import { cloudTexts } from '../../../src/i18n/cloud.js';
 import { viewUrl, type ConnectorLink, type ConnectorSite } from '../../../src/cloud-api.js';
@@ -39,9 +40,11 @@ export class LinksService {
     @Inject(DB) private readonly db: Db,
     @Inject(AccessService) private readonly access: AccessService,
     @Inject(EventsService) private readonly events: EventsService,
+    @Inject(RoomsService) private readonly rooms: RoomsService,
   ) {}
 
   async create(docId: string, role: LinkRole, expiresInDays: number | undefined, userId: string, origin: string): Promise<{ token: string; url: string }> {
+    await this.rooms.forgetDeleted(docId, userId);
     const token = newId(18);
     const expiresAt = expiresInDays === undefined ? null : new Date(Date.now() + expiresInDays * DAY_MS);
     await this.db.insert(shareLinks).values({ token, docId, role, createdBy: userId, expiresAt });
@@ -63,6 +66,7 @@ export class LinksService {
   /** The one link of the connectors for a document, made on first use; `site` is added without repeating. */
   async connector(docId: string, site: ConnectorSite, userId: string, origin: string): Promise<ConnectorLink> {
     const { sites } = shareLinks;
+    if ((await this.db.$count(shareLinks, and(eq(shareLinks.docId, docId), isNotNull(sites)))) === 0) await this.rooms.forgetDeleted(docId, userId);
     const [row] = await this.db
       .insert(shareLinks)
       .values({ token: newId(18), docId, role: 'view', createdBy: userId, sites: [site] })

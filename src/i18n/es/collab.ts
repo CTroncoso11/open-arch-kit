@@ -276,6 +276,7 @@ export const collabEs = {
     notSaved: 'Los cambios que no llegaron al servidor no se guardaron. Descarga una copia para no perderlos.',
     understood: 'Entendido',
     full: 'Este diagrama está lleno',
+    tooBig: 'Tus últimos cambios no se envían: el diagrama, o lo que le agregaste, pasa el tamaño máximo. Siguen guardados en este navegador. Deshaz o borra lo más pesado y se enviarán.',
     fullHint: 'Entrarás sin hacer nada cuando salga alguien. Lo que cambies mientras tanto se guarda en este navegador.',
   },
   app: {

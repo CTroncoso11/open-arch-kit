@@ -12,6 +12,7 @@ import { AccessService } from '../docs/access.service.js';
 import { loadOfficial } from './official.js';
 import { openPack } from './pack-text.js';
 import { isReservedName, isReservedOwner } from './reserved.js';
+import { shownText } from './account.js';
 import { about, accountOf, at, favouriteOf, ofTeamsOf, packageFields, packageNotFound, reviewable, saveVersion, summaryOf, unavailableOf, visibleTo, type FoundPackage } from './rows.js';
 import { decodeCursor, encodeCursor, normalizeSearch, type PackageCursor } from './search.js';
 
@@ -99,7 +100,7 @@ export class PackagesService implements OnModuleInit {
       package: summary,
       version: kept.version,
       latest: row.latestVersion,
-      text: kept.text,
+      text: shownText(kept, row),
       notes: kept.notes,
       createdAt: kept.createdAt.toISOString(),
       basedOn: kept.basedOn,

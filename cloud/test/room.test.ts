@@ -6,9 +6,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { DOC_ROOT, type JsonObject } from '../../src/sync/index.js';
 import { pointMessage, readSamples } from '../../src/cursors.js';
 import type { LinkRole } from '../src/db/schema.js';
-import type { NewVersion } from '../src/sync/doc-store.js';
-import { MAX_BUFFERED_BYTES, MESSAGE_AWARENESS, MESSAGE_SYNC } from '../src/sync/relay.js';
-import { CLOSE, MESSAGE_AUTH, Room, type PeerInfo, type PeerSocket, type RoomOptions, type RoomStore } from '../src/sync/room.js';
+import { CLOSE, MESSAGE_AUTH, MESSAGE_AWARENESS, MESSAGE_STORED, MESSAGE_SYNC } from '../../src/sync/protocol.js';
+import type { NewVersion, StoredSince } from '../src/sync/doc-store.js';
+import { MAX_BUFFERED_BYTES } from '../src/sync/relay.js';
+import { Room, type PeerInfo, type PeerSocket, type RoomOptions, type RoomStore } from '../src/sync/room.js';
 import { yjsSync } from '../src/sync/ydoc.js';
 import { FLOW } from './helpers.js';
 
@@ -27,16 +28,24 @@ class FakeStore implements RoomStore {
   touched = 0;
   failures = 0;
 
-  async append(_docId: string, seq: number, update: Uint8Array, userId: string | null, touch: boolean): Promise<void> {
+  async append(_docId: string, update: Uint8Array, userId: string | null, touch: boolean): Promise<number> {
     if (this.failures > 0) {
       this.failures -= 1;
       throw new Error('la base no responde');
     }
+    const seq = (this.appended.at(-1)?.seq ?? 0) + 1;
     this.appended.push({ seq, update, userId, touch });
+    return seq;
   }
 
-  async compact(_docId: string, uptoSeq: number): Promise<void> {
+  async compact(_docId: string, uptoSeq: number): Promise<boolean> {
     this.compacted.push(uptoSeq);
+    return true;
+  }
+
+  async since(_docId: string, seq: number): Promise<StoredSince> {
+    const after = this.appended.filter((a) => a.seq > seq);
+    return { updates: after.map((a) => a.update), seq: after.at(-1)?.seq ?? seq };
   }
 
   async saveVersion(v: NewVersion): Promise<string> {
@@ -271,7 +280,7 @@ describe('Room', () => {
       Y.applyUpdate(replay, initial);
       for (const a of store.appended) Y.applyUpdate(replay, a.update);
       expect(page2Map(replay).get('positions')).toBeInstanceOf(Y.Map);
-      expect(store.appended.map((a) => a.userId)).toEqual(['ana', null]);
+      expect(store.appended.map((a) => a.userId)).toEqual([null]);
     });
 
     it('two peers adding its first position offline both keep theirs', () => {
@@ -433,7 +442,7 @@ describe('Room', () => {
     expect(state(7)).toBeUndefined();
   });
 
-  it('stores updates in batches, one row per author, and notes the edit time at most every 30 s', async () => {
+  it('stores the updates of several people in one row, and notes the edit time at most every 30 s', async () => {
     const { room, store } = makeRoom();
     const initial = room.state();
     const ana = new FakeSocket();
@@ -445,8 +454,10 @@ describe('Room', () => {
     expect(store.appended).toHaveLength(0);
     room.receive(beto, syncUpdate(clientOf(room).edit({ ...FLOW, title: 'De Beto' })));
     await room.flush();
+    room.receive(beto, syncUpdate(clientOf(room).edit({ ...FLOW, title: 'De Beto otra vez' })));
+    await room.flush();
     expect(store.appended.map((a) => [a.seq, a.userId, a.touch])).toEqual([
-      [1, 'ana', true],
+      [1, null, true],
       [2, 'beto', false],
     ]);
 
@@ -475,30 +486,116 @@ describe('Room', () => {
     const { room, store } = makeRoom({ flushEvery: 1, compactEvery: 2, autoVersionMs: 0 });
     const socket = new FakeSocket();
     room.add(socket, peer('e'));
-    for (let i = 0; i < 4; i++) room.receive(socket, syncUpdate(clientOf(room).edit({ ...FLOW, title: `T${i}` })));
-    await room.flush();
+    for (let i = 0; i < 4; i++) {
+      room.receive(socket, syncUpdate(clientOf(room).edit({ ...FLOW, title: `T${i}` })));
+      await room.flush();
+    }
     expect(store.compacted).toEqual([2, 4]);
     expect(store.versions.length).toBeGreaterThan(0);
     expect(store.versions.every((v) => v.auto && v.userId === null)).toBe(true);
   });
 
-  it('keeps going after a failed write, and a discarded room stores nothing', async () => {
+  it('a discarded room stores nothing', async () => {
     const { room, store } = makeRoom({ flushEvery: 1 });
     const socket = new FakeSocket();
     room.add(socket, peer('e'));
-    store.failures = 1;
-    room.receive(socket, syncUpdate(clientOf(room).edit({ ...FLOW, title: 'Se pierde' })));
-    await room.flush();
-    room.receive(socket, syncUpdate(clientOf(room).edit({ ...FLOW, title: 'Se guarda' })));
-    await room.flush();
-    expect(store.appended.map((a) => a.seq)).toEqual([2]);
-
     room.discarded = true;
     room.receive(socket, syncUpdate(clientOf(room).edit({ ...FLOW, title: 'Tarde' })));
     await room.finish();
-    expect(store.appended).toHaveLength(1);
+    expect(store.appended).toHaveLength(0);
     expect(store.kinds).toEqual([]);
     room.destroy();
+  });
+});
+
+describe('a database that does not take a write', () => {
+  /** What a server that starts now would load. */
+  function reloaded(initial: Uint8Array, store: FakeStore): JsonObject {
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, initial);
+    for (const a of store.appended) Y.applyUpdate(doc, a.update);
+    expect(doc.store.pendingStructs).toBeNull();
+    return yjsSync.readDoc(doc);
+  }
+  const storedNotices = (socket: FakeSocket): number[] => socket.sent.filter((m) => m[0] === MESSAGE_STORED).map((m) => m[1] ?? -1);
+
+  it('loses nothing: the change waits, `flush` says it is not stored, and the next try stores it before what came after', async () => {
+    const { room, store } = makeRoom({ flushEvery: 1 });
+    const initial = room.state();
+    const socket = new FakeSocket();
+    room.add(socket, peer('e'));
+    const client = clientOf(room);
+    store.failures = 1;
+    room.receive(socket, syncUpdate(client.edit({ ...FLOW, title: 'First' })));
+    await expect(room.flush()).rejects.toThrow('La base no guardó los últimos cambios.');
+    expect(room.unstoredBytes).toBeGreaterThan(0);
+    const next = { ...FLOW, title: 'First', nodes: [...(FLOW.nodes as JsonObject[]), { id: 'z', label: 'Later' }] };
+    room.receive(socket, syncUpdate(client.edit(next)));
+    await room.flush();
+    expect(room.unstoredBytes).toBe(0);
+    expect(reloaded(initial, store)).toEqual(next);
+  });
+
+  it('tries again by itself, and tells the people while it is not stored, also to who comes meanwhile', async () => {
+    const { room, store } = makeRoom({ flushEvery: 1 });
+    const initial = room.state();
+    const [ana, beto] = [new FakeSocket(), new FakeSocket()];
+    room.add(ana, peer('ana'));
+    store.failures = 2;
+    room.receive(ana, syncUpdate(clientOf(room).edit({ ...FLOW, title: 'First' })));
+    await vi.waitFor(() => expect(storedNotices(ana)).toEqual([0]));
+    room.add(beto, peer('beto'));
+    expect(storedNotices(beto)).toEqual([0]);
+    await vi.waitFor(() => expect(storedNotices(ana)).toEqual([0, 1]), 3000);
+    expect(storedNotices(beto)).toEqual([0, 1]);
+    expect(reloaded(initial, store)).toEqual({ ...FLOW, title: 'First' });
+  });
+
+  it('what waits never takes more memory than the document', async () => {
+    const { room, store } = makeRoom({ flushEvery: 1 });
+    const initial = room.state();
+    const socket = new FakeSocket();
+    room.add(socket, peer('e'));
+    const client = clientOf(room);
+    store.failures = Infinity;
+    for (let i = 0; i < 40; i++) {
+      room.receive(socket, syncUpdate(client.edit({ ...FLOW, title: `${i}${'x'.repeat(2000)}` })));
+      await room.flush().catch(() => undefined);
+    }
+    expect(room.unstoredBytes).toBeLessThanOrEqual(room.state().length);
+    store.failures = 0;
+    await room.flush();
+    expect(reloaded(initial, store)).toEqual(room.content());
+  });
+
+  it('without memory for more, disconnects the editor before it takes the change, so the browser keeps it', async () => {
+    let hasPlace = true;
+    const { room, store } = makeRoom({ flushEvery: 1, mayKeepMore: () => hasPlace });
+    const socket = new FakeSocket();
+    room.add(socket, peer('e'));
+    hasPlace = false;
+    room.receive(socket, syncUpdate(clientOf(room).edit({ ...FLOW, title: 'Stored' })));
+    await room.flush();
+    expect(socket.closed).toBeUndefined();
+    store.failures = 1;
+    room.receive(socket, syncUpdate(clientOf(room).edit({ ...FLOW, title: 'Waits' })));
+    await room.flush().catch(() => undefined);
+    room.receive(socket, syncUpdate(clientOf(room).edit({ ...FLOW, title: 'No place' })));
+    expect(socket.closed).toBe(CLOSE.restart);
+    expect(room.content().title).toBe('Waits');
+    room.destroy();
+  });
+
+  it('a version that could not be saved is saved the next time', async () => {
+    const { room, store } = makeRoom({ flushEvery: 1, autoVersionMs: 0 });
+    const socket = new FakeSocket();
+    room.add(socket, peer('e'));
+    vi.spyOn(store, 'saveVersion').mockRejectedValueOnce(new Error('la base no responde'));
+    room.receive(socket, syncUpdate(clientOf(room).edit({ ...FLOW, title: 'First' })));
+    await room.flush();
+    expect(store.versions).toHaveLength(0);
+    await room.finish();
+    expect(store.versions).toHaveLength(1);
   });
 });
 

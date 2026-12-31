@@ -276,6 +276,7 @@ export const collabEn: typeof collabEs = {
     notSaved: 'The changes that did not reach the server were not saved. Download a copy so you do not lose them.',
     understood: 'Got it',
     full: 'This diagram is full',
+    tooBig: 'Your last changes are not sent: the diagram, or what you added to it, is over the maximum size. They are still saved in this browser. Undo or delete the heaviest part and they will be sent.',
     fullHint: 'You will get in by itself when someone leaves. What you change meanwhile is saved in this browser.',
   },
   app: {

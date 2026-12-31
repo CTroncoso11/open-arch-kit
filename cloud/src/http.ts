@@ -7,6 +7,7 @@ import { en, es } from 'zod/locales';
 import { inLang } from 'oak-format/engine/i18n/lang.js';
 import { requestLang, speakIn } from '../../src/i18n/request-lang.js';
 import { cloudTexts } from '../../src/i18n/cloud.js';
+import { failureReason, failureTrace, isDatabaseAway } from './db/failure.js';
 import { HttpError } from 'oak-format/engine/failure.js';
 
 const zodTexts = inLang(es().localeError, en().localeError);
@@ -20,7 +21,8 @@ export const speakToCaller = ((req, _reply, done) => speakIn(requestLang(req.raw
 
 const MAX_JSON_MB = 5;
 
-export const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+/** The reason of a failure for a log, without the data of the query that failed. */
+export const errorMessage = failureReason;
 
 /** For what comes from apps and not from the editor. */
 const MAX_APP_MB = 1;
@@ -119,6 +121,9 @@ export class HttpErrorWith extends HttpException {
   }
 }
 
+/** A database that restarts is back in seconds. */
+const RETRY_AFTER_SECONDS = 5;
+
 @Catch()
 export class ApiExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger('cloud');
@@ -141,7 +146,12 @@ export class ApiExceptionFilter implements ExceptionFilter {
       res.status(err.getStatus()).send({ error: unknownRoute ? cloudTexts().http.noRoute : message, ...more });
       return;
     }
-    this.logger.error(err instanceof Error ? (err.stack ?? err.message) : String(err));
+    if (isDatabaseAway(err)) {
+      this.logger.warn(`La base no respondió: ${failureReason(err)}`);
+      res.status(HttpStatus.SERVICE_UNAVAILABLE).header('retry-after', RETRY_AFTER_SECONDS).send({ error: cloudTexts().http.databaseAway });
+      return;
+    }
+    this.logger.error(failureTrace(err));
     res.status(HttpStatus.INTERNAL_SERVER_ERROR).send({ error: cloudTexts().http.internal });
   }
 }

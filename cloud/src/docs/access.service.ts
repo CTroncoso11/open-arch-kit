@@ -7,11 +7,11 @@ import { apiTokens, documents, sessionAccess, sessions, shareLinks, teamMembers,
 import { SessionsService, apiSessionKey, type Session } from '../auth/sessions.service.js';
 import { RoomsService } from '../sync/rooms.service.js';
 import { cloudTexts } from '../../../src/i18n/cloud.js';
+import { ROLE_RANK } from '../../../src/sync/protocol.js';
 
-const RANK: Record<Role, number> = { view: 0, comment: 1, edit: 2, owner: 3 };
-export const atLeast = (role: Role, min: Role): boolean => RANK[role] >= RANK[min];
+export const atLeast = (role: Role, min: Role): boolean => ROLE_RANK[role] >= ROLE_RANK[min];
 /** The highest of `roles`, or undefined when there is none. */
-export const highest = <R extends Role>(roles: readonly R[]): R | undefined => roles.reduce<R | undefined>((top, r) => (top === undefined || RANK[r] > RANK[top] ? r : top), undefined);
+export const highest = <R extends Role>(roles: readonly R[]): R | undefined => roles.reduce<R | undefined>((top, r) => (top === undefined || ROLE_RANK[r] > ROLE_RANK[top] ? r : top), undefined);
 /** Whether a peer with `access` must be closed once its session's role is `now` (undefined: no access left). */
 export const lost = (access: LinkRole, now: Role | undefined): boolean => now === undefined || !atLeast(now, access);
 /** What a peer may change in the live document: the owner edits like an editor. */
@@ -62,11 +62,51 @@ export class AccessService {
   }
 
   async roleOf(session: Session, doc: DocumentRow): Promise<Role | undefined> {
-    if (doc.ownerId === session.user.id) return 'owner';
-    if (this.config.mode === 'local') return 'edit';
-    if (session.guestUserId !== null && doc.ownerId === session.guestUserId) return 'edit';
+    const known = this.roleWithout(session, doc);
+    if (known) return known;
     if (doc.teamId !== null && (await this.teamRole(session.user.id, doc.teamId))) return 'edit';
     return this.linkRole(session.token, doc.id);
+  }
+
+  /** What `roleOf` says of each session in each document, by `<session> <document>`, with one look at the teams and one at the links. */
+  private async rolesOf(live: readonly Session[], docs: readonly DocumentRow[]): Promise<Map<string, Role>> {
+    const roles = new Map<string, Role>();
+    if (live.length === 0 || docs.length === 0) return roles;
+    const isLocal = this.config.mode === 'local';
+    const teamIds = [...new Set(docs.flatMap(({ teamId }) => teamId ?? []))];
+    const members =
+      isLocal || teamIds.length === 0
+        ? []
+        : await this.db
+            .select({ teamId: teamMembers.teamId, userId: teamMembers.userId })
+            .from(teamMembers)
+            .where(and(inArray(teamMembers.teamId, teamIds), inArray(teamMembers.userId, [...new Set(live.map(({ user }) => user.id))])));
+    const linked = isLocal
+      ? []
+      : await this.db
+          .select({ token: sessionAccess.token, docId: sessionAccess.docId, role: sessionAccess.role })
+          .from(sessionAccess)
+          .innerJoin(shareLinks, eq(shareLinks.token, sessionAccess.linkToken))
+          .where(and(inArray(sessionAccess.docId, docs.map(({ id }) => id)), inArray(sessionAccess.token, live.map(({ token }) => token)), linkValid()));
+    const inTeam = new Set(members.map(({ teamId, userId }) => `${teamId} ${userId}`));
+    const byLink = new Map<string, LinkRole[]>();
+    for (const { token, docId, role } of linked) byLink.set(`${token} ${docId}`, [...(byLink.get(`${token} ${docId}`) ?? []), role]);
+    for (const session of live) {
+      for (const doc of docs) {
+        const key = `${session.token} ${doc.id}`;
+        const isMember = doc.teamId !== null && inTeam.has(`${doc.teamId} ${session.user.id}`);
+        const role = this.roleWithout(session, doc) ?? (isMember ? 'edit' : highest(byLink.get(key) ?? []));
+        if (role) roles.set(key, role);
+      }
+    }
+    return roles;
+  }
+
+  /** The role that needs no question to the database. */
+  private roleWithout(session: Session, doc: DocumentRow): Role | undefined {
+    if (doc.ownerId === session.user.id) return 'owner';
+    if (this.config.mode === 'local') return 'edit';
+    return session.guestUserId !== null && doc.ownerId === session.guestUserId ? 'edit' : undefined;
   }
 
   /** The user's role in the team, or undefined when it is not a member. */
@@ -150,8 +190,7 @@ export class AccessService {
     if (docIds.length === 0) return 0;
     const docs = await this.db.select().from(documents).where(and(inArray(documents.id, [...docIds]), notExpired()));
     const live = await this.sessionsOf(holders);
-    const left = new Map<string, Role | undefined>();
-    for (const session of live) for (const doc of docs) left.set(`${session.token} ${doc.id}`, await this.roleOf(session, doc));
+    const left = await this.rolesOf(live, docs);
     const rooms = new Set(docIds);
     const users = 'userIds' in holders ? new Set(holders.userIds) : undefined;
     const tokens = 'tokens' in holders ? new Set(holders.tokens) : undefined;

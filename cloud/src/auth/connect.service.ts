@@ -1,19 +1,19 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { HttpException, HttpStatus, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { AGENT_NAMES, type ConnectClaim, type ConnectRequest, type ConnectStarted } from '../../../src/connect/contract.js';
 import { cloudTexts } from '../../../src/i18n/cloud.js';
 import { newToken } from '../ids.js';
+import { CONFIG, type CloudConfig } from '../config.js';
+import { WaitingList } from '../oauth/waiting-list.js';
+import { networksOf } from '../../../src/private-address.js';
 import { hashToken, TokensService } from './tokens.service.js';
 
 export const CONNECT_MS = 10 * 60_000;
-/** Oldest out first: nobody fills the memory by asking. */
-const MAX_PENDING = 5000;
 /** Without the letters and digits that look alike. */
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 interface Pending extends ConnectRequest {
   deviceHash: string;
-  expiresAt: number;
   approvedBy?: string;
 }
 
@@ -25,15 +25,24 @@ const newCode = (): string => Array.from({ length: 8 }, (_, i) => `${i === 4 ? '
  */
 @Injectable()
 export class ConnectService {
-  private readonly pending = new Map<string, Pending>();
+  /** By code. Nobody loses a place because others ask: when it is full, the network that asked the most gives one. */
+  private readonly pending: WaitingList<Pending>;
 
-  constructor(@Inject(TokensService) private readonly tokens: TokensService) {}
+  constructor(
+    @Inject(TokensService) private readonly tokens: TokensService,
+    @Inject(CONFIG) private readonly config: CloudConfig,
+  ) {
+    const { connectRequestsPerIp, connectRequestsPerSite, connectRequests } = config.limits;
+    this.pending = new WaitingList({ each: [connectRequestsPerIp, connectRequestsPerSite], all: connectRequests });
+  }
 
-  start(request: ConnectRequest, now = Date.now()): ConnectStarted {
-    for (const [code, { expiresAt }] of this.pending) if (expiresAt <= now || this.pending.size >= MAX_PENDING) this.pending.delete(code);
-    const device = newToken();
+  start(request: ConnectRequest, ip: string, now = Date.now()): ConnectStarted {
     const code = newCode();
-    this.pending.set(code, { ...request, agents: [...new Set(request.agents)], deviceHash: hashToken(device), expiresAt: now + CONNECT_MS });
+    // With the code in front, the terminal finds its request without a look at the others.
+    const device = `${code}.${newToken()}`;
+    const item = { value: { ...request, agents: [...new Set(request.agents)], deviceHash: hashToken(device) }, owners: networksOf(ip), expiresAt: now + CONNECT_MS };
+    if (this.pending.size >= this.config.limits.connectRequests) this.pending.dropFromBiggest();
+    if (!this.pending.add(code, item, now)) throw new HttpException(cloudTexts().http.tooManyRequests, HttpStatus.TOO_MANY_REQUESTS);
     return { device, code, seconds: CONNECT_MS / 1000 };
   }
 
@@ -49,14 +58,14 @@ export class ConnectService {
 
   cancel(code: string, now = Date.now()): void {
     this.open(code, now);
-    this.pending.delete(code);
+    this.pending.delete(code.toUpperCase());
   }
 
   /** The tokens, one per agent, for the terminal that asked. They are made here, so they are never kept in clear. */
   async claim(device: string, now = Date.now()): Promise<ConnectClaim> {
-    const deviceHash = hashToken(device);
-    const [code, found] = [...this.pending].find(([, p]) => p.deviceHash === deviceHash && p.expiresAt > now) ?? [];
-    if (!code || !found) throw new NotFoundException(cloudTexts().auth.connectGone);
+    const [code = ''] = device.split('.');
+    const found = this.pending.find(code, now);
+    if (!found || found.deviceHash !== hashToken(device)) throw new NotFoundException(cloudTexts().auth.connectGone);
     const { approvedBy, agents, computer } = found;
     if (!approvedBy) return { state: 'waiting' };
     this.pending.delete(code);
@@ -67,8 +76,8 @@ export class ConnectService {
   }
 
   private open(code: string, now: number): Pending {
-    const found = this.pending.get(code.toUpperCase());
-    if (!found || found.expiresAt <= now || found.approvedBy) throw new NotFoundException(cloudTexts().auth.connectGone);
+    const found = this.pending.find(code.toUpperCase(), now);
+    if (!found || found.approvedBy) throw new NotFoundException(cloudTexts().auth.connectGone);
     return found;
   }
 }

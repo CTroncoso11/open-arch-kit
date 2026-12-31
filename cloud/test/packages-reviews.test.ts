@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ReviewRowSchema, type ReviewDecision, type ReviewRow } from '../../src/cloud-api.js';
 import type { CloudApp } from '../src/app.js';
-import { packages } from '../src/db/schema.js';
+import { packageVersions, packages } from '../src/db/schema.js';
 import { Client, createTeam, googleUser, guest } from './helpers.js';
-import { API, age, at, author, idOf, names, open, page, publish, publishStatus, startCloud } from './packages-helpers.js';
+import { API, age, at, author, idOf, names, open, packText, page, publish, publishStatus, startCloud } from './packages-helpers.js';
 
 let app: CloudApp;
 let ana: Client;
@@ -61,6 +61,18 @@ describe('reports', () => {
     const answers = await Promise.all(people.map((c) => report(c)));
     expect(answers.sort()).toEqual([201, 201, 201, 404]);
     expect(await isOpen()).toBe(false);
+  });
+
+  it('never hide a package of Oak, however many they are: a reviewer does', async () => {
+    const [row] = await app.db.insert(packages).values({ owner: 'oak', name: 'looks', title: 'Looks', kinds: ['styles'], description: '', author: 'Oak', license: 'MIT', search: 'looks', level: 'public', latestVersion: 1 }).returning();
+    await app.db.insert(packageVersions).values({ owner: 'oak', name: 'looks', version: 1, text: packText('oak/looks', { author: 'Oak' }), notes: '' });
+    expect(row?.hidden).toBe(false);
+    for (const name of ['b', 'c', 'd', 'e']) expect(await report(await person(name), 'oak/looks')).toBe(201);
+    expect(await isOpen('oak/looks')).toBe(true);
+    const rita = await reviewer();
+    expect((await list(rita)).map(({ reports }) => reports.length)).toEqual([4]);
+    await decide(rita, 'hide', 'Broken', 'oak/looks');
+    expect(await isOpen('oak/looks')).toBe(false);
   });
 
   it('that a reviewer looked at do not count again, nor can be made again', async () => {

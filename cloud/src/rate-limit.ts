@@ -7,7 +7,8 @@ import { cloudTexts } from '../../src/i18n/cloud.js';
 import { networkOf } from '../../src/private-address.js';
 
 const WINDOW_MS = 60_000;
-const PRUNE_AT = 10_000;
+/** Keys of one limiter at a time: past it the oldest one goes, and starts again from zero. */
+const MAX_KEYS = 100_000;
 
 interface Window {
   start: number;
@@ -16,6 +17,7 @@ interface Window {
 
 /** At most `perWindow` hits per key in each fixed window. */
 export class RateLimiter {
+  /** In the order in which they started, so the ones that ended are the first. */
   private readonly windows = new Map<string, Window>();
 
   constructor(
@@ -26,9 +28,9 @@ export class RateLimiter {
 
   take(key: string): boolean {
     const now = this.now();
-    if (this.windows.size >= PRUNE_AT) this.prune(now);
+    this.prune(now);
     const current = this.windows.get(key);
-    if (!current || now - current.start >= this.windowMs) {
+    if (!current) {
       this.windows.set(key, { start: now, count: 1 });
       return true;
     }
@@ -37,7 +39,10 @@ export class RateLimiter {
   }
 
   private prune(now: number): void {
-    for (const [key, w] of this.windows) if (now - w.start >= this.windowMs) this.windows.delete(key);
+    for (const [key, { start }] of this.windows) {
+      if (now - start < this.windowMs && this.windows.size < MAX_KEYS) return;
+      this.windows.delete(key);
+    }
   }
 }
 
@@ -47,6 +52,8 @@ const PER_MINUTE = {
   openLink: 'linkOpensPerMinute',
   viewLink: 'linkViewsPerMinute',
   connect: 'connectsPerMinute',
+  connectClaim: 'connectClaimsPerMinute',
+  join: 'joinsPerMinute',
   connections: 'connectionsPerMinute',
   readPackage: 'packageReadsPerMinute',
   publishPackage: 'packagePublishesPerMinute',

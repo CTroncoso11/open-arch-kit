@@ -1,5 +1,6 @@
-import { isNotNull } from 'drizzle-orm';
+import { isNotNull, isNull } from 'drizzle-orm';
 import { boolean, customType, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import type { DocFormat } from '../../../src/sync/index.js';
 import type { ConnectionProvider, ConnectorSite, PackageKind, PackageLevel, ReportReason } from '../../../src/cloud-api.js';
 
 export const ROLES = ['view', 'comment', 'edit'] as const;
@@ -7,8 +8,6 @@ export type LinkRole = (typeof ROLES)[number];
 export type Role = LinkRole | 'owner';
 const USER_KINDS = ['local', 'guest', 'google'] as const;
 export type UserKind = (typeof USER_KINDS)[number];
-export const DOC_FORMATS = ['json', 'oak'] as const;
-export type DocFormat = (typeof DOC_FORMATS)[number];
 export const TEAM_ROLES = ['admin', 'member'] as const;
 export type TeamRole = (typeof TEAM_ROLES)[number];
 
@@ -31,16 +30,24 @@ export const users = pgTable('users', {
   createdAt: createdAt(),
 });
 
-export const sessions = pgTable('sessions', {
-  token: text('token').primaryKey(),
-  userId: text('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  createdAt: createdAt(),
-  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-  /** The guest this Google session signed in from: its documents stay editable and can be claimed. */
-  guestUserId: text('guest_user_id').references(() => users.id, { onDelete: 'set null' }),
-});
+export const sessions = pgTable(
+  'sessions',
+  {
+    token: text('token').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    /** The guest this Google session signed in from: its documents stay editable and can be claimed. */
+    guestUserId: text('guest_user_id').references(() => users.id, { onDelete: 'set null' }),
+  },
+  (t) => [
+    index('sessions_user_idx').on(t.userId),
+    index('sessions_guest_idx').on(t.guestUserId).where(isNotNull(t.guestUserId)),
+    index('sessions_expires_idx').on(t.expiresAt),
+  ],
+);
 
 export const teams = pgTable('teams', {
   id: text('id').primaryKey(),
@@ -97,7 +104,7 @@ export const documents = pgTable(
     /** The team whose members all edit the document; null: only its owner and links. */
     teamId: text('team_id').references(() => teams.id, { onDelete: 'set null' }),
   },
-  (t) => [index('documents_owner_idx').on(t.ownerId), index('documents_team_idx').on(t.teamId)],
+  (t) => [index('documents_owner_idx').on(t.ownerId), index('documents_team_idx').on(t.teamId), index('documents_expires_idx').on(t.expiresAt).where(isNotNull(t.expiresAt))],
 );
 
 export const sessionAccess = pgTable(
@@ -115,7 +122,7 @@ export const sessionAccess = pgTable(
       .notNull()
       .references(() => shareLinks.token, { onDelete: 'cascade' }),
   },
-  (t) => [primaryKey({ columns: [t.token, t.docId, t.linkToken] })],
+  (t) => [primaryKey({ columns: [t.token, t.docId, t.linkToken] }), index('session_access_doc_idx').on(t.docId), index('session_access_link_idx').on(t.linkToken)],
 );
 
 export const docUpdates = pgTable(
@@ -175,7 +182,7 @@ export const shareLinks = pgTable(
     /** The places a connector link was copied for; null for a normal link. */
     sites: text('sites').array().$type<ConnectorSite[]>(),
   },
-  (t) => [index('share_links_doc_idx').on(t.docId), uniqueIndex('share_links_connector_idx').on(t.docId).where(isNotNull(t.sites))],
+  (t) => [index('share_links_doc_idx').on(t.docId), index('share_links_expires_idx').on(t.expiresAt).where(isNotNull(t.expiresAt)), uniqueIndex('share_links_connector_idx').on(t.docId).where(isNotNull(t.sites))],
 );
 
 export const apiTokens = pgTable(
@@ -208,25 +215,33 @@ export const connections = pgTable(
 );
 
 /** An app that registered itself, because it has no address that says who it is. */
-export const oauthClients = pgTable('oauth_clients', {
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  redirectUris: text('redirect_uris').array().notNull(),
-  createdAt: createdAt(),
-  /** The last day that an account had it; empty until a person lets it in. */
-  usedAt: timestamp('used_at', { withTimezone: true }),
-});
+export const oauthClients = pgTable(
+  'oauth_clients',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    redirectUris: text('redirect_uris').array().notNull(),
+    createdAt: createdAt(),
+    /** The last day that an account had it; empty until a person lets it in. */
+    usedAt: timestamp('used_at', { withTimezone: true }),
+  },
+  (t) => [index('oauth_clients_unused_idx').on(t.createdAt).where(isNull(t.usedAt))],
+);
 
 /** What makes a row of `api_tokens` a connected app: it has short tokens of its own, and goes away with that row. */
-export const oauthGrants = pgTable('oauth_grants', {
-  id: text('id')
-    .primaryKey()
-    .references(() => apiTokens.id, { onDelete: 'cascade' }),
-  clientId: text('client_id').notNull(),
-  app: text('app').notNull(),
-  /** The address that its tokens are for. */
-  resource: text('resource').notNull(),
-});
+export const oauthGrants = pgTable(
+  'oauth_grants',
+  {
+    id: text('id')
+      .primaryKey()
+      .references(() => apiTokens.id, { onDelete: 'cascade' }),
+    clientId: text('client_id').notNull(),
+    app: text('app').notNull(),
+    /** The address that its tokens are for. */
+    resource: text('resource').notNull(),
+  },
+  (t) => [index('oauth_grants_client_idx').on(t.clientId)],
+);
 
 export type OauthTokenKind = 'access' | 'refresh';
 
@@ -246,7 +261,7 @@ export const oauthTokens = pgTable(
     /** Hash of the refresh token that was changed for this one; only until the app comes in, which tells that the answer arrived. */
     parent: text('parent'),
   },
-  (t) => [index('oauth_tokens_grant_idx').on(t.grantId), index('oauth_tokens_parent_idx').on(t.parent)],
+  (t) => [index('oauth_tokens_grant_idx').on(t.grantId), index('oauth_tokens_parent_idx').on(t.parent), index('oauth_tokens_expires_idx').on(t.expiresAt)],
 );
 
 export const packageOwners = pgTable('package_owners', {
@@ -300,6 +315,8 @@ export const packageVersions = pgTable(
     text: text('text').notNull(),
     notes: text('notes').notNull(),
     basedOn: text('based_on'),
+    /** The text was written again without the name of its author, whose account is gone. */
+    isAnonymous: boolean('is_anonymous').notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [
@@ -307,6 +324,8 @@ export const packageVersions = pgTable(
     foreignKey({ columns: [t.owner, t.name], foreignColumns: [packages.owner, packages.name], name: 'package_versions_package_fk' }).onDelete('cascade'),
   ],
 );
+
+export type PackageVersionRow = typeof packageVersions.$inferSelect;
 
 export const packageLikes = pgTable(
   'package_likes',

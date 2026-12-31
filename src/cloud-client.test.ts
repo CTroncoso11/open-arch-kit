@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setAgentClientName } from './agent-identity.js';
-import { AGENT_USER, CloudClient, MAX_NAME, RATE_LIMIT_RETRIES, docUrl, homeUrl, retryAfterMs } from './cloud-client.js';
+import { AGENT_USER, CloudClient, MAX_NAME, RATE_LIMIT_RETRIES, connectDoc, docUrl, homeUrl, retryAfterMs, type SocketFactory } from './cloud-client.js';
+import { DOC_ID, FakeServer, FLOW } from './mcp/test-fakes.js';
+import { storedMessage } from './sync/protocol.js';
 
 const SERVER = 'http://oak.test:4999';
 const ROW = { id: 'd1', title: 'T', format: 'json', kind: null, updatedAt: '2026-12-17T10:00:00Z', role: 'owner' };
@@ -138,4 +140,29 @@ describe('AGENT_USER', () => {
     setAgentClientName('Cursor');
     expect({ ...AGENT_USER }).toMatchObject({ id: 'agent', name: 'Agente · Cursor' });
   });
+});
+
+it('does not say that the changes are safe while the server could not store them', async () => {
+  const server = new FakeServer(FLOW);
+  let say = (_message: Uint8Array): void => undefined;
+  const socket: SocketFactory = (url, headers, on) => {
+    say = on.message;
+    return server.socket(url, headers, on);
+  };
+  const lost = connectDoc(SERVER, DOC_ID, {}, { socket, timeoutMs: 80 });
+  await lost.synced;
+  say(storedMessage(false));
+  await expect(lost.flush()).rejects.toThrow('no pudo guardar');
+  lost.close();
+
+  const late = connectDoc(SERVER, DOC_ID, {}, { socket, timeoutMs: 2000 });
+  await late.synced;
+  say(storedMessage(false));
+  let isDone = false;
+  const waiting = late.flush().then(() => (isDone = true));
+  await new Promise((ok) => setTimeout(ok, 50));
+  expect(isDone).toBe(false);
+  say(storedMessage(true));
+  await waiting;
+  late.close();
 });
