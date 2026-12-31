@@ -71,7 +71,7 @@ describe('ShortcutSheet', () => {
         ['Ctrl O', 'Archivos'],
         ['Alt B', 'Paleta de formas'],
         ['/', 'buscar formas'],
-        ['Shift + esquina', 'deformar al redimensionar'],
+        ['Shift + esquina', 'mantener la proporción'],
       ]),
     );
   });

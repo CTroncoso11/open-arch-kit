@@ -197,7 +197,7 @@ function resizeDrag(svg: SVGSVGElement, target: ResizeTarget, handle: ResizeHand
   const sel = layer(svg, 'sel');
   const pins = pinsOn(svg, [target.key]);
   let point: Point | undefined;
-  let keepRatio = true;
+  let keepRatio = false;
   let ghost: Box = start;
   const args = ({ x, y }: Point) => ({ ids: [target.key], handle, x, y, keepRatio, start });
   const showDrawn = (): void => {
@@ -217,7 +217,7 @@ function resizeDrag(svg: SVGSVGElement, target: ResizeTarget, handle: ResizeHand
     move(p, free, shift = false) {
       const q = snapPoint(toStored(p), free || turn !== undefined);
       point = q;
-      keepRatio = !shift;
+      keepRatio = shift;
       ghost = toSeen(sized(start, handle, q, { keepRatio, fixedAspect, min, turn }));
       live.show(() => textAfter('resize', args(q)));
     },

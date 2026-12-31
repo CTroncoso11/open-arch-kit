@@ -538,7 +538,7 @@ export const shellEn: typeof shellEs = {
     shiftKeys: 'Shift + click · Shift + drag',
     addToSelection: 'add to the selection',
     cornerKeys: 'Shift + corner',
-    deform: 'stretch while resizing',
+    deform: 'keep the proportions',
     selectAll: 'select all',
     clipboard: 'copy / cut / paste',
     duplicate: 'duplicate',

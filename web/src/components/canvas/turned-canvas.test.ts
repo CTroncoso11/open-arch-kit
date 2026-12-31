@@ -110,7 +110,7 @@ describe('a turned element on the canvas', () => {
     if (!plan) throw new Error('sin plan');
     const g = begin(plan);
     // The drawn bottom-right corner is at (120, 180): 40 down is 40 more of width, 20 to the left is 20 more of height.
-    moveGesture(st.svg, g, at({ x: 100, y: 220 }));
+    moveGesture(st.svg, g, { ...at({ x: 100, y: 220 }), shiftKey: false });
     await vi.waitFor(() => expect(st.svg.querySelector('.ov-drop .ghost')).not.toBeNull());
     const ghost = st.svg.querySelector('.ov-drop .ghost');
     expect([ghost?.getAttribute('width'), ghost?.getAttribute('height')]).toEqual(['140', '80']);

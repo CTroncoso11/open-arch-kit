@@ -540,7 +540,7 @@ export const shellEs = {
     shiftKeys: 'Shift + clic · Shift + arrastrar',
     addToSelection: 'sumar a la selección',
     cornerKeys: 'Shift + esquina',
-    deform: 'deformar al redimensionar',
+    deform: 'mantener la proporción',
     selectAll: 'seleccionar todo',
     clipboard: 'copiar / cortar / pegar',
     duplicate: 'duplicar',

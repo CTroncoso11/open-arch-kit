@@ -153,12 +153,12 @@ describe('free drawing on the canvas', () => {
     expect(useDoc.getState().past).toHaveLength(1);
   });
 
-  it('una esquina mantiene la proporción, dibuja el fantasma en la capa drop y termina en un solo paso', async () => {
+  it('una esquina estira libre, dibuja el fantasma en la capa drop y termina en un solo paso', async () => {
     const svg = drawing();
     const handle = resizeGrip(svg, 's1', 'se');
     const drag = overlayPlan(svg, at(handle, 180, 140), { x: 180, y: 140 }, paintSelection)?.(svg);
     drag?.move({ x: 264, y: 184 }, false);
-    expect(await ghostOf(svg)).toEqual({ x: 100, y: 100, w: 168, h: 84 });
+    expect(await ghostOf(svg)).toEqual({ x: 100, y: 100, w: 164, h: 84 });
     expect(layer(svg, 'sel').style.visibility).toBe('hidden');
     const setState = vi.spyOn(useCanvas, 'setState');
     expect(drag?.finish()).toBe(true);
@@ -166,19 +166,19 @@ describe('free drawing on the canvas', () => {
     setState.mockRestore();
     expect(useCanvas.getState().nodeBoxes).toEqual({});
     expect(layer(svg, 'sel').style.visibility).toBe('');
-    expect(findShape(docNow(), 's1')).toMatchObject({ x: 100, y: 100, width: 168, height: 84 });
+    expect(findShape(docNow(), 's1')).toMatchObject({ x: 100, y: 100, width: 164, height: 84 });
     expect(useDoc.getState().past).toHaveLength(1);
   });
 
-  it('Shift sobre un asa inicia el redimensionado y libera la proporción', async () => {
+  it('Shift sobre un asa inicia el redimensionado y mantiene la proporción', async () => {
     const svg = drawing();
     const handle = resizeGrip(svg, 's1', 'se');
     const drag = overlayPlan(svg, at(handle, 180, 140, true), { x: 180, y: 140 }, paintSelection)?.(svg);
     expect(drag).toBeDefined();
     drag?.move({ x: 264, y: 184 }, false, true);
-    expect(await ghostOf(svg)).toEqual({ x: 100, y: 100, w: 164, h: 84 });
+    expect(await ghostOf(svg)).toEqual({ x: 100, y: 100, w: 168, h: 84 });
     expect(drag?.finish()).toBe(true);
-    expect(findShape(docNow(), 's1')).toMatchObject({ x: 100, y: 100, width: 164, height: 84 });
+    expect(findShape(docNow(), 's1')).toMatchObject({ x: 100, y: 100, width: 168, height: 84 });
   });
 
   it('un asa lateral estira un solo eje', async () => {
