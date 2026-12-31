@@ -46,7 +46,7 @@ const routeKey = (route: CloudRoute): string => {
   if (route.kind === 'doc') return route.id;
   if (route.kind === 'home' || route.kind === 'packages' || route.kind === 'legal') return '';
   if (route.kind === 'new') return route.text ?? '';
-  if (route.kind === 'package') return `${route.owner}/${route.name}/${route.version ?? ''}`;
+  if (route.kind === 'package') return `${route.owner}/${route.name}/${route.version ?? ''}?${route.linkKey ?? ''}`;
   return route.token;
 };
 
@@ -191,7 +191,7 @@ export function CloudApp({ workbench }: { workbench: ReactNode }) {
     return (
       <Suspense fallback={BUSY}>
         {route.kind === 'packages' && <PackagesExplore />}
-        {route.kind === 'package' && <PackagePage key={key} owner={route.owner} name={route.name} version={route.version} />}
+        {route.kind === 'package' && <PackagePage key={key} owner={route.owner} name={route.name} version={route.version} linkKey={route.linkKey} />}
         {route.kind === 'legal' && <GoToSite url={legalUrl(route.page)} />}
       </Suspense>
     );

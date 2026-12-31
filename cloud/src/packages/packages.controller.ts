@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import {
   AnswerBodySchema,
   DecisionBodySchema,
+  PACKAGE_KEY_HEADER,
   PackageLevelBodySchema,
   PackageOwnerBodySchema,
   PackageQuerySchema,
@@ -27,6 +28,12 @@ function read<S extends z.ZodObject>(schema: S, value: unknown): z.infer<S> {
   const parsed = schema.parse(value);
   if (Object.values(parsed).some((field) => typeof field === 'string' && field.includes('\0'))) throw new BadRequestException(cloudTexts().http.badRequest);
   return parsed;
+}
+
+/** The key of the link that the caller came with. */
+function keyOf(req: FastifyRequest): string | undefined {
+  const key = req.headers[PACKAGE_KEY_HEADER];
+  return typeof key === 'string' && key !== '' ? key : undefined;
 }
 
 @Controller('api/cloud')
@@ -70,7 +77,7 @@ export class PackagesController {
 
   @Get('packages/:owner/:name')
   async latest(@Req() req: FastifyRequest, @Param('owner') owner: string, @Param('name') name: string): Promise<PackageVersion> {
-    return this.packages.version(await this.reader(req), owner, name);
+    return this.packages.version(await this.reader(req), owner, name, { key: keyOf(req) });
   }
 
   @Patch('packages/:owner/:name')
@@ -86,48 +93,54 @@ export class PackagesController {
     await this.packages.remove(await this.account(req), owner, name);
   }
 
+  @Post('packages/:owner/:name/key')
+  @HttpCode(200)
+  async renewKey(@Req() req: FastifyRequest, @Param('owner') owner: string, @Param('name') name: string): Promise<PackageVersion> {
+    return this.packages.renewKey(await this.account(req), owner, name);
+  }
+
   @Get('packages/:owner/:name/versions')
   async versions(@Req() req: FastifyRequest, @Param('owner') owner: string, @Param('name') name: string): Promise<PackageVersionRow[]> {
-    return this.packages.versions(await this.reader(req), owner, name);
+    return this.packages.versions(await this.reader(req), owner, name, keyOf(req));
   }
 
   @Get('packages/:owner/:name/versions/:version')
   async version(@Req() req: FastifyRequest, @Param('owner') owner: string, @Param('name') name: string, @Param('version') version: string): Promise<PackageVersion> {
     if (!/^\d{1,4}$/.test(version)) throw new NotFoundException(cloudTexts().packages.versionNotFound);
-    return this.packages.version(await this.reader(req), owner, name, Number(version));
+    return this.packages.version(await this.reader(req), owner, name, { version: Number(version), key: keyOf(req) });
   }
 
   @Post('packages/:owner/:name/like')
   @HttpCode(200)
   async like(@Req() req: FastifyRequest, @Param('owner') owner: string, @Param('name') name: string): Promise<PackageLikes> {
-    return this.packages.like(await this.account(req), owner, name);
+    return this.packages.like(await this.account(req), owner, name, keyOf(req));
   }
 
   @Delete('packages/:owner/:name/like')
   async unlike(@Req() req: FastifyRequest, @Param('owner') owner: string, @Param('name') name: string): Promise<PackageLikes> {
-    return this.packages.unlike(await this.account(req), owner, name);
+    return this.packages.unlike(await this.account(req), owner, name, keyOf(req));
   }
 
   @Put('packages/:owner/:name/favourite')
   async favourite(@Req() req: FastifyRequest, @Param('owner') owner: string, @Param('name') name: string): Promise<{ favourite: boolean }> {
-    return this.packages.favourite(await this.account(req), owner, name);
+    return this.packages.favourite(await this.account(req), owner, name, keyOf(req));
   }
 
   @Delete('packages/:owner/:name/favourite')
   async unfavourite(@Req() req: FastifyRequest, @Param('owner') owner: string, @Param('name') name: string): Promise<{ favourite: boolean }> {
-    return this.packages.unfavourite(await this.account(req), owner, name);
+    return this.packages.unfavourite(await this.account(req), owner, name, keyOf(req));
   }
 
   @Post('packages/:owner/:name/use')
   @HttpCode(200)
   async use(@Req() req: FastifyRequest, @Param('owner') owner: string, @Param('name') name: string): Promise<{ uses: number }> {
     this.limits.take(req, 'packageAction');
-    return this.packages.use(await this.sessions.find(req), owner, name);
+    return this.packages.use(await this.sessions.find(req), owner, name, keyOf(req));
   }
 
   @Post('packages/:owner/:name/reports')
   async report(@Req() req: FastifyRequest, @Param('owner') owner: string, @Param('name') name: string, @Body() body: unknown): Promise<{ reported: boolean }> {
-    await this.reviews.report(await this.account(req, 'reportPackage'), owner, name, read(ReportBodySchema, body));
+    await this.reviews.report(await this.account(req, 'reportPackage'), owner, name, read(ReportBodySchema, body), keyOf(req));
     return { reported: true };
   }
 

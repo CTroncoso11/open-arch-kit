@@ -17,6 +17,7 @@ import { CAPTION } from '../ui/Field';
 import { INPUT } from '../ui/TextInput';
 import { CommunityMain, EMPTY_BOX, licenceName, NeedsAccount, OfficialMark, TAG, TEXT_LINK, TEXT_LINK_HERE } from './look';
 import { OwnPackage } from './OwnPackage';
+import { shareLink } from './share-link';
 import { PackagePreview } from './PackagePreview';
 import { PublishDialog, type PackageRemix } from './PublishDialog';
 import { ReportDialog } from './ReportDialog';
@@ -29,6 +30,8 @@ interface PackagePageProps {
   owner: string;
   name: string;
   version: number | undefined;
+  /** The key of the address, for a package that opens with a link. */
+  linkKey?: string | undefined;
 }
 
 interface Parsed {
@@ -45,10 +48,6 @@ interface VersionsState {
 /** Diagrams that «Usar en» shows before the button that shows the rest. */
 const SHORT_LIST = 5;
 const BOX = 'rounded-md border border-line bg-white';
-
-function shareLink(owner: string, name: string, version: number): string {
-  return new URL(pkgHash(owner, name, version), location.href).href;
-}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -75,7 +74,7 @@ function UseRow({ title, disabled, onUse }: { title: string; disabled: boolean; 
 }
 
 /** The page of a package: its moving preview, what it holds, actions and versions. It opens without an account. */
-export function PackagePage({ owner, name, version }: PackagePageProps) {
+export function PackagePage({ owner, name, version, linkKey: givenKey }: PackagePageProps) {
   const t = communityTexts();
   const user = useCloud((s) => s.user);
   const account = user !== null && user !== undefined && user.kind !== 'guest';
@@ -114,7 +113,7 @@ export function PackagePage({ owner, name, version }: PackagePageProps) {
     setParsed({});
     setAnswerText('');
     setAnswerError('');
-    const request = version === undefined ? packages.latest(owner, name) : packages.version(owner, name, version);
+    const request = version === undefined ? packages.latest(owner, name, givenKey) : packages.version(owner, name, version, givenKey);
     request
       .then((answer) => {
         if (!alive) return;
@@ -132,13 +131,13 @@ export function PackagePage({ owner, name, version }: PackagePageProps) {
     return () => {
       alive = false;
     };
-  }, [owner, name, version, reload]);
+  }, [owner, name, version, givenKey, reload]);
 
   useEffect(() => {
     let alive = true;
     setVersions({ status: 'loading', rows: [], error: '' });
     packages
-      .versions(owner, name)
+      .versions(owner, name, givenKey)
       .then((rows) => {
         if (alive) setVersions({ status: 'ready', rows, error: '' });
       })
@@ -148,7 +147,7 @@ export function PackagePage({ owner, name, version }: PackagePageProps) {
     return () => {
       alive = false;
     };
-  }, [owner, name]);
+  }, [owner, name, givenKey]);
 
   useEffect(() => {
     if (!data) return;
@@ -223,6 +222,8 @@ export function PackagePage({ owner, name, version }: PackagePageProps) {
   }
 
   const summary = data.package;
+  /** The one that the server gives is the one of now; the address can have an old one. */
+  const linkKey = summary.level === 'link' ? (summary.linkKey ?? givenKey) : undefined;
   const copy = parsed.pack?.copy;
   const pack = parsed.pack;
   const remixAllowed = PACKAGE_LICENSES.some((license) => license === summary.license && license !== 'all-rights-reserved');
@@ -238,7 +239,7 @@ export function PackagePage({ owner, name, version }: PackagePageProps) {
     setBusy('like');
     setActionError('');
     try {
-      const likes = await (summary.liked ? packages.unlike : packages.like)(owner, name);
+      const likes = await (summary.liked ? packages.unlike : packages.like)(owner, name, linkKey);
       setData((old) => (old ? { ...old, package: { ...old.package, ...likes } } : old));
     } catch (err) {
       setActionError(errorText(err));
@@ -253,7 +254,7 @@ export function PackagePage({ owner, name, version }: PackagePageProps) {
     setActionError('');
     try {
       const favourite = !summary.favourite;
-      await (favourite ? packages.favourite : packages.unfavourite)(owner, name);
+      await (favourite ? packages.favourite : packages.unfavourite)(owner, name, linkKey);
       setData((old) => (old ? { ...old, package: { ...old.package, favourite } } : old));
     } catch (err) {
       setActionError(errorText(err));
@@ -263,7 +264,7 @@ export function PackagePage({ owner, name, version }: PackagePageProps) {
   };
 
   const share = (): void => {
-    void copyWithNotice(shareLink(owner, name, data.version), t.package.shareCopied);
+    void copyWithNotice(shareLink(owner, name, data.version, linkKey), t.package.shareCopied);
   };
 
   const download = (): void => {
@@ -273,7 +274,7 @@ export function PackagePage({ owner, name, version }: PackagePageProps) {
   const useInOpen = (targetTitle: string): void => {
     if (!pack) return;
     try {
-      applyPackageToOpen(pack, owner, name, targetTitle);
+      applyPackageToOpen(pack, owner, name, targetTitle, linkKey);
     } catch (err) {
       useUi.getState().notify(t.package.useFailed(errorText(err)), 'bad');
     }
@@ -281,7 +282,7 @@ export function PackagePage({ owner, name, version }: PackagePageProps) {
 
   const useInOther = (targetTitle: string, targetId: string): void => {
     if (!pack) return;
-    queuePackageUse(targetId, pack, owner, name, targetTitle);
+    queuePackageUse(targetId, pack, owner, name, targetTitle, linkKey);
     navigate(docHash(targetId));
   };
 
@@ -405,7 +406,7 @@ export function PackagePage({ owner, name, version }: PackagePageProps) {
       {data.version < data.latest && (
         <div role="status" className="flex flex-wrap items-center gap-x-3 rounded-md border border-[#ebc9ae] bg-[#fbeadc] px-3 py-2 text-xs text-blue pointer-coarse:py-0.5">
           <span className="min-w-0 flex-1">{t.package.newerVersion(data.latest)}</span>
-          <a href={pkgHash(owner, name)} className={TEXT_LINK}>
+          <a href={pkgHash(owner, name, undefined, linkKey)} className={TEXT_LINK}>
             {t.package.openLatest}
           </a>
         </div>
@@ -438,7 +439,7 @@ export function PackagePage({ owner, name, version }: PackagePageProps) {
             </Button>
             <Button onClick={share}>{t.package.share}</Button>
             <Button onClick={download}>{t.package.download}</Button>
-            <Button disabled={!remixable || busy !== undefined} aria-describedby={account && !remixAllowed ? 'remix-reason' : undefined} onClick={() => copy && setRemix({ summary, copy })}>
+            <Button disabled={!remixable || busy !== undefined} aria-describedby={account && !remixAllowed ? 'remix-reason' : undefined} onClick={() => copy && setRemix({ summary, copy, linkKey })}>
               {t.package.makeVersion}
             </Button>
             {!summary.mine && (
@@ -448,6 +449,11 @@ export function PackagePage({ owner, name, version }: PackagePageProps) {
             )}
           </div>
           {!account && user !== undefined && <NeedsAccount>{t.package.accountNeeded}</NeedsAccount>}
+          {account && summary.level === 'link' && !summary.mine && !summary.favourite && (
+            <p role="note" className="text-xs leading-normal text-muted">
+              {t.package.keepForUpdates}
+            </p>
+          )}
           {account && !remixAllowed && (
             <p id="remix-reason" role="note" className="text-xs leading-normal text-muted">
               {t.package.remixNotAllowed}
@@ -509,7 +515,7 @@ export function PackagePage({ owner, name, version }: PackagePageProps) {
                   const current = row.version === data.version;
                   return (
                     <li key={row.version} className="flex flex-wrap items-center gap-x-2 border-b border-line px-3 py-1.5 last:border-b-0 pointer-coarse:py-0.5">
-                      <a href={pkgHash(owner, name, row.version)} aria-current={current ? 'page' : undefined} className={`text-xs ${current ? TEXT_LINK_HERE : TEXT_LINK}`}>
+                      <a href={pkgHash(owner, name, row.version, linkKey)} aria-current={current ? 'page' : undefined} className={`text-xs ${current ? TEXT_LINK_HERE : TEXT_LINK}`}>
                         {t.package.versionLabel(row.version)}
                       </a>
                       {current && <span className={`${TAG} bg-soft`}>{t.package.currentVersion}</span>}
@@ -551,7 +557,7 @@ export function PackagePage({ owner, name, version }: PackagePageProps) {
         </Section>
       </div>
 
-      <ReportDialog open={reports} onClose={() => setReports(false)} package={summary} />
+      <ReportDialog open={reports} onClose={() => setReports(false)} package={summary} linkKey={linkKey} />
       <PublishDialog open={remix !== undefined} onClose={() => setRemix(undefined)} {...(remix ? { remix } : {})} />
     </CommunityMain>
   );

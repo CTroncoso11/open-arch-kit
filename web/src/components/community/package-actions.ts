@@ -15,6 +15,7 @@ interface PendingUse {
   owner: string;
   name: string;
   title: string;
+  linkKey: string | undefined;
 }
 
 const pending = new Map<string, PendingUse>();
@@ -43,19 +44,19 @@ function withinLimits(file: JsonObject, pack: ReadPack): JsonObject {
 }
 
 /** Copies the package into the open diagram and saves that change. Throws when it cannot be added. */
-export function applyPackageToOpen(pack: ReadPack, owner: string, name: string, title: string): void {
+export function applyPackageToOpen(pack: ReadPack, owner: string, name: string, title: string, linkKey?: string): void {
   const t = communityTexts().package;
   restorePackageTry();
   const doc = currentFileDoc();
   if (!doc) throw new Error(t.useInEmpty);
   if (!useDoc.getState().replace(withinLimits(doc, pack))) throw new Error(t.useRefused);
-  void packages.use(owner, name).catch(() => undefined);
+  void packages.use(owner, name, linkKey).catch(() => undefined);
   useUi.getState().notify(t.used(title));
 }
 
 /** Remembers a package to add to `docId` as soon as it finishes opening. */
-export function queuePackageUse(docId: string, pack: ReadPack, owner: string, name: string, title: string): void {
-  pending.set(docId, { pack, owner, name, title });
+export function queuePackageUse(docId: string, pack: ReadPack, owner: string, name: string, title: string, linkKey?: string): void {
+  pending.set(docId, { pack, owner, name, title, linkKey });
 }
 
 /** Adds the pending package once the open document has its content; false when it is not ready yet. */
@@ -64,7 +65,7 @@ export function applyPendingPackageUse(docId: string): boolean {
   if (!item || !currentFileDoc()) return false;
   pending.delete(docId);
   try {
-    applyPackageToOpen(item.pack, item.owner, item.name, item.title);
+    applyPackageToOpen(item.pack, item.owner, item.name, item.title, item.linkKey);
   } catch (err) {
     useUi.getState().notify(communityTexts().package.useFailed(errorText(err)), 'bad');
   }

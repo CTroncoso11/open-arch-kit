@@ -7,13 +7,15 @@ import { communityTexts } from '../../../src/i18n/community.js';
 import type { Session } from '../auth/sessions.service.js';
 import { CONFIG, DAY_MS, type CloudConfig } from '../config.js';
 import { DB, type Db } from '../db/client.js';
-import { packageBlocks, packageFavourites, packageLikes, packageOwners, packageReports, packageUses, packageVersions, packages } from '../db/schema.js';
+import { packageBlocks, packageFavourites, packageLikes, packageOwners, packageReports, packageUses, packageVersions, packages, type PackageRow } from '../db/schema.js';
+import { newToken } from '../ids.js';
 import { AccessService } from '../docs/access.service.js';
+import { sameSecret } from '../provider-login.js';
 import { loadOfficial } from './official.js';
 import { openPack } from './pack-text.js';
 import { isReservedName, isReservedOwner } from './reserved.js';
 import { shownText } from './account.js';
-import { about, accountOf, at, favouriteOf, ofTeamsOf, packageFields, packageNotFound, reviewable, saveVersion, summaryOf, unavailableOf, visibleTo, type FoundPackage } from './rows.js';
+import { about, accountOf, at, favouriteOf, nextKey, ofTeamsOf, opensWithKey, packageFields, packageNotFound, reviewable, saveVersion, summaryOf, unavailableOf, visibleTo, type FoundPackage } from './rows.js';
 import { decodeCursor, encodeCursor, normalizeSearch, type PackageCursor } from './search.js';
 
 const PACKAGES_PER_DAY = 20;
@@ -40,6 +42,9 @@ const ORDERED_BY: Record<PackageOrder, SQL> = {
 const after = (rank: SQL<number>, cursor: PackageCursor): SQL =>
   sql`(${rank} <= ${cursor.rank}::float8 and (${rank} < ${cursor.rank}::float8 or (${packages.owner}, ${packages.name}) > (${cursor.owner}, ${cursor.name})))`;
 
+/** Whether the caller came with the key that the package has now. */
+const opens = (key: string | undefined, { linkKey }: PackageRow): boolean => linkKey !== null && sameSecret(linkKey, key);
+
 const utcDay = (date = new Date()): string => date.toISOString().slice(0, 10);
 
 /** Packages of the community: their versions, who sees them, the search, likes, favourites and uses. */
@@ -52,6 +57,7 @@ export class PackagesService implements OnModuleInit {
   ) {}
 
   async onModuleInit(): Promise<void> {
+    await this.giveMissingKeys();
     if (this.config.packagesDir !== null) await loadOfficial(this.db, this.config.packagesDir);
   }
 
@@ -59,14 +65,35 @@ export class PackagesService implements OnModuleInit {
     return session !== undefined && this.config.reviewers.has(session.user.id);
   }
 
-  /** The package when the caller may see it; a reviewer also sees the ones to review. 404 otherwise, as when it does not exist. */
-  async need(session: Session | undefined, owner: string, name: string, db = this.db): Promise<FoundPackage> {
-    const account = accountOf(session);
+  /** The packages of the level `link` from before it had a key, or that a server of before left in it while this one started. */
+  private async giveMissingKeys(): Promise<void> {
+    const keyless = and(eq(packages.level, 'link'), isNull(packages.linkKey), isNull(packages.removedAt));
+    for (const { owner, name } of await this.db.select({ owner: packages.owner, name: packages.name }).from(packages).where(keyless)) {
+      await this.db.update(packages).set({ linkKey: newToken() }).where(and(at(owner, name), keyless));
+    }
+  }
+
+  /** The package when the account sees it, when `key` is the one of its link, or when `also` is true of it. */
+  private async find(account: string | undefined, owner: string, name: string, { key, also, db = this.db }: { key?: string | undefined; also?: SQL | undefined; db?: Db }): Promise<FoundPackage | undefined> {
+    const isSeen = sql<boolean>`${or(visibleTo(this.db, account), also)}`;
     const [found] = await db
-      .select(packageFields(this.db, account))
+      .select({ ...packageFields(this.db, account), isSeen })
       .from(packages)
-      .where(and(at(owner, name), or(visibleTo(this.db, account), this.isReviewer(session) ? reviewable(this.db) : undefined)))
+      .where(and(at(owner, name), or(isSeen, key === undefined ? undefined : opensWithKey)))
       .limit(1);
+    return found && (found.isSeen || opens(key, found.row)) ? found : undefined;
+  }
+
+  /** The package when the caller may see it; a reviewer also sees the ones to review. 404 otherwise, as when it does not exist. */
+  async need(session: Session | undefined, owner: string, name: string, key?: string, db = this.db): Promise<FoundPackage> {
+    const found = await this.find(accountOf(session), owner, name, { key, db, also: this.isReviewer(session) ? reviewable(this.db) : undefined });
+    if (!found) throw packageNotFound();
+    return found;
+  }
+
+  /** The package that a reviewer just decided about: the decision itself can put it out of their sight. */
+  async reviewed(session: Session, owner: string, name: string, db: Db): Promise<FoundPackage> {
+    const found = await this.find(accountOf(session), owner, name, { db, also: sql`true` });
     if (!found) throw packageNotFound();
     return found;
   }
@@ -90,8 +117,8 @@ export class PackagesService implements OnModuleInit {
   /* ---------- reading and search ---------- */
 
   /** The version, or the newest one. */
-  async version(session: Session | undefined, owner: string, name: string, version?: number): Promise<PackageVersion> {
-    const found = await this.need(session, owner, name);
+  async version(session: Session | undefined, owner: string, name: string, { version, key }: { version?: number; key?: string | undefined } = {}): Promise<PackageVersion> {
+    const found = await this.need(session, owner, name, key);
     const { row } = found;
     const [kept] = await this.db
       .select()
@@ -124,8 +151,8 @@ export class PackagesService implements OnModuleInit {
     return texts.hiddenByReports(reasons.map(({ reason }) => communityTexts().report.reasons[reason]));
   }
 
-  async versions(session: Session | undefined, owner: string, name: string): Promise<PackageVersionRow[]> {
-    await this.need(session, owner, name);
+  async versions(session: Session | undefined, owner: string, name: string, key?: string): Promise<PackageVersionRow[]> {
+    await this.need(session, owner, name, key);
     const rows = await this.db
       .select({ version: packageVersions.version, notes: packageVersions.notes, createdAt: packageVersions.createdAt })
       .from(packageVersions)
@@ -190,20 +217,16 @@ export class PackagesService implements OnModuleInit {
    * The credit of the package that `pack` was made from. Refused when nobody may change that one, and when the caller
    * cannot see it: the answer does not say whether it exists. A credit that `pack` already has stays when its base goes.
    */
-  private async basedOn(session: Session, source: string | undefined, pack: { owner: string; name: string }): Promise<string | undefined> {
+  private async basedOn(session: Session, { basedOn: source, basedOnKey: key }: z.infer<typeof PublishPackageSchema>, pack: { owner: string; name: string }): Promise<string | undefined> {
     if (!source) return undefined;
     const [owner = '', name = ''] = source.split('/');
-    const [base] = await this.db
-      .select({ license: packages.license, ownerUserId: packages.ownerUserId })
-      .from(packages)
-      .where(and(at(owner, name), visibleTo(this.db, session.user.id)))
-      .limit(1);
+    const base = await this.find(session.user.id, owner, name, { key });
     if (!base) {
       const credited = await this.db.$count(packageVersions, and(about(packageVersions, pack.owner, pack.name), eq(packageVersions.basedOn, source)));
       if (credited === 0) throw new NotFoundException(cloudTexts().packages.noBase(source));
       return source;
     }
-    if (base.license === NO_DERIVATIVES && base.ownerUserId !== session.user.id) throw new BadRequestException(cloudTexts().packages.noDerivatives(source));
+    if (base.row.license === NO_DERIVATIVES && base.row.ownerUserId !== session.user.id) throw new BadRequestException(cloudTexts().packages.noDerivatives(source));
     return source;
   }
 
@@ -229,7 +252,7 @@ export class PackagesService implements OnModuleInit {
     if (pack.owner !== owner) throw new BadRequestException(texts.otherOwner(owner));
     if (isReservedName(name)) throw new BadRequestException(texts.reserved(name));
     const teamId = await this.teamFor(session, body.level, body.teamId);
-    const basedOn = await this.basedOn(session, body.basedOn, { owner, name });
+    const basedOn = await this.basedOn(session, body, { owner, name });
 
     await this.db.transaction(async (tx) => {
       // One at a time for each account: two versions at once, the limit of a day and a block cannot cross.
@@ -248,15 +271,23 @@ export class PackagesService implements OnModuleInit {
         .limit(1);
       await saveVersion(tx, { pack, ownerUserId: session.user.id, description: body.description, notes: body.notes, basedOn: basedOn ?? before?.basedOn ?? null, level: body.level, teamId });
     });
-    return this.version(session, owner, name, version);
+    return this.version(session, owner, name, { version });
   }
 
   private readonly ownedBy = (session: Session, owner: string, name: string): SQL | undefined => and(at(owner, name), eq(packages.ownerUserId, session.user.id), isNull(packages.removedAt));
 
   async setLevel(session: Session, owner: string, name: string, level: PackageLevel, team: string | undefined): Promise<PackageVersion> {
     const teamId = await this.teamFor(session, level, team);
-    const changed = await this.db.update(packages).set({ level, teamId }).where(this.ownedBy(session, owner, name)).returning({ name: packages.name });
+    const changed = await this.db.update(packages).set({ level, teamId, linkKey: nextKey(level) }).where(this.ownedBy(session, owner, name)).returning({ name: packages.name });
     if (changed.length === 0) throw packageNotFound();
+    return this.version(session, owner, name);
+  }
+
+  /** The link of before stops opening the package, also for who kept it as a favourite with it. */
+  async renewKey(session: Session, owner: string, name: string): Promise<PackageVersion> {
+    const mine = this.ownedBy(session, owner, name);
+    const changed = await this.db.update(packages).set({ linkKey: newToken() }).where(and(mine, eq(packages.level, 'link'))).returning({ name: packages.name });
+    if (changed.length === 0) throw (await this.db.$count(packages, mine)) > 0 ? new BadRequestException(cloudTexts().packages.noKey) : packageNotFound();
     return this.version(session, owner, name);
   }
 
@@ -265,7 +296,7 @@ export class PackagesService implements OnModuleInit {
     await this.db.transaction(async (tx) => {
       const removed = await tx
         .update(packages)
-        .set({ removedAt: new Date(), title: '', description: '', author: '', search: '' })
+        .set({ removedAt: new Date(), title: '', description: '', author: '', search: '', linkKey: null })
         .where(this.ownedBy(session, owner, name))
         .returning({ name: packages.name });
       if (removed.length === 0) throw packageNotFound();
@@ -281,9 +312,9 @@ export class PackagesService implements OnModuleInit {
     return counts;
   }
 
-  async like(session: Session, owner: string, name: string): Promise<PackageLikes> {
+  async like(session: Session, owner: string, name: string, key?: string): Promise<PackageLikes> {
     return this.db.transaction(async (tx) => {
-      const { row } = await this.need(session, owner, name, tx);
+      const { row } = await this.need(session, owner, name, key, tx);
       const added = await tx.insert(packageLikes).values({ userId: session.user.id, owner, name }).onConflictDoNothing().returning({ name: packageLikes.name });
       const { likes } = added.length > 0 ? await this.count(tx, owner, name, { likes: sql`${packages.likes} + 1` }) : row;
       return { likes, liked: true };
@@ -291,35 +322,39 @@ export class PackagesService implements OnModuleInit {
   }
 
   /** Also of a package that is no longer seen: the like is of who gave it. */
-  async unlike(session: Session, owner: string, name: string): Promise<PackageLikes> {
+  async unlike(session: Session, owner: string, name: string, key?: string): Promise<PackageLikes> {
     return this.db.transaction(async (tx) => {
       const taken = await tx
         .delete(packageLikes)
         .where(and(about(packageLikes, owner, name), eq(packageLikes.userId, session.user.id)))
         .returning({ name: packageLikes.name });
-      const { likes } = taken.length > 0 ? await this.count(tx, owner, name, { likes: sql`${packages.likes} - 1` }) : (await this.need(session, owner, name, tx)).row;
+      const { likes } = taken.length > 0 ? await this.count(tx, owner, name, { likes: sql`${packages.likes} - 1` }) : (await this.need(session, owner, name, key, tx)).row;
       return { likes, liked: false };
     });
   }
 
-  async favourite(session: Session, owner: string, name: string): Promise<{ favourite: boolean }> {
-    await this.need(session, owner, name);
-    await this.db.insert(packageFavourites).values({ userId: session.user.id, owner, name }).onConflictDoNothing();
+  /** With the key of a link, the favourite keeps it: the account opens the package without the link while the key is good. */
+  async favourite(session: Session, owner: string, name: string, key?: string): Promise<{ favourite: boolean }> {
+    const { row } = await this.need(session, owner, name, key);
+    const linkKey = opens(key, row) ? row.linkKey : null;
+    const adding = this.db.insert(packageFavourites).values({ userId: session.user.id, owner, name, linkKey });
+    if (linkKey === null) await adding.onConflictDoNothing();
+    else await adding.onConflictDoUpdate({ target: [packageFavourites.userId, packageFavourites.owner, packageFavourites.name], set: { linkKey } });
     return { favourite: true };
   }
 
-  async unfavourite(session: Session, owner: string, name: string): Promise<{ favourite: boolean }> {
+  async unfavourite(session: Session, owner: string, name: string, key?: string): Promise<{ favourite: boolean }> {
     const taken = await this.db
       .delete(packageFavourites)
       .where(and(about(packageFavourites, owner, name), eq(packageFavourites.userId, session.user.id)))
       .returning({ name: packageFavourites.name });
-    if (taken.length === 0) await this.need(session, owner, name);
+    if (taken.length === 0) await this.need(session, owner, name, key);
     return { favourite: false };
   }
 
   /** One for each account, package and day; without an account it is not counted. */
-  async use(session: Session | undefined, owner: string, name: string): Promise<{ uses: number }> {
-    const { row } = await this.need(session, owner, name);
+  async use(session: Session | undefined, owner: string, name: string, key?: string): Promise<{ uses: number }> {
+    const { row } = await this.need(session, owner, name, key);
     const userId = accountOf(session);
     if (userId === undefined) return { uses: row.uses };
     return this.db.transaction(async (tx) => {

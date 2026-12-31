@@ -47,8 +47,8 @@ npx open-arch-kit link . --to https://diagrams.example.com --token oak_…   # c
 ```
 
 The token is created in the panel (**Tokens** button next to your name) and is shown only once; the server keeps only
-its hash (`api_tokens`). It works as your session: `Authorization: Bearer <token>` in REST and in `/sync/<docId>`, or
-`?token=` in the WebSocket. With a token you cannot create or revoke tokens, or open shared links.
+its hash (`api_tokens`). It works as your session: `Authorization: Bearer <token>` in REST and in the WebSocket
+`/sync/<docId>`; never in an address, which ends up in the logs of proxies. With a token you cannot create or revoke tokens, or open shared links.
 
 The connector remembers which document belongs to each diagram in `<repo>/.open-arch-kit/link.json` (or in
 `.diagram-kit/link.json` if the repo has only that one), per server (it is state of the repository: commit it to Git
@@ -188,6 +188,12 @@ automatic ones and, of the earlier ones, the last of each day). `GET /docs/:id/v
 - Packages: what a person cannot see answers 404, never 403. Per IP and minute: 600 reads, 10 versions published,
   30 reports and 120 of everything else. Per account: 20 new packages a day (3 in the first week) and 100 versions per
   package.
+- A package "With a link" opens only with its key: `/#/p/<owner>/<name>?key=<key>`. The key stays behind the `#`, which
+  no server gets; the panel sends it in the header `x-oak-package-key`, and `?key=` in an address of the API does
+  nothing. Without it the answer is the 404 of a package that does not exist. The author sees the link and can make
+  another one, which ends the one of before. A favourite made with the key opens the package while that key is good.
+- A diagram with a copy of such a package never has the key in it, as the diagram is shared with other people. The copy
+  works for everybody; only the author and who keeps the package as a favourite see that there is a newer version.
 - Whoever publishes chooses their account name once. That name and the name of a deleted package are not used again:
   there are files that point to them.
 - A reviewer can block and unblock an author. After unblocking, their packages stay hidden until "Keep visible" is

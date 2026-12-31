@@ -58,6 +58,7 @@ export const cloudPaths = {
   packageFavourite: (owner: string, name: string): string => `/packages/${enc(owner)}/${enc(name)}/favourite`,
   packageUse: (owner: string, name: string): string => `/packages/${enc(owner)}/${enc(name)}/use`,
   packageReports: (owner: string, name: string): string => `/packages/${enc(owner)}/${enc(name)}/reports`,
+  packageKey: (owner: string, name: string): string => `/packages/${enc(owner)}/${enc(name)}/key`,
   packageAnswer: (owner: string, name: string): string => `/packages/${enc(owner)}/${enc(name)}/answer`,
   packageOwner: '/packages-owner',
   packageReview: '/packages-review',
@@ -168,6 +169,9 @@ export const PackageQuerySchema = z.object({
 });
 export type PackageQuery = Partial<z.infer<typeof PackageQuerySchema>>;
 
+/** The key of a package of the level `link` goes in this header of each request, never in the address: proxies keep addresses in their logs. */
+export const PACKAGE_KEY_HEADER = 'x-oak-package-key';
+
 /** What a list shows of a package. `available` is false for a favourite that was hidden or taken away: only its name is told. */
 const PackageSummarySchema = z.object({
   owner: z.string(),
@@ -188,6 +192,8 @@ const PackageSummarySchema = z.object({
   official: z.boolean(),
   available: z.boolean(),
   updatedAt: z.string(),
+  /** The key of its link: only for its author, and for who keeps it as a favourite with that key. */
+  linkKey: z.string().optional(),
 });
 export type PackageSummary = z.infer<typeof PackageSummarySchema>;
 export const PackagePageSchema = z.object({ items: PackageSummarySchema.array(), cursor: z.string().nullable() });
@@ -219,6 +225,8 @@ export const PublishPackageSchema = z.object({
   level: PackageLevelSchema,
   teamId: z.string().optional(),
   basedOn: z.string().max(100).optional(),
+  /** The key of `basedOn`, when it opens with a link. */
+  basedOnKey: z.string().max(100).optional(),
   /** «I have the right to share this». */
   rights: z.literal(true),
 });

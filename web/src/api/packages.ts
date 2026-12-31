@@ -3,6 +3,7 @@ import {
   cloudPaths,
   DecisionBodySchema,
   JsonObjectSchema,
+  PACKAGE_KEY_HEADER,
   PackageBlockSchema,
   PackageLevelBodySchema,
   PackageLikesSchema,
@@ -29,13 +30,22 @@ import { send } from './cloud';
 
 type PackageOwner = z.infer<typeof PackageOwnerSchema>;
 
-async function read<S extends z.ZodType>(schema: S, path: string, method?: string, body?: unknown): Promise<z.infer<S>> {
-  const res = await send(path, method, body);
+interface CallOptions {
+  method?: string;
+  body?: unknown;
+  /** The key of the link that the person came with. */
+  key?: string | undefined;
+}
+
+const ask = (path: string, { method, body, key }: CallOptions): Promise<Response> => send(path, method, body, key === undefined ? undefined : { [PACKAGE_KEY_HEADER]: key });
+
+async function read<S extends z.ZodType>(schema: S, path: string, request: CallOptions = {}): Promise<z.infer<S>> {
+  const res = await ask(path, request);
   return schema.parse(await res.json());
 }
 
-async function run(path: string, method: string, body?: unknown): Promise<void> {
-  await send(path, method, body);
+async function run(path: string, request: CallOptions): Promise<void> {
+  await ask(path, request);
 }
 
 interface ReportBody {
@@ -43,44 +53,47 @@ interface ReportBody {
   text: string;
 }
 
+/** `key` is the one of the link of a package, for who is not its author. */
 export const packages = {
   search: (query: PackageQuery): Promise<PackagePage> => read(PackagePageSchema, cloudPaths.packageSearch(query)),
 
-  latest: (owner: string, name: string): Promise<PackageVersion> => read(PackageVersionSchema, cloudPaths.package(owner, name)),
+  latest: (owner: string, name: string, key?: string): Promise<PackageVersion> => read(PackageVersionSchema, cloudPaths.package(owner, name), { key }),
 
-  version: (owner: string, name: string, version: number): Promise<PackageVersion> => read(PackageVersionSchema, cloudPaths.packageVersion(owner, name, version)),
+  version: (owner: string, name: string, version: number, key?: string): Promise<PackageVersion> => read(PackageVersionSchema, cloudPaths.packageVersion(owner, name, version), { key }),
 
-  versions: (owner: string, name: string): Promise<PackageVersionRow[]> => read(PackageVersionRowSchema.array(), cloudPaths.packageVersions(owner, name)),
+  versions: (owner: string, name: string, key?: string): Promise<PackageVersionRow[]> => read(PackageVersionRowSchema.array(), cloudPaths.packageVersions(owner, name), { key }),
 
-  publish: async (body: PublishPackage): Promise<PackageSummary> => (await read(PackageVersionSchema, cloudPaths.packages, 'POST', body)).package,
+  publish: async (body: PublishPackage): Promise<PackageSummary> => (await read(PackageVersionSchema, cloudPaths.packages, { method: 'POST', body })).package,
 
   /** `teamId` only with the level `team`. */
-  setLevel: (owner: string, name: string, body: z.infer<typeof PackageLevelBodySchema>): Promise<PackageVersion> => read(PackageVersionSchema, cloudPaths.package(owner, name), 'PATCH', body),
-  remove: async (owner: string, name: string): Promise<void> => run(cloudPaths.package(owner, name), 'DELETE'),
+  setLevel: (owner: string, name: string, body: z.infer<typeof PackageLevelBodySchema>): Promise<PackageVersion> => read(PackageVersionSchema, cloudPaths.package(owner, name), { method: 'PATCH', body }),
+  /** Another key: the link of before stops working. */
+  renewKey: (owner: string, name: string): Promise<PackageVersion> => read(PackageVersionSchema, cloudPaths.packageKey(owner, name), { method: 'POST' }),
+  remove: async (owner: string, name: string): Promise<void> => run(cloudPaths.package(owner, name), { method: 'DELETE' }),
 
-  like: (owner: string, name: string): Promise<z.infer<typeof PackageLikesSchema>> => read(PackageLikesSchema, cloudPaths.packageLike(owner, name), 'POST'),
-  unlike: (owner: string, name: string): Promise<z.infer<typeof PackageLikesSchema>> => read(PackageLikesSchema, cloudPaths.packageLike(owner, name), 'DELETE'),
+  like: (owner: string, name: string, key?: string): Promise<z.infer<typeof PackageLikesSchema>> => read(PackageLikesSchema, cloudPaths.packageLike(owner, name), { method: 'POST', key }),
+  unlike: (owner: string, name: string, key?: string): Promise<z.infer<typeof PackageLikesSchema>> => read(PackageLikesSchema, cloudPaths.packageLike(owner, name), { method: 'DELETE', key }),
 
-  favourite: async (owner: string, name: string): Promise<void> => run(cloudPaths.packageFavourite(owner, name), 'PUT'),
-  unfavourite: async (owner: string, name: string): Promise<void> => run(cloudPaths.packageFavourite(owner, name), 'DELETE'),
+  favourite: async (owner: string, name: string, key?: string): Promise<void> => run(cloudPaths.packageFavourite(owner, name), { method: 'PUT', key }),
+  unfavourite: async (owner: string, name: string, key?: string): Promise<void> => run(cloudPaths.packageFavourite(owner, name), { method: 'DELETE', key }),
 
-  use: async (owner: string, name: string): Promise<void> => run(cloudPaths.packageUse(owner, name), 'POST'),
+  use: async (owner: string, name: string, key?: string): Promise<void> => run(cloudPaths.packageUse(owner, name), { method: 'POST', key }),
 
-  report: async (owner: string, name: string, body: ReportBody): Promise<void> => run(cloudPaths.packageReports(owner, name), 'POST', ReportBodySchema.parse(body)),
+  report: async (owner: string, name: string, body: ReportBody, key?: string): Promise<void> => run(cloudPaths.packageReports(owner, name), { method: 'POST', body: ReportBodySchema.parse(body), key }),
 
-  answer: (owner: string, name: string, text: string): Promise<PackageVersion> => read(PackageVersionSchema, cloudPaths.packageAnswer(owner, name), 'POST', { text }),
+  answer: (owner: string, name: string, text: string): Promise<PackageVersion> => read(PackageVersionSchema, cloudPaths.packageAnswer(owner, name), { method: 'POST', body: { text } }),
 
   owner: (): Promise<PackageOwner> => read(PackageOwnerSchema, cloudPaths.packageOwner),
 
-  claimOwner: async (owner: string): Promise<string> => (await read(PackageOwnerSchema, cloudPaths.packageOwner, 'PUT', PackageOwnerBodySchema.parse({ owner }))).owner ?? owner,
+  claimOwner: async (owner: string): Promise<string> => (await read(PackageOwnerSchema, cloudPaths.packageOwner, { method: 'PUT', body: PackageOwnerBodySchema.parse({ owner }) })).owner ?? owner,
 
   review: (): Promise<ReviewRow[]> => read(ReviewRowSchema.array(), cloudPaths.packageReview),
 
   decide: async (owner: string, name: string, decision: ReviewDecision, reason: string): Promise<void> =>
-    run(cloudPaths.packageDecision(owner, name), 'POST', DecisionBodySchema.parse({ decision, reason })),
+    run(cloudPaths.packageDecision(owner, name), { method: 'POST', body: DecisionBodySchema.parse({ decision, reason }) }),
 
   blocks: (): Promise<PackageBlock[]> => read(PackageBlockSchema.array(), cloudPaths.packageBlocks),
-  unblock: async (owner: string): Promise<void> => run(cloudPaths.packageBlock(owner), 'DELETE'),
+  unblock: async (owner: string): Promise<void> => run(cloudPaths.packageBlock(owner), { method: 'DELETE' }),
 
   /** The JSON content of a diagram of the server, to build a package from it. */
   diagram: async (id: string): Promise<JsonObject> => {

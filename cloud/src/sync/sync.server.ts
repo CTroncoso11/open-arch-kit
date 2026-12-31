@@ -7,7 +7,7 @@ import type { CloudConfig } from '../config.js';
 import type { LinkRole, Role } from '../db/schema.js';
 import { AccessService, peerAccess } from '../docs/access.service.js';
 import { isDatabaseAway } from '../db/failure.js';
-import { bearerToken, errorMessage, pathOf, queryOf } from '../http.js';
+import { bearerToken, errorMessage, pathOf } from '../http.js';
 import { requestLang } from '../../../src/i18n/request-lang.js';
 import { CLOSE } from '../../../src/sync/protocol.js';
 import { bytesOf } from '../../../src/sync/socket-bytes.js';
@@ -60,7 +60,7 @@ function throttle(ws: WebSocket, config: CloudConfig): (data: RawData) => boolea
   };
 }
 
-/** Serves `/sync/<docId>` with the y-websocket protocol on the app's HTTP server; the caller comes in the cookie, a Bearer header or `?token=`. */
+/** Serves `/sync/<docId>` with the y-websocket protocol on the app's HTTP server; the caller comes in the cookie or a Bearer header. */
 export function attachSync(server: Server, deps: SyncDeps): { close: () => void } {
   const logger = new Logger('sync');
   const { config } = deps;
@@ -69,7 +69,7 @@ export function attachSync(server: Server, deps: SyncDeps): { close: () => void 
 
   /** The caller and its role on the document, or the HTTP status that refuses it. */
   const authorize = async (req: IncomingMessage, docId: string): Promise<{ session: Session; role: Role } | { status: 401 | 403 | 404 }> => {
-    const session = await deps.sessions.find(req, { queryToken: true });
+    const session = await deps.sessions.find(req);
     if (!session) return { status: 401 };
     const doc = await deps.access.document(docId);
     if (!doc) return { status: 404 };
@@ -85,8 +85,7 @@ export function attachSync(server: Server, deps: SyncDeps): { close: () => void 
 
   const accept = async (req: IncomingMessage, socket: Duplex, head: Buffer, docId: string): Promise<void> => {
     const since = deps.rooms.epoch;
-    const viaToken = bearerToken(req.headers.authorization) !== undefined || queryOf(req.url).has('token');
-    const refused = refusal(req, config, !viaToken);
+    const refused = refusal(req, config, bearerToken(req.headers.authorization) === undefined);
     if (refused) return refuse(socket, refused.status);
     const caller = await authorize(req, docId);
     if (!('role' in caller)) return refuse(socket, caller.status === 401 ? 401 : 403);

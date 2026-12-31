@@ -23,10 +23,10 @@ export class ReviewsService {
   ) {}
 
   /** One for each account and package, also after a review. Those of accounts that were a day old hide it when they are enough, but never one of Oak. */
-  async report(session: Session, owner: string, name: string, { reason, text }: z.infer<typeof ReportBodySchema>): Promise<void> {
+  async report(session: Session, owner: string, name: string, { reason, text }: z.infer<typeof ReportBodySchema>, key?: string): Promise<void> {
     await this.db.transaction(async (tx) => {
       await tx.select({ name: packages.name }).from(packages).where(at(owner, name)).for('update');
-      const { row } = await this.packages.need(session, owner, name, tx);
+      const { row } = await this.packages.need(session, owner, name, key, tx);
       const added = await tx.insert(packageReports).values({ userId: session.user.id, owner, name, reason, text }).onConflictDoNothing().returning({ name: packageReports.name });
       if (added.length === 0) throw new ConflictException(cloudTexts().packages.alreadyReported);
       // Those of Oak are in the diagrams of everybody: only a reviewer takes one away.
@@ -102,7 +102,7 @@ export class ReviewsService {
       // The same order as when somebody publishes: first the name of the account, then the package.
       if (decision === 'block') await tx.select({ owner: packageOwners.owner }).from(packageOwners).where(eq(packageOwners.owner, owner)).for('update');
       await tx.select({ name: packages.name }).from(packages).where(at(owner, name)).for('update');
-      await this.packages.need(session, owner, name, tx);
+      await this.packages.need(session, owner, name, undefined, tx);
       if (decision === 'leave') {
         await tx.update(packageReports).set({ settled: true }).where(about(packageReports, owner, name));
         await tx.update(packages).set({ hidden: false, hiddenReason: null, answer: null }).where(at(owner, name));
@@ -112,7 +112,7 @@ export class ReviewsService {
         await tx.insert(packageBlocks).values({ owner, blockedBy: session.user.id, reason }).onConflictDoUpdate({ target: packageBlocks.owner, set: { blockedBy: session.user.id, reason } });
         await tx.update(packages).set(hide).where(or(at(owner, name), and(eq(packages.owner, owner), eq(packages.hidden, false))));
       }
-      return this.packages.need(session, owner, name, tx);
+      return this.packages.reviewed(session, owner, name, tx);
     });
     const [row] = await this.withReports([found], accountOf(session));
     if (!row) throw packageNotFound();

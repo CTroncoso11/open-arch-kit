@@ -6,7 +6,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { CONFIG, DAY_MS, GUEST_DAYS, type CloudConfig } from '../config.js';
 import { DB, type Db } from '../db/client.js';
 import { sessions, users, type UserKind, type UserRow } from '../db/schema.js';
-import { bearerToken, queryOf, readCookie, type RequestHead } from '../http.js';
+import { bearerToken, readCookie, type RequestHead } from '../http.js';
 import { newId, newToken } from '../ids.js';
 import { RateLimitService } from '../rate-limit.js';
 import { TicketsService } from './tickets.service.js';
@@ -27,14 +27,7 @@ export interface Session {
   guestUserId: string | null;
 }
 
-interface FindOptions {
-  /** Also accept `?token=` in the URL: browsers cannot send headers when they open a WebSocket. */
-  queryToken?: boolean;
-}
-
 export const apiSessionKey = (tokenId: string): string => `api:${tokenId}`;
-
-const queryToken = (req: RequestHead): string | undefined => queryOf(req.url).get('token') ?? undefined;
 
 export interface Me {
   id: string;
@@ -67,12 +60,12 @@ export class SessionsService {
   ) {}
 
   /**
-   * The caller: a personal token (`Authorization: Bearer`, or `?token=` when allowed) wins over the session cookie.
-   * A request that brings a token, even an empty one, is never matched by its cookie: it skipped the Origin check.
+   * The caller: a personal token (`Authorization: Bearer`) wins over the session cookie. A request that brings one is
+   * never matched by its cookie: it skipped the Origin check.
    */
-  async find(req: RequestHead, opts: FindOptions = {}): Promise<Session | undefined> {
-    const apiToken = bearerToken(req.headers.authorization) ?? (opts.queryToken ? queryToken(req) : undefined);
-    if (apiToken !== undefined) return apiToken ? this.byApiToken(apiToken) : undefined;
+  async find(req: RequestHead): Promise<Session | undefined> {
+    const apiToken = bearerToken(req.headers.authorization);
+    if (apiToken !== undefined) return this.byApiToken(apiToken);
     const key = this.cookieKey(req);
     if (!key) return undefined;
     const rows = await this.db

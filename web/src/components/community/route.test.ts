@@ -23,6 +23,14 @@ describe('community routes', () => {
     expect(parseRoute('#/legal/privacy')).toEqual({ kind: 'legal', page: 'privacy' });
   });
 
+  it('reads and builds the link with the key of a package', () => {
+    expect(pkgHash('oak', 'brand', 2, 'a-b_c')).toBe('#/p/oak/brand/2?key=a-b_c');
+    expect(pkgHash('oak', 'brand', undefined, 'a&b')).toBe('#/p/oak/brand?key=a%26b');
+    expect(parseRoute('#/p/oak/brand?key=a%26b')).toMatchObject({ kind: 'package', name: 'brand', version: undefined, linkKey: 'a&b' });
+    expect(parseRoute('#/p/oak/brand/2?key=a-b_c')).toMatchObject({ kind: 'package', version: 2, linkKey: 'a-b_c' });
+    for (const without of ['#/p/oak/brand', '#/p/oak/brand?', '#/p/oak/brand?key=', '#/p/oak/brand?other=1']) expect(parseRoute(without)).toEqual({ kind: 'package', owner: 'oak', name: 'brand', version: undefined, linkKey: undefined });
+  });
+
   it('builds the links of a package and its versions', () => {
     expect(pkgHash('oak', 'brand')).toBe('#/p/oak/brand');
     expect(pkgHash('oak', 'brand', 2)).toBe('#/p/oak/brand/2');

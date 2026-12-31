@@ -215,9 +215,9 @@ describe('who sees a package', () => {
     for (const level of levels) await publish(ana, `acme/in-${level}`, { level, ...(level === 'team' ? { teamId: team.id } : {}) });
 
     for (const level of levels) {
-      const isOpen = level === 'link' || level === 'public';
+      const isOpen = level === 'public';
       expect(await reads(ana, `acme/in-${level}`), level).toEqual(YES);
-      expect(await reads(member, `acme/in-${level}`), level).toEqual(level === 'private' ? NO : YES);
+      expect(await reads(member, `acme/in-${level}`), level).toEqual(level === 'team' || isOpen ? YES : NO);
       for (const c of [other, gus, anybody()]) expect(await reads(c, `acme/in-${level}`), level).toEqual(isOpen ? YES : NO);
     }
     for (const c of [other, gus, anybody(), ana]) expect(names(await page(c))).toEqual(['acme/in-public']);

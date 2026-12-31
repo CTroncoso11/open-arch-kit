@@ -29,8 +29,8 @@ export function packText(name: string, { version = 1, title, author, license = '
 
 export type Publishing = PackText & Partial<Omit<PublishPackage, 'text'>>;
 
-export function publishBody(name: string, { description = '', notes = '', level = 'public', teamId, basedOn, ...pack }: Publishing = {}): PublishPackage {
-  return { text: packText(name, pack), description, notes, level, ...(teamId === undefined ? {} : { teamId }), ...(basedOn === undefined ? {} : { basedOn }), rights: true };
+export function publishBody(name: string, { description = '', notes = '', level = 'public', teamId, basedOn, basedOnKey, ...pack }: Publishing = {}): PublishPackage {
+  return { text: packText(name, pack), description, notes, level, ...(teamId === undefined ? {} : { teamId }), ...(basedOn === undefined ? {} : { basedOn }), ...(basedOnKey === undefined ? {} : { basedOnKey }), rights: true };
 }
 
 export const publish = async (c: Client, name: string, publishing?: Publishing): Promise<PackageVersion> => PackageVersionSchema.parse(await c.json('POST', `${API}/packages`, publishBody(name, publishing), 201));

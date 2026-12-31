@@ -3,26 +3,30 @@ import { communityTexts } from '../../../../src/i18n/community.ts';
 import { PACKAGE_LEVELS, packages, type PackageLevel, type PackageSummary, type PackageVersion } from '../../api/packages';
 import { useUi } from '../../store/ui';
 import { ConfirmRow } from '../cloud/ConfirmRow';
+import { copyWithNotice } from '../cloud/copy';
+import { CopyBox } from '../cloud/CopyBox';
 import { navigate, PACKAGES_HASH } from '../cloud/route';
 import { useCloud } from '../cloud/state';
 import { useAction } from '../cloud/useAction';
 import { Button } from '../ui/Button';
 import { CAPTION } from '../ui/Field';
 import { Select } from '../ui/Select';
+import { shareLink } from './share-link';
 
 interface OwnPackageProps {
   summary: PackageSummary;
   onChanged: (next: PackageVersion) => void;
 }
 
-/** What only who published a package can do with it: say who sees it, and take it away. */
+/** What only who published a package can do with it: say who sees it, give its link, and take it away. */
 export function OwnPackage({ summary, onChanged }: OwnPackageProps) {
   const t = communityTexts();
-  const { owner, name } = summary;
+  const { owner, name, linkKey } = summary;
   const teams = useCloud((s) => s.teams);
   const [level, setLevel] = useState<PackageLevel>(summary.level);
   const [teamId, setTeamId] = useState('');
   const [isDeleting, setDeleting] = useState(false);
+  const [isRenewing, setRenewing] = useState(false);
   const { busy, error, run } = useAction();
   const isTeam = level === 'team';
   const isReady = isTeam ? teamId !== '' : level !== summary.level;
@@ -31,6 +35,13 @@ export function OwnPackage({ summary, onChanged }: OwnPackageProps) {
     void run(async () => {
       onChanged(await packages.setLevel(owner, name, isTeam ? { level, teamId } : { level }));
       useUi.getState().notify(t.own.levelSaved(t.levels[level]), 'good');
+    });
+  };
+  const renew = (): void => {
+    void run(async () => {
+      onChanged(await packages.renewKey(owner, name));
+      setRenewing(false);
+      useUi.getState().notify(t.own.linkRenewed, 'good');
     });
   };
   const remove = (): void => {
@@ -68,6 +79,22 @@ export function OwnPackage({ summary, onChanged }: OwnPackageProps) {
           {t.own.save}
         </Button>
       </div>
+      {summary.level === 'link' && (
+        <div className="flex flex-col gap-1.5">
+          {linkKey !== undefined && <CopyBox label={t.own.link} value={shareLink(owner, name, undefined, linkKey)} selectSignal={undefined} />}
+          <p className="text-xs leading-normal text-muted">{t.own.linkNote}</p>
+          {isRenewing ? (
+            <ConfirmRow label={t.own.renewLink} confirm={t.own.confirmRenew} busy={busy} onCancel={() => setRenewing(false)} onConfirm={renew}>
+              {t.own.renewQuestion}
+            </ConfirmRow>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {linkKey !== undefined && <Button onClick={() => void copyWithNotice(shareLink(owner, name, undefined, linkKey), t.package.shareCopied)}>{t.own.copyLink}</Button>}
+              <Button onClick={() => setRenewing(true)}>{t.own.renewLink}</Button>
+            </div>
+          )}
+        </div>
+      )}
       {isDeleting ? (
         <ConfirmRow label={t.own.delete} confirm={t.own.confirmDelete} danger busy={busy} onCancel={() => setDeleting(false)} onConfirm={remove}>
           {t.own.deleteQuestion}

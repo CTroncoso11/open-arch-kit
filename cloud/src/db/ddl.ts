@@ -270,4 +270,8 @@ export const DDL: readonly string[] = [
   `ALTER TABLE package_versions ADD COLUMN IF NOT EXISTS is_anonymous boolean NOT NULL DEFAULT false`,
   /** Reports used to hide the packages of Oak too. A reviewer always leaves a reason, so those stay as they were left. */
   `UPDATE packages SET hidden = false WHERE owner = 'oak' AND hidden AND hidden_reason IS NULL`,
+
+  /** The keys themselves are made at startup, by `giveMissingKeys`. */
+  `ALTER TABLE packages ADD COLUMN IF NOT EXISTS link_key text`,
+  `ALTER TABLE package_favourites ADD COLUMN IF NOT EXISTS link_key text`,
 ];

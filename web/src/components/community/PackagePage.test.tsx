@@ -193,6 +193,30 @@ describe('PackagePage', () => {
     expect(await blobs[0]?.text()).toBe(versionOf().text);
   });
 
+  it('sends the key of its link with everything it asks about the package, and never in an address', async () => {
+    const calls = server(versionOf(2, 2, summaryOf({ level: 'link', official: false })));
+    openDiagram();
+    const user = userEvent.setup();
+    render(<PackagePage owner="oak" name="brand" version={undefined} linkKey="the-key" />);
+    await screen.findByRole('heading', { name: 'Brand' });
+    expect(screen.getByText(/Guárdalo como favorito/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Compartir' }));
+    await waitFor(() => expect(copied.texts).toEqual([new URL('#/p/oak/brand/2?key=the-key', location.href).href]));
+    expect((await screen.findByRole('link', { name: 'Versión 1' })).getAttribute('href')).toBe('#/p/oak/brand/1?key=the-key');
+    await user.click(screen.getByRole('button', { name: 'Me gusta (3)' }));
+    await screen.findByRole('button', { name: 'Me gusta (4)' });
+    await user.click(screen.getByRole('button', { name: 'Favorito' }));
+    await user.click(await screen.findByRole('button', { name: /^Diagrama abierto/ }));
+    await user.click(screen.getByRole('button', { name: 'Reportar' }));
+    await user.click(screen.getByRole('button', { name: 'Enviar reporte' }));
+    await waitFor(() => expect(new Set(calls.map(({ url }) => url.split('/brand')[1]))).toEqual(new Set(['', '/versions', '/like', '/favourite', '/use', '/reports', undefined])));
+    const about = vi.mocked(fetch).mock.calls.filter(([url]) => String(url).startsWith('/api/cloud/packages/'));
+    for (const [url, init] of about) expect(new Headers(init?.headers).get('x-oak-package-key'), String(url)).toBe('the-key');
+    expect(calls.some(({ url }) => url.includes('the-key'))).toBe(false);
+    expect(useDoc.getState().text).toContain('oak/brand');
+    expect(useDoc.getState().text).not.toContain('the-key');
+  });
+
   it('sends a report with a reason and a text', async () => {
     const calls = server();
     const user = userEvent.setup();

@@ -286,6 +286,8 @@ export const packages = pgTable(
     author: text('author').notNull(),
     license: text('license').notNull(),
     level: text('level').$type<PackageLevel>().notNull(),
+    /** What opens a package of the level `link`; null in the others. */
+    linkKey: text('link_key'),
     teamId: text('team_id').references(() => teams.id, { onDelete: 'set null' }),
     kinds: text('kinds').array().$type<PackageKind[]>().notNull(),
     latestVersion: integer('latest_version').notNull(),
@@ -357,6 +359,8 @@ export const packageFavourites = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     owner: text('owner').notNull(),
     name: text('name').notNull(),
+    /** The key that opened the package when it was kept. The favourite opens it while that is still its key. */
+    linkKey: text('link_key'),
     createdAt: createdAt(),
   },
   (t) => [

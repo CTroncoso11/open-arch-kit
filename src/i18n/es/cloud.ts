@@ -126,6 +126,7 @@ export const cloudEs = {
     nextVersion: (next: number) => `La versión que sigue es la ${next}: vuelve a intentarlo.`,
     dailyLimit: (max: number) => `Puedes publicar hasta ${max} paquetes nuevos por día.`,
     versionsLimit: (max: number) => `El paquete ya tiene ${max} versiones.`,
+    noKey: 'Solo un paquete «Con enlace» tiene enlace propio.',
     badPack: 'El archivo .oakpack no es válido.',
     tooBig: (kb: number) => `Un paquete pesa hasta ${kb} KB.`,
     empty: 'El paquete no trae nada: agrega estilos, efectos, transiciones, plantillas o íconos.',

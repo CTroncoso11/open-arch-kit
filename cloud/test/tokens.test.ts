@@ -71,17 +71,24 @@ describe('personal tokens', () => {
     expect((await bearer(app.url, `/api/cloud/tokens/${created.id}`, created.token, 'DELETE')).status).toBe(403);
   });
 
-  it('open the document room with ?token= or the Bearer header, and stop working once revoked', async () => {
+  it('open the document room with the Bearer header, never in the address, and stop working once revoked', async () => {
     app = await startApp({ mode: 'cloud' });
     const { c, docId, created } = await owner(app.url);
     const wsBase = app.url.replace(/^http/, 'ws');
 
-    expect(await wsStatus(`${wsBase}/sync/${docId}?token=${created.token}`)).toBe(101);
-    expect(await wsStatus(`${wsBase}/sync/${docId}`, { authorization: `Bearer ${created.token}` })).toBe(101);
-    expect(await wsStatus(`${wsBase}/sync/${docId}?token=oak_falso`)).toBe(401);
+    const withToken = { authorization: `Bearer ${created.token}` };
+    expect(await wsStatus(`${wsBase}/sync/${docId}`, withToken)).toBe(101);
+    expect(await wsStatus(`${wsBase}/sync/${docId}`, { authorization: 'Bearer oak_falso' })).toBe(401);
+    expect(await wsStatus(`${wsBase}/sync/${docId}?token=${created.token}`)).toBe(401);
+    expect(await wsStatus(`${wsBase}/sync/${docId}?token=oak_falso`, withToken)).toBe(101);
 
     const doc = new Y.Doc();
-    const provider = new WebsocketProvider(`${wsBase}/sync`, docId, doc, { WebSocketPolyfill: WebSocket as unknown as typeof globalThis.WebSocket, disableBc: true, params: { token: created.token } });
+    class TokenSocket extends WebSocket {
+      constructor(url: string) {
+        super(url, { headers: withToken });
+      }
+    }
+    const provider = new WebsocketProvider(`${wsBase}/sync`, docId, doc, { WebSocketPolyfill: TokenSocket as unknown as typeof globalThis.WebSocket, disableBc: true });
     providers.push(provider);
     await new Promise<void>((ok) => provider.on('sync', (synced: boolean) => synced && ok()));
     expect(yjsSync.readDoc(doc)).toEqual(FLOW);
@@ -92,7 +99,7 @@ describe('personal tokens', () => {
     expect(await c.status('DELETE', `/api/cloud/tokens/${created.id}`)).toBe(204);
     expect(await c.json<TokenSummary[]>('GET', '/api/cloud/tokens')).toEqual([]);
     expect((await bearer(app.url, '/api/cloud/docs', created.token)).status).toBe(401);
-    expect(await wsStatus(`${wsBase}/sync/${docId}?token=${created.token}`)).toBe(401);
+    expect(await wsStatus(`${wsBase}/sync/${docId}`, withToken)).toBe(401);
   });
 
   it('are so many in one account, also at once, and the apps that came in do not count', async () => {

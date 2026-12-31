@@ -13,11 +13,11 @@ export type CloudRoute =
   /** A new diagram from the text of a link; without `text`, the one that waits in this tab. */
   | { kind: 'new'; text: string | undefined }
   | { kind: 'packages' }
-  | { kind: 'package'; owner: string; name: string; version: number | undefined }
+  | { kind: 'package'; owner: string; name: string; version: number | undefined; linkKey: string | undefined }
   | { kind: 'legal'; page: LegalPage };
 
 const PATTERN = /^#\/([dstca])\/([^/?#]+)/;
-const PACKAGE_PATTERN = /^#\/p\/([^/?#]+)\/([^/?#]+)(?:\/([^/?#]+))?\/?$/;
+const PACKAGE_PATTERN = /^#\/p\/([^/?#]+)\/([^/?#]+)(?:\/([^/?#]+))?\/?(?:\?(.*))?$/;
 const NEW_PATTERN = /^#\/new(?:\/(.*))?$/;
 const LEGAL_PATTERN = /^#\/legal\/(terms|privacy)\/?$/;
 
@@ -38,7 +38,7 @@ export function parseRoute(hash: string): CloudRoute {
   if (pkg?.[1] && pkg[2]) {
     const version = pkg[3] && /^\d+$/.test(pkg[3]) ? Number(pkg[3]) : undefined;
     if (version === undefined && pkg[3] !== undefined) return { kind: 'packages' };
-    return { kind: 'package', owner: decoded(pkg[1]), name: decoded(pkg[2]), version };
+    return { kind: 'package', owner: decoded(pkg[1]), name: decoded(pkg[2]), version, linkKey: new URLSearchParams(pkg[4]).get('key') || undefined };
   }
   const made = NEW_PATTERN.exec(hash);
   if (made) return { kind: 'new', text: made[1] ? decoded(made[1]) : undefined };
@@ -56,8 +56,9 @@ export const isPublicRoute = ({ kind }: CloudRoute): boolean => kind === 'packag
 
 export const docHash = (id: string): string => `#/d/${encodeURIComponent(id)}`;
 export const connectHash = (code: string): string => `#/c/${encodeURIComponent(code)}`;
-export const pkgHash = (owner: string, name: string, version?: number): string =>
-  `#/p/${encodeURIComponent(owner)}/${encodeURIComponent(name)}${version === undefined ? '' : `/${version}`}`;
+/** `linkKey` is what opens a package of the level `link`. It stays behind the `#`, which no server and no other site gets. */
+export const pkgHash = (owner: string, name: string, version?: number, linkKey?: string): string =>
+  `#/p/${encodeURIComponent(owner)}/${encodeURIComponent(name)}${version === undefined ? '' : `/${version}`}${linkKey === undefined ? '' : `?key=${encodeURIComponent(linkKey)}`}`;
 /** The terms and the privacy page are in the site, for the whole of Oak. The addresses `#/legal/…` of before go there. */
 export const legalUrl = (page: LegalPage): string => `https://openarchkit.dev/${uiLang() === 'es' ? 'es/' : ''}${page}/`;
 export const HOME_HASH = '#/';

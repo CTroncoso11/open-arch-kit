@@ -137,10 +137,10 @@ async function cloudFailure(res: Response): Promise<CloudError> {
   return new CloudError(res.status, message || plain || res.statusText || panelTexts().api.status(res.status), FullVersionsSchema.safeParse(json).data?.replaces);
 }
 
-export async function send(path: string, method = 'GET', body?: unknown): Promise<Response> {
-  const init: RequestInit = { method, credentials: 'same-origin' };
+export async function send(path: string, method = 'GET', body?: unknown, headers?: Record<string, string>): Promise<Response> {
+  const init: RequestInit = { method, credentials: 'same-origin', ...(headers ? { headers } : {}) };
   if (body !== undefined) {
-    init.headers = { 'content-type': 'application/json' };
+    init.headers = { ...headers, 'content-type': 'application/json' };
     init.body = JSON.stringify(body);
   }
   const res = await fetch(`${BASE}${path}`, init);

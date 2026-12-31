@@ -26,6 +26,7 @@ import type { LoadStatus } from './load-status';
 export interface PackageRemix {
   summary: PackageSummary;
   copy: PackageCopy;
+  linkKey?: string | undefined;
 }
 
 /** A package already chosen from the open diagram. */
@@ -309,7 +310,7 @@ export function PublishDialog({ open, onClose, remix, start }: PublishDialogProp
         notes: '',
         level,
         ...(level === 'team' ? { teamId } : {}),
-        ...(remix ? { basedOn: `${remix.summary.owner}/${remix.summary.name}` } : {}),
+        ...(remix ? { basedOn: `${remix.summary.owner}/${remix.summary.name}`, ...(remix.linkKey === undefined ? {} : { basedOnKey: remix.linkKey }) } : {}),
         rights: true,
       };
       const published = await packages.publish(body);

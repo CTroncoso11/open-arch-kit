@@ -367,8 +367,10 @@ describe('Host and Origin', () => {
     const { id } = await createDoc(c);
     expect(await openRoom(app.url, id, { cookie: c.cookie, origin: 'https://evil.example' })).toBe('403 Sin permiso');
     expect(await openRoom(app.url, id, { cookie: c.cookie, origin: app.url })).toBeInstanceOf(WebSocket);
-    for (const query of ['?token=', '?token', '?token=&token=x']) {
-      expect(await openRoom(app.url, `${id}${query}`, { cookie: c.cookie, origin: 'https://evil.example' })).toBe('401 No autorizado');
+    for (const query of ['?token=', '?token', '?token=&token=x', `?token=${token}`]) {
+      expect(await openRoom(app.url, `${id}${query}`, { cookie: c.cookie, origin: 'https://evil.example' })).toBe('403 Sin permiso');
+      expect(await openRoom(app.url, `${id}${query}`, { cookie: c.cookie, origin: app.url })).toBeInstanceOf(WebSocket);
+      expect(await openRoom(app.url, `${id}${query}`, { origin: app.url })).toBe('401 No autorizado');
     }
   });
 

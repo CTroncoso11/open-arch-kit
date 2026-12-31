@@ -14,10 +14,11 @@ interface ReportDialogProps {
   open: boolean;
   onClose: () => void;
   package: Pick<PackageSummary, 'owner' | 'name' | 'title'>;
+  linkKey?: string | undefined;
 }
 
 /** One reason from the list and a text: reports go to the reviewers of Oak. */
-export function ReportDialog({ open, onClose, package: pkg }: ReportDialogProps) {
+export function ReportDialog({ open, onClose, package: pkg, linkKey }: ReportDialogProps) {
   const t = communityTexts();
   const { busy, error, setError, run } = useAction();
   const [reason, setReason] = useState<ReportReason>('copied');
@@ -39,7 +40,7 @@ export function ReportDialog({ open, onClose, package: pkg }: ReportDialogProps)
     e.preventDefault();
     if (busy) return;
     void run(async () => {
-      await packages.report(pkg.owner, pkg.name, { reason, text: text.trim() });
+      await packages.report(pkg.owner, pkg.name, { reason, text: text.trim() }, linkKey);
       useUi.getState().notify(t.report.sent);
       onClose();
     });

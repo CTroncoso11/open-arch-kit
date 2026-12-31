@@ -39,6 +39,25 @@ describe('what a person does with an own package', () => {
     expect(calls).toEqual([{ url: '/api/cloud/packages/ana/brand', method: 'PATCH', body: { level: 'team', teamId: 't1' } }]);
   });
 
+  it('gives the link of a package that opens with one, and makes another after a second question', async () => {
+    const user = userEvent.setup();
+    const linked = (linkKey: string): PackageVersion => ({ ...versionOf('link'), package: { ...summary, level: 'link', linkKey } });
+    const calls = stubFetch(() => json(linked('new-key')));
+    const onChanged = vi.fn();
+    const { rerender } = render(<OwnPackage summary={linked('old-key').package} onChanged={onChanged} />);
+    const link = (): string => screen.getByLabelText<HTMLTextAreaElement>('Enlace para compartir').value;
+    expect(link()).toBe(new URL('#/p/ana/brand?key=old-key', location.href).href);
+    await user.click(screen.getByRole('button', { name: 'Crear otro enlace' }));
+    expect(calls).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Sí, crear otro' }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith(linked('new-key')));
+    expect(calls).toEqual([{ url: '/api/cloud/packages/ana/brand/key', method: 'POST', body: undefined }]);
+    rerender(<OwnPackage summary={linked('new-key').package} onChanged={onChanged} />);
+    expect(link()).toBe(new URL('#/p/ana/brand?key=new-key', location.href).href);
+    rerender(<OwnPackage summary={summary} onChanged={onChanged} />);
+    expect(screen.queryByLabelText('Enlace para compartir')).toBeNull();
+  });
+
   it('deletes it only after a second question', async () => {
     const user = userEvent.setup();
     const calls = stubFetch(() => new Response(null, { status: 204 }));
