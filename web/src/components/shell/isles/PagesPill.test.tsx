@@ -27,7 +27,7 @@ describe('PagesPill', () => {
     at(width);
     openPartDoc(FLOW, 'flow');
     render(<PagesPill />);
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Página 1']);
+    expect(screen.getByRole('button', { name: 'Página 1' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Agregar página' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Eliminar/ })).toBeNull();
   });
@@ -37,7 +37,7 @@ describe('PagesPill', () => {
     openPartDoc(FLOW, 'flow');
     useDoc.setState({ access: 'view' });
     render(<PagesPill />);
-    expect(screen.getByRole('tab', { name: 'Página 1' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Página 1' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Agregar página' })).toBeNull();
     useDoc.setState({ access: 'edit' });
   });
@@ -46,11 +46,11 @@ describe('PagesPill', () => {
     [1440, true],
     [820, false],
     [390, false],
-  ])('a pages document has its tabs at %i px, and the count only on a desktop', (width, hasCount) => {
+  ])('a pages document says its page at %i px, and the count only on a desktop', (width, hasCount) => {
     at(width);
     openPartDoc({ type: 'pages', pages: [{ id: 'p1', name: 'Compra', diagram: FLOW }] }, 'pages');
     render(<PagesPill />);
-    expect(screen.getByRole('tab', { name: 'Compra' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Compra' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Agregar página' })).toBeTruthy();
     expect(screen.queryByText(COUNT) !== null).toBe(hasCount);
   });
