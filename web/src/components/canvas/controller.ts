@@ -639,6 +639,7 @@ export class CanvasController implements CanvasHandle {
 
   private changeLive(change: () => void): void {
     this.isLive = true;
+    this.view.hold();
     try {
       change();
     } finally {

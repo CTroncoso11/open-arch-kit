@@ -6,6 +6,8 @@ import type { Box } from 'oak-format/engine/model/model.js';
 const MIN_ZOOM = 0.1;
 const GLIDE_MS = 360;
 const MAX_ZOOM = 4;
+/** Without a move for this long, the view rests and the drawing is painted sharp again. */
+const HOLD_MS = 180;
 export const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 
 /** What the canvas had around it when its size was last read. */
@@ -30,6 +32,7 @@ export class PanZoom {
   k = 1;
   touched = false;
   private gliding: Animation | undefined;
+  private held: { body: HTMLElement; timer: ReturnType<typeof setTimeout> } | undefined;
 
   constructor(
     private readonly doc: () => Document | undefined,
@@ -51,6 +54,26 @@ export class PanZoom {
     this.gliding = undefined;
     if (target?.body) target.body.style.transform = `translate(${this.x}px,${this.y}px) scale(${this.k})`;
     this.onPaint(this.k);
+  }
+
+  /**
+   * While the view moves, the browser moves the picture it already has: painting every shadow again for each frame of a
+   * zoom takes longer than a frame.
+   */
+  hold(): void {
+    const body = this.doc()?.body;
+    if (!body) return;
+    if (this.held?.body !== body) this.release();
+    clearTimeout(this.held?.timer);
+    body.style.willChange = 'transform';
+    this.held = { body, timer: setTimeout(() => this.release(), HOLD_MS) };
+  }
+
+  release(): void {
+    if (!this.held) return;
+    clearTimeout(this.held.timer);
+    this.held.body.style.willChange = '';
+    this.held = undefined;
   }
 
   /** Fits both axes, never above 100%. */
