@@ -1,0 +1,36 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: commands, run: npm run typecheck && npm run test:no-docker }
+          - { name: editor, run: npm run typecheck --prefix web && npm test --prefix web }
+          - { name: server, run: npm run typecheck --prefix cloud && npm run test:no-docker --prefix cloud }
+          # Installs the package like a user does, and works with it.
+          - { name: package, run: npm run package && npm run check:package }
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+      - run: npm ci && npm ci --prefix web && npm ci --prefix cloud
+      - run: ${{ matrix.run }}

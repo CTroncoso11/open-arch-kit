@@ -1,0 +1,81 @@
+name: Release
+
+# A tag with the version, like 0.15.0, sends the package to npm and makes the release.
+on:
+  push:
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+
+  # What other people wrote, as the libraries, runs only here, where nothing can be published.
+  build:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: The tag is the version of package.json
+        run: test "$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - name: The notes are the ones of this version in the changelog
+        run: |
+          mkdir "$RUNNER_TEMP/out"
+          awk -v start="## [$GITHUB_REF_NAME]" 'index($0, start) == 1 { on = 1; next } /^## |^\[[0-9.]+\]: / { on = 0 } on' CHANGELOG.md > "$RUNNER_TEMP/out/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/out/notes.md"
+      - run: npm ci && npm ci --prefix web && npm ci --prefix cloud
+      - run: npm run package
+      - run: npm pack ./out/npm --pack-destination "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: ${{ runner.temp }}/out
+          if-no-files-found: error
+
+  # npm trusts this file of this repository, so there is no key to keep. It goes before the release: if it fails, there is none.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+      - name: To npm, unless this version is already there
+        run: npm view "open-arch-kit@$GITHUB_REF_NAME" version 2> /dev/null | grep -q . || npm publish "./open-arch-kit-$GITHUB_REF_NAME.tgz" --ignore-scripts
+
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+      - name: The release, tried again when GitHub does not answer
+        run: |
+          for wait in 10 30 0; do
+            if said=$(gh release create "$GITHUB_REF_NAME" "open-arch-kit-$GITHUB_REF_NAME.tgz" --title "$GITHUB_REF_NAME" --notes-file notes.md 2>&1); then echo "$said"; exit 0; fi
+            echo "::warning title=gh release::${said//$'\n'/%0A}"
+            sleep "$wait"
+          done
+          exit 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
