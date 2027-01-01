@@ -9,12 +9,34 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    uses: ./.github/workflows/check.yml
+  # The tests already ran when this commit went to main. They do not run again: this asks how they ended, and waits if they are still running.
+  checked:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      actions: read
+    steps:
+      - name: The commit passed its tests in main
+        run: |
+          for try in $(seq 1 70); do
+            said=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?head_sha=$GITHUB_SHA&branch=main&event=push" --jq '.workflow_runs[0] | "\(.status) \(.conclusion)"' || true)
+            echo "$said"
+            case "$said" in
+              'completed success') exit 0 ;;
+              completed*) echo "::error::The tests of this commit did not pass in main."; exit 1 ;;
+              # A commit that never went to main has no tests: it gets two minutes, for a tag that comes with its commit.
+              'null null') if [ "$try" -ge 4 ]; then echo "::error::This commit has no tests in main."; exit 1; fi ;;
+            esac
+            sleep 30
+          done
+          echo "::error::The tests of this commit did not end."
+          exit 1
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   # What other people wrote, as the libraries, runs only here, where nothing can be published.
   build:
-    needs: check
+    needs: checked
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
