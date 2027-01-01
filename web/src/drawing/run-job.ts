@@ -16,13 +16,13 @@ import { errorsOf, withDrawingErrors } from '../../../src/problems.ts';
 import { briefThings } from '../../../src/scene/brief.ts';
 import { formatOf } from '../../../src/source.ts';
 import { withoutEditor } from 'oak-format/engine/render/index.js';
+import { rustProblem } from 'oak-format/engine/render/rust-module.js';
 import { buildScene } from 'oak-format/engine/scene/index.js';
 import { standaloneSvg } from 'oak-format/engine/standalone-svg.js';
 import { lookHtml, type Look } from 'oak-format/engine/theme.js';
 import type { DiagramSpec, RenderedDiagram } from 'oak-format/engine/types.js';
 import type { ExportFormat } from '../api/schemas';
 import { analysisOf } from './analysis';
-import { takeLoadProblem } from './elk-engine';
 import type { Job, JobOutcome, JobResult, Preview } from './protocol';
 import type { DocFormat } from '../../../src/sync/json-yjs.ts';
 
@@ -230,11 +230,10 @@ export async function runJob(job: Job): Promise<JobOutcome> {
       }
     } catch (err) {
       if (err instanceof HeldDrawingError) outcome = { type: 'big', message: err.message, problems: err.problems };
+      // Some browsers turn WebAssembly off in their safest mode: no change to the diagram would help.
+      else if (typeof WebAssembly === 'undefined' && rustProblem() !== '') outcome = { type: 'unsupported' };
       else outcome = { type: 'failed', failure: failureOf(err), ...(err instanceof ProblemsError ? { problems: err.problems } : {}) };
     }
-
-    const problem = takeLoadProblem();
-    if (problem) return problem;
 
     const pendingIcons = icons?.pending() ?? [];
     const pendingFiles = fileQueue?.pending() ?? [];

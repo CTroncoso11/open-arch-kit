@@ -52,7 +52,6 @@ import { diagramPageHtml } from 'oak-format/engine/page.js';
 import { checkPages, isPagesInput, renderPagesHtml } from './live-pages.js';
 import { checkDiagram } from 'oak-format/engine/read-diagram.js';
 import { parseDiagram, renderDiagram } from 'oak-format/engine/render/index.js';
-import { useLayoutWorker } from 'oak-format/engine/platform/node-elk.js';
 import { agentPreview, playFrames } from './mcp/agent-preview.js';
 import { svgBoxes, type BoxesProvider } from './mcp/boxes.js';
 import { loadDoc } from './doc-text.js';
@@ -428,7 +427,6 @@ export async function startLive(opts: LiveOptions): Promise<LiveServer> {
     server.listen(opts.port ?? 4800, opts.host ?? '127.0.0.1', () => ok());
   });
   const { port } = server.address() as AddressInfo;
-  const releaseWorker = useLayoutWorker();
   selfUrl = `http://127.0.0.1:${port}/`;
   const discovery = opts.discovery ?? discoveryFile();
   const info: LiveInfo = { url: selfUrl, dir: root, pid: process.pid, startedAt: new Date().toISOString() };
@@ -445,7 +443,6 @@ export async function startLive(opts: LiveOptions): Promise<LiveServer> {
       watcher.close();
       for (const c of clients) c.end();
       await new Promise<void>((ok) => server.close(() => ok()));
-      releaseWorker();
     },
   };
 }

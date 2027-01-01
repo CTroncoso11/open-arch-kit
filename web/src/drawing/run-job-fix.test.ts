@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { elkWasmResponse } from '../test/elk-wasm';
 import type { FixJob } from './protocol';
 
 const lint = vi.hoisted(() => vi.fn());
@@ -15,7 +14,6 @@ const TEXT = 'flow right\na "A" @ 0,0\nb "B" @ 100,20\nc "C" @ 400,0\n\na -> c\n
 const JOB: FixJob = { kind: 'fix', text: TEXT, format: 'oak' };
 
 async function fixOf(job: FixJob) {
-  vi.stubGlobal('fetch', async () => elkWasmResponse());
   const outcome = await runJob(job);
   if (outcome.type !== 'done' || outcome.result.kind !== 'fix') throw new Error(JSON.stringify(outcome));
   return outcome.result.fix;

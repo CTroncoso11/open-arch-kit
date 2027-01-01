@@ -1,21 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { platform as nodePlatform } from 'oak-format/engine/platform/node.js';
 import { platform as browserPlatform } from './platform';
 
-const loaded = vi.hoisted(() => vi.fn());
-vi.mock('./elk-engine', () => {
-  loaded();
-  return { browserElk: async (graph: unknown) => graph };
-});
-
 describe('browser platform', () => {
-  it('brings what runs the layout engine with the first graph, and not before', async () => {
-    expect(loaded).not.toHaveBeenCalled();
-    const graph = { id: 'root' };
-    expect(await browserPlatform.elk(graph)).toBe(graph);
-    expect(loaded).toHaveBeenCalledOnce();
-  });
-
   it('bundles the same theme CSS and symbol defs as Node, byte for byte', () => {
     const node = nodePlatform.theme();
     const browser = browserPlatform.theme();

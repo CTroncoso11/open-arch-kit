@@ -3,7 +3,7 @@
  * The package.json of the repository stays private, so `npm publish` works only on that folder.
  */
 import { spawnSync } from 'node:child_process';
-import { cpSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
@@ -21,11 +21,6 @@ const MCP_NAME = 'dev.openarchkit/open-arch-kit';
 const SITE = 'https://openarchkit.dev';
 const REPOSITORY = 'https://github.com/CTroncoso11/open-arch-kit';
 
-/** It goes inside our package, without its native builds: as a normal dependency, npm would install the one of each computer. */
-const RUST_ELK = '@openedges/elk-layout';
-const RUST_ELK_FILES = ['js/load-wasm.js', 'js/wasm-stack-guard.js', 'dist/wasm-node', 'LICENSE.md', 'NOTICE'];
-
-const RustElkSchema = z.object({ name: z.string(), version: z.string(), description: z.string(), license: z.string(), repository: z.unknown(), homepage: z.string(), engines: z.unknown() });
 const PackageSchema = z.object({
   name: z.string(),
   version: z.string(),
@@ -53,8 +48,6 @@ process.env.OAK_BUNDLE = join(OUT, 'dist');
 process.env.OAK_PANEL_ONLY = '1';
 run('rolldown/bin/cli.mjs', ['-c', join(ROOT, 'scripts', 'npm', 'rolldown.config.mjs')], join(ROOT, 'web'));
 run('vite/bin/vite.js', ['build', '--outDir', join(OUT, 'dist', 'web'), '--emptyOutDir', '--logLevel', 'warn'], join(ROOT, 'web'));
-// The panel of the package is read from the same computer: a smaller copy to download would only make the package bigger.
-for (const copy of globSync(join(OUT, 'dist', 'web', '**', '*.wasm.br'))) rmSync(copy);
 
 for (const assets of [ENGINE_ASSETS, join(ROOT, 'assets')]) cpSync(assets, join(OUT, 'assets'), { recursive: true });
 writeLostBodies(join(OUT, 'assets', 'icons'));
@@ -64,10 +57,6 @@ cpSync(join(ROOT, 'scripts', 'npm', 'README.md'), join(OUT, 'README.md'));
 cpSync(join(ROOT, 'LICENSE.md'), join(OUT, 'LICENSE.md'));
 cpSync(join(ENGINE_LIB, 'notices'), join(OUT, 'notices'), { recursive: true });
 writeFileSync(join(OUT, 'THIRD_PARTY.md'), thirdPartyNotices());
-
-const rustElk = { from: join(ROOT, 'node_modules', RUST_ELK), to: join(OUT, 'node_modules', RUST_ELK) };
-for (const part of RUST_ELK_FILES) cpSync(join(rustElk.from, part), join(rustElk.to, part), { recursive: true });
-writeJson(join(rustElk.to, 'package.json'), RustElkSchema.parse(readJson(join(rustElk.from, 'package.json'))));
 
 const { name, version, type, bin, dependencies } = PackageSchema.parse(readJson(join(ROOT, 'package.json')));
 const published = {
@@ -85,7 +74,6 @@ const published = {
   bin,
   engines: { node: '>=22' },
   dependencies: Object.fromEntries(Object.entries(dependencies).filter(([name]) => INSTALLED.includes(name))),
-  bundleDependencies: [RUST_ELK],
 };
 writeJson(join(OUT, 'package.json'), published);
 writeJson(join(ROOT, 'out', 'server.json'), {

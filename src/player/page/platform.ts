@@ -18,7 +18,6 @@ const missing = (what: string): Error => new Error(`${what}: not in a page`);
 export const platform: Platform = {
   theme: () => ({ css: '', defs: '' }),
   icons: { resolve: (name) => icons.get(name), symbol: (id) => symbols.get(id) },
-  elk: () => Promise.reject(missing('elk')),
   lang: { run: (lang, draw) => wordsIn(lang, draw), current: drawLang },
   files: {
     read: () => {

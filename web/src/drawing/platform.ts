@@ -182,14 +182,12 @@ const browserFiles: BrowserFiles = {
   },
 };
 
-/** The browser implementation of `Platform`: bundled theme, static icons, ELK in WebAssembly and `{ file }` loading. */
+/** The browser implementation of `Platform`: bundled theme, static icons and `{ file }` loading. */
 export const platform: BrowserPlatform = {
   theme: () => themeFiles,
   get icons() {
     return liveIcons;
   },
-  // The page only draws in its workers, so what runs the engine stays out of the code that it loads.
-  elk: async (graph) => (await import('./elk-engine')).browserElk(graph),
   lang: {
     run<T>(lang: DrawLang, draw: () => T): T {
       if (busy) throw new Error('The drawing language is already in use.');

@@ -39,7 +39,7 @@
 
 ### 1. Write what it is, not where it goes
 
-You list the boxes and the arrows. open-arch-kit places them with ELK, draws orthogonal routes
+You list the boxes and the arrows. open-arch-kit places them, draws orthogonal routes
 with rounded corners, keeps labels off the lines and adds the legend. A spec is plain JSON
 checked by a schema, or a few lines of `.oak` text:
 
@@ -786,7 +786,7 @@ the text stable, and the tests check this for every type.
 
 | Path | What |
 |---|---|
-| `oak-format/engine/` | the engine, in the [oak-format repository](https://github.com/CTroncoso11/oak-format): Zod schemas, the `.oak` language, ELK layout, routing and one renderer per type, assets and notices |
+| `oak-format/engine/` | the engine, in the [oak-format repository](https://github.com/CTroncoso11/oak-format): Zod schemas, the `.oak` language, layout in Rust, routing and one renderer per type, assets and notices |
 | `src/pages.ts`, `src/comments.ts` | multi-page documents and comment anchors |
 | `src/convert/` | Mermaid, D2 and Structurizr importers, Mermaid exporter |
 | `src/discover/`, `src/map.ts` | repository discovery and drift report |

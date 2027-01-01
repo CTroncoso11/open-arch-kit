@@ -41,9 +41,9 @@ describe('loadDoc and serialize', () => {
 });
 
 describe('doc-text imports', () => {
-  it('reach nothing under render/ and load neither ELK nor simple-icons', () => {
+  it('reach nothing under render/ and load neither the layout engine nor simple-icons', () => {
     const report = followImports([join(SRC, 'doc-text.ts')], { base: SRC });
     expect(report.modules.filter((m) => m.startsWith('render/'))).toEqual([]);
-    expect(report.packages.filter((pkg) => pkg === 'simple-icons' || pkg.startsWith('@openedges/'))).toEqual([]);
+    expect(report.packages.filter((pkg) => pkg === 'simple-icons')).toEqual([]);
   });
 });

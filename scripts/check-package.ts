@@ -3,7 +3,7 @@
  * It finds what the tests cannot see: a library or a file left out of the bundle. Run `npm run package` first.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -82,9 +82,6 @@ try {
   const [installed] = globSync('cache/_npx/*/node_modules', { cwd: dir }).map((found) => join(dir, found));
   if (!installed) throw new Error('npx left no installed package.');
   const oak = join(installed, 'open-arch-kit');
-  const rustElk = join(oak, 'node_modules', '@openedges', 'elk-layout');
-  check(existsSync(join(rustElk, 'LICENSE.md')) && existsSync(join(rustElk, 'NOTICE')), 'elk-rs comes with its licence and its notice');
-  check(['THIRD_PARTY.md', join('dist', 'web', 'THIRD_PARTY.txt')].every((file) => existsSync(join(oak, file)) && readFileSync(join(oak, file), 'utf8').includes('serde_json')), 'the notices name the libraries inside elk-rs, in the package and in its panel');
   const inPackage = (...path: string[]): string => (existsSync(join(oak, ...path)) ? readFileSync(join(oak, ...path), 'utf8') : '');
   check(inPackage('LICENSE.md').includes('# PolyForm Shield License 1.0.0') && inPackage('package.json').includes('"SEE LICENSE IN LICENSE.md"'), 'comes with the licence of Oak');
   const [credit = 'none'] = /^Required Notice: .*$/m.exec(inPackage('LICENSE.md')) ?? [];
@@ -96,19 +93,14 @@ try {
   check(counting.length === 0, `has no code that counts its use${counting.length === 0 ? '' : `, but it is in ${counting.join(', ')}`}`);
   const notices = ['notices/Apache-2.0.txt', 'notices/icons/si.md'];
   check(notices.every((file) => inPackage(file) !== '' && inPackage('dist', 'web', file) === inPackage(file)), 'the notices of the icons are in the package and in its panel');
-  check(!existsSync(join(installed, 'elkjs')), 'npm installs no other layout engine');
-  check(![installed, join(oak, 'node_modules')].some((at) => existsSync(join(at, '@openedges')) && readdirSync(join(at, '@openedges')).some((name) => name.startsWith('elk-layout-'))), 'npm installs no native build of elk-rs');
+  const engines = ['elkjs', '@openedges'].filter((name) => existsSync(join(installed, name)) || existsSync(join(oak, 'node_modules', name)));
+  check(engines.length === 0, `npm installs no other layout engine${engines.length === 0 ? '' : `, but it has ${engines.join(', ')}`}`);
   writeFileSync(join(dir, 'draw.oak'), 'flow right\na "A"\nb "B"\na -> b\n');
   const svg = join(dir, 'drawn', 'draw.svg');
   const draw = (): string => spawnSync(process.execPath, [join(oak, 'dist', 'cli.js'), 'render', 'draw.oak', '--formats', 'svg', '--out', 'drawn'], { cwd: dir, encoding: 'utf8' }).stderr;
   const said = draw();
   const drew = existsSync(svg) && readFileSync(svg, 'utf8').includes('<svg');
   check(drew, `draws a diagram${drew ? '' : `: ${said.slice(-300)}`}`);
-  rmSync(svg, { force: true });
-  renameSync(rustElk, `${rustElk}-away`);
-  const broken = draw();
-  renameSync(`${rustElk}-away`, rustElk);
-  check(!existsSync(svg) && broken.includes('open-arch-kit') && broken.includes('@openedges/elk-layout'), `says that the layout engine is missing: ${broken.trim().split('\n')[0]}`);
 
   const code = join(dir, 'code');
   mkdirSync(code);

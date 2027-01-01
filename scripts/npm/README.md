@@ -47,7 +47,4 @@ The licence is [PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shie
 The part that reads `.oak` and draws it is open source: `oak-format`, Apache 2.0.
 
 The icon libraries keep the terms of their owners: see `assets/icons/*/NOTICE.md` and `notices/icons/si.md`. Some shapes
-and icons have more terms, which `THIRD_PARTY.md` lists. The layout engine is the Eclipse Layout Kernel (EPL-2.0) in its WebAssembly build of
-[elk-rs](https://github.com/openedges/elk-rs), where its source code is. The package has it without changes in
-`node_modules/@openedges/elk-layout`, with its licence. `THIRD_PARTY.md` has its notice and those of the Rust libraries
-inside it.
+and icons have more terms, which `THIRD_PARTY.md` lists.

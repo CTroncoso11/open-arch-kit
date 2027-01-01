@@ -23,9 +23,6 @@
     "paths": {
       "oak-sync": [
         "../src/sync/index.ts"
-      ],
-      "elk-rs/*": [
-        "../node_modules/@openedges/elk-layout/*"
       ]
     }
   },

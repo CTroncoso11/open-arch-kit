@@ -1,6 +1,5 @@
 import { failureOf } from 'oak-format/engine/failure.js';
 import { langFrom } from 'oak-format/engine/i18n/lang.js';
-import { watchEngineLoading } from './elk-engine';
 import { setDataBase } from './platform';
 import type { FromWorker, JobOutcome, ToWorker } from './protocol';
 import { runJob } from './run-job';
@@ -27,7 +26,6 @@ function answerOf(id: number, outcome: JobOutcome): FromWorker {
 /** Receives init and jobs in order and answers each job once, one at a time. */
 export function startWorker(scope: WorkerScope): void {
   let chain: Promise<void> = Promise.resolve();
-  watchEngineLoading((loading) => scope.postMessage({ type: 'engine', loading }));
   scope.onmessage = (event) => {
     const message = event.data;
     if (message.type === 'init') {

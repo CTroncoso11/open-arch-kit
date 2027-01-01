@@ -5,7 +5,6 @@ import { defineConfig, type Plugin } from 'vite';
 import { browserPlatform } from './build/browser-platform.ts';
 import { libraryLicences, OWN_NOTICE, panelNotices } from './build/notices.ts';
 import { panelData } from './build/panel-data.ts';
-import { wasmBrotli } from './build/wasm-brotli.ts';
 import { detectScript } from './src/i18n/detect.ts';
 
 const api = process.env.OAK_API ?? 'http://127.0.0.1:4800';
@@ -32,40 +31,28 @@ const noAnalytics = (): Plugin => ({
   load: (id) => (process.env.OAK_PANEL_ONLY && id === local('src/api/analytics.ts') ? 'export const countUse = () => {};' : null),
 });
 
-/** The engine carries its layout inside a module for Node, which no browser asks for. */
-const noNodeLayout = (): Plugin => ({
-  name: 'oak-no-node-layout',
-  enforce: 'pre',
-  apply: 'build',
-  load: (id) => (/\/oak-format\/dist\/elk-node\.js$/.test(id) ? "export default '';" : null),
-});
-
-const LAYOUT_FILES = new Set(['elk.wasm', 'org_eclipse_elk_wasm_bg.wasm']);
-/** The page and the workers bring the same layout engine under two names: with one name, it is one file and one download. */
-const assetFileNames = ({ names }: { names: readonly string[] }): string => (names.some((name) => LAYOUT_FILES.has(name)) ? 'assets/elk-[hash][extname]' : 'assets/[name]-[hash][extname]');
-
 const licences = libraryLicences();
 
 /** The public page of a diagram is served by the online server only: the npm package goes without it. */
 const pages = { index: local('index.html'), ...(process.env.OAK_PANEL_ONLY ? {} : { view: local('view.html') }) };
 
 export default defineConfig({
-  plugins: [browserPlatform(), noNodeModules(), noNodeLayout(), noAnalytics(), panelData(), language(), wasmBrotli(), panelNotices(), licences.write, react(), tailwindcss()],
+  plugins: [browserPlatform(), noNodeModules(), noAnalytics(), panelData(), language(), panelNotices(), licences.write, react(), tailwindcss()],
   base: '/',
   resolve: {
-    alias: { 'oak-sync': local('../src/sync/index.ts'), 'elk-rs': local('../node_modules/@openedges/elk-layout') },
+    alias: { 'oak-sync': local('../src/sync/index.ts') },
     dedupe: ['yjs', 'zod'],
   },
   worker: {
     format: 'es',
     plugins: () => [browserPlatform(), noNodeModules(), licences.collect],
-    rolldownOptions: { output: { postBanner: OWN_NOTICE, assetFileNames } },
+    rolldownOptions: { output: { postBanner: OWN_NOTICE } },
   },
   optimizeDeps: { exclude: ['oak-format'] },
   build: {
     outDir: '../dist/web',
     emptyOutDir: true,
-    rolldownOptions: { input: pages, output: { postBanner: OWN_NOTICE, assetFileNames } },
+    rolldownOptions: { input: pages, output: { postBanner: OWN_NOTICE } },
   },
   server: {
     fs: { allow: ['..'] },

@@ -24,8 +24,6 @@ The part of Oak that reads `.oak` and draws it is also in [oak-format](https://g
 
 Oak has parts made by other people. Each one keeps its own licence: the terms below do not cover them, and take away none of the rights that those licences give you. `THIRD_PARTY.md` lists them. The npm libraries that are inside the built files are in the two `THIRD-PARTY-LICENSES.txt` files: `dist/` has the one of the command line, and `dist/web/` the one of the editor.
 
-One of them is elk-rs, under the Eclipse Public License 2.0. Its source code is available under that licence at https://github.com/openedges/elk-rs. If you give that part to other people, do it under terms that meet section 3 of the Eclipse Public License 2.0.
-
 The product icons and the brand names belong to their owners, who have their own terms for them: see `assets/icons/*/NOTICE.md`, `notices/icons/si.md` and `THIRD_PARTY.md`. Some of the shapes and icons of the `oak-format` package have more terms from their owners: its own `THIRD_PARTY.md` has them.
 
 ---

@@ -18,78 +18,12 @@ vi.mock('./dom', async (importOriginal) => {
   };
 });
 
-// The web bundle forbids Node imports, so the real core renderers run with the icon registry and ELK layout stubbed.
+// The web bundle forbids Node imports, so the real core renderers run with the icon registry stubbed.
 vi.mock('oak-format/engine/icons.js', () => ({
   isIconName: () => true,
   iconSymbols: () => '',
   resolveIcon: () => undefined,
 }));
-
-vi.mock('oak-format/engine/render/graph.js', () => {
-  interface BoxLike {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  }
-  type ItemLike =
-    | { kind: 'leaf'; id: string; width: number; height: number }
-    | { kind: 'group'; id: string; children: ItemLike[] };
-  const bounds = (boxes: Iterable<BoxLike>, margin = 10): BoxLike => {
-    let x0 = Infinity;
-    let y0 = Infinity;
-    let x1 = -Infinity;
-    let y1 = -Infinity;
-    for (const b of boxes) {
-      x0 = Math.min(x0, b.x);
-      y0 = Math.min(y0, b.y);
-      x1 = Math.max(x1, b.x + b.width);
-      y1 = Math.max(y1, b.y + b.height);
-    }
-    if (!Number.isFinite(x0)) return { x: 0, y: 0, width: margin * 2, height: margin * 2 };
-    return { x: x0 - margin, y: y0 - margin, width: x1 - x0 + margin * 2, height: y1 - y0 + margin * 2 };
-  };
-  const eachLeaf = (items: ItemLike[], fn: (item: Extract<ItemLike, { kind: 'leaf' }>) => void): void => {
-    for (const item of items) {
-      if (item.kind === 'leaf') fn(item);
-      else eachLeaf(item.children, fn);
-    }
-  };
-  const layoutGraph = async (items: ItemLike[]): Promise<BoxLike & { boxes: Map<string, BoxLike>; edges: Map<string, never> }> => {
-    const boxes = new Map<string, BoxLike>();
-    let cursor = 0;
-    eachLeaf(items, (leaf) => {
-      const width = Math.round(leaf.width);
-      boxes.set(leaf.id, { x: cursor, y: 0, width, height: Math.round(leaf.height) });
-      cursor += width + 30;
-    });
-    return { ...bounds(boxes.values()), boxes, edges: new Map<string, never>() };
-  };
-  const routeContext = (items: ItemLike[], boxes: Map<string, BoxLike>, edges: unknown[], _extra: unknown[] = [], centered: Set<string> = new Set()) => {
-    const leaves: Record<string, BoxLike> = {};
-    eachLeaf(items, (leaf) => {
-      const b = boxes.get(leaf.id);
-      if (b) leaves[leaf.id] = b;
-    });
-    return { edges, leaves, obstacles: [], centered: [...centered] };
-  };
-  const unplaced = (items: ItemLike[]) => {
-    const boxes = new Map<string, BoxLike>();
-    eachLeaf(items, (leaf) => boxes.set(leaf.id, { x: 0, y: 0, width: Math.round(leaf.width), height: Math.round(leaf.height) }));
-    return { x: 0, y: 0, width: 0, height: 0, boxes, edges: new Map() };
-  };
-  return {
-    bounds,
-    layoutGraph,
-    routeContext,
-    unplaced,
-    allPinned: () => false,
-    pinned: (_items: ItemLike[], elk: BoxLike & { boxes: Map<string, BoxLike> }) => elk,
-    warningsOf: () => ({}),
-    holdShadows: (layout: BoxLike) => layout,
-    linesRoom: () => [],
-  };
-});
 
 const GEOMETRY = ['x', 'y', 'width', 'height', 'rx', 'ry', 'd', 'points', 'cx', 'cy', 'r'] as const;
 

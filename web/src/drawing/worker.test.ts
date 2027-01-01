@@ -5,11 +5,9 @@ import type { FromWorker, Job, JobOutcome, ToWorker } from './protocol';
 const mocks = vi.hoisted(() => ({
   setDataBase: vi.fn<(base: string) => void>(),
   runJob: vi.fn<(job: Job) => Promise<JobOutcome>>(),
-  watchEngineLoading: vi.fn<(watch: (loading: boolean) => void) => void>(),
 }));
 
 vi.mock('./platform', () => ({ setDataBase: mocks.setDataBase }));
-vi.mock('./elk-engine', () => ({ watchEngineLoading: mocks.watchEngineLoading }));
 vi.mock('./run-job', () => ({ runJob: mocks.runJob }));
 
 import { startWorker, type WorkerScope } from './worker';
@@ -77,21 +75,6 @@ describe('drawing worker', () => {
     await vi.waitFor(() => {
       expect(scope.sent).toEqual([{ type: 'big', id: 4, message: 'Too big.', problems: [] }]);
     });
-  });
-
-  it('tells when the layout engine is on its way', () => {
-    let watch: (loading: boolean) => void = () => undefined;
-    mocks.watchEngineLoading.mockImplementationOnce((watcher) => {
-      watch = watcher;
-    });
-    const scope = fakeScope();
-    startWorker(scope);
-    watch(true);
-    watch(false);
-    expect(scope.sent).toEqual([
-      { type: 'engine', loading: true },
-      { type: 'engine', loading: false },
-    ]);
   });
 
   it('answers each job with its id, one at a time', async () => {

@@ -71,7 +71,8 @@ describe('the picture of a drawing', () => {
     const { png } = await look(doc);
     expect(png.subarray(1, 4).toString()).toBe('PNG');
     expect(png.length).toBeLessThanOrEqual(MAX_PNG_BYTES);
-    expect(Math.max(...sizeOf(png))).toBeGreaterThan(400);
+    // A thousand boxes close together weigh more for each pixel, so their image is the smallest.
+    expect(Math.max(...sizeOf(png))).toBeGreaterThan(300);
   }, 60_000);
 
   it('is the same one while the document does not change, and never the one of another document', async () => {

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { routeDrawing } from 'oak-format/engine/render/corner-loops.js';
 import { boxAround, center, overlaps, roundedPathData, type Point } from 'oak-format/engine/render/geometry.js';
 import { shortenLine, type LineEnd } from 'oak-format/engine/render/line-ends.js';
+import { rustReady } from 'oak-format/engine/render/rust-module.js';
 import { portPoint, type LaidEdge, type LayoutEdgeIn, type RouteContext, type Side, type TidyRoom } from 'oak-format/engine/render/route.js';
 import { footprint, turnIn, type Turn, type Turns } from 'oak-format/engine/render/turn.js';
 import { TurnsSchema } from 'oak-format/engine/render/turned.js';
@@ -119,6 +120,9 @@ function idNow(svg: SVGSVGElement, id: string): string {
   const place = Number(id.slice(1));
   return Number.isInteger(place) ? `e${placeDrawnAt(svg, place) ?? `-gone-${place}`}` : id;
 }
+
+// A piece that is dragged cannot wait for the module of the engine, so it is made ready before.
+void rustReady();
 
 type Router = (ctx: RouteContext) => ReadonlyMap<string, LaidEdge>;
 

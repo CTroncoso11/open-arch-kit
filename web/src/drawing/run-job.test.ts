@@ -7,7 +7,6 @@ import { panelTexts } from 'oak-format/engine/i18n/panel.js';
 import { serverTexts } from 'oak-format/engine/i18n/server.js';
 import type { IconEntry, IconShard } from 'oak-format/engine/model/icons/shards.js';
 import { shardOf } from 'oak-format/engine/model/icons/shards.js';
-import { elkWasmResponse } from '../test/elk-wasm';
 import type { ExportFormat } from '../api/schemas';
 import type { Job, JobOutcome, JobResult } from './protocol';
 
@@ -41,28 +40,18 @@ function failed(outcome: JobOutcome): Extract<JobOutcome, { type: 'failed' }> {
 
 const preview = (diagram: unknown): Extract<Job, { kind: 'preview' }> => ({ kind: 'preview', file: 'flow.json', text: textOf(diagram), fileRefs: 'refuse' });
 
-describe('runJob without the layout engine', () => {
+describe('runJob without network', () => {
   beforeEach(() => void analyze.mockReturnValue({ problems: [] }));
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it.each<[JobOutcome['type'], () => Promise<Response>]>([
-    ['offline', () => Promise.reject(new TypeError('Failed to fetch'))],
-    ['missing', async () => new Response(null, { status: 404 })],
-  ])('ends any job that draws as %s', async (type, answer) => {
-    vi.stubGlobal('fetch', vi.fn(answer));
-    expect(await runJob(preview(FLOW))).toEqual({ type });
-    expect(await runJob(preview({ type: 'pages', pages: [{ id: 'p', name: 'One', diagram: FLOW }] }))).toEqual({ type });
-    expect(await runJob({ kind: 'validate', text: textOf(FLOW), format: 'json' })).toEqual({ type });
-  });
-
-  it('does not ask for it for a diagram that needs no layout', async () => {
+  it('asks for no file, with and without a layout', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const sequence = { type: 'sequence', participants: [{ id: 'a' }, { id: 'b' }], steps: [{ from: 'a', to: 'b', label: 'hi' }] };
-    expect(done(await runJob(preview(sequence))).result.kind).toBe('preview');
+    for (const diagram of [sequence, FLOW]) expect(done(await runJob(preview(diagram))).result.kind).toBe('preview');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
@@ -70,9 +59,7 @@ describe('runJob without the layout engine', () => {
 describe('runJob', () => {
   beforeAll(async () => {
     analyze.mockReturnValue({ problems: [] });
-    vi.stubGlobal('fetch', async () => elkWasmResponse());
     done(await runJob(preview(FLOW)));
-    vi.unstubAllGlobals();
   });
 
   let shards: Record<number, IconShard>;
