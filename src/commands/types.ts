@@ -60,6 +60,8 @@ export interface CommandResult {
 type ArgsSchema = z.ZodObject | z.ZodDiscriminatedUnion;
 
 interface CommandDef<T> {
+  /** Arguments that an agent writes by habit, and what it takes instead. */
+  instead?: Readonly<Record<string, string>>;
   name: string;
   title: string;
   description: string;
@@ -109,14 +111,28 @@ export function edited(before: JsonObject, next: JsonObject, touched: string[], 
 export const issuesText = (error: z.ZodError, named: (field: string) => string = (field) => field): string =>
   error.issues.map(({ path: [field, ...rest], message }) => (field === undefined ? message : `${[named(String(field)), ...rest.map(String)].join('.')}: ${message}`)).join('; ');
 
+/** An argument that the command does not have: left out in silence, the agent would believe that it was done. */
+const unknownArgs = (raw: unknown, shape: z.ZodRawShape): string[] =>
+  typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? Object.entries(raw).flatMap(([key, value]) => (value === undefined || Object.hasOwn(shape, key) ? [] : [key])) : [];
+
+function unknownText(unknown: readonly string[], instead: Readonly<Record<string, string>>, takes: readonly string[]): string {
+  const { unknownArg, takesArgs } = commandsTexts().run;
+  const other = (key: string): string | undefined => (Object.hasOwn(instead, key) ? instead[key] : undefined);
+  const told = unknown.map((key) => unknownArg(key, other(key))).join(' ');
+  return unknown.every((key) => other(key) !== undefined) ? told : `${told} ${takesArgs(takes.join(', '))}`;
+}
+
 export function defineCommand<T>(def: CommandDef<T>): Command {
-  const { run, toolShape, ...meta } = def;
+  const { run, toolShape, instead = {}, ...meta } = def;
   const shape = toolShape ?? (def.args instanceof z.ZodObject ? def.args.shape : undefined);
   if (!shape) throw new Error(`${def.name}: a command with union args needs toolShape.`);
+  const isOpen = def.args instanceof z.ZodObject && def.args.def.catchall !== undefined;
   return {
     ...meta,
     toolShape: shape,
     execute(doc, raw, ctx) {
+      const unknown = isOpen ? [] : unknownArgs(raw, shape);
+      if (unknown.length > 0) return refuse(`${def.name}: ${unknownText(unknown, instead, Object.keys(shape))}`);
       const parsed = def.args.safeParse(raw ?? {});
       if (!parsed.success) return refuse(`${def.name}: ${issuesText(parsed.error)}`);
       return run(doc, parsed.data, ctx);

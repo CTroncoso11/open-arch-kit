@@ -31,7 +31,9 @@ API (`oak-format/engine/dsl/index.js`, no Node dependencies, runs in the browser
 
 ## 2. Header and directives
 
-The **first line** is the type, with an optional direction: `flow`, `architecture`, `gantt`, `sequence`, `er`, `class`, `state`, `mindmap`, `gitgraph`, `chart`, `sankey`, `topic`, `wireframe`; direction `right` or `down`. In `chart` the chart type goes there too (`chart donut`). A file with styles, its own animations, packets, its own icons or actions also has `format 2` (`architecture right format 2`, see **Styles and colors**). A file with data, bodies, scenarios, traces, live tables, gauges, heat maps, `on tap`, the new charts or the new actions has `format 3` (`architecture right format 3`, see **Data, bodies and views (format 3)**), which includes everything in `format 2`. A file with constants, templates, transitions, effects or style packages has `format 4` (see **Reuse and share (format 4)**), which includes all of the above.
+The **first line** is the type, with an optional direction: `flow`, `architecture`, `gantt`, `sequence`, `er`, `class`, `state`, `mindmap`, `gitgraph`, `chart`, `sankey`, `topic`, `wireframe`; direction `right` or `down`. In `chart` the chart type goes there too (`chart donut`). A file with styles, its own animations, packets, its own icons or actions also has `format 2` (`architecture right format 2`, see **Styles and colors**). A file with data, bodies, scenarios, traces, live tables, gauges, heat maps, `on tap`, the new charts or the new actions has `format 3` (`architecture right format 3`, see **Data, bodies and views (format 3)**), which includes everything in `format 2`. A file with constants, templates, transitions, effects or style packages has `format 4` (see **Reuse and share (format 4)**), which includes all of the above. `format 5` dresses every piece of every type, the zones and the page (see **Everything can be changed (`format 5`)**), and `format 6` brings boxes with parts and ports (see **Elements: boxes with parts and ports (`format 6`)**).
+
+**In a new diagram write `format 6`**: it includes all the others, so nothing that you add later asks for another number. In the examples of this guide the number is the lowest one that they need. Keep the number of a file that already exists, and raise it only when something asks for it: from `format 5` some lines are drawn in another way.
 
 Directives (at the start of a line, not indented; the `:` after the word is optional):
 
@@ -137,6 +139,14 @@ a -> b : yes [via: [120 40, -20 300], exit: right, enter: top, labelAt: 0.3]
 A free color goes **in quotes**: a bare `#` starts a comment. The canonical form writes `key: value`.
 
 ## 6. Types
+
+The color of a box of flow, architecture, er, class or state is `fill` (background) and `stroke` (border), and it needs a format on the first line (`format 2` or higher; `format 6` in a new diagram). It has no `color`: that is for connections. Use a soft `fill`, so the text reads well on it.
+
+```
+flow right format 6
+ok "Approved" [fill: "#e6f4ea", stroke: green]
+no "Rejected" [fill: "#fdecea", stroke: red]
+```
 
 The nodes of flow, architecture, er, class and state also accept `shadow` (`none`, `soft`, `deep`, `hard`) and `rotate` (degrees clockwise, from -360 to 360): `api "Core API" [shadow: deep, rotate: 30]`. With `format 2` they also accept, even though the lists below do not repeat them: `class`, `opacity`, the border (`line`, `dash`, `weight`), the corners (`radius`), a gradient (`fillTo`, `fillAngle`), the shadow detail (`shadowColor`, `shadowX`, `shadowY`, `shadowBlur`, `shadowOpacity`) and a custom animation (`motion`). Their values are in **Styles and colors**.
 
@@ -420,9 +430,9 @@ db -> legacy [class: retired]
 ### The key: `format 2` and `format 3`
 
 - It goes on the **first line**, in any type of diagram. Without it, `color` and `style` are box names, as always, and no old file changes.
-- There are four formats: `2` brings this section and **Animations, packets and actions**; `3` brings everything in `2` and also **Data, bodies and views (format 3)**; `4` adds **Reuse and share (format 4)**, and `5`, **Everything can be changed**. Using something from these sections without the format it needs is an error that says what to write. The editor and agent commands add it on their own.
+- There are five formats: `2` brings this section and **Animations, packets and actions**; `3` brings everything in `2` and also **Data, bodies and views (format 3)**; `4` adds **Reuse and share (format 4)**, `5`, **Everything can be changed**, and `6`, **Elements: boxes with parts and ports**. Using something from these sections without the format it needs is an error that says what to write. The editor and agent commands add it on their own.
 - With `format 2` or `3`, a non-indented line that starts with `color`, `style`, `motion`, `packet` or `icon` and does not continue with an arrow is always a definition: if it is badly written it is an error on its line, never a box. With `format 3` the same happens with `dataset`, `body`, `scenario`, `on tap`, `trace` and `heat`. In flow and architecture, a box with one of those names is written with a prefix: `node packet "Packet"`, `node dataset "Table"`.
-- A number higher than the program understands is rejected: "This file uses format 6 and this program understands up to 5."
+- A number higher than the program understands is rejected: "This file uses format 7 and this program understands up to 6."
 
 ### Define
 

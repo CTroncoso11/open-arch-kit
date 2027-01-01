@@ -468,6 +468,8 @@ export const commandsEs = {
     diagramsOfKind: (kind: string) => `diagramas ${kind}`,
     noDiagram: 'El documento no tiene un diagrama que editar.',
     pageInOtherFile: (id: string, file: string) => `La página "${id}" está en otro archivo (${file}): edita ese archivo.`,
+    unknownArg: (name: string, instead: string | undefined) => `No existe el argumento "${name}"${instead === undefined ? '' : `: usa ${instead}`}.`,
+    takesArgs: (names: string) => `Acepta: ${names}.`,
     noCommand: (name: string) => `No existe el comando "${name}".`,
   },
   table: {

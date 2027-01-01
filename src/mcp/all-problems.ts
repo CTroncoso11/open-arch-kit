@@ -9,18 +9,41 @@ import { isPagesInput } from '../pages.js';
 import { errorsOf, withDrawingErrors } from '../problems.js';
 import { SourceError, loadSource, sourceFormat, type SourceFormat } from '../source.js';
 import { assertDrawable } from './draw-limit.js';
+import { otherName } from './other-names.js';
 
 /** Only the first `PROBLEMS_TOLD` are told, so the ones far behind are not compared with each other: that time grows with their square. */
 const COMPARED = 200;
 
+/** What the check of a whole diagram refuses first. */
+function checkedIn(text: string, format: 'oak' | 'json'): readonly Diagnostic[] {
+  try {
+    loadDoc(text, '', format).check(checkDiagram);
+    return [];
+  } catch (err) {
+    if (err instanceof SourceError) return err.diagnostics;
+    throw err;
+  }
+}
+
+/** Without its `format` number, a text hides the mistakes behind it and has others that are not so: they are looked for with the number written. */
+function analyzed(text: string, format: 'oak' | 'json', found: readonly Diagnostic[]): { problems: Problem[]; found: readonly Diagnostic[] } {
+  const { problems } = analyze(text, format);
+  const lacking = problems.filter(({ fixes }) => fixes.some((fix) => fix.kind === 'add' && /^format \d$/.test(fix.text)));
+  const edit = lacking.flatMap(({ fixes }) => fixes.flatMap(({ edits }) => edits)).find(({ insert }) => !insert.includes('\n'));
+  if (edit === undefined) return { problems, found };
+  const whole = text.slice(0, edit.from) + edit.insert + text.slice(edit.to);
+  return { problems: [...lacking.slice(0, 1), ...analyze(whole, format).problems].sort((a, b) => a.line - b.line || a.col - b.col), found: checkedIn(whole, format) };
+}
+
 /** All that is wrong in a text, the first error found included. A file takes no notices, so here they are errors too. */
 function allIn(text: string, format: SourceFormat, found: readonly Diagnostic[]): Diagnostic[] {
   if (format !== 'oak' && format !== 'json') return [...found];
-  const near = found.slice(0, COMPARED);
+  const { problems: all, found: still } = analyzed(text, format, found);
+  const near = still.slice(0, COMPARED);
   const isKnownBetter = ({ fixes, line, col, message }: Problem): boolean => fixes.length === 0 && near.some((d) => d.line === line && d.col === col && d.message !== message);
-  const problems = analyze(text, format).problems.filter((problem) => !isKnownBetter(problem));
+  const problems = all.filter((problem) => !isKnownBetter(problem));
   const plain = problems.map(({ line, col, endCol, message, path, fixes }) => ({ line, col, endCol, message, path, fixes }));
-  return [...withDrawingErrors(plain.slice(0, COMPARED), near), ...plain.slice(COMPARED)].map(({ line, col, endCol, path, ...problem }) => ({ line, col, endCol, path, message: withFixText(problem) }));
+  return [...withDrawingErrors(plain.slice(0, COMPARED), near), ...plain.slice(COMPARED)].map(({ line, col, endCol, path, ...problem }) => ({ line, col, endCol, path, message: withFixText(problem) + otherName(path, problem.message) }));
 }
 
 /** The format of a text without a file. A long row of empty lines goes as one: `sourceFormat` would read the rest of it again from each. */

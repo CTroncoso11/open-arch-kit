@@ -473,6 +473,8 @@ export const commandsEn: typeof commandsEs = {
     diagramsOfKind: (kind: string) => `${kind} diagrams`,
     noDiagram: 'The document has no diagram to edit.',
     pageInOtherFile: (id: string, file: string) => `Page "${id}" is in another file (${file}): edit that file.`,
+    unknownArg: (name: string, instead: string | undefined) => `There is no argument "${name}"${instead === undefined ? '' : `: use ${instead}`}.`,
+    takesArgs: (names: string) => `It takes: ${names}.`,
     noCommand: (name: string) => `There is no command "${name}".`,
   },
   table: {

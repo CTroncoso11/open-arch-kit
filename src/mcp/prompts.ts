@@ -11,7 +11,7 @@ const TEMPLATE_URI = 'open-arch-kit://templates';
 const userPrompt = (text: string): GetPromptResult => ({ messages: [{ role: 'user', content: { type: 'text', text } }] });
 
 const LANGUAGE_ADVICE = 'Write the texts of the diagram in the language of the person.';
-const STYLE_ADVICE = 'When two or more elements have the same look, define it once as a style (format 2, color and style lines) and give them its class.';
+const STYLE_ADVICE = 'When two or more elements have the same look, define it once as a style (color and style lines; `format 6` on the first line of a new file) and give them its class.';
 /** Movement is only for who asks for it. */
 const motionAdvice = (explain: string): string =>
   `If the person asks for movement, with commands: define the packets (packet_define) and the animations (motion_define), tell the story in few steps with animation_edit (preset scene) and check what happens and when with ${explain}.`;
