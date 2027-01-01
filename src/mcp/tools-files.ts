@@ -16,6 +16,7 @@ import { attempt, fail, lostIn, ok, type Data } from './result.js';
 import { FEW_TOOLS, type ToolMode } from './tool-mode.js';
 import { EditableFormatSchema, template, templateText, type EditableFormat } from './tools-catalog.js';
 import { checkedFacts } from './tools-validate.js';
+import { issuesIn } from './issues.js';
 
 const AbsolutePath = (what: string) => z.string().min(1).refine(isAbsolute, { message: 'must be an absolute path' }).describe(what);
 
@@ -143,7 +144,7 @@ function registerFileSaver(server: McpServer, isOnline: boolean): void {
     {
       title: 'Save diagram (file mode)',
       description:
-        `${isOnline ? 'Only if the person wants a file on their computer (otherwise cloud_create_doc). ' : ''}Writes a .oak or .json diagram without the panel, new or existing: with text (any supported format; it is converted to that of the file), spec (JSON) or ops (those of canvas_edit, on the current file). Validates before writing (if it fails it does not touch the file and reports every error with its line) and, with render, draws it alongside (svg, png, pdf, html, gif…). Returns {file, type, title?, plays?, lines, files?, pages?, lost?}.`,
+        `${isOnline ? 'Only if the person wants a file on their computer (otherwise cloud_create_doc). ' : ''}Writes a .oak or .json diagram without the panel, new or existing: with text (any supported format; it is converted to that of the file), spec (JSON) or ops (those of canvas_edit, on the current file). Validates before writing (if it fails it does not touch the file and reports every error with its line) and, with render, draws it alongside (svg, png, pdf, html, gif…). Returns {file, type, title?, plays?, lines, files?, pages?, lost?, issues?}. issues is what looks wrong in the drawing, measured: correct it before you say that it is good.`,
       inputSchema: {
         path: AbsolutePath('Absolute path of the .oak or .json to write.'),
         text: z.string().optional().describe('New content as text (.oak, JSON, Mermaid, D2, Structurizr, Excalidraw).'),
@@ -172,7 +173,7 @@ function registerFileSaver(server: McpServer, isOnline: boolean): void {
         await mkdir(dirname(args.path), { recursive: true });
         await writeAtomic(args.path, doc.text);
         const drawn = args.render && args.render.length > 0 ? await renderNext(doc.data, checked.kind, args.path, args.outDir ?? dirname(args.path), args.render) : undefined;
-        const data = { file: args.path, ...checkedFacts(checked), lines: lineCount(doc.text), files: drawn?.files, pages: drawn?.pages, ...lostIn(losses) };
+        const data = { file: args.path, ...checkedFacts(checked), lines: lineCount(doc.text), files: drawn?.files, pages: drawn?.pages, ...lostIn(losses), ...(await issuesIn(doc.data)) };
         return ok(data, drawn?.png);
       }),
   );

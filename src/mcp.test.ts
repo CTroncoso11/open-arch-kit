@@ -548,6 +548,13 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
       expect(await readFile(path, 'utf8')).toContain('"Comienzo"');
     });
 
+    it('diagram_save says what looks wrong in the drawing, and nothing when it is good', async () => {
+      const path = join(dir, 'guardado-avisos.oak');
+      const oak = (color: string): string => `flow down format 6\na "A" [fill: "#111111", textColor: "${color}"]\nb "B"\na -> b\n`;
+      expect((await okData('diagram_save', { path, text: oak('#222222') })).issues).toMatchObject([{ rule: 'text-contrast', nodes: ['A'] }]);
+      expect((await okData('diagram_save', { path, text: oak('#ffffff') })).issues).toEqual([]);
+    });
+
     it('diagram_save does not touch the file when the result is invalid', async () => {
       const path = join(files(), 'pizarra.oak');
       const before = await readFile(path, 'utf8');
