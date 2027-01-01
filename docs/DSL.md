@@ -1,6 +1,6 @@
 # The `.oak` language — reference
 
-`.oak` is a short, plain-text, line-based way to write **any diagram** of the kit. An `.oak` file translates to the same JSON object that the equivalent `.json` would have (see `docs/GUIDE.md` for the meaning of each field) and is validated with the same schema.
+`.oak` is a short, plain-text, line-based way to write **any diagram** of the kit. It gives the same JSON object as the equivalent `.json`, with the same schema (`docs/GUIDE.md` has the meaning of each field).
 
 ```
 flow right
@@ -16,7 +16,7 @@ valid -> batch : valid
 
 API (`oak-format/engine/dsl/index.js`, no Node dependencies, runs in the browser):
 
-- `parseOak(text)` → `{ data, errors, locate }`. It never throws: each problem is a `Diagnostic` with the exact line and column and a message that says how to fix it. `locate(['nodes', 3, 'tech'])` returns the span of text that produced that value, to show schema (zod) errors on the right line.
+- `parseOak(text)` → `{ data, errors, locate }`. It never throws: each problem is a `Diagnostic` with its line, its column and how to fix it. `locate(['nodes', 3, 'tech'])` returns the span of text of that value, to show schema (zod) errors on the right line.
 - `toOak(data)` → **canonical** text. Throws if `data` is not a diagram or a pages document.
 
 ## 1. Lexical rules
@@ -31,9 +31,15 @@ API (`oak-format/engine/dsl/index.js`, no Node dependencies, runs in the browser
 
 ## 2. Header and directives
 
-The **first line** is the type, with an optional direction: `flow`, `architecture`, `gantt`, `sequence`, `er`, `class`, `state`, `mindmap`, `gitgraph`, `chart`, `sankey`, `topic`, `wireframe`; direction `right` or `down`. In `chart` the chart type goes there too (`chart donut`). A file with styles, its own animations, packets, its own icons or actions also has `format 2` (`architecture right format 2`, see **Styles and colors**). A file with data, bodies, scenarios, traces, live tables, gauges, heat maps, `on tap`, the new charts or the new actions has `format 3` (`architecture right format 3`, see **Data, bodies and views (format 3)**), which includes everything in `format 2`. A file with constants, templates, transitions, effects or style packages has `format 4` (see **Reuse and share (format 4)**), which includes all of the above. `format 5` dresses every piece of every type, the zones and the page (see **Everything can be changed (`format 5`)**), and `format 6` brings boxes with parts and ports (see **Elements: boxes with parts and ports (`format 6`)**).
+The **first line** is the type, with an optional direction: `flow`, `architecture`, `gantt`, `sequence`, `er`, `class`, `state`, `mindmap`, `gitgraph`, `chart`, `sankey`, `topic`, `wireframe`; direction `right` or `down`. In `chart` the chart type goes there too (`chart donut`). Some things need a format there too, and each format includes the ones before (`architecture right format 2`):
 
-**In a new diagram write `format 6`**: it includes all the others, so nothing that you add later asks for another number. In the examples of this guide the number is the lowest one that they need. Keep the number of a file that already exists, and raise it only when something asks for it: from `format 5` some lines are drawn in another way.
+- `format 2`: styles, its own animations, packets, its own icons or actions (see **Styles and colors**).
+- `format 3`: data, bodies, scenarios, traces, live tables, gauges, heat maps, `on tap`, the new charts or actions (see **Data, bodies and views (format 3)**).
+- `format 4`: constants, templates, transitions, effects or style packages (see **Reuse and share (format 4)**).
+- `format 5`: the look of every piece of every type, the zones and the page (see **Everything can be changed (`format 5`)**).
+- `format 6`: boxes with parts and ports (see **Elements: boxes with parts and ports (`format 6`)**).
+
+**In a new diagram write `format 6`**, so nothing that you add later asks for another number. The examples of this guide have the lowest one that they need. In a file that already exists, raise it only when something asks for it: from `format 5` some lines are drawn in another way.
 
 Directives (at the start of a line, not indented; the `:` after the word is optional):
 
@@ -47,7 +53,7 @@ Directives (at the start of a line, not indented; the `:` after the word is opti
 | `direction` | `right` \| `down` | normally goes on the first line |
 | `set key: value` | any field | `set $schema: "…"` — fields with no syntax of their own |
 
-In `architecture` with `lang en`, a title equal to the Spanish name of a generic technology is drawn in English: `Tienda` comes out as `Store` and `Usuario` comes out as `User`. This also happens if you wrote it yourself and the box has no `tech`, and it happens the same way with `stereotype` (`servicio` comes out as `service`). A title with more words (`Tienda central`) stays as it is.
+In `architecture` with `lang en`, a title equal to the Spanish name of a generic technology is drawn in English, also in a box with no `tech`: `Tienda` comes out as `Store`. So does a `stereotype` (`servicio` comes out as `service`). A title with more words (`Tienda central`) stays as it is.
 
 Booleans: the word alone is `true`; `off`, `false` or `no` is `false` (`workdays`, `workdays off`).
 
@@ -60,13 +66,13 @@ At the end of a statement: `[key: value, flag, …]`.
 - `key: value` — any field of the object (`tech: gcp.cloudrun`, `status: prop`, `width: 200`).
 - **Flag** (a word alone): a boolean set to `true` (`box3d`, `milestone`, `activate`) or an enum value that only one key accepts (`[actor]` → `kind: actor`, `[pk]` → `key: pk`, `[decision]` → `kind: decision`). If the value is ambiguous (`prop` is `status` and `variant` in architecture), the `key: value` form is required. `shadow`, `motion` and `speed` give up the word: `[soft]` in architecture is still `variant: soft` and `[normal]` on a connection is `weight: normal`; in those cases write `shadow: soft` or `speed: normal`.
 - **Values:** word (`gcp.pubsub`, `2w`, `2026-11-02`), number (`-12.5`), boolean, quoted text, list `[a, "b c"]` or object `{x: 1, y: 2}`.
-- A field that the schema does not know is **not lost**: it is saved in `data` and is also reported as a diagnostic (with a suggestion if it looks like a typo).
+- A field that the schema does not know is **not lost**: it stays in `data`, and a diagnostic reports it.
 - An explicit empty list is written `[children: []]` (to tell it apart from "no list").
 - `icon` takes an Oak icon (`db`), a brand logo (`si:react`), a cloud product (`cloud:aws-lambda`), one from a library (`aws4:lambda`) or, with `format 2`, one from the file (`own:box`). `tech` takes a catalog key (`postgres`, `aws.lambda`). The catalog and the Oak icons are in `docs/GUIDE.md`, under **Technologies (`tech`) and icons**.
 
 ## 4. Positions
 
-The positions that the visual editor saves (`positions` in flow, architecture, er, class and state) go at the end of the line that declares the id: `api "Core API" @ 120,40`. A locked position (`"locked": true`) has the word `locked` at the end: `api "Core API" @ 120,40 locked`. The positions of ids that no line declares go in a block:
+The positions (`positions` in flow, architecture, er, class and state) go at the end of the line that declares the id: `api "Core API" @ 120,40`. A locked one (`"locked": true`) ends in `locked`: `api "Core API" @ 120,40 locked`. The positions of ids that no line declares go in a block:
 
 ```
 positions
@@ -112,7 +118,7 @@ c -> d [color: "#7c3aed"]
 d -> e [motion: dot, speed: fast]
 ```
 
-Two pairs cannot go together on the same connection and give an error: `carry` with `motion: dot`, and `speed` with a custom animation if there is no `carry`. With `carry`, `speed` changes the speed of the packet, and the custom animation keeps its own timing. If one of the two comes from a style, what is written on the connection wins.
+Two pairs give an error on the same connection: `carry` with `motion: dot`, and `speed` with a custom animation if there is no `carry` (with it, `speed` is the one of the packet). If one of the two comes from a style, what is written on the connection wins.
 
 `motion`, `speed`, `travel`, `dash` and `headSize` also apply to free arrows. `class`, `opacity`, `travel`, `dash`, `headSize`, `carry`, `every`, a custom animation, a numeric `weight`, a color with a custom name and, in er and class, `color` and `weight` need `format 2`:
 
@@ -140,7 +146,7 @@ A free color goes **in quotes**: a bare `#` starts a comment. The canonical form
 
 ## 6. Types
 
-The color of a box of flow, architecture, er, class or state is `fill` (background) and `stroke` (border), and it needs a format on the first line (`format 2` or higher; `format 6` in a new diagram). It has no `color`: that is for connections. Use a soft `fill`, so the text reads well on it.
+The color of a box of flow, architecture, er, class or state is `fill` (background) and `stroke` (border), from `format 2`. It has no `color`: that is for connections. Use a soft `fill`, so the text reads well on it.
 
 ```
 flow right format 6
