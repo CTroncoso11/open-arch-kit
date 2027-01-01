@@ -155,5 +155,6 @@ export function highlightHtml(html: string, ids: readonly string[], crop: boolea
   const glow = `drop-shadow(0 0 1.5px ${HIGHLIGHT})`;
   const style = ids.length > 0 ? `<style>${ids.map(selectorOf).join(',')}{filter:${glow} ${glow} drop-shadow(0 0 4px ${HIGHLIGHT})}</style>` : '';
   const script = crop ? `<script>${CROP_SCRIPT}(${JSON.stringify(ids).replace(/</g, '\\u003c')}, ${CROP_PAD});</script>` : '';
-  return html.replace('</head>', `${style}</head>`).replace('</body>', `${script}</body>`);
+  // By a function: in a text, `$$` and `$'` of an id would mean something else.
+  return html.replace('</head>', () => `${style}</head>`).replace('</body>', () => `${script}</body>`);
 }

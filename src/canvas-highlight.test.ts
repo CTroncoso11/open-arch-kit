@@ -15,6 +15,13 @@ describe('highlightHtml', () => {
     expect(highlightHtml(PAGE, ['a"b'], false)).toContain('[data-id="a\\"b"]');
   });
 
+  it('keeps the $ of an id, as in the classes of Java', () => {
+    const html = highlightHtml(PAGE, ['Order$$Lambda', "a$'b"], true);
+    expect(html).toContain('[data-id="Order$$Lambda"]');
+    expect(html).toContain(`[data-id="a$'b"]`);
+    expect(html).toContain(JSON.stringify(['Order$$Lambda', "a$'b"]));
+  });
+
   it('adds the crop script only when asked', () => {
     const html = highlightHtml(PAGE, ['api'], true);
     expect(html).toContain('oak-crop');
