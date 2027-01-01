@@ -171,6 +171,7 @@ export class LiveRoute {
   private frame: number | undefined;
   private latest: ((isQuick: boolean) => void) | undefined;
   private rest: ReturnType<typeof setTimeout> | undefined;
+  private onRest: (() => void) | undefined;
   /** The lines before the turn, without the last look: it is to know which ones a body covers. */
   private drawn: ReadonlyMap<string, LaidEdge> | undefined;
   /** What the last look at the lines took the last time. */
@@ -231,8 +232,9 @@ export class LiveRoute {
     return new LiveRoute(ctx, views, routerOf(svg, null));
   }
 
-  /** Like update, on the next animation frame, with the latest offset when several moves come in one frame. */
-  schedule(moved: Set<string>, dx: number, dy: number): void {
+  /** Like update, on the next animation frame, with the latest offset when several moves come in one frame. `onRest`: when nothing else moves for a while. */
+  schedule(moved: Set<string>, dx: number, dy: number, onRest?: () => void): void {
+    this.onRest = onRest;
     this.later((isQuick) => this.update(moved, dx, dy, isQuick));
   }
 
@@ -255,7 +257,13 @@ export class LiveRoute {
     const ms = this.slowest();
     const isQuick = ms === undefined || ms > TIDY_BUDGET_MS;
     run(isQuick);
-    if (isQuick && this.canTidy() && (ms ?? 0) <= REST_BUDGET_MS) this.rest = setTimeout(() => run(false), REST_MS);
+    const { onRest } = this;
+    const isRough = isQuick && this.canTidy() && (ms ?? 0) <= REST_BUDGET_MS;
+    if (!isRough && !onRest) return;
+    this.rest = setTimeout(() => {
+      if (isRough) run(false);
+      onRest?.();
+    }, REST_MS);
   }
 
   private canTidy(): boolean {
@@ -360,6 +368,31 @@ export class LiveRoute {
       for (const t of view.ends) {
         const p = t.atStart ? first : last;
         if (p) t.el.setAttribute('transform', shifted(t.transform, p.x - t.end.x, p.y - t.end.y));
+      }
+    }
+  }
+
+  /** Puts here the lines of another drawing of the same diagram, which has the boxes where they are seen now. */
+  showLines(next: SVGSVGElement): void {
+    const drawn = LiveRoute.read(next);
+    if (drawn) this.copy(drawn);
+  }
+
+  private copy(drawn: LiveRoute): void {
+    if (drawn.arrows) this.arrows?.copy(drawn.arrows);
+    for (const [id, { paths, label, ends }] of this.views) {
+      const other = drawn.views.get(id);
+      // The dashes of what is selected are only in the drawing on screen: they go over the line.
+      const [own, dashes] = [false, true].map((isDash) => paths.filter(({ el }) => el.classList.contains(CLS.march) === isDash)) as [PathView[], PathView[]];
+      if (!other || other.paths.length !== own.length) continue;
+      for (const [i, { el }] of own.entries()) el.setAttribute('d', other.paths[i]?.d ?? '');
+      const line = own.find(({ el }) => !el.classList.contains(CLS.hit))?.el.getAttribute('d');
+      if (line) for (const { el } of dashes) el.setAttribute('d', line);
+      if (label && other.label) label.el.setAttribute('transform', shifted(label.transform, other.label.x - label.x, other.label.y - label.y));
+      for (const [i, { el, transform }] of ends.entries()) {
+        const text = other.ends[i]?.el;
+        const by = (axis: 'x' | 'y'): number => Number(text?.getAttribute(axis)) - Number(el.getAttribute(axis));
+        if (text) el.setAttribute('transform', shifted(transform, by('x'), by('y')));
       }
     }
   }

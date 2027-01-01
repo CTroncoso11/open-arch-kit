@@ -89,14 +89,25 @@ export function runUiAll(calls: readonly Omit<CommandCall, 'page'>[], options: U
 }
 
 /** The text that the open file would have after a command, which is not run on it; undefined when it is refused. */
-export function textAfter(name: string, args: unknown): string | undefined {
+export const textAfter = (name: string, args: unknown): string | undefined => textAfterAll([{ name, args }]);
+
+/** `textAfter` for several commands that are one change. */
+export function textAfterAll(calls: readonly Omit<CommandCall, 'page'>[]): string | undefined {
   const file = currentFileDoc();
   const { file: path, page: open, text } = useDoc.getState();
   if (!file || path === undefined) return undefined;
   const page = isPagesDoc(file) ? activePage(file, open)?.id : undefined;
-  const { doc, refused } = runCommands(file, [{ name, args, ...(page === undefined ? {} : { page }) }], ctxOf());
+  const { doc, refused } = runCommands(file, calls.map((call) => (page === undefined ? call : { ...call, page })), ctxOf());
   if (refused !== undefined) return undefined;
   return doc === undefined ? text : codecFor(path).serialize(doc);
+}
+
+/** The text that the open file would have after an edit of the diagram on the canvas, which is not done; undefined when it changes nothing. */
+export function textAfterEdit(edit: (doc: JsonObject) => JsonObject | undefined): string | undefined {
+  const file = currentFileDoc();
+  const { file: path, page } = useDoc.getState();
+  const next = file && editView(file, page, edit);
+  return next && codecFor(path).serialize(next);
 }
 
 /** Edits of the animation itself, and those whose loss the person already knows. */

@@ -60,6 +60,19 @@ export function matchDrawing(svg: Element, next: Element): void {
   for (const el of now) svg.insertBefore(el, over);
 }
 
+/** The drawing of a text that is not in the document, made by the worker; undefined when it cannot be drawn now. */
+export async function drawLive(text: string, signal: AbortSignal): Promise<SVGSVGElement | undefined> {
+  const { file, page } = useDoc.getState();
+  if (!file) return undefined;
+  try {
+    const { html, isPartial } = await drawing.preview(file, text, page, signal, 'live');
+    if (isPartial || signal.aborted) return undefined;
+    return visualSvg(new DOMParser().parseFromString(html, 'text/html')) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export class LiveDrawing {
   private readonly before: Element;
   private readonly abort = new AbortController();
@@ -96,14 +109,9 @@ export class LiveDrawing {
   }
 
   private async draw(textNow: () => string | undefined): Promise<boolean> {
-    const { file, page } = useDoc.getState();
-    if (!file) return false;
     try {
       const text = textNow();
-      if (text === undefined) return false;
-      const { html, isPartial } = await drawing.preview(file, text, page, this.abort.signal, 'live');
-      if (isPartial || this.abort.signal.aborted) return false;
-      const next = visualSvg(new DOMParser().parseFromString(html, 'text/html'));
+      const next = text === undefined ? undefined : await drawLive(text, this.abort.signal);
       if (!next) return false;
       matchDrawing(this.svg, next);
       this.isShown = true;

@@ -1,10 +1,10 @@
 import { applyFocusFor } from './focus-motion';
 import { aimAt, drawAim, showJoinable, type Aim, type Goals } from './join-aim';
-import type { Box, Container, Point } from 'oak-format/engine/model/model.js';
+import type { Box, Container, JsonObject, Point } from 'oak-format/engine/model/model.js';
 import { unionBox } from 'oak-format/engine/model/edit/placement.js';
 import { GRAPHS } from 'oak-format/engine/model/graph.js';
 import * as ops from 'oak-format/engine/model/ops.js';
-import { runUi, runUiAll } from '../../commands/run';
+import { runUiAll, textAfterAll, textAfterEdit } from '../../commands/run';
 import { currentDoc, useDoc } from '../../store/doc';
 import { nodesOnly, NO_SELECTION, type Selection, selectionParts } from '../../store/selected';
 import { useSelection } from '../../store/selection';
@@ -13,6 +13,7 @@ import { connectNodes, movableRefs } from './actions';
 import { allBoxes, elementBody } from './boxes';
 import { boxOf, closestIn, isElement, containerAt, groupClassFor, groupOf, groups, idOf, sameContainer, svgKind, svgUnit, toSvgPoint, type PointerAt } from './dom';
 import { traitsOf } from './kinds';
+import { drawLive } from './live-drawing';
 import { LiveRoute } from './live-route';
 import { marqueeDrag } from './marquee';
 import { drawNextGhost, openNextMenu } from './next-menu';
@@ -60,6 +61,8 @@ interface Drag {
   straights: Straights | undefined;
   moved: Set<string>;
   route: LiveRoute | undefined;
+  /** The drawing of what the drop would leave, on its way while the pointer rests. */
+  ahead: AbortController | undefined;
   dx: number;
   dy: number;
   p: Point | undefined;
@@ -265,6 +268,7 @@ export function startGesture(svg: SVGSVGElement, plan: Plan): Gesture | undefine
       .map(seenBox),
     moved,
     route,
+    ahead: undefined,
     straights: route?.straights(moved),
     dx: 0,
     dy: 0,
@@ -287,12 +291,17 @@ export function moveGesture(svg: SVGSVGElement, g: Gesture, e: PointerLike, p = 
     return;
   }
   const d = snapMove(svg, g.box, g.others, p.x - g.p0.x, p.y - g.p0.y, e.altKey, g.stored, g.straights);
+  const isSame = d.x === g.dx && d.y === g.dy;
   g.dx = d.x;
   g.dy = d.y;
   g.p = p;
   for (const it of g.items) it.el.setAttribute('transform', shifted(it.transform, d.x, d.y));
   layer(svg, 'sel').setAttribute('transform', shifted(null, d.x, d.y));
-  g.route?.schedule(g.moved, d.x, d.y);
+  // A hand that rests still trembles: its lines stay.
+  if (!isSame) {
+    g.ahead?.abort();
+    g.route?.schedule(g.moved, d.x, d.y, () => void showDrop(svg, g));
+  }
   if (canLand(svg, g)) drawDrop(svg, p, groupClassFor(svg), g.moved);
 }
 
@@ -308,6 +317,7 @@ export function restoreGesture(svg: SVGSVGElement, g: Gesture): void {
     it.el.classList.remove(CLS.moving);
     resetTransform(it.el, it.transform);
   }
+  g.ahead?.abort();
   g.route?.restore();
   layer(svg, 'sel').removeAttribute('transform');
 }
@@ -333,36 +343,67 @@ function landing(svg: SVGSVGElement, g: Drag): Container | undefined {
   return sameContainer(containerAt(svg, g.p0, false, g.moved), at) ? undefined : at;
 }
 
-function commitDrag(svg: SVGSVGElement, g: Drag): boolean {
+/** What a drag does when it ends: commands, or an edit that leaves the other nodes where they are drawn. */
+type Drop = { calls: { name: string; args: unknown }[]; keepSelection: boolean } | { edit: (doc: JsonObject) => JsonObject; boxes: Record<string, Box> };
+
+function dropOf(svg: SVGSVGElement, g: Drag): Drop | undefined {
   const { selection } = useSelection.getState();
   const target = landing(svg, g);
   const into = target && (target.kind === 'root' ? 'root' : target.id);
+  const isMoved = g.dx !== 0 || g.dy !== 0;
   if (g.mode === 'mixed') {
-    if (g.dx === 0 && g.dy === 0) return false;
+    if (!isMoved) return undefined;
     const doc = currentDoc();
     const { nodes, zones } = selectionParts(selection);
     // The note of a state goes with its state.
     const landed = into === undefined || !doc ? [] : [...nodes.filter((id) => ops.findNode(doc, id)), ...zones];
     const nudge = { name: 'nudge', args: { ids: movableRefs(selection), dx: g.dx, dy: g.dy } };
-    return runUiAll(landed.length === 0 ? [nudge] : [nudge, { name: 'reparent', args: { ids: landed, into } }], { keepSelection: true }).changed;
+    return { calls: landed.length === 0 ? [nudge] : [nudge, { name: 'reparent', args: { ids: landed, into } }], keepSelection: true };
   }
+  if (into !== undefined) return { calls: [{ name: 'reparent', args: { ids: g.mode === 'zone' ? [g.id] : g.ids, into, dx: g.dx, dy: g.dy } }], keepSelection: selection.kind === 'several' };
+  if (!isMoved) return undefined;
   const boxes = allBoxes();
-  const moved = g.dx !== 0 || g.dy !== 0;
-  if (into !== undefined) return runUi('reparent', { ids: g.mode === 'zone' ? [g.id] : g.ids, into, dx: g.dx, dy: g.dy }, { keepSelection: selection.kind === 'several' }).changed;
-  return useDoc.getState().edit((draft) => {
-    if (!moved) return undefined;
-    let next = ops.pinAll(draft, boxes);
-    if (g.mode === 'zone') next = ops.moveZone(next, g.id, { x: g.dx, y: g.dy }, boxes);
-    else {
-      const to: Record<string, Point> = {};
-      for (const id of g.ids) {
-        const b = boxes[id];
-        if (b) to[id] = { x: Math.round(b.x + g.dx), y: Math.round(b.y + g.dy) };
-      }
-      next = ops.moveNodes(next, to);
+  const edit = (doc: JsonObject): JsonObject => {
+    const next = ops.pinAll(doc, boxes);
+    if (g.mode === 'zone') return ops.moveZone(next, g.id, { x: g.dx, y: g.dy }, boxes);
+    const to: Record<string, Point> = {};
+    for (const id of g.ids) {
+      const b = boxes[id];
+      if (b) to[id] = { x: Math.round(b.x + g.dx), y: Math.round(b.y + g.dy) };
     }
-    return next;
-  }, 'push', boxes);
+    return ops.moveNodes(next, to);
+  };
+  return { edit, boxes };
+}
+
+function commitDrag(svg: SVGSVGElement, g: Drag): boolean {
+  const drop = dropOf(svg, g);
+  if (!drop) return false;
+  return 'calls' in drop ? runUiAll(drop.calls, { keepSelection: drop.keepSelection }).changed : useDoc.getState().edit(drop.edit, 'push', drop.boxes);
+}
+
+/** Whether the nodes of another drawing are where the drag shows them: a change of zone can lay the diagram out again. */
+function isWhereSeen(svg: SVGSVGElement, g: Drag, next: SVGSVGElement): boolean {
+  const near = (a: number, b: number): boolean => Math.abs(a - b) <= 1;
+  return groups(svg, CLS.node).every((el) => {
+    const other = groupOf(next, CLS.node, idOf(el));
+    if (!other) return false;
+    const [b, to] = [boxOf(el), boxOf(other)];
+    const isMoved = g.moved.has(idOf(el));
+    return near(b.x + (isMoved ? g.dx : 0), to.x) && near(b.y + (isMoved ? g.dy : 0), to.y);
+  });
+}
+
+/** While the pointer rests, the worker draws what the drop would leave, and its lines are seen here: then the drop changes none. */
+async function showDrop(svg: SVGSVGElement, g: Drag): Promise<void> {
+  if (g.dx === 0 && g.dy === 0) return g.route?.restore();
+  const drop = dropOf(svg, g);
+  const text = drop && ('calls' in drop ? textAfterAll(drop.calls) : textAfterEdit(drop.edit));
+  if (text === undefined) return;
+  const ahead = new AbortController();
+  g.ahead = ahead;
+  const next = await drawLive(text, ahead.signal);
+  if (next && !ahead.signal.aborted && isWhereSeen(svg, g, next)) g.route?.showLines(next);
 }
 
 const MIN_DROP_PX = 24;
@@ -389,6 +430,7 @@ export function finishGesture(svg: SVGSVGElement, g: Gesture): void {
     return;
   }
   for (const it of g.items) it.el.classList.remove(CLS.moving);
+  g.ahead?.abort();
   g.route?.cancel();
   if (!commitDrag(svg, g)) restoreGesture(svg, g);
 }
