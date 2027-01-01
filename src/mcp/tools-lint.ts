@@ -16,15 +16,15 @@ import { READS } from './annotations.js';
 import { attempt, ok } from './result.js';
 
 /** The same rule as the other tools that touch files: a file of this computer goes by its absolute path. */
-const Path = z.string().min(1).refine(isAbsolute, { message: 'debe ser una ruta absoluta' });
+const Path = z.string().min(1).refine(isAbsolute, { message: 'must be an absolute path' });
 
 const Shape = {
-  path: Path.optional().describe('Ruta absoluta de un .oak o .json.'),
-  text: z.string().optional().describe('Contenido .oak o JSON, en lugar de path.'),
+  path: Path.optional().describe('Absolute path of a .oak or .json.'),
+  text: z.string().optional().describe('.oak or JSON content, instead of path.'),
   profile: ProfileSchema.optional().describe('Default standard.'),
   themes: ThemesSchema.optional(),
-  widths: WidthsSchema.optional().describe('Anchos en px donde se ve.'),
-  rules: z.array(z.string()).optional().describe('Solo estas reglas, p. ej. ["G04"].'),
+  widths: WidthsSchema.optional().describe('Widths in px where it is seen.'),
+  rules: z.array(z.string()).optional().describe('Only these rules, e.g. ["G04"].'),
 };
 
 interface Args {
@@ -50,7 +50,7 @@ async function diagramOf({ path, text, profile, themes, widths, rules }: Args) {
   return { content, options: { ...lintOptions(configFor(path), asked), format, ...(path === undefined ? {} : { uri: path }) } as const };
 }
 
-const brief = ({ key, id, rule, severity, blocking, subject, source, message, measurement, suppressed }: Finding) => ({
+const brief = ({ key, id, rule, severity, blocking, subject, source, measurement, suppressed }: Finding) => ({
   key,
   id,
   rule,
@@ -58,7 +58,6 @@ const brief = ({ key, id, rule, severity, blocking, subject, source, message, me
   blocking,
   subject,
   ...(source ? { line: source.line, col: source.col } : {}),
-  message,
   measurement,
   ...(suppressed ? { suppressed } : {}),
 });
@@ -69,9 +68,9 @@ export function registerLintTools(server: McpServer, engine: LintEngine = ENGINE
   server.registerTool(
     'diagram_lint',
     {
-      title: 'Revisar el dibujo',
-      description: 'Mira el dibujo terminado y dice lo que se ve mal (solapes, cruces, texto chico, contraste…), con línea y regla. No cambia nada.',
-      inputSchema: { ...Shape, maxFindings: z.number().int().min(1).optional().describe('Cuántos devolver (default 50); el total se dice igual.') },
+      title: 'Check the drawing',
+      description: 'Looks at the finished drawing and reports what looks wrong (overlaps, crossings, small text, contrast…), with line and rule. Changes nothing. Returns {revision, profile, status, score, findings, blocking, valid, complete, shown, coverage, pending, list}; each item of list has key, rule, severity, subject, line and measurement.',
+      inputSchema: { ...Shape, maxFindings: z.number().int().min(1).optional().describe('How many to return (default 50); findings gives the total anyway.') },
       annotations: READS,
     },
     (args) =>
@@ -80,23 +79,23 @@ export function registerLintTools(server: McpServer, engine: LintEngine = ENGINE
         const report = await engine.lint(content, options);
         const shown = report.findings.slice(0, args.maxFindings ?? 50).map(brief);
         const { revision, profile, valid, complete, pending, coverage } = report;
-        return ok(JSON.stringify({ revision, profile, ...totals(report), valid, complete, shown: shown.length, coverage, pending, list: shown }));
+        return ok({ revision, profile, ...totals(report), valid, complete, shown: shown.length, coverage, pending, list: shown });
       }),
   );
 
   server.registerTool(
     'diagram_autofix',
     {
-      title: 'Arreglar el dibujo',
+      title: 'Fix the drawing',
       description:
-        'Propone arreglos a lo que dice diagram_lint. mode "preview" devuelve el cambio, el antes y el después, y patchId; "apply" escribe el archivo con ese patchId y expectedRevision.',
+        'Proposes fixes for what diagram_lint reports. mode "preview" returns the change (diff), before and after, and patchId; "apply" writes the file with that patchId and expectedRevision.',
       inputSchema: {
         ...Shape,
         mode: z.enum(['preview', 'apply']),
-        expectedRevision: z.string().optional().describe('La revision de la vista previa.'),
+        expectedRevision: z.string().optional().describe('The revision of the preview.'),
         patchId: z.string().optional(),
-        findingIds: z.array(z.string()).optional().describe('Los key a arreglar (default todos).'),
-        preserveManualRoutes: z.boolean().optional().describe('No mover líneas puestas a mano (default true).'),
+        findingIds: z.array(z.string()).optional().describe('The keys to fix (default all).'),
+        preserveManualRoutes: z.boolean().optional().describe('Do not move lines placed by hand (default true).'),
       },
     },
     (args) =>
@@ -114,14 +113,14 @@ export function registerLintTools(server: McpServer, engine: LintEngine = ENGINE
           after: totals(result.after),
           left: result.left,
         };
-        if (mode === 'preview') return ok(JSON.stringify({ ...answer, diff: result.patch ? diffLines(content, result.text) : '' }));
+        if (mode === 'preview') return ok({ ...answer, diff: result.patch ? diffLines(content, result.text) : '' });
         if (result.patch?.id !== patchId) throw new Error(lintTexts().stale);
         try {
           await writeFix(path ?? '', result, engine);
         } catch (err) {
           throw err instanceof StalePatchError ? new Error(lintTexts().stale) : err;
         }
-        return ok(JSON.stringify({ ...answer, applied: true }));
+        return ok({ ...answer, applied: true });
       }),
   );
 }

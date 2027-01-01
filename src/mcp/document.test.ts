@@ -4,10 +4,13 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sourceFormat } from '../source.js';
 import { loadDoc, serialize } from '../doc-text.js';
+import { speakUsually } from '../i18n/request-lang.js';
 import { checkDoc, editFile, runOps, writeAtomic } from './document.js';
 
 const EXCALIDRAW = JSON.stringify({ type: 'excalidraw', version: 2, elements: [] });
 const FLOW_DK = 'flow\ntitle "Mini"\n\na "A"\nb "B"\n\na -> b\n';
+
+speakUsually('en');
 
 let dir = '';
 
@@ -34,6 +37,11 @@ describe('loadDoc and checkDoc', () => {
     expect(await checkDoc(loadDoc(FLOW_DK, 'a.oak'), dir)).toEqual({ kind: 'diagram', type: 'flow', title: 'Mini' });
   });
 
+  it('says what a diagram plays', async () => {
+    const { plays } = await checkDoc(loadDoc(`${FLOW_DK}\nanimate walkthrough\n  step a : "Uno"\n  step b : "Dos"\n`, 'a.oak'), dir);
+    expect(plays).toEqual({ preset: 'walkthrough', steps: 2, totalMs: expect.any(Number) as number, loop: true });
+  });
+
   it('places syntax and schema errors on their line', async () => {
     expect(() => loadDoc('flow\n  a -> \n', 'roto.oak')).toThrow(/roto\.oak:2:5 /);
     await expect(checkDoc(loadDoc('flow\n\na "A"\na -> fantasma\n', 'x.oak'), dir)).rejects.toThrow(/x\.oak:4:\d+ /);
@@ -49,8 +57,8 @@ describe('serialize and runOps', () => {
   });
 
   it('refuses read-only formats and names the failing op', async () => {
-    await expect(runOps(loadDoc('flowchart LR\n  A --> B\n', 'x.mmd'), [{ op: 'delete', ids: ['A'] }])).rejects.toThrow(/solo lectura.+convert/);
-    await expect(runOps(loadDoc(FLOW_DK, 'a.oak'), [{ op: 'delete', ids: ['nada'] }])).rejects.toThrow(/^op 1 \(delete\): No existe el elemento "nada"/);
+    await expect(runOps(loadDoc('flowchart LR\n  A --> B\n', 'x.mmd'), [{ op: 'delete', ids: ['A'] }])).rejects.toThrow(/read only.+convert/);
+    await expect(runOps(loadDoc(FLOW_DK, 'a.oak'), [{ op: 'delete', ids: ['nada'] }])).rejects.toThrow(/^op 1 \(delete\): There is no element "nada"/);
   });
 });
 
@@ -59,7 +67,7 @@ describe('editFile and writeAtomic', () => {
     const path = join(dir, 'mini.oak');
     await writeFile(path, FLOW_DK, 'utf8');
     const out = await editFile(path, [{ op: 'add', to: 'nodes', item: { id: 'c', label: 'C' } }, { op: 'add', to: 'edges', item: { from: 'b', to: 'c' } }]);
-    expect(out).toMatchObject({ file: path, changed: true, summary: '+c en nodes; +en edges' });
+    expect(out).toMatchObject({ file: path, changed: true, done: [{ command: 'add', ids: ['c'] }, { command: 'add' }] });
     expect(await readFile(path, 'utf8')).toMatch(/b -> c/);
     expect((await readdir(dir)).filter((f) => f.endsWith('.tmp'))).toEqual([]);
   });

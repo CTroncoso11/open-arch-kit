@@ -14,6 +14,9 @@ import { call, text } from './test-fakes.js';
 import { registerCanvasTools } from './tools-canvas.js';
 import { registerCommandTools } from './tools-commands.js';
 import { registerRenderTools } from './tools-render.js';
+import { speakUsually } from '../i18n/request-lang.js';
+
+speakUsually('en');
 
 let dir = '';
 let client: Client;
@@ -128,14 +131,15 @@ describe('validate', () => {
   ])('names the line and the fix of %s', async (_, source, line, known, command) => {
     const { failed, said } = await validate(source);
     expect(failed).toBe(true);
-    expect(said).toMatch(new RegExp(`\\b(?:línea |:)${line}\\b`));
+    expect(said).toMatch(new RegExp(`"line":${line}\\b`));
     expect(said).toMatch(known);
-    expect(said).toMatch(new RegExp(`Cómo arreglarlo:[^]*${command}`));
+    expect(said).toMatch(new RegExp(`"fixes":[^]*${command}`));
   });
 
   it('says what an animation by steps lasts, and nothing for a diagram that stays still', async () => {
-    expect((await validate('flow right\na "A"\nb "B"\na -> b\n')).said).toBe('OK · flow');
-    expect((await validate('flow right\na "A"\nb "B"\na -> b\nanimate walkthrough\n  step a : "Uno"\n  step b : "Dos"\n')).said).toMatch(/^OK · flow · Animación walkthrough · 2 pasos · \d+ ms por vuelta, se repite$/);
+    expect(JSON.parse((await validate('flow right\na "A"\nb "B"\na -> b\n')).said)).toEqual({ valid: true, type: 'flow' });
+    const moving = JSON.parse((await validate('flow right\na "A"\nb "B"\na -> b\nanimate walkthrough\n  step a : "Uno"\n  step b : "Dos"\n')).said);
+    expect(moving).toMatchObject({ valid: true, type: 'flow', plays: { preset: 'walkthrough', steps: 2, totalMs: expect.any(Number), loop: true } });
   });
 
   it('takes a document of pages', async () => {
@@ -144,6 +148,6 @@ describe('validate', () => {
     await writeFile(path, JSON.stringify({ type: 'pages', title: 'Libro', pages: [{ id: 'p1', name: 'Uno', diagram }] }));
     const res = await call(client, 'validate', { path });
     expect(res.isError ?? false, text(res)).toBe(false);
-    expect(text(res)).toBe('OK · pages · "Libro"');
+    expect(JSON.parse(text(res))).toEqual({ valid: true, type: 'pages', title: 'Libro' });
   });
 });

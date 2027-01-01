@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setAgentClientName } from './agent-identity.js';
 import { AGENT_USER, CloudClient, MAX_NAME, RATE_LIMIT_RETRIES, connectDoc, docUrl, homeUrl, retryAfterMs, type SocketFactory } from './cloud-client.js';
+import { speakIn } from './i18n/request-lang.js';
 import { DOC_ID, FakeServer, FLOW } from './mcp/test-fakes.js';
 import { storedMessage } from './sync/protocol.js';
 
@@ -20,6 +21,18 @@ describe('CloudClient', () => {
     expect(String(names[0]).length).toBe(MAX_NAME);
     expect(err).toBeInstanceOf(Error);
     expect(err instanceof Error && err.message).toBe(`No se pudo entrar a ${SERVER} (HTTP 400): Nombre inválido.`);
+  });
+
+  it('asks the server for its reasons in the language of the process, and only in REST', async () => {
+    const cookies: (string | null)[] = [];
+    const fetch: typeof globalThis.fetch = async (_input, init) => {
+      cookies.push(new Headers(init?.headers).get('cookie'));
+      return Response.json({ error: 'No.' }, { status: 403 });
+    };
+    const list = (): Promise<unknown> => new CloudClient({ url: SERVER, token: 'tk' }, { fetch }).listDocs();
+    await expect(speakIn('en', list)).rejects.toThrow('the server answered HTTP 403: No.');
+    await expect(speakIn('es', list)).rejects.toThrow('el servidor respondió HTTP 403: No.');
+    expect(cookies).toEqual(['oak-lang=en', null]);
   });
 
   it('waits what the server asks after a 429 and goes on', async () => {

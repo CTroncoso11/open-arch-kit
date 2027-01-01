@@ -8,17 +8,17 @@ export const hiddenCommand = (name: string): boolean => name === 'replace' || na
 export const offeredCommands = (): readonly Command[] => COMMANDS.filter(({ name }) => !hiddenCommand(name));
 
 const GROUPS: readonly (readonly [title: string, names: readonly string[]])[] = [
-  ['Elementos', ['add_node', 'set_text', 'set_fields', 'delete', 'duplicate', 'rename', 'reparent', 'group', 'table_edit']],
-  ['Conexiones', ['connect', 'reverse_edge', 'reconnect_edge', 'edge_route', 'relation_key']],
-  ['Disposición', ['move', 'nudge', 'resize', 'rotate', 'align', 'distribute', 'auto_arrange', 'lock', 'order']],
-  ['Aspecto y ajustes', ['style', 'style_rule', 'look_apply', 'diagram_settings']],
-  ['Partes y gráficos', ['part_add', 'part_delete', 'part_duplicate', 'part_rename', 'part_key', 'chart_edit', 'chart_shape', 'sankey_edit', 'topic_edit', 'gantt_edit']],
-  ['Movimiento', ['animation_edit', 'motion_define', 'packet_define', 'scenario_edit', 'tap_edit', 'ready_apply']],
-  ['Constantes, plantillas, efectos y paquetes', ['value_define', 'template_define', 'transition_define', 'effect_define', 'package_edit']],
-  ['Datos', ['dataset_edit', 'body_edit', 'endpoint_edit', 'trace_edit', 'heat_set']],
-  ['Comentarios y páginas', ['start_thread', 'reply_comment', 'resolve_thread', 'page_add', 'page_rename', 'page_move', 'page_delete']],
+  ['Elements', ['add_node', 'set_text', 'set_fields', 'delete', 'duplicate', 'rename', 'reparent', 'group', 'table_edit']],
+  ['Connections', ['connect', 'reverse_edge', 'reconnect_edge', 'edge_route', 'relation_key']],
+  ['Layout', ['move', 'nudge', 'resize', 'rotate', 'align', 'distribute', 'auto_arrange', 'lock', 'order']],
+  ['Look and settings', ['style', 'style_rule', 'look_apply', 'diagram_settings']],
+  ['Parts and charts', ['part_add', 'part_delete', 'part_duplicate', 'part_rename', 'part_key', 'chart_edit', 'chart_shape', 'sankey_edit', 'topic_edit', 'gantt_edit']],
+  ['Movement', ['animation_edit', 'motion_define', 'packet_define', 'scenario_edit', 'tap_edit', 'ready_apply']],
+  ['Constants, templates, effects and packages', ['value_define', 'template_define', 'transition_define', 'effect_define', 'package_edit']],
+  ['Data', ['dataset_edit', 'body_edit', 'endpoint_edit', 'trace_edit', 'heat_set']],
+  ['Comments and pages', ['start_thread', 'reply_comment', 'resolve_thread', 'page_add', 'page_rename', 'page_move', 'page_delete']],
 ];
-const OTHERS = 'Otros';
+const OTHERS = 'Others';
 const LINE_MAX = 105;
 
 /** A full stop or a colon outside brackets ends what a command is, and the details follow. */
@@ -48,18 +48,31 @@ const indexLine = ({ name, description }: Command, max: number): string => {
 
 const worksOn = (type: DiagramType | undefined) => (command: Command): boolean => type === undefined || command.types === undefined || command.types.includes(type);
 
-/** One short line for each command that an agent can run, for one type of diagram when it is given. */
-export function commandIndex(type?: DiagramType, lineMax = LINE_MAX): string {
+/** The commands that an agent can run, for one type of diagram when it is given. */
+function groupsFor(type?: DiagramType): { title: string; commands: Command[] }[] {
   const commands = offeredCommands().filter(worksOn(type));
   const grouped = new Set(GROUPS.flatMap(([, names]) => names));
   const groups = [...GROUPS, [OTHERS, commands.map(({ name }) => name).filter((name) => !grouped.has(name))] as const];
-  return groups
-    .flatMap(([title, names]) => {
-      const lines = names.flatMap((name) => commands.filter((command) => command.name === name).map((command) => indexLine(command, lineMax)));
-      return lines.length > 0 ? [`## ${title}\n${lines.join('\n')}`] : [];
-    })
-    .join('\n');
+  return groups.flatMap(([title, names]) => {
+    const found = names.flatMap((name) => commands.filter((command) => command.name === name));
+    return found.length > 0 ? [{ title, commands: found }] : [];
+  });
 }
+
+/** One short line for each command that an agent can run, for one type of diagram when it is given. */
+export const commandIndex = (type?: DiagramType, lineMax = LINE_MAX): string =>
+  groupsFor(type)
+    .map(({ title, commands }) => `## ${title}\n${commands.map((command) => indexLine(command, lineMax)).join('\n')}`)
+    .join('\n');
+
+interface CommandGroup {
+  title: string;
+  commands: { name: string; does: string }[];
+}
+
+/** The same list as data. */
+export const commandGroups = (type?: DiagramType): CommandGroup[] =>
+  groupsFor(type).map(({ title, commands }) => ({ title, commands: commands.map(({ name, description }) => ({ name, does: shortened(firstSentence(description), LINE_MAX) })) }));
 
 type JsonSchema = z.core.JSONSchema.BaseSchema;
 
@@ -68,35 +81,71 @@ const jsonSchema = (schema: z.core.$ZodType): JsonSchema => z.toJSONSchema(schem
 
 const compact = (schema: JsonSchema): string => JSON.stringify(schema, (key, value: unknown) => (key === '$schema' || (key === 'additionalProperties' && value === false) ? undefined : value));
 
-/** `name {a, b?}` for each action of a union. */
-function actionsText(args: z.ZodDiscriminatedUnion): string {
-  return args.options
-    .flatMap((option) => {
-      const { properties = {}, required = [] } = jsonSchema(option);
-      const { action, ...rest } = properties;
-      const names = typeof action === 'object' ? (action.enum ?? [action.const]) : [];
-      const keys = Object.keys(rest).map((key) => (required.includes(key) ? key : `${key}?`));
-      return names.map((name) => `- ${String(name)} {${keys.join(', ')}}`);
-    })
-    .join('\n');
+/** The arguments of each action of a union; one that may be missing ends in `?`. */
+function actionsOf(args: z.ZodDiscriminatedUnion): [name: string, keys: string[]][] {
+  return args.options.flatMap((option) => {
+    const { properties = {}, required = [] } = jsonSchema(option);
+    const { action, ...rest } = properties;
+    const names = typeof action === 'object' ? (action.enum ?? [action.const]) : [];
+    const keys = Object.keys(rest).map((key) => (required.includes(key) ? key : `${key}?`));
+    return names.map((name): [string, string[]] => [String(name), keys]);
+  });
 }
 
+/** `name {a, b?}` for each action of a union. */
+const actionsText = (args: z.ZodDiscriminatedUnion): string =>
+  actionsOf(args)
+    .map(([name, keys]) => `- ${name} {${keys.join(', ')}}`)
+    .join('\n');
+
 function helpOf(command: Command): string {
-  const head = `### ${command.name}${command.scope === 'file' ? ' [archivo]' : ''}\n${command.description}`;
-  if (command.args instanceof z.ZodObject) return `${head}\nArgumentos (JSON Schema): ${compact(jsonSchema(command.args))}`;
-  return `${head}\nArgumentos (JSON Schema): ${compact(jsonSchema(z.object(command.toolShape)))}\nQué argumentos toma cada action:\n${actionsText(command.args)}`;
+  const head = `### ${command.name}${command.scope === 'file' ? ' [file]' : ''}\n${command.description}`;
+  if (command.args instanceof z.ZodObject) return `${head}\nArguments (JSON Schema): ${compact(jsonSchema(command.args))}`;
+  return `${head}\nArguments (JSON Schema): ${compact(jsonSchema(z.object(command.toolShape)))}\nArguments that each action takes:\n${actionsText(command.args)}`;
+}
+
+function alikeTo(name: string): string[] {
+  const names = offeredCommands().map((command) => command.name);
+  const words = name.split('_').filter((word) => word.length > 2);
+  return names.filter((known) => suggest(name, [known]) !== '' || words.some((word) => known.split('_').includes(word)));
 }
 
 function unknownHelp(name: string): string {
-  const names = offeredCommands().map((command) => command.name);
-  const words = name.split('_').filter((word) => word.length > 2);
-  const alike = names.filter((known) => words.some((word) => known.split('_').includes(word)));
-  return `No hay un comando «${name}». ${suggest(name, names)}${alike.length > 0 ? ` Parecidos: ${alike.join(', ')}.` : ''}`.trimEnd();
+  const alike = alikeTo(name);
+  return `There is no command "${name}".${alike.length > 0 ? ` Alike: ${alike.join(', ')}.` : ''}`;
 }
 
+const offered = (name: string): Command | undefined => (hiddenCommand(name) ? undefined : commandByName(name));
+
 function helpFor(name: string): string {
-  const command = hiddenCommand(name) ? undefined : commandByName(name);
+  const command = offered(name);
   return command ? helpOf(command) : unknownHelp(name);
+}
+
+interface CommandHelp {
+  name: string;
+  /** It works on the whole file and not on one diagram. */
+  wholeFile?: true;
+  description: string;
+  /** JSON Schema. */
+  arguments: unknown;
+  /** Which of the arguments each action takes; `?` marks one that may be missing. */
+  actions?: Record<string, string[]>;
+}
+
+const helpDataOf = ({ name, scope, description, args, toolShape }: Command): CommandHelp => ({
+  name,
+  ...(scope === 'file' ? { wholeFile: true } : {}),
+  description,
+  arguments: JSON.parse(compact(jsonSchema(args instanceof z.ZodObject ? args : z.object(toolShape)))),
+  ...(args instanceof z.ZodObject ? {} : { actions: Object.fromEntries(actionsOf(args)) }),
+});
+
+/** What some commands do and all their arguments, as data; a name that is not one comes with the ones alike. */
+export function commandsHelp(names: readonly string[]): { commands: CommandHelp[]; unknown?: { name: string; alike: string[] }[] } {
+  const asked = [...new Set(names)];
+  const unknown = asked.filter((name) => !offered(name)).map((name) => ({ name, alike: alikeTo(name) }));
+  return { commands: asked.flatMap((name) => offered(name) ?? []).map(helpDataOf), ...(unknown.length > 0 ? { unknown } : {}) };
 }
 
 /** What some commands do and all their arguments, as JSON Schema with its help. An unknown name says which ones are alike. */

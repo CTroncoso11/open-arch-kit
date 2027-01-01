@@ -1,12 +1,14 @@
 import { isJsonObject, type JsonObject, type JsonValue } from '../canvas-ops.js';
-import { describeComment, listComments } from '../comments.js';
+import { listComments } from '../comments.js';
 import { definitionsFor, readsLook } from 'oak-format/engine/model/look/definitions.js';
 import { lookElements } from 'oak-format/engine/model/look/elements.js';
 import { lookOrigins, type Origin } from 'oak-format/engine/model/look/resolve.js';
 import { parsePath } from 'oak-format/engine/model/path.js';
 import { pieceIndex } from 'oak-format/engine/model/scene/targets.js';
 import type { Definitions } from 'oak-format/engine/specs/look.js';
-import { actionsOn, lineNote, noLines, type LineAt } from './scene-text.js';
+import { commentData } from './comment-data.js';
+import type { Data } from './result.js';
+import { actionsOn, lineIn, noLines, type LineAt } from './scene-text.js';
 import { EDGE_KEYS, NODE_KEYS } from '../commands/refs.js';
 
 /** The diagram a tool works on, and the JSON path prefix of it inside the file ("" or "pages.N.diagram."). */
@@ -19,32 +21,23 @@ export interface Scope {
 }
 
 export function scopeOf(root: JsonValue, page?: string): Scope {
-  if (!isJsonObject(root)) throw new Error('El documento no es un objeto JSON.');
+  if (!isJsonObject(root)) throw new Error('The document is not a JSON object.');
   if (root.type !== 'pages') {
-    if (typeof root.type !== 'string') throw new Error('El documento no tiene type.');
+    if (typeof root.type !== 'string') throw new Error('The document has no type.');
     return { spec: root, prefix: '', type: root.type, definitions: definitionsFor(root) };
   }
   const pages = Array.isArray(root.pages) ? root.pages : [];
   const inline = pages.flatMap((p, i) => (isJsonObject(p) && isJsonObject(p.diagram) && typeof p.diagram.type === 'string' ? [{ id: p.id, i, diagram: p.diagram, type: p.diagram.type }] : []));
-  const ids = inline.map((p) => String(p.id)).join(', ') || 'ninguna con el diagrama en línea';
+  const ids = inline.map((p) => String(p.id)).join(', ') || 'none with its diagram inline';
   const chosen = page === undefined ? (inline.length === 1 ? inline[0] : undefined) : inline.find((p) => p.id === page);
-  if (!chosen) throw new Error(page === undefined ? `Documento de páginas: pasa page (${ids}).` : `No existe la página "${page}" con el diagrama en línea (${ids}).`);
+  if (!chosen) throw new Error(page === undefined ? `Pages document: pass page (${ids}).` : `There is no page "${page}" with its diagram inline (${ids}).`);
   return { spec: chosen.diagram, prefix: `pages.${chosen.i}.diagram.`, type: chosen.type, definitions: definitionsFor(root, String(chosen.id)) };
 }
 
 export type Role = 'node' | 'edge' | 'zone' | 'group' | 'shape' | 'comment' | 'task' | 'endpoint' | 'other';
 
-const ROLE_NAME: Record<Role, string> = {
-  node: 'nodo',
-  edge: 'conexión',
-  zone: 'zona',
-  group: 'grupo',
-  shape: 'forma libre',
-  comment: 'comentario',
-  task: 'tarea',
-  endpoint: 'endpoint',
-  other: 'elemento',
-};
+/** The names for an agent, where they are not those of the code. */
+const kindOf = (role: Role): string => (role === 'edge' ? 'connection' : role === 'other' ? 'element' : role);
 
 function roleOf(container: string): Role {
   if (NODE_KEYS.has(container)) return 'node';
@@ -99,7 +92,7 @@ function located(scope: Scope, v: Visit, ref?: string): Located {
 
 const EDGE_REF = /^(.+?)\s*->\s*(.+)$/;
 
-/** The row of a box that `caja.fila` names. */
+/** The row of a box that `box.row` names. */
 function endpointAt({ spec, definitions }: Scope, all: readonly Visit[], ref: string): Visit | undefined {
   const element = pieceIndex(spec, definitions.format).piece(ref)?.element;
   return element && all.find(({ obj }) => obj === element);
@@ -114,9 +107,10 @@ export function locate(scope: Scope, ref: string): Located {
     : (all.find((v) => v.obj.id === ref && v.container !== 'comments') ?? all.find((v) => v.obj.id === ref) ?? all.find((v) => v.path === ref));
   const row = hit ? undefined : endpointAt(scope, all, ref);
   if (row) return located(scope, row, ref);
-  if (!hit) throw new Error(arrow ? `No existe la conexión ${arrow[1]} -> ${arrow[2]}.` : `No existe el elemento "${ref}".`);
+  if (!hit) throw new Error(arrow ? `There is no connection ${arrow[1]} -> ${arrow[2]}.` : `There is no element "${ref}".`);
   return located(scope, hit);
 }
+
 export function labelOf(o: JsonObject): string | undefined {
   for (const key of ['label', 'title', 'name', 'text']) {
     const v = o[key];
@@ -125,119 +119,117 @@ export function labelOf(o: JsonObject): string | undefined {
   return undefined;
 }
 
-const FACT_KEYS = ['as', 'kind', 'tech', 'icon', 'stereotype', 'variant', 'status', 'sub', 'class', 'fill', 'stroke', 'route', 'line', 'weight', 'color', 'entry', 'exit', 'do', 'start', 'end', 'duration', 'owner', 'progress', 'method', 'path', 'table', 'show', 'meter', 'meterAs', 'value', 'warn', 'crit', 'max', 'unit', 'latencyMs', 'body'] as const;
 const REFERENCE_KEYS = ['source', 'evidence', 'note', 'notes', 'docs', 'doc', 'href', 'link', 'url', 'adr'] as const;
-const LIST_KEYS = ['lines', 'attributes', 'methods'] as const;
 
-const show = (v: JsonValue): string => (typeof v === 'string' ? v : JSON.stringify(v));
+/** The fields of an object that it has, of these. */
+const picked = (from: JsonObject, keys: readonly string[]): JsonObject => Object.fromEntries(keys.flatMap((key) => (from[key] === undefined ? [] : [[key, from[key]]])));
 
-function named(scope: Scope, id: string): string {
-  const v = visits(scope).find((x) => x.obj.id === id);
-  const label = v ? labelOf(v.obj) : undefined;
-  return label ? `${id} ("${label}")` : id;
-}
+const labelIn = (element: JsonObject | undefined): { label?: string } => {
+  const label = element && labelOf(element);
+  return label === undefined ? {} : { label };
+};
 
-function edgeLine(e: JsonObject): string {
-  const label = typeof e.label === 'string' ? ` : ${e.label}` : '';
-  const kind = typeof e.kind === 'string' ? ` [${e.kind}]` : '';
-  const evidence = Array.isArray(e.evidence) && e.evidence.length > 0 ? ` · evidencia: ${e.evidence.map(show).join(', ')}` : '';
-  return `${show(e.from ?? '?')} → ${show(e.to ?? '?')}${label}${kind}${evidence}`;
-}
+const named = (all: readonly Visit[], id: string): Data => ({ id, ...labelIn(all.find(({ obj }) => obj.id === id)?.obj) });
 
-const styleName = (selector: string): string => `${selector.startsWith('.') ? '' : 'style '}${selector}`;
+const connectionData = (edge: JsonObject): JsonObject => picked(edge, ['id', 'from', 'to', 'label', 'kind', 'evidence']);
 
-function originName(origin: Origin): string {
+const styleRef = (selector: string): string => `style ${selector}`;
+
+/** Who gives a value, by the words that `explain_element` takes, or `own`. */
+function originOf(origin: Origin): { from: string; package?: string } {
   switch (origin.from) {
     case 'own':
-      return 'propio';
+      return { from: 'own' };
     case 'style':
-      return `de ${styleName(origin.selector)}`;
+      return { from: styleRef(origin.selector) };
     case 'template':
-      return `de la plantilla ${origin.name}`;
+      return { from: `template ${origin.name}` };
     case 'package':
-      return `de ${styleName(origin.selector)} del paquete ${origin.package}`;
+      return { from: styleRef(origin.selector), package: origin.package };
   }
 }
 
 /** The look that is drawn, each value with who gives it: a class, a base style or the element itself. */
-function lookLines({ spec, definitions }: Scope, element: JsonObject): string[] {
+function lookOf({ spec, definitions }: Scope, element: JsonObject): { look?: Data[] } {
   const role = readsLook(spec, definitions) ? lookElements(spec).find((item) => item.element === element)?.role : undefined;
   const look = role ? Object.entries(lookOrigins(spec, element, role, definitions)) : [];
-  return look.length > 0 ? [`Aspecto: ${look.map(([key, origin]) => `${key}: ${show(origin.value)} (${originName(origin)})`).join(' · ')}`] : [];
+  return look.length > 0 ? { look: look.map(([key, origin]) => ({ key, value: origin.value, ...originOf(origin) })) } : {};
 }
 
 const afterList = (t: JsonObject): string[] => (typeof t.after === 'string' ? [t.after] : Array.isArray(t.after) ? t.after.filter((a): a is string => typeof a === 'string') : []);
 
-function groupsOf(scope: Scope, at: Located, id: string | undefined): string[] {
-  const all = visits(scope);
+/** What holds an element, the outermost first, and then the lanes and namespaces that name it. */
+function containerOf(scope: Scope, all: readonly Visit[], at: Located, id: string | undefined): { container?: Data[] } {
   const holders = at.ancestors.flatMap((path) => {
-    const v = all.find((x) => full(scope, x.path) === path);
-    if (!v) return [];
-    const role = roleOf(v.container);
-    return [`${v.container === 'states' ? 'estado compuesto' : ROLE_NAME[role]} ${typeof v.obj.id === 'string' ? named(scope, v.obj.id) : (labelOf(v.obj) ?? v.path)}`];
+    const visit = all.find((v) => full(scope, v.path) === path);
+    if (!visit) return [];
+    const kind = visit.container === 'states' ? 'compositeState' : visit.container === 'lanes' ? 'lane' : kindOf(roleOf(visit.container));
+    return [{ kind, ...placed(visit) }];
   });
-  if (id === undefined) return holders;
-  const members = all.flatMap((v) => {
-    const list = v.container === 'lanes' ? v.obj.nodes : v.container === 'namespaces' ? v.obj.classes : undefined;
-    return Array.isArray(list) && list.includes(id) ? [`${v.container === 'lanes' ? 'carril' : 'namespace'} ${typeof v.obj.id === 'string' ? named(scope, v.obj.id) : v.path}`] : [];
+  const members = all.flatMap((visit) => {
+    const [kind, list] = visit.container === 'lanes' ? ['lane', visit.obj.nodes] : visit.container === 'namespaces' ? ['namespace', visit.obj.classes] : [];
+    return id !== undefined && Array.isArray(list) && list.includes(id) ? [{ kind, ...placed(visit) }] : [];
   });
-  return [...holders, ...members];
+  const container = [...holders, ...members];
+  return container.length > 0 ? { container } : {};
+}
+
+/** A holder by its id, or by its path when it has none. */
+const placed = ({ obj, path }: Visit): Data => ({ ...(typeof obj.id === 'string' ? { id: obj.id } : { path }), ...labelIn(obj) });
+
+const rowsOf = ({ endpoints }: JsonObject): JsonObject[] => (Array.isArray(endpoints) ? endpoints.filter(isJsonObject) : []);
+
+/** The rows of a box, with the names that connections and actions use. */
+const endpointsOf = (box: JsonObject, id: string): { endpoints?: Data[] } =>
+  Array.isArray(box.endpoints) ? { endpoints: rowsOf(box).map((row) => ({ id: `${id}.${String(row.id ?? '?')}`, ...picked(row, ['method', 'path', 'status']) })) } : {};
+
+/** The connections of a box, those of its rows too. */
+function connectionsOf(all: readonly Visit[], { element, role, ref }: Located, id: string): Data {
+  const names: readonly unknown[] = role === 'endpoint' ? [ref] : [id, ...rowsOf(element).map((row) => `${id}.${String(row.id)}`)];
+  const edges = all.filter(({ container }) => EDGE_KEYS.has(container)).map(({ obj }) => obj);
+  return {
+    in: edges.filter(({ to }) => names.includes(to)).map(connectionData),
+    out: edges.filter(({ from }) => names.includes(from)).map(connectionData),
+  };
+}
+
+function taskLinks(all: readonly Visit[], task: JsonObject, id: string): Data {
+  const next = all.filter(({ container, obj }) => container === 'tasks' && afterList(obj).includes(id)).map(({ obj }) => String(obj.id));
+  return { dependsOn: afterList(task).map((dep) => named(all, dep)), followedBy: next.map((task) => named(all, task)) };
+}
+
+/** The place that the file fixes for an element. */
+function positionOf({ spec: { positions } }: Scope, id: string): { position?: JsonObject } {
+  const position = isJsonObject(positions) ? positions[id] : undefined;
+  return isJsonObject(position) ? { position: picked(position, ['x', 'y']) } : {};
 }
 
 /** Whether something of the diagram has this id. */
 export const holdsId = (scope: Scope, id: string): boolean => visits(scope).some((v) => v.obj.id === id);
 
-/** What an element is: kind, label, tech, groups, its connections in and out, the actions that use it, comments on it and references stored on it. */
-export function explainElement(scope: Scope, ref: string, lineAt: LineAt = noLines): string {
+/** What an element is: kind, label, tech, groups, its connections in and out, the actions that use it, comments on it and references stored on it. `element` is all that the file says of it. */
+export function explainElement(scope: Scope, ref: string, lineAt: LineAt = noLines): Data {
   const at = locate(scope, ref);
-  const el = at.element;
-  const id = typeof el.id === 'string' ? el.id : undefined;
-  const label = labelOf(el);
-  const out = [`${at.ref} · ${ROLE_NAME[at.role]} de un diagrama ${scope.type}${label ? ` · "${label}"` : ''}`, `Ruta JSON: ${at.path}${lineNote(lineAt(parsePath(at.path)))}`];
-  if (at.role === 'edge') out.push(`Conexión: ${edgeLine(el)}`);
-  const facts = FACT_KEYS.flatMap((k) => (el[k] === undefined || (at.role === 'edge' && k === 'kind') ? [] : [`${k}: ${show(el[k] ?? null)}`]));
-  if (facts.length > 0) out.push(`Datos: ${facts.join(' · ')}`);
-  out.push(...lookLines(scope, el));
-  const actions = actionsOn(scope.spec, el, scope.definitions.format);
-  if (actions.length > 0) out.push(`En la animación (${actions.length}):`, ...actions);
-  for (const k of LIST_KEYS) {
-    const list = el[k];
-    if (Array.isArray(list) && list.length > 0) out.push(`${k}: ${list.map(show).join(' | ')}`);
-  }
-  if (Array.isArray(el.endpoints) && id !== undefined) {
-    out.push('Endpoints (se nombran caja.id):', ...el.endpoints.flatMap((row) => (isJsonObject(row) ? [`- ${id}.${show(row.id ?? '?')} · ${show(row.method ?? '?')} ${show(row.path ?? '?')}${row.status === undefined ? '' : ` · ${show(row.status)}`}`] : [])));
-  }
-  if (Array.isArray(el.columns) && el.columns.length > 0) {
-    out.push(`Columnas: ${el.columns.map((c) => (isJsonObject(c) ? [c.name, c.type, c.key].filter((x) => typeof x === 'string').join(' ') : show(c))).join(', ')}`);
-  }
-  const groups = groupsOf(scope, at, id);
-  if (groups.length > 0) out.push(`Dentro de: ${groups.join(' › ')}`);
-  if (id !== undefined && at.role !== 'edge') {
-    const all = visits(scope);
-    const edges = all.filter((v) => EDGE_KEYS.has(v.container));
-    const rows = Array.isArray(el.endpoints) ? el.endpoints.flatMap((row) => (isJsonObject(row) ? [`${id}.${String(row.id)}`] : [])) : [];
-    const names: readonly unknown[] = at.role === 'endpoint' ? [at.ref] : [id, ...rows];
-    const incoming = edges.filter((v) => names.includes(v.obj.to)).map((v) => `- ${edgeLine(v.obj)}`);
-    const outgoing = edges.filter((v) => names.includes(v.obj.from)).map((v) => `- ${edgeLine(v.obj)}`);
-    out.push(`Entradas (${incoming.length}):`, ...incoming, `Salidas (${outgoing.length}):`, ...outgoing);
-    if (at.role === 'task') {
-      const deps = afterList(el);
-      const next = all.filter((v) => v.container === 'tasks' && afterList(v.obj).includes(id)).map((v) => String(v.obj.id));
-      if (deps.length > 0) out.push(`Depende de: ${deps.map((d) => named(scope, d)).join(', ')}`);
-      if (next.length > 0) out.push(`La siguen: ${next.map((d) => named(scope, d)).join(', ')}`);
-    }
-    const positions = scope.spec.positions;
-    const pos = isJsonObject(positions) ? positions[id] : undefined;
-    if (isJsonObject(pos)) out.push(`Posición fijada: ${show(pos.x ?? null)}, ${show(pos.y ?? null)}`);
-  }
-  const refs = REFERENCE_KEYS.flatMap((k) => {
-    const v = el[k];
-    if (v === undefined || (at.role === 'edge' && k === 'evidence')) return [];
-    return [`- ${k}: ${Array.isArray(v) ? v.map(show).join(', ') : show(v)}`];
-  });
-  out.push(refs.length > 0 ? 'Referencias (código, notas, enlaces):' : 'Referencias: (ninguna)', ...refs);
-  const comments = id === undefined ? [] : listComments(scope.spec).filter((c) => c.comment.on === id);
-  out.push(comments.length > 0 ? `Comentarios sobre ${id} (${comments.length}):` : 'Comentarios: (ninguno)', ...comments.map(describeComment));
-  out.push(`JSON: ${JSON.stringify(el)}`);
-  return out.join('\n');
+  const all = visits(scope);
+  const { element, role } = at;
+  const id = typeof element.id === 'string' ? element.id : undefined;
+  const isEdge = role === 'edge';
+  return {
+    id: at.ref,
+    kind: kindOf(role),
+    type: scope.type,
+    ...labelIn(element),
+    ...picked(element, ['tech', 'icon']),
+    path: at.path,
+    ...lineIn(lineAt(parsePath(at.path))),
+    ...containerOf(scope, all, at, id),
+    ...(isEdge ? { connection: connectionData(element) } : {}),
+    ...(id === undefined ? {} : endpointsOf(element, id)),
+    ...(id === undefined || isEdge ? {} : { connections: connectionsOf(all, at, id), ...(role === 'task' ? taskLinks(all, element, id) : {}), ...positionOf(scope, id) }),
+    ...lookOf(scope, element),
+    actions: actionsOn(scope.spec, element, scope.definitions.format),
+    references: picked(element, isEdge ? REFERENCE_KEYS.filter((key) => key !== 'evidence') : REFERENCE_KEYS),
+    comments: id === undefined ? [] : listComments(scope.spec).filter(({ comment }) => comment.on === id).map(commentData),
+    element,
+  };
 }

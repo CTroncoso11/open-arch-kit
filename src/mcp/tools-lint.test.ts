@@ -51,7 +51,7 @@ const said = async (name: string, args: Record<string, unknown>) => {
 
 describe('diagram_lint', () => {
   it('takes a text or an absolute path, one of them', async () => {
-    expect(JSON.parse((await said('diagram_lint', { text: 'flow' })).text)).toMatchObject({ status: 'pass', findings: 0, list: [] });
+    expect(JSON.parse((await said('diagram_lint', { text: 'flow' })).text)).toMatchObject({ status: 'pass', findings: 0, blocking: 0, list: [] });
     expect((await said('diagram_lint', { path })).isError).toBe(false);
     for (const args of [{}, { path, text: 'flow' }, { path: 'a.oak' }]) expect((await said('diagram_lint', args)).isError).toBe(true);
   });

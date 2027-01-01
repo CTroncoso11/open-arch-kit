@@ -1,3 +1,4 @@
+import '../../../src/i18n/speak-english.js';
 import { limitDrawings } from '../../../src/mcp/draw-limit.js';
 import { answerRemote } from '../../../src/mcp/remote.js';
 import { lookWithoutBrowser } from './look.js';

@@ -16,7 +16,7 @@ import { defineCommand, edited, refuse, type Command, type CommandCtx, type Comm
 const Name = z.string().min(1);
 const Value = z.number().positive({ error: () => sankeyTexts().valueAboveZero });
 const Index = z.number().int().min(0);
-const Color = z.string().nullable().optional().describe('Color de la paleta o #rrggbb; null lo quita.');
+const Color = z.string().nullable().optional().describe('Palette color or #rrggbb; null removes it.');
 
 const SankeyArgsSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('add_node'), title: Name, id: Name.optional(), color: Color }),
@@ -144,19 +144,19 @@ function run(doc: JsonObject, args: SankeyArgs, ctx: CommandCtx): CommandResult 
 
 const sankeyEditCommand = defineCommand({
   name: 'sankey_edit',
-  title: 'Editar flujo (Sankey)',
+  title: 'Edit flow (Sankey)',
   description:
-    'Edita un Sankey (type "sankey"), un cambio por paso: add_node {title, id?, color?}; set_node {id, title?, color?}; delete_node {id} (se lleva sus enlaces); add_link {from, to, value} (un nombre nuevo crea el nodo); set_link {index, from?, to?, value?}; delete_link {index}; unit {unit}; data {data} lo une a una tabla ({from, steps: [columna, columna, …], sum?, count?, color?}) y data: null deja escritos los nodos y enlaces que se ven. Los valores son mayores que 0 y el flujo no puede volver atrás.',
+    'Edits a Sankey (type "sankey"), one change per step: add_node {title, id?, color?}; set_node {id, title?, color?}; delete_node {id} (takes its links with it); add_link {from, to, value} (a new name creates the node); set_link {index, from?, to?, value?}; delete_link {index}; unit {unit}; data {data} binds it to a table ({from, steps: [column, column, …], sum?, count?, color?}) and data: null leaves the visible nodes and links written out. Values are greater than 0 and the flow cannot go back.',
   args: SankeyArgsSchema,
   toolShape: {
-    action: z.enum(['add_node', 'set_node', 'delete_node', 'add_link', 'set_link', 'delete_link', 'unit', 'data']).describe('Qué hacer.'),
+    action: z.enum(['add_node', 'set_node', 'delete_node', 'add_link', 'set_link', 'delete_link', 'unit', 'data']).describe('What to do.'),
     id: Name.optional(),
     title: z.string().optional(),
     color: Color,
     from: Name.optional(),
     to: Name.optional(),
     value: Value.optional(),
-    index: Index.optional().describe('Enlace, contando desde 0.'),
+    index: Index.optional().describe('Link, counting from 0.'),
     unit: z.string().optional(),
     data: JsonObjectSchema.nullable().optional(),
   },

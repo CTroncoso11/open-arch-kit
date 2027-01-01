@@ -19,9 +19,9 @@ import { droppedActions, newProblem } from './wrongs.js';
 
 const ACTIONS = ['add', 'update', 'remove'] as const;
 
-const Pack = nameText().describe('Texto de un archivo .oakpack: una línea package dueño/nombre versión y lo que lleva dentro.');
-const Name = nameText().describe('Nombre del paquete: dueño/nombre.');
-const Copy = JsonObjectSchema.describe('La copia ya leída, como va en packages del archivo; con name.');
+const Pack = nameText().describe('Text of an .oakpack file: a package owner/name version line and what it contains.');
+const Name = nameText().describe('Package name: owner/name.');
+const Copy = JsonObjectSchema.describe('The copy already read, as it goes in packages of the file; with name.');
 
 const PackageArgsSchema = z.discriminatedUnion(
   'action',
@@ -78,16 +78,16 @@ function remove(file: JsonObject, name: string, force = false): CommandResult | 
 
 const packageEditCommand = defineCommand({
   name: 'package_edit',
-  title: 'Paquetes de estilos',
+  title: 'Style packages',
   description:
-    'Agrega, actualiza y quita los paquetes que lleva el archivo: una copia con nombre dueño/nombre y versión, con colores, estilos, plantillas, efectos, transiciones, animaciones e íconos que el archivo usa por su nombre, o como paquete.nombre. Acciones (campo action): ' +
-    'add {pack} o {name, copy}: pone la copia; se niega si el archivo ya tiene ese paquete. ' +
-    'update {pack} o {name, copy}: cambia la copia entera por otra versión, en su mismo lugar, y dice si algo del archivo se queda sin un nombre que tenía. ' +
-    'remove {name, force?}: se niega si algo lo usa y dice dónde; force: true quita también lo que se queda sin definición. ' +
-    'pack es el texto de un .oakpack. Lo propio del archivo gana al paquete con el mismo nombre. Un solo paso deshacible.',
+    'Adds, updates and removes the packages that the file carries: a copy with an owner/name name and a version, with colors, styles, templates, effects, transitions, animations and icons that the file uses by name, or as package.name. Actions (action field): ' +
+    'add {pack} or {name, copy}: puts the copy; refuses if the file already has that package. ' +
+    'update {pack} or {name, copy}: replaces the whole copy with another version, in the same place, and says if something in the file loses a name that it had. ' +
+    'remove {name, force?}: refuses if something uses it and says where; force: true also removes what is left without a definition. ' +
+    'pack is the text of an .oakpack. What the file defines itself wins over the package with the same name. One undoable step.',
   args: PackageArgsSchema,
   toolShape: {
-    action: z.enum(ACTIONS).describe('Qué hacer con el paquete.'),
+    action: z.enum(ACTIONS).describe('What to do with the package.'),
     pack: Pack.optional(),
     copy: Copy.optional(),
     name: Name.optional(),

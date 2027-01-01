@@ -29,12 +29,12 @@ const categoriesOf = (doc: JsonObject): string[] => strings(doc.categories);
 const seriesOf = (doc: JsonObject): JsonObject[] => objects(doc.series);
 
 describe('chart_edit command', () => {
-  it('is a diagram command only for charts with a detailed Spanish description', () => {
+  it('is a diagram command only for charts with a detailed English description', () => {
     expect(chartEditCommand.name).toBe('chart_edit');
-    expect(chartEditCommand.title).toBe('Editar gráfico');
+    expect(chartEditCommand.title).toBe('Edit chart');
     expect(chartEditCommand.scope).toBe('diagram');
     expect(chartEditCommand.types).toEqual(['chart']);
-    expect(chartEditCommand.description).toMatch(/Un solo paso deshacible/);
+    expect(chartEditCommand.description).toMatch(/One undoable step/);
     for (const action of ['value', 'values', 'add_category', 'add_series', 'remove', 'rename', 'kind']) {
       expect(chartEditCommand.description, action).toContain(action);
     }

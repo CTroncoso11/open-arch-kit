@@ -8,12 +8,12 @@ const oneStep = (to: StackCommand): boolean => to === 'forward' || to === 'backw
 
 const orderCommand = defineCommand({
   name: 'order',
-  title: 'Orden de capas',
+  title: 'Layer order',
   description:
-    'Cambia qué elemento se pinta encima de cuál, igual que en el editor (traer al frente, enviar al fondo, subir o bajar un nivel), sin que calcules z. Vale para nodos, entidades, clases, estados y formas libres, que comparten una sola pila. to: front (al frente) y back (al fondo) aceptan varios ids y conservan su orden relativo; forward (un nivel arriba) y backward (un nivel abajo) exigen exactamente un id. Solo escribe los z que cambian (z 0 se quita) y no escribe nada si ya están ahí. Un solo paso deshacible.',
+    'Changes which element is painted above which, the same as in the editor (bring to front, send to back, move up or down one level), without you computing z. Applies to nodes, entities, classes, states and free shapes, which share a single stack. to: front and back accept several ids and keep their relative order; forward (one level up) and backward (one level down) require exactly one id. Writes only the z values that change (z 0 is removed) and writes nothing if they are already there. One undoable step.',
   args: z.object({
-    ids: z.array(z.string().min(1)).min(1).describe('Ids de nodos o formas libres a mover.'),
-    to: z.enum(STACK_COMMANDS).describe('front, back, forward o backward.'),
+    ids: z.array(z.string().min(1)).min(1).describe('Ids of the nodes or free shapes to move.'),
+    to: z.enum(STACK_COMMANDS).describe('front, back, forward or backward.'),
   }),
   scope: 'diagram',
   run(doc, { ids, to }) {

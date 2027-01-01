@@ -9,12 +9,13 @@ import { jsonSync, type JsonObject } from '../sync/json-yjs.js';
 import { askPerson, quotedTitle, type PersonQuestion } from './ask-person.js';
 import { ADDS, CHANGES, READS } from './annotations.js';
 import type { Look, LookOptions } from './look-drawing.js';
-import { attempt, ok } from './result.js';
+import { attempt, ok, type Data } from './result.js';
 import { asObject } from './room-edit.js';
 import { DocId } from './tools-cloud.js';
 
 const sync = jsonSync(Y);
 
+/* What the person reads is in Spanish, whatever language the agent works in. */
 const LINK_LETS: Record<LinkRole, string> = {
   view: 'verlo, sin cambiarlo',
   comment: 'verlo y comentarlo',
@@ -22,11 +23,15 @@ const LINK_LETS: Record<LinkRole, string> = {
 };
 
 interface Consent extends PersonQuestion {
-  /** What did not happen when the person does not say yes. */
-  undone: string;
-  /** How the person does it without the agent. */
-  byHand: string;
+  /** The field of the answer that says if it was done. */
+  outcome: 'deleted' | 'shared';
+  /** Where the person does it without the agent. */
+  url: string;
 }
+
+/** What the description of a tool that asks says of the answers that are not a yes. */
+const notDone = (outcome: Consent['outcome'], how: string): string =>
+  `With ${outcome}: false nothing was done. reason "declined": the person did not accept, do not insist or do it another way. reason "cannot_ask" (this is for the person to decide, and this client cannot ask them) or "unanswered": tell the person to do it in the editor, at url (${how}).`;
 
 export interface CloudDocDeps extends CloudClientDeps {
   /** Draws a document where there is no browser: only still images, without the end of a case. */
@@ -44,13 +49,12 @@ export function registerCloudDocTools(server: McpServer, env: NodeJS.ProcessEnv 
   /** The titles that documents had before an agent changed them here: the person knows them by those. */
   const formerTitles = new Map<string, string>();
 
-  /** Runs `work` only with the yes of the person; the model reads what happened, and that it is not its decision. */
-  const withConsent = async (consent: Consent, signal: AbortSignal, work: () => Promise<string>): Promise<CallToolResult> => {
+  /** Runs `work` only with the yes of the person; the model reads if it was done, or why not. */
+  const withConsent = async (consent: Consent, signal: AbortSignal, work: () => Promise<Data>): Promise<CallToolResult> => {
     const answer = await askPerson(server, consent, signal);
-    if (answer === 'yes') return ok(await work());
-    if (answer === 'no') return ok(`La persona no lo aceptó: ${consent.undone}. No insistas ni lo hagas de otra forma.`);
-    const reason = answer === 'cannot-ask' ? 'Esto lo decide la persona, y este cliente no sabe hacerle preguntas' : 'La persona no contestó';
-    throw new Error(`${reason}: ${consent.undone}. Dile que lo haga ella en el editor: ${consent.byHand}`);
+    if (answer === 'yes') return ok({ [consent.outcome]: true, ...(await work()) });
+    if (answer === 'no') return ok({ [consent.outcome]: false, reason: 'declined' });
+    return { ...ok({ [consent.outcome]: false, reason: answer === 'cannot-ask' ? 'cannot_ask' : 'unanswered', url: consent.url }), isError: true };
   };
 
   /** The document as a person recognizes it. */
@@ -63,14 +67,14 @@ export function registerCloudDocTools(server: McpServer, env: NodeJS.ProcessEnv 
   server.registerTool(
     'cloud_look',
     {
-      title: 'Ver documento del servidor',
+      title: 'See a document of the server',
       description:
-        `La imagen PNG de un documento del servidor como está ahora en la sala, con su tamaño y sus avisos. Úsala al terminar los cambios, para ver si se entiende: lo que se ve mal y se puede medir (cruces, solapes) ya lo dicen cloud_create_doc y cloud_edit_doc. No guarda ningún archivo. La imagen quieta muestra todo a la vez, también lo que en la animación aparece después o se esconde, y ningún paquete en viaje${hasCases ? '; con scenario muestra cómo queda el dibujo cuando ese caso termina' : ''}. Para saber qué pasa y cuándo, cloud_read_doc con explain "animate".`,
+        `The PNG image of a document of the server as it is now in the room, with the size of the drawing (width, height) and its warnings. Use it when the changes are done, to see if it is understood: what looks wrong and can be measured (crossings, overlaps) is already in the issues of cloud_create_doc and cloud_edit_doc. It saves no file. The still image shows everything at the same time, also what appears later or is hidden in the animation, and no packet on its way${hasCases ? '; with scenario it shows how the drawing is left when that scenario ends' : ''}. To know what happens and when, cloud_read_doc with explain "animate". With textReadable: false the image is reduced to scale (1 is the full size) and its texts cannot be read: it serves to see the shape, not to check the texts. To read them, ask for a part, with the ids of a few neighbouring boxes, or read the document with cloud_read_doc.`,
       inputSchema: {
         id: DocId,
-        page: z.string().min(1).optional().describe('Página del documento de páginas (default: la primera).'),
-        ...(hasCases && { scenario: z.string().min(1).optional().describe('Id del caso (scenario) cuyo final se ve.') }),
-        part: z.array(z.string().min(1)).min(1).max(50).optional().describe('Ids de unas pocas cajas o grupos vecinos: muestra solo esa parte, de cerca. Úsalo cuando el dibujo es grande y no se leen los textos.'),
+        page: z.string().min(1).optional().describe('Page of a document with pages (default: the first one).'),
+        ...(hasCases && { scenario: z.string().min(1).optional().describe('Id of the scenario whose end is shown.') }),
+        part: z.array(z.string().min(1)).min(1).max(50).optional().describe('Ids of a few neighbouring boxes or groups: shows only that part, from near; whole is then the size of all the drawing. Use it when the drawing is large and the texts cannot be read.'),
         theme: z.enum(EXPORT_THEMES).optional().describe('Default light.'),
       },
       annotations: READS,
@@ -78,17 +82,17 @@ export function registerCloudDocTools(server: McpServer, env: NodeJS.ProcessEnv 
     ({ id, ...options }) =>
       attempt(async () => {
         const doc = asObject(await client.inRoom(id, undefined, (conn) => sync.readDoc(conn.doc)));
-        const { png, text } = await look(doc, `nube:${id}`, options);
-        return ok(text, png);
+        const { png, data } = await look(doc, `cloud:${id}`, options);
+        return ok({ id, ...data }, png);
       }),
   );
 
   server.registerTool(
     'cloud_rename_doc',
     {
-      title: 'Renombrar documento del servidor',
-      description: 'Cambia el nombre con el que un documento sale en la lista de la persona. El título que se ve en el dibujo es otro: ese se cambia con el comando diagram_settings en cloud_edit_doc.',
-      inputSchema: { id: DocId, title: z.string().trim().min(1).max(200).describe('Nombre nuevo.') },
+      title: 'Rename a document of the server',
+      description: 'Changes the name that a document has in the list of the person. The title that is seen in the drawing is another one: that one is changed with the command diagram_settings in cloud_edit_doc.',
+      inputSchema: { id: DocId, title: z.string().trim().min(1).max(200).describe('New name.') },
       annotations: ADDS,
     },
     ({ id, title }) =>
@@ -96,16 +100,16 @@ export function registerCloudDocTools(server: McpServer, env: NodeJS.ProcessEnv 
         const former = formerTitles.get(id) ?? (await client.getDoc(id)).title;
         await client.renameDoc(id, title);
         formerTitles.set(id, former);
-        return ok(`El documento ${id} ahora se llama "${title}".`);
+        return ok({ id, title });
       }),
   );
 
   server.registerTool(
     'cloud_delete_doc',
     {
-      title: 'Borrar documento del servidor',
+      title: 'Delete a document of the server',
       description:
-        'Borra un documento del servidor, para todos y para siempre, con sus versiones y sus enlaces. Antes le pregunta a la persona en su cliente, y solo lo borra si ella dice que sí. Úsalo solo cuando la persona pidió borrar ese documento.',
+        `Deletes a document of the server, for everyone and for good, with its versions and its links. Before that it asks the person in their client, in the language of the person, and only deletes it if they say yes. Use it only when the person asked to delete that document. ${notDone('deleted', 'there, in the list of their diagrams, with the delete button of that one')}`,
       inputSchema: { id: DocId },
       annotations: CHANGES,
     },
@@ -116,13 +120,13 @@ export function registerCloudDocTools(server: McpServer, env: NodeJS.ProcessEnv 
           {
             text: `Un agente quiere BORRAR un diagrama tuyo. Se borra para todos, con sus versiones y sus enlaces, y no se puede deshacer.\n${shown(row)}`,
             yes: 'Sí, borrar este diagrama para siempre',
-            undone: 'no se borró nada',
-            byHand: `en la lista de sus diagramas, con el botón de borrar de ese: ${homeUrl(config.url)}`,
+            outcome: 'deleted',
+            url: homeUrl(config.url),
           },
           signal,
           async () => {
             await client.deleteDoc(row.id);
-            return `Borrado el documento ${row.id} (${quotedTitle(row.title)}).`;
+            return { id: row.id, title: row.title };
           },
         );
       }),
@@ -131,13 +135,13 @@ export function registerCloudDocTools(server: McpServer, env: NodeJS.ProcessEnv 
   server.registerTool(
     'cloud_share_doc',
     {
-      title: 'Compartir documento del servidor',
+      title: 'Share a document of the server',
       description:
-        'Crea un enlace que abre un documento a cualquiera que lo tenga, y lo devuelve. Antes le pregunta a la persona en su cliente, y solo lo crea si ella dice que sí. Úsalo solo cuando la persona pidió compartirlo. Para dárselo a la misma persona no hace falta: usa la url de cloud_list_docs.',
+        `Creates a link that opens a document to anyone who has it, and returns it in url. Before that it asks the person in their client, in the language of the person, and only creates it if they say yes. Use it only when the person asked to share it. To give it to the same person it is not needed: use the url of cloud_list_docs. ${notDone('shared', 'there, which is that diagram and not a link to share, with its share button')}`,
       inputSchema: {
         id: DocId,
-        role: z.enum(LINK_ROLES).describe('Lo que puede hacer quien tenga el enlace: view (ver), comment (ver y comentar) o edit (ver y cambiar). Elige el menor que sirva.'),
-        expiresInDays: z.number().int().min(1).max(365).optional().describe('Días hasta que el enlace deja de abrir (default: no vence).'),
+        role: z.enum(LINK_ROLES).describe('What someone who has the link can do: view (see), comment (see and comment) or edit (see and change). Choose the least one that serves.'),
+        expiresInDays: z.number().int().min(1).max(365).optional().describe('Days until the link stops opening (default: it does not expire).'),
       },
       annotations: { ...ADDS, openWorldHint: true },
     },
@@ -149,11 +153,11 @@ export function registerCloudDocTools(server: McpServer, env: NodeJS.ProcessEnv 
           {
             text: `Un agente quiere COMPARTIR un diagrama tuyo con un enlace. Cualquiera que tenga el enlace podrá ${LINK_LETS[role]}. ${until}.\n${shown(row)}`,
             yes: `Sí, crear un enlace para ${LINK_LETS[role]}`,
-            undone: 'no se creó ningún enlace',
-            byHand: `"Compartir" en ese diagrama: ${linkOf(row.id)}`,
+            outcome: 'shared',
+            url: linkOf(row.id),
           },
           signal,
-          async () => `Enlace para ${LINK_LETS[role]}: ${await client.shareDoc(row.id, role, expiresInDays)}\n${until}.`,
+          async () => ({ url: await client.shareDoc(row.id, role, expiresInDays), role, ...(expiresInDays === undefined ? {} : { expiresInDays }) }),
         );
       }),
   );

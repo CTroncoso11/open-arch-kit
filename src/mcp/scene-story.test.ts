@@ -7,6 +7,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { JsonObject } from '../canvas-ops.js';
 import { parseOak } from 'oak-format/engine/dsl/index.js';
+import type { Data } from './result.js';
 import { asObject } from './room-edit.js';
 import { call, text } from './test-fakes.js';
 import { registerCanvasTools } from './tools-canvas.js';
@@ -81,16 +82,16 @@ const storyData = (): JsonObject => ({ ...asObject(parseOak(STORY).data), zones:
 let dir = '';
 let client: Client;
 
-async function okText(name: string, args: Record<string, unknown>): Promise<string> {
+async function okData(name: string, args: Record<string, unknown>): Promise<Data> {
   const res = await call(client, name, args);
   expect(res.isError ?? false, `${name}: ${text(res)}`).toBe(false);
-  return text(res);
+  return res.structuredContent ?? {};
 }
 
 async function make(format: 'oak' | 'json'): Promise<string> {
-  await okText('diagram_create', { dir, type: 'architecture', name: 'compra', title: 'Compra', format, overwrite: true });
+  await okData('diagram_create', { dir, type: 'architecture', name: 'compra', title: 'Compra', format, overwrite: true });
   const path = join(dir, `compra.${format}`);
-  for (const [tool, args] of CALLS) await okText(tool, { path, ...args });
+  for (const [tool, args] of CALLS) await okData(tool, { path, ...args });
   return path;
 }
 
@@ -127,28 +128,36 @@ describe('the example of the design, made only with MCP calls', () => {
   it('tells an agent what happens and when', async () => {
     const path = await make('oak');
     const lines = (await readFile(path, 'utf8')).split('\n');
-    const at = (start: string): string => ` · línea ${lines.findIndex((line) => line.trimStart().startsWith(start)) + 1}`;
-    const told = await okText('explain_element', { path, id: 'animate' });
-    expect(told).toContain('Animación scene · 2 pasos · 4100 ms por vuelta, se repite');
-    expect(told).toContain('Paso 0 "Sale el pedido" · 0 a 2100 ms');
-    expect(told).toContain(`[0] send pedido app -> api [over: 1s] · 0 a 1000 ms${at('send pedido app')}`);
-    expect(told).toContain(`[0, 0] play latido on api · 1000 a 1600 ms${at('play latido')}`);
-    expect(told).toContain(`[0, 1] send pedido api -> db [over: 800ms] · 1000 a 1800 ms${at('send pedido api')}`);
-    expect(told).toContain(`[0, 1, 0] set db [fill: "#e3f4e1", over: 300ms] · 1800 a 2100 ms${at('set db')}`);
-    expect(told).toContain('Paso 1 "Vuelve el recibo" · 2100 a 4100 ms');
-    expect(await okText('explain_element', { path, id: 'api' })).toContain('[0, 0] play latido on api');
-    expect(await okText('explain_element', { path, id: 'packet pedido' })).toContain('Lo usan (2):');
+    const at = (start: string): number => lines.findIndex((line) => line.trimStart().startsWith(start)) + 1;
+    const told = await okData('explain_element', { path, id: 'animate' });
+    expect(told).toMatchObject({ file: path, kind: 'animation', preset: 'scene', totalMs: 4100, loop: true });
+    expect(told.steps).toMatchObject([
+      {
+        caption: 'Sale el pedido',
+        fromMs: 0,
+        toMs: 2100,
+        actions: [
+          { actionPath: [0], do: 'send', packet: 'pedido', path: ['app', 'api'], overMs: 1000, fromMs: 0, toMs: 1000, line: at('send pedido app') },
+          { actionPath: [0, 0], do: 'play', motion: 'latido', on: 'api', fromMs: 1000, toMs: 1600, line: at('play latido') },
+          { actionPath: [0, 1], do: 'send', packet: 'pedido', path: ['api', 'db'], overMs: 800, fromMs: 1000, toMs: 1800, line: at('send pedido api') },
+          { actionPath: [0, 1, 0], do: 'set', on: 'db', look: { fill: '#e3f4e1' }, overMs: 300, fromMs: 1800, toMs: 2100, line: at('set db') },
+        ],
+      },
+      { caption: 'Vuelve el recibo', fromMs: 2100, toMs: 4100 },
+    ]);
+    expect((await okData('explain_element', { path, id: 'api' })).actions).toContainEqual({ step: 0, actionPath: [0, 0], do: 'play', motion: 'latido', on: 'api' });
+    expect((await okData('explain_element', { path, id: 'packet pedido' })).usedBy).toHaveLength(2);
   });
 
   it('changes, moves and takes out one action by its place', async () => {
     const path = await make('oak');
-    const edit = (args: Record<string, unknown>): Promise<string> => okText('animation_edit', { path, step: 0, ...args });
+    const edit = (args: Record<string, unknown>): Promise<Data> => okData('animation_edit', { path, step: 0, ...args });
     const animation = async (): Promise<string> => (await readFile(path, 'utf8')).split('animate ')[1] ?? '';
     await edit({ action: 'update_action', actionPath: [0, 1], changes: { overMs: 500 } });
     expect(await animation()).toContain('send pedido api -> db [over: 500ms]');
     await edit({ action: 'move_action', actionPath: [0, 0], to: [1] });
     expect(await animation()).toContain('\n    play latido on api\n');
-    await okText('canvas_edit', { path, ops: [{ op: 'command', name: 'animation_edit', args: { action: 'remove_action', step: 0, path: [1] } }] });
+    await okData('canvas_edit', { path, ops: [{ op: 'command', name: 'animation_edit', args: { action: 'remove_action', step: 0, path: [1] } }] });
     expect(await animation()).not.toContain('play latido');
     const wrong = await call(client, 'animation_edit', { path, action: 'remove_action', step: 0, actionPath: [7] });
     expect(wrong.isError).toBe(true);
@@ -160,8 +169,8 @@ describe('the example of the design, made only with MCP calls', () => {
 
   it('is valid, and draws as an image that stays still and as one that moves', async () => {
     const path = await make('oak');
-    expect(await okText('validate', { path })).toBe('OK · architecture · "Compra" · Animación scene · 2 pasos · 4100 ms por vuelta, se repite');
-    await okText('render_diagram', { path, outDir: dir, formats: ['svg', 'svg-animated'], motion: 'scene', preview: false });
+    expect(await okData('validate', { path })).toMatchObject({ type: 'architecture', title: 'Compra', plays: { preset: 'scene', steps: 2, totalMs: 4100, loop: true } });
+    await okData('render_diagram', { path, outDir: dir, formats: ['svg', 'svg-animated'], motion: 'scene', preview: false });
     const still = await readFile(join(dir, 'compra.svg'), 'utf8');
     const moving = await readFile(join(dir, 'compra.animated.svg'), 'utf8');
     expect(still).not.toContain('@keyframes oakm-');

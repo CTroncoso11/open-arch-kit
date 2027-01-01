@@ -891,12 +891,12 @@ describe('POST /api/agent/edit', () => {
   });
 
   it.each([
-    ['a read-only format', { file: 'import.mmd', ops: [{ op: 'delete', ids: ['A'] }] }, 400, /solo lectura.+convert/],
+    ['a read-only format', { file: 'import.mmd', ops: [{ op: 'delete', ids: ['A'] }] }, 400, /read only.+convert/],
     ['a path outside the folder', { file: '../fuera.json', ops: [{ op: 'replace', text: '{}' }] }, 403, /fuera/],
-    ['an unknown element', { file: 'agent.json', ops: [{ op: 'set', id: 'zz', fields: {} }] }, 400, /op 1 \(set\): No existe el elemento "zz"/],
+    ['an unknown element', { file: 'agent.json', ops: [{ op: 'set', id: 'zz', fields: {} }] }, 400, /op 1 \(set\): There is no element "zz"/],
     ['an unknown op', { file: 'agent.json', ops: [{ op: 'rename' }] }, 400, /.+/],
     ['a JSON file that is not a diagram', { file: 'settings.json', ops: [{ op: 'replace', text: flowText }] }, 403, /no es un diagrama/],
-    ['a prototype path', { file: 'agent.json', ops: [{ op: 'set', id: '__proto__', fields: { page: 123 } }] }, 400, /No existe el elemento/],
+    ['a prototype path', { file: 'agent.json', ops: [{ op: 'set', id: '__proto__', fields: { page: 123 } }] }, 400, /There is no element/],
   ])('rejects %s', async (_label, body, status, message) => {
     const res = await edit(body);
     expect(res.status).toBe(status);

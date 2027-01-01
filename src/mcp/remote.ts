@@ -5,6 +5,7 @@ import { isObject } from '../model/index.js';
 import { setAgentClientName } from '../agent-identity.js';
 import { bytesOf, type CloudClientDeps, type SocketFactory, withSlash } from '../cloud-client.js';
 import { packageVersion } from '../root.js';
+import { fitResult } from './fit-result.js';
 import { remoteInstructions } from './instructions.js';
 import { FEW_TOOLS } from './tool-mode.js';
 import { registerCatalogTools } from './tools-catalog.js';
@@ -48,7 +49,7 @@ const PATIENCE_MS = 3000;
 function innerDeps({ publicUrl, innerUrl }: Pick<RemoteCaller, 'publicUrl' | 'innerUrl'>): CloudClientDeps {
   const swap = (url: string, from: string, to: string): string => {
     const base = withSlash(from);
-    if (!url.startsWith(base)) throw new Error('La petición salió del servidor.');
+    if (!url.startsWith(base)) throw new Error('The request went out of the server.');
     return withSlash(to) + url.slice(base.length);
   };
   const toSocket = (url: string): string => url.replace(/^http/, 'ws');
@@ -57,14 +58,14 @@ function innerDeps({ publicUrl, innerUrl }: Pick<RemoteCaller, 'publicUrl' | 'in
     ws.on('open', () => on.open());
     ws.on('message', (data) => on.message(bytesOf(data)));
     ws.on('close', (code) => on.close(code));
-    ws.on('error', () => on.error(new Error('No se pudo entrar al documento: no existe o la persona no puede abrirlo.')));
+    ws.on('error', () => on.error(new Error('Could not enter the document: it does not exist or the person cannot open it.')));
     return { send: (data) => ws.send(data), close: () => ws.close() };
   };
   return {
     fetch: (input, init) => fetch(swap(input instanceof Request ? input.url : input.toString(), publicUrl, innerUrl), { ...init, redirect: 'error' }),
     socket,
     sleep: async (ms) => {
-      if (ms > PATIENCE_MS) throw new Error(`Demasiadas peticiones seguidas en esta cuenta: espera ${Math.ceil(ms / 1000)} s y repite.`);
+      if (ms > PATIENCE_MS) throw new Error(`Too many requests in a row in this account: wait ${Math.ceil(ms / 1000)} s and repeat.`);
       await new Promise((done) => setTimeout(done, ms));
     },
   };
@@ -83,20 +84,12 @@ function createRemoteServer({ publicUrl, ticket }: Pick<RemoteCaller, 'publicUrl
   return server;
 }
 
-const cut = (text: string, max: number): string => (text.length <= max ? text : `${text.slice(0, max)}\n\n[Cortado: tenía ${text.length} letras. Pide una parte, por ejemplo con explain o con page.]`);
-
-/** The parts of a result, with the text in the room that its images leave. */
-function fitted(content: readonly unknown[]): unknown[] {
-  const images = content.reduce<number>((sum, item) => sum + (isObject(item) && item.type === 'image' && typeof item.data === 'string' ? item.data.length : 0), 0);
-  return content.map((item) => (isObject(item) && item.type === 'text' && typeof item.text === 'string' ? { ...item, text: cut(item.text, Math.max(0, RESULT_MAX - images)) } : item));
-}
-
 /** The answer as the clients take it: no longer than they read, and each tool with what it asks of the account. */
 function forClient(body: string, scope: string): string {
   const message: unknown = JSON.parse(body);
   if (!isObject(message) || !isObject(message.result)) return body;
   const { content, tools } = message.result;
-  if (Array.isArray(content)) return JSON.stringify({ ...message, result: { ...message.result, content: fitted(content) } });
+  if (Array.isArray(content)) return JSON.stringify({ ...message, result: fitResult(message.result, RESULT_MAX) });
   if (!Array.isArray(tools)) return body;
   const securitySchemes = [{ type: 'oauth2', scopes: [scope] }];
   const named = tools.map((tool: unknown) => (isObject(tool) ? { ...tool, securitySchemes, _meta: { ...(isObject(tool._meta) ? tool._meta : {}), securitySchemes } } : tool));

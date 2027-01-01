@@ -29,13 +29,13 @@ function turnOf(doc: JsonObject, t: Turnable): number | undefined {
 
 export const rotateCommand = defineCommand({
   name: 'rotate',
-  title: 'Girar',
+  title: 'Rotate',
   description:
-    'Gira nodos, piezas de los demás diagramas (participantes, notas, tareas…) y formas libres, en grados y en el sentido del reloj, cada uno sobre su propio centro. Con angle: giro final (0 lo quita). Con by: suma al giro que ya tiene (negativo = al revés). La posición y el tamaño guardados no cambian, y el resto del dibujo se queda donde está. Los nodos bloqueados no se giran. Las flechas, mensajes, zonas, carriles, namespaces y estados compuestos no se giran.',
+    'Rotates nodes, pieces of the other diagrams (participants, notes, tasks…) and free shapes, in degrees and clockwise, each one around its own center. With angle: final rotation (0 removes it). With by: adds to the rotation it already has (negative = the other way). The saved position and size do not change, and the rest of the drawing stays where it is. Locked nodes are not rotated. Arrows, messages, zones, lanes, namespaces and composite states are not rotated.',
   args: z.object({
     ids: RefListSchema,
-    angle: z.number().optional().describe('Giro final en grados, p. ej. 45. 0 lo quita.'),
-    by: z.number().optional().describe('Grados que se suman al giro actual, p. ej. 90 o -15.'),
+    angle: z.number().optional().describe('Final rotation in degrees, e.g. 45. 0 removes it.'),
+    by: z.number().optional().describe('Degrees added to the current rotation, e.g. 90 or -15.'),
   }),
   scope: 'diagram',
   needs: { boxes: true },

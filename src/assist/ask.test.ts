@@ -142,7 +142,7 @@ describe('the repair of what is left wrong', () => {
     const told = turnText(lastTurn(asked[2]));
     expect(told).toMatch(/line 4:\d+ .*nada/);
     expect(told).toContain('in: a -> nada');
-    expect(told).toContain('crea "nada"');
+    expect(told).toContain('create "nada"');
   });
 
   it(`tries ${MAX_REPAIRS} times at most, and gives the copy with what is wrong`, async () => {
@@ -214,12 +214,12 @@ describe('what a request brings with it', () => {
     const { chat, asked } = scripted(uses('guide', { chapter: 'motion' }), says('ok'));
     await ask(inputOf({ prompt: 'Anima esto' }), depsOf(chat));
     const opening = turnText(asked[0]?.turns.at(-1));
-    expect(opening).toContain('### `motion`: una animación propia');
-    expect(opening).toContain('### Las acciones de un paso');
-    expect(opening).not.toContain('### Límites');
+    expect(opening).toContain('### `motion`: a custom animation');
+    expect(opening).toContain('### The actions of a step');
+    expect(opening).not.toContain('### Limits');
     const rest = turnText(lastTurn(asked[1]));
-    expect(rest).toContain('### Límites');
-    expect(rest).not.toContain('### `motion`: una animación propia');
+    expect(rest).toContain('### Limits');
+    expect(rest).not.toContain('### `motion`: a custom animation');
   });
 
   it('no chapter when it does not', async () => {

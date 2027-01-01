@@ -1,7 +1,7 @@
 import { DIAGRAM_TYPES } from 'oak-format/engine/dsl/vocab.js';
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
-import { commandHelp, commandIndex, offeredCommands } from './command-help.js';
+import { commandGroups, commandHelp, commandIndex, commandsHelp, offeredCommands } from './command-help.js';
 
 const lines = (text: string): string[] => text.split('\n').filter((line) => line.startsWith('- '));
 const namesOf = (text: string): string[] => lines(text).map((line) => line.slice(2, line.indexOf(':')));
@@ -45,7 +45,7 @@ describe('the help of a command', () => {
     const help = commandHelp(['packet_define']);
     expect(help).toContain('- set_packet {name, packet, level?}');
     expect(help).toContain('- remove_icon {name, level?, force?}');
-    expect(help).toContain('[archivo]');
+    expect(help).toContain('[file]');
   });
 
   test.each(offeredCommands().map((command) => [command.name, command] as const))('%s has help for all its arguments', (name, command) => {
@@ -59,9 +59,18 @@ describe('the help of a command', () => {
   });
 
   test('says which names are alike', () => {
-    expect(commandHelp(['add_edge'])).toMatch(/No hay un comando «add_edge».*add_node/);
+    expect(commandHelp(['add_edge'])).toMatch(/There is no command "add_edge".*add_node/);
     expect(commandHelp(['conect'])).toContain('connect');
-    expect(commandHelp(['raw_set'])).toContain('No hay un comando «raw_set»');
+    expect(commandHelp(['raw_set'])).toContain('There is no command "raw_set"');
+  });
+
+  test('is data for who reads data: the schema, the actions and the names that are not commands', () => {
+    const { commands, unknown } = commandsHelp(['align', 'packet_define', 'conect']);
+    expect(commands.map(({ name }) => name)).toEqual(['align', 'packet_define']);
+    expect(commands[0]).toMatchObject({ arguments: { properties: { mode: {} } } });
+    expect(commands[1]).toMatchObject({ wholeFile: true, actions: { set_packet: ['name', 'packet', 'level?'] } });
+    expect(unknown).toEqual([{ name: 'conect', alike: expect.arrayContaining(['connect']) }]);
+    expect(commandGroups('er').flatMap((group) => group.commands.map(({ name }) => name))).toContain('relation_key');
   });
 
   test('answers several at once, each one once', () => {

@@ -14,18 +14,18 @@ import { isRefusal, type Refusal } from './refs.js';
 import { defineCommand, edited, type Command, type CommandCtx, type CommandResult } from './types.js';
 
 const ACTIONS = ['set_style', 'rename_style', 'move_style', 'remove_style', 'set_color', 'rename_color', 'remove_color', 'set_base'] as const;
-const StyleName = nameText().describe('Estilo: page, zone, node, edge, shape o .nombre.');
-const ColorName = nameText().describe('Nombre del color (minúsculas, números y -).');
+const StyleName = nameText().describe('Style: page, zone, node, edge, shape or .name.');
+const ColorName = nameText().describe('Color name (lowercase, digits and -).');
 const Look = z
   .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.array(z.number()), z.array(z.string()), z.null()], { error: () => lookTexts().value }), { error: () => commandsTexts().look.notLook })
-  .describe('Propiedades del estilo; null quita una. Las demás quedan como están.');
+  .describe('Style properties; null removes one. The rest stay as they are.');
 const Place = z
   .number({ error: () => commandsTexts().schema.integer })
   .int({ error: () => commandsTexts().schema.integer })
   .min(0, { error: () => commandsTexts().schema.nonNegative })
-  .describe('Lugar nuevo del estilo, contando desde 0: uno posterior gana a los anteriores.');
+  .describe('New place of the style, counting from 0: a later one wins over the earlier ones.');
 const ColorValue = nameText().describe('Color #rrggbb.');
-const Base = z.union([nameText(), z.array(nameText()).min(1), z.null()]).describe('Estilo en el que se basa, o una lista de ellos: el último gana. null lo deja sin base.');
+const Base = z.union([nameText(), z.array(nameText()).min(1), z.null()]).describe('Style it is based on, or a list of them: the last one wins. null leaves it without a base.');
 
 const LookArgsSchema = z.discriminatedUnion(
   'action',
@@ -44,10 +44,10 @@ const LookArgsSchema = z.discriminatedUnion(
 type LookArgs = z.output<typeof LookArgsSchema>;
 
 const LookToolShape = {
-  action: z.enum(ACTIONS).describe('Qué hacer con el estilo o el color.'),
-  name: nameText().describe('Estilo (page, zone, node, edge, shape o .nombre) o color.'),
+  action: z.enum(ACTIONS).describe('What to do with the style or the color.'),
+  name: nameText().describe('Style (page, zone, node, edge, shape or .name) or color.'),
   look: Look.optional(),
-  to: z.union([nameText(), Place]).optional().describe('Nombre nuevo (rename_style, rename_color) o lugar desde 0 (move_style).'),
+  to: z.union([nameText(), Place]).optional().describe('New name (rename_style, rename_color) or place from 0 (move_style).'),
   value: ColorValue.optional(),
   base: Base.optional(),
   level: Level.optional(),
@@ -55,16 +55,16 @@ const LookToolShape = {
 };
 
 const DESCRIPTION =
-  'Crea, cambia, ordena, renombra y borra los estilos y los colores con nombre del archivo: un aspecto se define una vez y lo usan muchos elementos. Un estilo node, edge, zone o shape vale para todas las cajas y piezas, conexiones, zonas o formas libres, en los 13 tipos; page viste la página entera; uno .nombre, solo para los que lo llevan en class (se pone con style). Gana lo escrito en el propio elemento, después el último estilo de la lista. Acciones (campo action): ' +
-  'set_style {name, look}: crea el estilo o cambia solo esas propiedades; null quita una. Propiedades: fill, stroke, color, textColor (paleta, #rrggbb o un color del archivo), fillTo y fillAngle (degradado desde fill), radius (0 a 64), font, fontSize, align, valign, shadow, shadowColor, shadowX, shadowY (-64 a 64), shadowBlur (0 a 64), shadowOpacity (0 a 1), line, dash (lista [raya, hueco, …]; gana a line), weight (thin, normal, thick o 0.5 a 24), opacity (0 a 1), route, start, end, headSize (0.5 a 4), motion (none, dashes, dot, glow o una animación del archivo), speed, travel (forward, back, both), carry (un paquete del archivo que pasa siempre) y every (cada cuántos ms sale). ' +
-  `En cajas, piezas y zonas, también figure (${FIGURES.join(', ')}), subColor, iconColor, iconFill, titleFill, titleCase (${TITLE_CASES.join(', ')}) y titlePlace (${TITLE_PLACES.join(', ')}) (título de una zona), glow (0 a 40), glowColor, rotate, scale (0.25 a 4), shiftX y shiftY. En conexiones, corner (0 a 64), labelFill, labelStroke, labelColor, labelFont y labelSize. ` +
-  `En page: fill, fillTo y fillAngle (fondo), pattern (${PATTERNS.join(', ')}), patternColor, patternSize (6 a 200), aura y auraTo (luces del fondo), patternMotion y auraMotion (${BACK_MOTIONS.join(', ')}; mueven el dibujo y las luces) con speed, pad (0 a 200, aire alrededor), textColor, subColor, font, accent (color principal), surface (fondo de las piezas), stroke (líneas suaves) y series (lista de hasta 8 colores para ramas, barras y flujos). Un aspecto completo listo se pone con look_apply. ` +
-  'rename_style {name, to} y rename_color {name, to}: cambian el nombre y todos sus usos. ' +
-  'move_style {name, to}: lo pone en el lugar to, desde 0. ' +
-  'remove_style {name, force?} y remove_color {name, force?}: se niegan si algo lo usa y dicen dónde; force: true quita también esos usos. ' +
-  'set_color {name, value}: crea o cambia un color #rrggbb. ' +
-  'set_base {name, base}: el estilo .nombre toma lo que dice otro (hasta 4 niveles) y lo suyo gana; base null lo deja sin base. ' +
-  'En un archivo de varias páginas, level elige file (común) o page. Un solo paso deshacible.';
+  'Create, change, order, rename and delete the styles and named colors of the file: define a look once and many elements use it. A node, edge, zone or shape style applies to all boxes and pieces, connections, zones or free shapes, in all 13 types; page dresses the whole page; a .name one applies only to those that carry it in class (set it with style). What is written on the element itself wins, then the last style in the list. Actions (field action): ' +
+  'set_style {name, look}: creates the style or changes only those properties; null removes one. Properties: fill, stroke, color, textColor (palette, #rrggbb or a color of the file), fillTo and fillAngle (gradient from fill), radius (0 to 64), font, fontSize, align, valign, shadow, shadowColor, shadowX, shadowY (-64 to 64), shadowBlur (0 to 64), shadowOpacity (0 to 1), line, dash (list [dash, gap, …]; wins over line), weight (thin, normal, thick or 0.5 to 24), opacity (0 to 1), route, start, end, headSize (0.5 to 4), motion (none, dashes, dot, glow or an animation of the file), speed, travel (forward, back, both), carry (a packet of the file that always moves through) and every (how many ms between each one). ' +
+  `On boxes, pieces and zones, also figure (${FIGURES.join(', ')}), subColor, iconColor, iconFill, titleFill, titleCase (${TITLE_CASES.join(', ')}) and titlePlace (${TITLE_PLACES.join(', ')}) (title of a zone), glow (0 to 40), glowColor, rotate, scale (0.25 to 4), shiftX and shiftY. On connections, corner (0 to 64), labelFill, labelStroke, labelColor, labelFont and labelSize. ` +
+  `On page: fill, fillTo and fillAngle (background), pattern (${PATTERNS.join(', ')}), patternColor, patternSize (6 to 200), aura and auraTo (background lights), patternMotion and auraMotion (${BACK_MOTIONS.join(', ')}; they move the pattern and the lights) with speed, pad (0 to 200, space around), textColor, subColor, font, accent (main color), surface (background of the pieces), stroke (soft lines) and series (list of up to 8 colors for branches, bars and flows). Apply a complete ready look with look_apply. ` +
+  'rename_style {name, to} and rename_color {name, to}: change the name and all its uses. ' +
+  'move_style {name, to}: puts it at place to, from 0. ' +
+  'remove_style {name, force?} and remove_color {name, force?}: refuse if something uses it and say where; force: true also removes those uses. ' +
+  'set_color {name, value}: creates or changes a #rrggbb color. ' +
+  'set_base {name, base}: the .name style takes what another one says (up to 4 levels) and its own wins; base null leaves it without a base. ' +
+  'In a file with several pages, level picks file (shared) or page. One undoable step.';
 
 /** A class may come without its dot: `critico` is `.critico`. */
 const selectorOf = (name: string): string => (!isStyleSelector(name) && LOOK_NAME.test(name) ? `.${name}` : name);
@@ -136,7 +136,7 @@ function runLook(file: JsonObject, args: LookArgs, ctx: CommandCtx): CommandResu
 
 const styleRuleCommand = defineCommand({
   name: 'style_rule',
-  title: 'Estilos y colores',
+  title: 'Styles and colors',
   description: DESCRIPTION,
   args: LookArgsSchema,
   toolShape: LookToolShape,
@@ -155,12 +155,12 @@ function typesOf({ at, owner }: DefinitionLevel): string[] {
 
 const lookApplyCommand = defineCommand({
   name: 'look_apply',
-  title: 'Aspecto listo',
+  title: 'Ready look',
   description:
-    'Pone un aspecto completo al diagrama, de cualquier tipo: fondo, zonas, cajas y líneas a la vez. look: signal (oscuro con luces cian y morado, cuadrícula y brillo), blueprint (plano azul), terminal (verde sobre negro), paper (papel con letra a mano), pastel (claro y suave), ink (blanco y negro) o none, que lo quita. ' +
-    'Escribe los estilos page, zone, node y edge del archivo y reemplaza los que había; las clases, los colores con nombre y lo escrito en cada elemento no cambian. Después cada parte se ajusta con style_rule. En chart y sankey las piezas conservan los colores de su serie. En un archivo de varias páginas, level elige file (todas) o page. Un solo paso deshacible.',
+    'Give a diagram of any type a complete look: background, zones, boxes and lines at once. look: signal (dark with cyan and purple lights, grid and glow), blueprint (blueprint blue), terminal (green on black), paper (paper with handwriting), pastel (light and soft), ink (black and white) or none, which removes it. ' +
+    'It writes the page, zone, node and edge styles of the file and replaces the existing ones; classes, named colors and what is written on each element do not change. Then adjust each part with style_rule. In chart and sankey the pieces keep the colors of their series. In a file with several pages, level picks file (all) or page. One undoable step.',
   args: z.object({
-    look: z.enum(['none', ...READY_LOOKS]).describe('El aspecto, o none para quitarlo.'),
+    look: z.enum(['none', ...READY_LOOKS]).describe('The look, or none to remove it.'),
     level: Level.optional(),
   }),
   scope: 'file',

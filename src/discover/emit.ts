@@ -12,9 +12,9 @@ import {
   type DiscoveredPart,
   type Discovery,
   type LinkLabel,
-  type PartKind,
 } from './model.js';
 import type { ArchInput } from '../convert/shared.js';
+import { discoverTexts } from '../i18n/discover.js';
 import { countLabel } from '../model/diff.js';
 
 export type NodeInput = NonNullable<ArchInput['nodes']>[number];
@@ -24,8 +24,8 @@ export type EdgeInput = ArchInput['edges'][number];
 const HIDE_ABOVE = 40;
 const EXTERNAL_TITLE = 'Servicios';
 const ROOT_MARK = '(raíz)';
-/** How each kind of link reads to people, on the canvas and in reports. */
-export const LINK_TEXT: Record<LinkLabel, string> = { imports: 'importa', uses: 'usa', calls: 'llama a', 'depends on': 'depende de' };
+/** How each kind of link reads on the canvas; `word` gives it in the language of the diagram. */
+const LINK_TEXT: Record<LinkLabel, string> = { imports: 'importa', uses: 'usa', calls: 'llama a', 'depends on': 'depende de' };
 /** Imports are the common case, so their edges go without a label. */
 const EDGE_STYLE: Record<LinkLabel, { kind: EdgeKind; labeled: boolean }> = {
   imports: { kind: 'flow', labeled: false },
@@ -33,15 +33,6 @@ const EDGE_STYLE: Record<LinkLabel, { kind: EdgeKind; labeled: boolean }> = {
   calls: { kind: 'sync', labeled: true },
   'depends on': { kind: 'plain', labeled: true },
 };
-const KIND_NAMES: Record<PartKind, [one: string, many: string]> = {
-  app: ['app', 'apps'],
-  library: ['librería', 'librerías'],
-  module: ['módulo', 'módulos'],
-  store: ['almacén de datos', 'almacenes de datos'],
-  queue: ['cola o bus', 'colas o buses'],
-  external: ['servicio externo', 'servicios externos'],
-};
-
 const isDepPart = (part: DiscoveredPart): boolean => part.source.startsWith('dep:');
 
 /** The parts `toArchSpec` draws: with more than 40 parts, libraries and modules without links are left out. */
@@ -102,19 +93,19 @@ function archSpec(d: Discovery, lang: DrawLang | undefined): ArchInput {
   };
 }
 
-/** A short summary in Spanish: parts by kind, links and files read. */
+/** A short summary: parts by kind, links and files read. */
 export function formatDiscovery(d: Discovery): string {
-  const kinds = (Object.keys(KIND_NAMES) as PartKind[]).flatMap((kind) => {
+  const texts = discoverTexts();
+  const kinds = Object.entries(texts.kinds).flatMap(([kind, [one, many]]) => {
     const n = d.parts.filter((p) => p.kind === kind).length;
-    const [one, many] = KIND_NAMES[kind];
     return n > 0 ? [countLabel(n, one, many)] : [];
   });
   const lines = [
-    `${d.name}: ${countLabel(d.parts.length, 'pieza', 'piezas')}${kinds.length > 0 ? ` (${kinds.join(', ')})` : ''}, ` +
-      `${countLabel(d.links.length, 'conexión', 'conexiones')}, ${countLabel(d.scanned, 'archivo leído', 'archivos leídos')}.`,
+    `${d.name}: ${countLabel(d.parts.length, ...texts.parts)}${kinds.length > 0 ? ` (${kinds.join(', ')})` : ''}, ` +
+      `${countLabel(d.links.length, ...texts.connections)}, ${countLabel(d.scanned, ...texts.filesRead)}.`,
   ];
   const hidden = d.parts.length - visibleParts(d).length;
-  if (hidden > 0) lines.push(`Se ocultan ${countLabel(hidden, 'pieza sin conexiones', 'piezas sin conexiones')} para que el diagrama se lea mejor.`);
-  if (d.truncated) lines.push('Aviso: se alcanzó el límite de archivos; el mapa puede estar incompleto (usa maxFiles para leer más).');
+  if (hidden > 0) lines.push(texts.hidden(countLabel(hidden, ...texts.loose)));
+  if (d.truncated) lines.push(texts.cut);
   return lines.join('\n');
 }

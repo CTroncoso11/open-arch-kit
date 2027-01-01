@@ -1,0 +1,17 @@
+export const linkEs = {
+  notObject: 'El diagrama no es un objeto JSON.',
+  noClasses: 'No se encontraron clases, interfaces ni enums.',
+  noDataModel: 'No se encontró un modelo de datos (Prisma, TypeORM, MikroORM, Sequelize, Django o SQL).',
+  created: (doc: string) => `Creado: ${doc}`,
+  unreadable: (doc: string) => `No se cambió: ${doc} · tiene un error y no se puede leer. Ábrelo y corrígelo.`,
+  updated: (doc: string) => `Actualizado: ${doc}`,
+  proposed: (doc: string, changes: number) => `Propuesta: ${doc} · ${changes} ${changes === 1 ? 'cambio' : 'cambios'}`,
+  unchanged: (doc: string) => `Sin cambios: ${doc}`,
+  obsolete: (doc: string) => `Obsoleto: ${doc}`,
+  watchLost: (reason: string) => `Aviso: dejé de ver los cambios de archivos (${reason}); lo intento de nuevo.`,
+  updateFailed: (reason: string) => `Error al actualizar: ${reason}`,
+  tryingAgain: 'Lo intento de nuevo en un momento.',
+  watching: (repo: string) => `Vigilando ${repo}.`,
+  asProposals: 'Los cambios quedan como propuestas en el panel.',
+  byThemselves: 'Los cambios se suben solos.',
+};

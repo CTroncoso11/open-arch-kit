@@ -24,16 +24,16 @@ import { commandsTexts } from '../i18n/commands.js';
 import { nodeSelection } from './parts.js';
 
 const GANTT_ACTIONS = ['link', 'move', 'progress', 'add_task', 'collapse', 'dates', 'baseline', 'marker', 'holiday'] as const;
-const TASK_REF_HELP = 'Id de la tarea tal como aparece en el JSON, o su ruta JSON "sections.N.tasks.M".';
-const SECTION_REF_HELP = 'Sección destino: índice 0-based o ruta JSON "sections.N".';
-const MARKER_REF_HELP = 'Hito de fecha: ruta JSON "markers.N" o índice 0-based.';
+const TASK_REF_HELP = 'Task id as it appears in the JSON, or its JSON path "sections.N.tasks.M".';
+const SECTION_REF_HELP = 'Target section: 0-based index or JSON path "sections.N".';
+const MARKER_REF_HELP = 'Date marker: JSON path "markers.N" or 0-based index.';
 
 const TaskRef = z.string().min(1).describe(TASK_REF_HELP);
 const SectionRef = z.union([z.number().int().min(0), z.string().min(1)]).describe(SECTION_REF_HELP);
 const MarkerRef = z.union([z.string().min(1), z.number().int().min(0)]).describe(MARKER_REF_HELP);
-const Shift = z.number({ error: () => commandsTexts().gantt.shiftNumber }).describe('Días a desplazar (puede ser negativo).');
-const IsoDate = z.string().min(1).describe('Fecha ISO YYYY-MM-DD.');
-const MarkerColor = ShapeColorSchema.nullable().optional().describe('Color del hito; null quita el color (queda rojo).');
+const Shift = z.number({ error: () => commandsTexts().gantt.shiftNumber }).describe('Days to shift (can be negative).');
+const IsoDate = z.string().min(1).describe('ISO date YYYY-MM-DD.');
+const MarkerColor = ShapeColorSchema.nullable().optional().describe('Marker color; null removes the color (it stays red).');
 const MarkerOp = z.enum(['add', 'update', 'move', 'remove'], { error: () => commandsTexts().gantt.badMarkerOp });
 const HolidayOp = z.enum(['add', 'remove'], { error: () => commandsTexts().gantt.badHolidayOp });
 const BaselineOp = z.enum(['save', 'clear'], { error: () => commandsTexts().gantt.badBaselineOp });
@@ -49,9 +49,9 @@ const GanttArgsSchema = z.discriminatedUnion(
     z.object({
       action: z.literal('move'),
       task: TaskRef,
-      section: z.number().int().min(0).describe('Sección destino: índice 0-based.'),
-      index: z.number().int().min(0).describe('Posición dentro de la sección, contada antes del movimiento.'),
-      shift: Shift.optional().describe('Días que además se desplaza la tarea en el tiempo (opcional).'),
+      section: z.number().int().min(0).describe('Target section: 0-based index.'),
+      index: z.number().int().min(0).describe('Position inside the section, counted before the move.'),
+      shift: Shift.optional().describe('Days the task is also shifted in time (optional).'),
     }),
     z.object({
       action: z.literal('progress'),
@@ -64,22 +64,22 @@ const GanttArgsSchema = z.discriminatedUnion(
     z.object({
       action: z.literal('add_task'),
       section: SectionRef,
-      day: z.number().int().describe('Día UTC (número de día) donde empieza la tarea; alternativa a start.').optional(),
-      start: z.string().min(1).describe('Fecha de inicio YYYY-MM-DD; alternativa a day.').optional(),
-      label: z.string().min(1).describe('Nombre visible de la tarea (campo name).').optional(),
+      day: z.number().int().describe('UTC day (day number) where the task starts; alternative to start.').optional(),
+      start: z.string().min(1).describe('Start date YYYY-MM-DD; alternative to day.').optional(),
+      label: z.string().min(1).describe('Visible name of the task (field name).').optional(),
     }),
     z.object({
       action: z.literal('collapse'),
       section: SectionRef.optional(),
-      task: TaskRef.optional().describe('Tarea cuya sección se pliega o despliega; alternativa a section.'),
-      collapsed: z.boolean().optional().describe('true pliega, false despliega; omitido alterna.'),
+      task: TaskRef.optional().describe('Task whose section is collapsed or expanded; alternative to section.'),
+      collapsed: z.boolean().optional().describe('true collapses, false expands; omitted toggles.'),
     }),
     z.object({
       action: z.literal('dates'),
       task: TaskRef,
-      start: z.string().min(1).describe('Nueva fecha de inicio YYYY-MM-DD.').optional(),
-      end: z.string().min(1).describe('Nueva fecha de fin YYYY-MM-DD.').optional(),
-      shift: Shift.optional().describe('Desplaza la tarea N días como arrastrarla; no se combina con start/end.'),
+      start: z.string().min(1).describe('New start date YYYY-MM-DD.').optional(),
+      end: z.string().min(1).describe('New end date YYYY-MM-DD.').optional(),
+      shift: Shift.optional().describe('Shift the task N days like dragging it; do not combine with start/end.'),
     }),
     z.object({
       action: z.literal('baseline'),
@@ -90,14 +90,14 @@ const GanttArgsSchema = z.discriminatedUnion(
       op: MarkerOp,
       marker: MarkerRef.optional(),
       date: IsoDate.optional(),
-      label: z.string().describe('Etiqueta visible del hito de fecha.').optional(),
+      label: z.string().describe('Visible label of the date marker.').optional(),
       color: MarkerColor,
       shift: Shift.optional(),
     }),
     z.object({
       action: z.literal('holiday'),
       op: HolidayOp,
-      day: z.string().min(1).describe('Fecha del feriado YYYY-MM-DD.'),
+      day: z.string().min(1).describe('Holiday date YYYY-MM-DD.'),
     }),
   ],
   { error: () => commandsTexts().gantt.badAction(GANTT_ACTIONS.join(', ')) },
@@ -107,7 +107,7 @@ type GanttArgs = z.output<typeof GanttArgsSchema>;
 type ArgsOf<A extends GanttArgs['action']> = Extract<GanttArgs, { action: A }>;
 
 const GanttMcpShape = {
-  action: z.enum(GANTT_ACTIONS).describe('Acción a realizar sobre la carta Gantt.'),
+  action: z.enum(GANTT_ACTIONS).describe('Action to do on the Gantt chart.'),
   from: TaskRef.optional(),
   to: TaskRef.optional(),
   task: TaskRef.optional(),
@@ -127,16 +127,16 @@ const GanttMcpShape = {
 };
 
 const DESCRIPTION =
-  'Edita una carta Gantt (tipo gantt) como el editor; cada llamada es un solo paso deshacible. Las tareas se identifican por su id del JSON o por su ruta "sections.N.tasks.M"; las secciones por índice 0-based o ruta "sections.N"; los hitos de fecha por ruta "markers.N" o índice 0-based. Acciones (campo action): ' +
-  'link {from, to}: alterna la dependencia en la que «to» depende de «from» (la agrega o, si ya existe, la quita conservando la fecha dibujada de «to»); rechaza enlaces a sí misma o que formen un ciclo. ' +
-  'move {task, section, index, shift?}: cambia la tarea de fila colocándola en la sección destino en la posición index contada antes de quitar la tarea; nunca deja una sección sin tareas. shift opcional (días) además la desplaza en el tiempo en el mismo paso, como arrastrar la barra en el lienzo. ' +
-  'progress {task, pct}: fija el avance 0-100 redondeado a múltiplos de 5; 0 quita el avance; los hitos no tienen avance. ' +
-  'add_task {section, day o start, label?}: agrega al final de la sección una tarea nueva de 5 días con id nuevo; day es el número de día UTC y start una fecha ISO YYYY-MM-DD; si cae en día no hábil empieza el siguiente día hábil; label llena el nombre (campo name). ' +
-  'collapse {section o task, collapsed?}: pliega o despliega la sección indicada (o la sección de task); collapsed true pliega, false despliega y omitido alterna, como doble clic en el título. ' +
-  'dates {task, start?, end?, shift?}: usa el plan de fechas del editor; shift (días, puede ser negativo) mueve la barra o hito como arrastrarlo (salta fines de semana si workdays y feriados; si cae antes de sus predecesoras quita after; conserva la duración); start y/o end son fechas ISO YYYY-MM-DD y no se combinan con shift: mover start respeta dependencias como el arrastre y end cambia la duración (quita end), mínimo un día; los hitos solo aceptan start. ' +
-  'baseline {op: save|clear}: guarda las fechas dibujadas de todas las tareas como línea base (falla si el plan no resuelve) o la borra. ' +
-  'marker {op, marker?, date?, label?, color?, shift?}: hitos de fecha verticales; op add crea uno (date, label y color opcionales; por omisión fecha inicial del plan, «Fecha límite» y rojo), update cambia date/label/color (color null quita el color), move lo mueve con shift días o a date, remove lo elimina indicando marker. ' +
-  'holiday {op: add|remove, day}: agrega o quita un feriado YYYY-MM-DD; se guardan ordenados y sin repetir, y al quedar vacíos se borra la lista.';
+  'Edit a Gantt chart (type gantt) like the editor does; each call is one undoable step. Identify tasks by their JSON id or by their path "sections.N.tasks.M"; sections by 0-based index or path "sections.N"; date markers by path "markers.N" or 0-based index. Actions (field action): ' +
+  'link {from, to}: toggles the dependency where "to" depends on "from" (adds it or, if it exists, removes it and keeps the drawn date of "to"); refuses links to itself or links that form a cycle. ' +
+  'move {task, section, index, shift?}: moves the task to another row, placing it in the target section at position index counted before the task is taken out; never leaves a section without tasks. Optional shift (days) also shifts it in time in the same step, like dragging the bar on the canvas. ' +
+  'progress {task, pct}: sets progress 0-100 rounded to multiples of 5; 0 removes progress; milestones have no progress. ' +
+  'add_task {section, day or start, label?}: adds a new 5-day task with a new id at the end of the section; day is the UTC day number and start an ISO date YYYY-MM-DD; on a non-working day it starts the next working day; label fills the name (field name). ' +
+  'collapse {section or task, collapsed?}: collapses or expands the given section (or the section of task); collapsed true collapses, false expands and omitted toggles, like a double click on the title. ' +
+  'dates {task, start?, end?, shift?}: uses the date plan of the editor; shift (days, can be negative) moves the bar or milestone like dragging it (skips weekends if workdays, and holidays; if it falls before its predecessors it removes after; keeps the duration); start and/or end are ISO dates YYYY-MM-DD and do not combine with shift: moving start respects dependencies like dragging, and end changes the duration (removes end), one day minimum; milestones only accept start. ' +
+  'baseline {op: save|clear}: saves the drawn dates of all tasks as the baseline (fails if the plan does not resolve) or deletes it. ' +
+  'marker {op, marker?, date?, label?, color?, shift?}: vertical date markers; op add creates one (date, label and color optional; by default the first date of the plan, "Deadline" and red), update changes date/label/color (color null removes the color), move moves it by shift days or to date, remove deletes the given marker. ' +
+  'holiday {op: add|remove, day}: adds or removes a holiday YYYY-MM-DD; they are stored sorted and without repeats, and an empty list is deleted.';
 
 interface ResolvedTask {
   path: string;
@@ -420,7 +420,7 @@ function holidayEdit(doc: JsonObject, args: ArgsOf<'holiday'>): CommandResult {
 
 export const ganttEditCommand = defineCommand({
   name: 'gantt_edit',
-  title: 'Editar carta Gantt',
+  title: 'Edit Gantt chart',
   description: DESCRIPTION,
   args: GanttArgsSchema,
   toolShape: GanttMcpShape,

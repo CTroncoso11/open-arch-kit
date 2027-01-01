@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import * as Effect from 'effect/Effect';
 import type { Browser, KeyInput, Page } from 'puppeteer-core';
 import { z } from 'zod';
+import { filesTexts } from './i18n/files.js';
 import { attempt, closeQuietly, isTransient, messageOf, OutsideFailure } from './effects.js';
 import type { VideoChunk } from './live-motion.js';
 import { frameTimes, type FrameLoop } from 'oak-format/engine/motion-encode/loop.js';
@@ -27,7 +28,7 @@ const launch = (executablePath: string): Effect.Effect<Browser, OutsideFailure> 
 /** The first installed browser that starts: when one is there but does not start, the next one takes its place. */
 export const launchFirst = <A>(paths: readonly string[], start: (path: string) => Effect.Effect<A, OutsideFailure>): Effect.Effect<A, OutsideFailure> =>
   paths.length === 0
-    ? Effect.fail(new OutsideFailure({ message: 'No encontré Chrome/Edge. Define CHROME_PATH.', transient: false }))
+    ? Effect.fail(new OutsideFailure({ message: filesTexts().noBrowser, transient: false }))
     : Effect.firstSuccessOf(paths.map(start)).pipe(Effect.mapError((e) => new OutsideFailure({ message: e.message, transient: true, cause: e })));
 
 let shared: Promise<Browser> | undefined;
@@ -200,7 +201,7 @@ export async function htmlToFrames(html: string, opts: FrameOptions): Promise<Bu
       await document.fonts.ready;
     });
     const target = await page.$(opts.selector);
-    if (!target) throw new Error(`No encontré ${opts.selector} en la página.`);
+    if (!target) throw new Error(filesTexts().notOnPage(opts.selector));
     const frames: Buffer[] = [];
     for (const at of frameTimes(opts)) {
       await page.evaluate((ms: number) => {
@@ -269,7 +270,7 @@ const EncodedSchema = z.object({
 
 /** VP8 frames encoded by the browser's WebCodecs (no ffmpeg); sizes are rounded up to even numbers. */
 export async function encodeVp8(frames: readonly Buffer[], fps: number): Promise<EncodedVideo> {
-  if (frames.length === 0) throw new Error('No hay cuadros para el video.');
+  if (frames.length === 0) throw new Error(filesTexts().noFrames);
   return withStage('<!doctype html><meta charset="utf-8"><title>vp8</title>', async (page, url) => {
     await page.goto(url, { waitUntil: 'load', timeout: 30000 });
     const pngs = JSON.stringify(frames.map((f) => f.toString('base64')));

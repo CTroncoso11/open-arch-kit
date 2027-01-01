@@ -4,13 +4,13 @@ import { loadGuideBook } from './guide';
 
 describe('the guide in the browser', () => {
   test.each([
-    ['oak', '# Lenguaje'],
+    ['oak', '# The'],
     ['json', '# open-arch-kit'],
   ] as const)('cuts the %s reference', async (format, head) => {
     const book = await loadGuideBook(format);
     expect(book.format).toBe(format);
     expect(book.core.startsWith(head)).toBe(true);
-    expect(chapterOf(book, 'styles')?.text).toContain('dos o más elementos');
+    expect(chapterOf(book, 'styles')?.text).toContain('two or more elements');
   });
 
   test('is loaded once', () => {

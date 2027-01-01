@@ -159,9 +159,9 @@ const isArrow = (doc: JsonObject, r: Resizable): boolean => {
 
 const resizeCommand = defineCommand({
   name: 'resize',
-  title: 'Redimensionar',
+  title: 'Resize',
   description:
-    'Cambia el tamaño de nodos, formas libres, nodos de mapa mental o piezas de los demás diagramas (estas crecen enteras, con su texto: es su scale). Con handle + x, y: arrastra esa asa hasta el punto (las esquinas mantienen la proporción salvo keepRatio: false; los lados estiran un solo eje). Con w y/o h: tamaño nuevo con la esquina superior izquierda fija. reset: true quita el tamaño manual. El texto nunca queda más chico que lo que necesita. Un solo paso deshacible.',
+    'Resizes nodes, free shapes, mind map nodes or pieces of the other diagrams (these grow as a whole, with their text: it is their scale). With handle + x, y: drags that handle to the point (corners keep the ratio unless keepRatio: false; sides stretch a single axis). With w and/or h: new size with the top left corner fixed. reset: true removes the manual size. The text never gets smaller than what it needs. One undoable step.',
   args: z.object({
     ids: RefListSchema,
     handle: ResizeHandleSchema.optional(),

@@ -3,6 +3,7 @@ import { formatError } from 'oak-format/engine/names.js';
 import { commandByName, issuesText } from '../commands/index.js';
 import type { AskDeps, StepKind, StepState } from './ask.js';
 import type { Part, ToolAnswer, ToolCall, ToolSpec } from './chat.js';
+import { chapterTitle } from '../i18n/guide-chapters.js';
 import { commandHelpWithin } from './command-help.js';
 import { AssistCommandsSchema, checkCommands } from './commands.js';
 import { RefusedChange, type WorkingCopy } from './copy.js';
@@ -120,8 +121,8 @@ const guideTool = defineTool(
   ({ chapter: id }, { book, given = [] }) => {
     const chapter = chapterOf(book, id);
     if (!chapter) throw new RefusedChange(`There is no chapter "${id}". These are the chapters:\n${book.index}`);
-    if (!given.includes(id)) return said(chapter.text, chapter.title);
-    return said(`You have this chapter already, in the message of the request. This is all that was left out of it:\n${chapterParts(chapter).rest || 'nothing.'}`, chapter.title);
+    if (!given.includes(id)) return said(chapter.text, chapterTitle(chapter.id));
+    return said(`You have this chapter already, in the message of the request. This is all that was left out of it:\n${chapterParts(chapter).rest || 'nothing.'}`, chapterTitle(chapter.id));
   },
   WHOLE_LETTERS,
 );

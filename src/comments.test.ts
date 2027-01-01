@@ -54,14 +54,14 @@ describe('describeComments', () => {
       ),
     );
     expect(text.split('\n')).toEqual([
-      'Comentarios (2 · 1 sin resolver):',
-      '- c2 (sobre a): Ana: "¿Cloud Run?"',
+      'Comments (2 · 1 unresolved):',
+      '- c2 (on a): Ana: "¿Cloud Run?"',
       '    ↳ agente: "Sí"',
-      '- c1 (en 12,30) · resuelto: anónimo: "Mover"',
+      '- c1 (at 12,30) · resolved: anonymous: "Mover"',
     ]);
   });
 
   it('says when there are none', () => {
-    expect(describeComments([])).toBe('Comentarios: (ninguno)');
+    expect(describeComments([])).toBe('Comments: (none)');
   });
 });

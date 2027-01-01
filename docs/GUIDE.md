@@ -1,117 +1,117 @@
-# open-arch-kit — guía de specs
+# open-arch-kit — spec guide
 
-Un **diagrama** es un objeto JSON con `type`. También se puede escribir en el lenguaje de texto **.oak** (más corto, ver `docs/DSL.md`) o importar desde Mermaid (`.mmd`), D2 (`.d2`) o Structurizr (`.dsl`). El estilo es fijo: el de un informe de arquitectura.
+A **diagram** is a JSON object with `type`. You can also write it in the **.oak** text language (shorter, see `docs/DSL.md`) or import it from Mermaid (`.mmd`), D2 (`.d2`) or Structurizr (`.dsl`). The style is fixed: that of an architecture report.
 
-## Reglas de estilo (no negociables)
+## Style rules (non-negotiable)
 
-- Sobrio: tinta casi negra, marrón y neutros cálidos, acento naranja. **Amarillo oscuro solo para lo propuesto** (`prop`). **Rojo carmesí solo para riesgos** (`risk`).
-- Flechas de arquitectura: apuntan en el **sentido en que viaja el dato**. Quién inicia la conexión va en la etiqueta ("pull · inicia Core").
-- Etiquetas cortas: protocolo · puerto · verbo. Máximo ~40 caracteres; se cortan en líneas solas a 150 px.
-- No inventar datos. Lo estimado o propuesto se marca con `status: "prop"` o `variant: "prop"`.
-- La leyenda se arma sola con los tipos de línea y caja usados (`legend: false` la oculta).
+- Restrained: near-black ink, brown and warm neutrals, orange accent. **Dark yellow only for what is proposed** (`prop`). **Crimson red only for risks** (`risk`).
+- Architecture arrows: point in the **direction the data travels**. Put who starts the connection in the label ("pull · started by Core").
+- Short labels: protocol · port · verb. At most ~40 characters; they wrap on their own at 150 px.
+- Do not invent data. Mark what is estimated or proposed with `status: "prop"` or `variant: "prop"`.
+- The legend builds itself from the line and box types used (`legend: false` hides it).
 
-## Campos comunes de todo diagrama
+## Fields common to every diagram
 
-| Campo | Tipo | Uso |
+| Field | Type | Use |
 |---|---|---|
-| `type` | `flow`, `architecture`, `gantt`, `sequence`, `er`, `class`, `state`, `mindmap`, `gitgraph`, `chart`, `sankey`, `topic`, `wireframe` | obligatorio |
-| `kicker` | string | texto pequeño naranja sobre el título ("04 · Despliegue") |
-| `title` | string | título |
-| `lead` | string | bajada de 1–2 frases |
-| `direction` | `"right"` \| `"down"` | sentido del layout (default `right`) |
-| `aspect` | número | relación ancho/alto deseada. Corta filas largas en varias (flujos y arquitecturas sin zonas). Para una pantalla ancha usa 2–2.5 |
+| `type` | `flow`, `architecture`, `gantt`, `sequence`, `er`, `class`, `state`, `mindmap`, `gitgraph`, `chart`, `sankey`, `topic`, `wireframe` | required |
+| `kicker` | string | small orange text above the title ("04 · Deployment") |
+| `title` | string | title |
+| `lead` | string | standfirst of 1–2 sentences |
+| `direction` | `"right"` \| `"down"` | layout direction (default `right`) |
+| `aspect` | number | desired width/height ratio. Breaks long rows into several (flows and architectures without zones). For a wide screen use 2–2.5 |
 | `legend` | boolean | default `true` |
-| `format`, `colors`, `styles` | número, objeto, objeto | colores y estilos con nombre (ver **Estilos y colores con nombre**) |
-| `motions`, `packets`, `icons` | objetos | animaciones, paquetes e iconos propios (ver **Animación**) |
-| `animate` | objeto | los pasos de la reproducción y lo que pasa en cada uno (ver **Animación**) |
-| `datasets`, `bodies` | objetos | tablas de datos y textos de mensajes; con `"format": 3` (ver **Datos, cuerpos y vistas (format 3)**) |
-| `scenarios`, `taps`, `traces`, `heat` | lista, lista, lista, objeto | casos, toques, trazas y mapa de calor; con `"format": 3` (ver **Datos, cuerpos y vistas (format 3)**) |
-| `values`, `templates`, `transitions`, `effects`, `packages` | objetos | constantes, plantillas, entradas propias, efectos y paquetes de estilos; con `"format": 4` (ver **Reutilizar y compartir (format 4)**) |
-| `shapes` | lista | formas libres dibujadas encima del diagrama (ver abajo) |
-| `comments` | lista | notas fijadas para el panel; **nunca** se exportan (ver abajo) |
-| `positions` | objeto | flow, architecture, er, class, state: esquina de cada caja que se movió en el panel, `{ "api": { "x": 120, "y": 40 } }`. `"locked": true` la bloquea: no se mueve al arrastrar, alinear, distribuir ni al reordenar automáticamente (panel: «Bloquear posición») |
+| `format`, `colors`, `styles` | number, object, object | named colors and styles (see **Named styles and colors**) |
+| `motions`, `packets`, `icons` | objects | your own animations, packets and icons (see **Animation**) |
+| `animate` | object | the steps of the playback and what happens in each one (see **Animation**) |
+| `datasets`, `bodies` | objects | data tables and message texts; with `"format": 3` (see **Data, bodies and views (format 3)**) |
+| `scenarios`, `taps`, `traces`, `heat` | list, list, list, object | scenarios, taps, traces and heat map; with `"format": 3` (see **Data, bodies and views (format 3)**) |
+| `values`, `templates`, `transitions`, `effects`, `packages` | objects | constants, templates, your own entrances, effects and style packages; with `"format": 4` (see **Reuse and share (format 4)**) |
+| `shapes` | list | free shapes drawn on top of the diagram (see below) |
+| `comments` | list | pinned notes for the panel; they are **never** exported (see below) |
+| `positions` | object | flow, architecture, er, class, state: corner of each box that was moved in the panel, `{ "api": { "x": 120, "y": 40 } }`. `"locked": true` locks it: it does not move when you drag, align, distribute or rearrange automatically (panel: "Lock position") |
 
-Ids: solo letras, números, `_ . -`.
+Ids: only letters, numbers, `_ . -`.
 
-### Colores libres de los nodos (`fill`, `stroke`)
+### Free colors for nodes (`fill`, `stroke`)
 
-Los nodos de flow, architecture y state, las entidades de er y las clases de class aceptan `fill` (relleno) y `stroke` (borde) con un color libre `#rrggbb` (6 dígitos). Pisan el aspecto del tipo, la variante y el estado. Sobre un relleno oscuro el texto pasa a blanco solo. Úsalos con mesura: las reglas de estilo siguen valiendo (ámbar = propuesto, rojo = riesgo). Con `"format": 2` aceptan también la paleta (`teal`, `green`, `amber`, `red`, `gray`, `blue`) y el nombre de un color del archivo. Otro valor es un error de validación.
+The nodes of flow, architecture and state, the entities of er and the classes of class accept `fill` (background) and `stroke` (border) with a free color `#rrggbb` (6 digits). They override the look of the type, the variant and the status. On a dark fill the text turns white on its own. Use them sparingly: the style rules still apply (amber = proposed, red = risk). With `"format": 2` they also accept the palette (`teal`, `green`, `amber`, `red`, `gray`, `blue`) and the name of a color of the file. Any other value is a validation error.
 
-**Transparencia.** `fill`, `fillTo` y `stroke` aceptan también `#rgb`, `#rgba` y `#rrggbbaa`: el par final va de `00` (no se ve) a `ff` (sólido). `color`, `textColor` y `shadowColor` son sólidos; para todo un elemento usa `opacity`.
+**Transparency.** `fill`, `fillTo` and `stroke` also accept `#rgb`, `#rgba` and `#rrggbbaa`: the final pair goes from `00` (invisible) to `ff` (solid). `color`, `textColor` and `shadowColor` are solid; for a whole element use `opacity`.
 
 ```json
 {
   "type": "flow", "format": 2,
-  "colors": { "velo": "#2f6db533" },
-  "nodes": [ { "id": "api", "label": "API", "fill": "velo", "stroke": "#2f6db580" }, { "id": "db", "label": "Pedidos", "fill": "#e0f2fe80" } ],
+  "colors": { "veil": "#2f6db533" },
+  "nodes": [ { "id": "api", "label": "API", "fill": "veil", "stroke": "#2f6db580" }, { "id": "db", "label": "Orders", "fill": "#e0f2fe80" } ],
   "edges": [ { "from": "api", "to": "db" } ]
 }
 ```
 
 `{ "id": "api", "title": "Core API", "fill": "#e0f2fe", "stroke": "#2f6db5" }`
 
-En er y class, `fill` pinta la cabecera (el título pasa a blanco u oscuro según el fondo) y `stroke` el marco.
+In er and class, `fill` paints the header (the title turns white or dark depending on the background) and `stroke` the frame.
 
-### Borde, degradado y opacidad de los nodos
+### Border, gradient and opacity of nodes
 
-Necesitan `"format": 2` en la raíz. Valen en los mismos nodos que `fill` y `stroke`.
+They need `"format": 2` at the root. They apply to the same nodes as `fill` and `stroke`.
 
-| Campo | Valores |
+| Field | Values |
 |---|---|
-| `line` | `solid`, `dashed`, `dotted`: la línea del borde |
-| `dash` | `[raya, hueco, …]`: de 2 a 6 números de 0.5 a 64 píxeles; gana a `line` cuando están juntos |
-| `weight` | `thin` (1), `normal` (1.25), `thick` (2.4) o un número de 0.5 a 24: el ancho del borde |
-| `radius` | de 0 a 64 píxeles: las esquinas de las cajas rectangulares; las demás siluetas lo ignoran |
-| `fillTo` | un color: el segundo de un degradado que empieza en `fill` o, sin él, en el color normal de la caja |
-| `fillAngle` | de 0 a 360: la dirección del degradado. 90, de arriba abajo, por defecto |
-| `opacity` | de 0 a 1: todo el elemento |
-| `motion` | `none` o el nombre de una animación del archivo, que se repite siempre (ver **Animación**) |
+| `line` | `solid`, `dashed`, `dotted`: the border line |
+| `dash` | `[dash, gap, …]`: 2 to 6 numbers from 0.5 to 64 pixels; wins over `line` when both are present |
+| `weight` | `thin` (1), `normal` (1.25), `thick` (2.4) or a number from 0.5 to 24: the border width |
+| `radius` | 0 to 64 pixels: the corners of rectangular boxes; the other outlines ignore it |
+| `fillTo` | a color: the second one of a gradient that starts at `fill` or, without it, at the normal color of the box |
+| `fillAngle` | 0 to 360: the direction of the gradient. 90, top to bottom, by default |
+| `opacity` | 0 to 1: the whole element |
+| `motion` | `none` or the name of an animation of the file, which always repeats (see **Animation**) |
 
 `{ "id": "api", "title": "Core API", "fill": "#fff6ef", "fillTo": "#ffdcc7", "fillAngle": 120, "radius": 16, "dash": [8, 4] }`
 
-### Estilos y colores con nombre (`format`, `colors`, `styles`, `class`)
+### Named styles and colors (`format`, `colors`, `styles`, `class`)
 
-Cuando dos o más elementos llevan el mismo aspecto, defínelo una vez y dale su `class` a cada uno. Un aspecto que se usa una sola vez va en el propio elemento.
+When two or more elements have the same look, define it once and give its `class` to each one. A look used only once goes on the element itself.
 
 ```json
 {
   "type": "flow", "format": 2,
-  "colors": { "marca": "#c33c00" },
+  "colors": { "brand": "#c33c00" },
   "styles": {
     "node": { "order": 1, "shadow": "soft" },
-    ".critico": { "order": 2, "fill": "#fde8e8", "stroke": "marca", "weight": 2.5 },
-    ".pago": { "order": 3, "color": "marca", "weight": 3.5 }
+    ".critical": { "order": 2, "fill": "#fde8e8", "stroke": "brand", "weight": 2.5 },
+    ".payment": { "order": 3, "color": "brand", "weight": 3.5 }
   },
-  "nodes": [ { "id": "cobrar", "label": "Cobrar", "class": "critico" }, { "id": "guardar", "label": "Guardar", "class": ["critico"] } ],
-  "edges": [ { "from": "cobrar", "to": "guardar", "class": "pago" } ]
+  "nodes": [ { "id": "charge", "label": "Charge", "class": "critical" }, { "id": "save", "label": "Save", "class": ["critical"] } ],
+  "edges": [ { "from": "charge", "to": "save", "class": "payment" } ]
 }
 ```
 
-- `format`: `2`, `3`, `4`, `5` o `6`, en la raíz. `6` trae todo lo de `5` y deja poner partes y puertos en una plantilla (ver **Elementos (format 6)**). `5` trae todo lo de `4` y viste cada pieza, las zonas y la página. `2` trae esta sección y **Animación**; `3` trae todo lo de `2` y, además, datos, cuerpos, escenarios, `on tap`, trazas, heat, tablas vivas, medidores, gráficos con datos, acciones nuevas, `sankey` y `topic` (ver **Datos, cuerpos y vistas (format 3)**). `4` agrega constantes, plantillas, transiciones, efectos y paquetes (ver **Reutilizar y compartir (format 4)**). Sin él, usar algo de esto es un error que dice qué escribir. Los comandos lo agregan solos.
-- `colors`: nombre → `#rrggbb` (o con transparencia, `#rrggbbaa`, para fondos y bordes). Sirve en `fill`, `fillTo`, `stroke`, `color`, `textColor` y `shadowColor`, también dentro de una animación, un paquete o una acción.
-- `styles`: `node`, `edge` y `shape` son el aspecto de todas las cajas, conexiones y formas libres; `.nombre` es un estilo para usar con `class` (sin el punto). `order` es un entero obligatorio: entre dos clases gana la de mayor `order`.
-- Gana, de menos a más: el tema, el `kind` y el `status`; `node`, `edge` o `shape`; las clases, por su `order`; lo escrito en el elemento.
-- Propiedades de caja: `fill`, `fillTo`, `fillAngle`, `stroke`, `radius`, `textColor`, `font`, `fontSize`, `align`, `valign`, `shadow`, `shadowColor`, `shadowX`, `shadowY`, `shadowBlur`, `shadowOpacity`, `line`, `dash`, `weight`, `opacity`, `motion`. De conexión: `color`, `line`, `dash`, `weight`, `opacity`, `route`, `start`, `end`, `headSize`, `motion`, `speed`, `travel`, `carry`, `every` (en er y class, sin `line`, `dash`, `start` ni `end`). La tabla completa, los límites y qué hace un programa anterior con un archivo nuevo están en `docs/DSL.md`.
-- Un nombre que no existe se ignora al dibujar, con un aviso. `validate` y guardar sí lo dan como error.
-- En un documento de páginas, `format` va en la raíz. Los `colors`, `styles`, `motions`, `packets` e `icons` de la raíz valen en todas las páginas en línea; los de una página reemplazan enteros a los comunes del mismo nombre.
+- `format`: `2`, `3`, `4`, `5` or `6`, at the root. `6` brings everything in `5` and lets a template have parts and ports (see **Elements (format 6)**). `5` brings everything in `4` and dresses every piece, the zones and the page. `2` brings this section and **Animation**; `3` brings everything in `2` plus data, bodies, scenarios, `on tap`, traces, heat, live tables, gauges, charts with data, new actions, `sankey` and `topic` (see **Data, bodies and views (format 3)**). `4` adds constants, templates, transitions, effects and packages (see **Reuse and share (format 4)**). Without it, using any of this is an error that says what to write. The commands add it on their own.
+- `colors`: name → `#rrggbb` (or with transparency, `#rrggbbaa`, for backgrounds and borders). Works in `fill`, `fillTo`, `stroke`, `color`, `textColor` and `shadowColor`, also inside an animation, a packet or an action.
+- `styles`: `node`, `edge` and `shape` are the look of all boxes, connections and free shapes; `.name` is a style to use with `class` (without the dot). `order` is a required integer: between two classes, the one with the higher `order` wins.
+- From weakest to strongest: the theme, the `kind` and the `status`; `node`, `edge` or `shape`; the classes, by their `order`; what is written on the element.
+- Box properties: `fill`, `fillTo`, `fillAngle`, `stroke`, `radius`, `textColor`, `font`, `fontSize`, `align`, `valign`, `shadow`, `shadowColor`, `shadowX`, `shadowY`, `shadowBlur`, `shadowOpacity`, `line`, `dash`, `weight`, `opacity`, `motion`. Connection properties: `color`, `line`, `dash`, `weight`, `opacity`, `route`, `start`, `end`, `headSize`, `motion`, `speed`, `travel`, `carry`, `every` (in er and class, without `line`, `dash`, `start` or `end`). The full table, the limits and what an earlier program does with a new file are in `docs/DSL.md`.
+- A name that does not exist is ignored when drawing, with a warning. `validate` and saving do report it as an error.
+- In a document of pages, `format` goes at the root. The `colors`, `styles`, `motions`, `packets` and `icons` of the root apply to all inline pages; those of a page fully replace the common ones with the same name.
 
-### Orden de apilado (`z`)
+### Stacking order (`z`)
 
-Los nodos (flow, architecture, state, er, class) y las formas libres aceptan `z`: un entero (de -1000000 a 1000000) que fija quién se pinta encima cuando se solapan. Por defecto es 0 y mayor = más al frente; nodos y formas libres comparten la misma pila. Las aristas y las zonas no cambian. En `.oak`: `a "A" [z: 2]`; con 0 no se escribe. Un valor no entero o fuera de rango es un error de validación. En MCP, la herramienta `order` cambia las capas sin que calcules `z`: `{ ids, to }` con `to` = `front` (al frente), `back` (al fondo), `forward` o `backward` (un nivel; exigen exactamente un id). Con varios ids en `front`/`back` conservan su orden relativo; solo escribe los `z` que cambian (el `0` se quita) y no escribe nada si ya están ahí. `style` también acepta `z`, pero `order` es mejor para ordenar.
+Nodes (flow, architecture, state, er, class) and free shapes accept `z`: an integer (-1000000 to 1000000) that sets which one is painted on top when they overlap. The default is 0 and higher = closer to the front; nodes and free shapes share the same stack. Edges and zones do not change. In `.oak`: `a "A" [z: 2]`; 0 is not written. A value that is not an integer or is out of range is a validation error. In MCP, the `order` tool changes the layers without you computing `z`: `{ ids, to }` with `to` = `front` (to the front), `back` (to the back), `forward` or `backward` (one level; they require exactly one id). With several ids, `front`/`back` keep their relative order; it writes only the `z` values that change (`0` is removed) and writes nothing if they are already there. `style` also accepts `z`, but `order` is better for ordering.
 
 `{ "id": "api", "title": "Core API", "z": 2 }`
 
-### Todo se puede cambiar (`format 5`)
+### Everything can be changed (`format 5`)
 
-Con `"format": 5`, los 13 tipos de diagrama se visten por completo. Los comandos ponen el número solos.
+With `"format": 5`, all 13 diagram types can be dressed completely. The commands set the number on their own.
 
-- **La página**: `styles.page`, uno solo. `fill`, `fillTo` y `fillAngle` (fondo), `aura` y `auraTo` (dos luces suaves), `pattern` (`none`, `grid`, `dots`, `lines`, `cross`, `diagonal`) con `patternColor` y `patternSize` (6 a 200), `patternMotion` y `auraMotion` (`none`, `drift`, `pulse`: mueven el dibujo y las luces) con `speed`, `pad` (aire alrededor, 0 a 200), `textColor`, `subColor`, `font`, `accent` (color principal), `surface` y `stroke` (fondo y líneas suaves de las piezas) y `series` (hasta 8 colores).
-- **Las zonas**: `styles.zone` llega a zonas, carriles, namespaces, estados compuestos, bloques de sequence, secciones de gantt y pantallas de wireframe.
-- **Las piezas**: `styles.node` y `styles.edge` visten también las piezas y las líneas de sequence, gantt, mindmap, gitgraph, chart, wireframe, sankey y topic.
-- **La forma y la luz** de cajas, piezas y zonas: `figure` (`rect`, `pill`, `ellipse`, `cut`, `hexagon`, `slant`, `tag`, `ticket`, `diamond`), `glow` (0 a 40) y `glowColor`, y `subColor`. Solo cajas y piezas: `iconColor`, `iconFill`, `scale` (0.25 a 4), `rotate`, `shiftX` y `shiftY` (-4000 a 4000); sus conexiones las siguen. También `motion`: `none` o el nombre de una animación del archivo; las zonas también lo llevan. Solo zonas: `titleFill`, `titleCase` (`upper`, `plain`) y `titlePlace` (`inside`, `border`, `above`).
-- **Las líneas**: `corner` (0 a 64), `glow`, `glowColor`, `labelFill`, `labelStroke`, `labelColor`, `labelFont` y `labelSize`.
+- **The page**: `styles.page`, only one. `fill`, `fillTo` and `fillAngle` (background), `aura` and `auraTo` (two soft lights), `pattern` (`none`, `grid`, `dots`, `lines`, `cross`, `diagonal`) with `patternColor` and `patternSize` (6 to 200), `patternMotion` and `auraMotion` (`none`, `drift`, `pulse`: they move the drawing and the lights) with `speed`, `pad` (space around, 0 to 200), `textColor`, `subColor`, `font`, `accent` (main color), `surface` and `stroke` (soft background and lines of the pieces) and `series` (up to 8 colors).
+- **The zones**: `styles.zone` reaches zones, lanes, namespaces, composite states, sequence blocks, gantt sections and wireframe screens.
+- **The pieces**: `styles.node` and `styles.edge` also dress the pieces and lines of sequence, gantt, mindmap, gitgraph, chart, wireframe, sankey and topic.
+- **Shape and light** of boxes, pieces and zones: `figure` (`rect`, `pill`, `ellipse`, `cut`, `hexagon`, `slant`, `tag`, `ticket`, `diamond`), `glow` (0 to 40) and `glowColor`, and `subColor`. Boxes and pieces only: `iconColor`, `iconFill`, `scale` (0.25 to 4), `rotate`, `shiftX` and `shiftY` (-4000 to 4000); their connections follow them. Also `motion`: `none` or the name of an animation of the file; zones take it too. Zones only: `titleFill`, `titleCase` (`upper`, `plain`) and `titlePlace` (`inside`, `border`, `above`).
+- **The lines**: `corner` (0 to 64), `glow`, `glowColor`, `labelFill`, `labelStroke`, `labelColor`, `labelFont` and `labelSize`.
 
-Todas van en un estilo, en una clase o en el propio elemento; las de la página, solo en `styles.page`.
+All of them go in a style, in a class or on the element itself; those of the page, only in `styles.page`.
 
 ```json
 {
@@ -123,530 +123,530 @@ Todas van en un estilo, en una clase o en el propio elemento; las de la página,
     "edge": { "order": 3, "color": "#22d3ee", "labelColor": "#a5f3fc" }
   },
   "participants": [{ "id": "web", "label": "Web" }, { "id": "api", "label": "API", "figure": "hexagon" }],
-  "steps": [{ "from": "web", "to": "api", "label": "Pide" }]
+  "steps": [{ "from": "web", "to": "api", "label": "Requests" }]
 }
 ```
 
-El comando `look_apply` pone un aspecto completo de una vez: `signal`, `blueprint`, `terminal`, `paper`, `pastel` o `ink`; `none` lo quita.
+The `look_apply` command sets a complete look in one go: `signal`, `blueprint`, `terminal`, `paper`, `pastel` or `ink`; `none` removes it.
 
-### Estilo del texto (`textColor`, `font`, `fontSize`, `align`, `valign`)
+### Text style (`textColor`, `font`, `fontSize`, `align`, `valign`)
 
-Todos opcionales; sin ellos el texto se ve como siempre. Valen en nodos de flow, architecture y state, entidades de er, clases de class y formas libres `rect`, `ellipse`, `diamond` y `text`. En una flecha libre solo cuentan `textColor`, `font` y `fontSize`.
+All optional; without them the text looks as usual. They apply to nodes of flow, architecture and state, entities of er, classes of class and free shapes `rect`, `ellipse`, `diamond` and `text`. On a free arrow only `textColor`, `font` and `fontSize` count.
 
-| Campo | Valores |
+| Field | Values |
 |---|---|
-| `textColor` | `teal`, `green`, `amber`, `red`, `gray`, `blue` o `#rrggbb` |
-| `font` | `sans` (la del tema), `serif`, `mono`, `hand` (manuscrita). Usan fuentes del sistema, así que el SVG/PNG exportado se ve igual |
-| `fontSize` | 8 a 48. Escala todo el texto del elemento y las cajas automáticas crecen |
+| `textColor` | `teal`, `green`, `amber`, `red`, `gray`, `blue` or `#rrggbb` |
+| `font` | `sans` (the theme one), `serif`, `mono`, `hand` (handwritten). They use system fonts, so the exported SVG/PNG looks the same |
+| `fontSize` | 8 to 48. Scales all the text of the element and automatic boxes grow |
 | `align` | `left`, `center`, `right`: horizontal |
 | `valign` | `top`, `middle`, `bottom`: vertical |
 
-En er y class el estilo (y `align`/`valign`) afecta al título de la cabecera; las columnas y los miembros no cambian. En una cabecera ajustada al contenido, `valign` apenas se nota. El ícono de flow y architecture no se mueve: solo el texto.
+In er and class the style (and `align`/`valign`) affects the header title; columns and members do not change. In a header fitted to its content, `valign` is barely noticeable. The icon of flow and architecture does not move: only the text.
 
 `{ "id": "api", "title": "Core API", "textColor": "#7c3aed", "font": "serif", "fontSize": 16, "align": "right", "valign": "bottom" }`
 
-### Sombra y giro (`shadow`, `rotate`)
+### Shadow and rotation (`shadow`, `rotate`)
 
-Valen en nodos de flow, architecture y state, entidades de er, clases de class y formas libres (las flechas no los aceptan: es un error de validación). Sin ellos el dibujo queda como siempre.
+They apply to nodes of flow, architecture and state, entities of er, classes of class and free shapes (arrows do not accept them: it is a validation error). Without them the drawing stays as usual.
 
-| Campo | Valores |
+| Field | Values |
 |---|---|
-| `shadow` | `none` quita también la sombra que pone el tema; `soft` suave; `deep` más grande; `hard` corrida y sin difuminar |
-| `rotate` | grados en el sentido del reloj sobre el centro de la caja, de -360 a 360. En MCP, `rotate` guarda siempre un valor de 0 a 360 (sin incluirlo) y quita el campo si queda en 0; el resto del dibujo no se mueve y los nodos bloqueados no se giran |
+| `shadow` | `none` also removes the shadow set by the theme; `soft` soft; `deep` larger; `hard` offset and not blurred |
+| `rotate` | degrees clockwise around the center of the box, -360 to 360. In MCP, `rotate` always saves a value from 0 to 360 (not including it) and removes the field if it ends at 0; the rest of the drawing does not move and locked nodes are not rotated |
 
-Con `"format": 2`, la sombra se ajusta con estos campos. Sin `shadow` parten de `soft`; con `shadow: "none"` no hacen nada:
+With `"format": 2`, adjust the shadow with these fields. Without `shadow` they start from `soft`; with `shadow: "none"` they do nothing:
 
-| Campo | Valores |
+| Field | Values |
 |---|---|
-| `shadowColor` | un color |
-| `shadowX`, `shadowY` | de -64 a 64 píxeles. Con los dos en 0 y un color queda un halo |
-| `shadowBlur` | de 0 a 64 píxeles |
-| `shadowOpacity` | de 0 a 1 |
+| `shadowColor` | a color |
+| `shadowX`, `shadowY` | -64 to 64 pixels. With both at 0 and a color you get a halo |
+| `shadowBlur` | 0 to 64 pixels |
+| `shadowOpacity` | 0 to 1 |
 
-La posición y el tamaño guardados son los de la caja sin girar, y la sombra cae siempre hacia el mismo lado aunque el elemento esté girado. Las zonas, los carriles y los namespaces no se giran; un estado compuesto admite `shadow`, pero su `rotate` no se dibuja.
+The saved position and size are those of the box without rotation, and the shadow always falls to the same side even if the element is rotated. Zones, lanes and namespaces are not rotated; a composite state accepts `shadow`, but its `rotate` is not drawn.
 
 `{ "id": "api", "title": "Core API", "shadow": "deep", "rotate": 30 }` · `{ "id": "api", "title": "Core API", "shadowColor": "#c33c00", "shadowX": 0, "shadowY": 0, "shadowBlur": 20 }`
 
-### Formas libres (`shapes`)
+### Free shapes (`shapes`)
 
-Rectángulos, elipses, rombos, textos y flechas que se dibujan **encima** de cualquier tipo de diagrama, en todas las salidas (SVG, PNG, PDF, HTML). Sirven para marcar una zona ("revisar esto"), dejar una nota o señalar algo con una flecha. El dibujo crece solo para que quepan.
+Rectangles, ellipses, diamonds, texts and arrows drawn **on top** of any diagram type, in all outputs (SVG, PNG, PDF, HTML). Use them to mark a zone ("review this"), leave a note or point at something with an arrow. The drawing grows on its own so that they fit.
 
 ```json
 "shapes": [
-  { "id": "rev", "kind": "rect", "x": 618, "y": 238, "width": 472, "height": 80, "color": "amber", "group": "revision" },
-  { "id": "nota", "kind": "text", "x": 1120, "y": 16, "width": 250, "text": "El ack va después del COMMIT.", "color": "gray", "fill": true },
-  { "id": "a1", "kind": "arrow", "x": 1180, "y": 70, "x2": 1098, "y2": 138, "color": "red", "text": "ojo" }
+  { "id": "rev", "kind": "rect", "x": 618, "y": 238, "width": 472, "height": 80, "color": "amber", "group": "review" },
+  { "id": "note", "kind": "text", "x": 1120, "y": 16, "width": 250, "text": "The ack goes after the COMMIT.", "color": "gray", "fill": true },
+  { "id": "a1", "kind": "arrow", "x": 1180, "y": 70, "x2": 1098, "y2": 138, "color": "red", "text": "watch out" }
 ]
 ```
 
-| Campo | Uso |
+| Field | Use |
 |---|---|
-| `id` | único entre las formas y distinto de los ids del diagrama |
-| `kind` | `rect`, `ellipse`, `diamond`, `text`, `arrow`, `table`, `list`; también `triangle`, `right-triangle`, `pentagon`, `hexagon`, `octagon`, `star`, `cross`, `parallelogram`, `trapezoid`, `cloud`, `cylinder`, `cube`, `document`, `note`, `card`, `callout`, `callout-oval`, `callout-cloud`, `tape`, `heart`, `lightning`, `donut`, `no-symbol`, `frame`, `stick-figure`, `person`, `brace`, `bracket`, `swimlane`, `group-box`, `block-arrow`, `block-arrow-double`, `step`, `process-arrow`, `container`, `partial-rect`, `icon` (con `icon`) y, de UML, `subject`, `expansion-region`, `lifeline`, `activation`, `destroy`, `fragment`, `interaction-frame`, `gate`; con `"format": 3`, `chart` |
-| `direction`, `sides`, `fixed` | `direction` (`right`, `left`, `up`, `down`) en las que apuntan a un lado; `sides` en `partial-rect`; `fixed` guarda la proporción |
-| `x`, `y` | esquina superior izquierda (en `arrow`, el punto de inicio) |
-| `width`, `height` | tamaño (> 0). Opcional: si falta, sale del texto |
-| `x2`, `y2` | punto final de la flecha (obligatorio en `arrow`) |
-| `from`, `to` | solo en `arrow`: id del elemento de donde sale y al que llega (un nodo, una zona, una tarea u otra forma). Ese extremo se pega al borde del elemento y lo sigue cuando se mueve; `x, y` y `x2, y2` quedan de respaldo. Al borrar el elemento se borra la flecha |
-| `exit`, `enter` | solo en `arrow` pegada: lado del elemento por donde sale y entra (`top`, `right`, `bottom`, `left`); sin ellos se elige solo |
-| `route` | solo en `arrow`: `ortho`, `curved` o `straight` (default) |
-| `motion`, `speed`, `travel` | movimiento de la flecha (ver **Movimiento de las conexiones**). En las demás formas solo vale `motion`, con `none` o una animación del archivo |
-| `line`, `weight` | línea del borde o de la flecha: `solid`, `dashed`, `dotted`; `thin` (1), `normal` (1.5), `thick` (2.5) o, con `"format": 2`, un número de 0.5 a 24. El ancho de una flecha solo cambia con `"format": 2` |
-| `opacity`, `class`, `dash` | con `"format": 2`: opacidad de 0 a 1, estilos con nombre y rayas propias |
-| `headSize` | solo en `arrow`, con `"format": 2`: de 0.5 a 4, multiplica la punta |
-| `shadow`, `shadowColor`…, `rotate` | en todas menos `arrow`: sombra, su detalle y giro (ver **Sombra y giro**) |
-| `text` | texto; se corta en líneas como las etiquetas |
-| `color` | sin `color` toma el del tema (marrón); `teal`, `green`, `amber`, `red`, `gray`, `blue` — la paleta del tema; respeta las reglas de estilo (ámbar = propuesto, rojo = riesgo). También un color libre `#rrggbb` |
-| `fill` | `true`: relleno suave del color. Default `false`: solo el borde |
-| `group` | las formas con el mismo grupo se mueven juntas en el panel (Ctrl+G); un grupo puede ir dentro de otro (`"tarjeta/botones"`) y un doble clic entra en él para elegir una sola forma |
-| `chart`, `data` | con `"format": 3`, forma `chart`: tipo de gráfico (`bar`, `hbar`, `stacked`, `line`, `area`, `pie`, `donut`, `combo`, `scatter`, `radar`, `funnel`, `heatmap`) y consulta de datos `{ "from", "by"?, "sum"?, "count"?, "avg"?, "split"?, "x"?, "y"?, "color"?, "size"?, "max"?, "steps"?, "sort"?, "top"? }` (obligatorios); `text` es el título y `width`/`height` la caja. Sigue las filas del dataset en los pasos |
-| `table`, `show`, `tableRows` | con `"format": 3`: tabla viva de un dataset en una forma libre (`tableRows` de 1 a 20; en `.oak` se escribe `rows: 3`) |
+| `id` | unique among the shapes and different from the ids of the diagram |
+| `kind` | `rect`, `ellipse`, `diamond`, `text`, `arrow`, `table`, `list`; also `triangle`, `right-triangle`, `pentagon`, `hexagon`, `octagon`, `star`, `cross`, `parallelogram`, `trapezoid`, `cloud`, `cylinder`, `cube`, `document`, `note`, `card`, `callout`, `callout-oval`, `callout-cloud`, `tape`, `heart`, `lightning`, `donut`, `no-symbol`, `frame`, `stick-figure`, `person`, `brace`, `bracket`, `swimlane`, `group-box`, `block-arrow`, `block-arrow-double`, `step`, `process-arrow`, `container`, `partial-rect`, `icon` (with `icon`) and, from UML, `subject`, `expansion-region`, `lifeline`, `activation`, `destroy`, `fragment`, `interaction-frame`, `gate`; with `"format": 3`, `chart` |
+| `direction`, `sides`, `fixed` | `direction` (`right`, `left`, `up`, `down`) for those that point to a side; `sides` on `partial-rect`; `fixed` keeps the proportion |
+| `x`, `y` | top left corner (on `arrow`, the start point) |
+| `width`, `height` | size (> 0). Optional: if missing, it comes from the text |
+| `x2`, `y2` | end point of the arrow (required on `arrow`) |
+| `from`, `to` | only on `arrow`: id of the element it leaves from and of the one it reaches (a node, a zone, a task or another shape). That end sticks to the border of the element and follows it when it moves; `x, y` and `x2, y2` remain as a fallback. Deleting the element deletes the arrow |
+| `exit`, `enter` | only on a stuck `arrow`: side of the element where it leaves and enters (`top`, `right`, `bottom`, `left`); without them it is chosen automatically |
+| `route` | only on `arrow`: `ortho`, `curved` or `straight` (default) |
+| `motion`, `speed`, `travel` | movement of the arrow (see **Connection movement**). On other shapes only `motion` applies, with `none` or an animation of the file |
+| `line`, `weight` | line of the border or of the arrow: `solid`, `dashed`, `dotted`; `thin` (1), `normal` (1.5), `thick` (2.5) or, with `"format": 2`, a number from 0.5 to 24. The width of an arrow only changes with `"format": 2` |
+| `opacity`, `class`, `dash` | with `"format": 2`: opacity from 0 to 1, named styles and your own dashes |
+| `headSize` | only on `arrow`, with `"format": 2`: 0.5 to 4, multiplies the arrowhead |
+| `shadow`, `shadowColor`…, `rotate` | on all but `arrow`: shadow, its details and rotation (see **Shadow and rotation**) |
+| `text` | text; it wraps into lines like labels |
+| `color` | without `color` it takes the theme one (brown); `teal`, `green`, `amber`, `red`, `gray`, `blue` — the theme palette; follows the style rules (amber = proposed, red = risk). Also a free color `#rrggbb` |
+| `fill` | `true`: soft fill of the color. Default `false`: border only |
+| `group` | shapes with the same group move together in the panel (Ctrl+G); a group can go inside another (`"card/buttons"`) and a double click enters it to pick a single shape |
+| `chart`, `data` | with `"format": 3`, `chart` shape: chart type (`bar`, `hbar`, `stacked`, `line`, `area`, `pie`, `donut`, `combo`, `scatter`, `radar`, `funnel`, `heatmap`) and data query `{ "from", "by"?, "sum"?, "count"?, "avg"?, "split"?, "x"?, "y"?, "color"?, "size"?, "max"?, "steps"?, "sort"?, "top"? }` (required); `text` is the title and `width`/`height` the box. It follows the rows of the dataset during the steps |
+| `table`, `show`, `tableRows` | with `"format": 3`: live table of a dataset in a free shape (`tableRows` from 1 to 20; in `.oak` you write `rows: 3`) |
 
-**Coordenadas:** las mismas del dibujo que usa `positions` (unidades del SVG, 1 = 1 px; el origen es la esquina del área del diagrama, sin el título). En los tipos sin `positions` (gantt, chart, mindmap…) son las coordenadas del SVG generado.
+**Coordinates:** the same ones of the drawing that `positions` uses (SVG units, 1 = 1 px; the origin is the corner of the diagram area, without the title). In types without `positions` (gantt, chart, mindmap…) they are the coordinates of the generated SVG.
 
-**Unir formas en el panel:** toda forma tiene los mismos controles que un nodo, en cualquier tipo de diagrama. Al pasar el mouse aparecen cuatro puntos: arrastra uno hasta otro elemento para unirlos. Al seleccionarla aparecen los «+»: eligen qué sigue y lo dejan conectado. Entre dos nodos se crea una conexión del diagrama; si uno es una forma libre, una flecha pegada a los dos. Al arrastrar, el destino se ilumina, muestra sus cuatro puntos y se ve la flecha exacta que va a quedar: suelta sobre un punto para fijar por qué lado entra, o en el centro para que se elija solo.
+**Joining shapes in the panel:** every shape has the same controls as a node, in any diagram type. Hovering shows four dots: drag one to another element to join them. Selecting it shows the «+» buttons: they pick what comes next and leave it connected. Between two nodes a diagram connection is created; if one is a free shape, an arrow stuck to both. While you drag, the target lights up, shows its four dots and you see the exact arrow that will result: drop on a dot to fix the side it enters by, or in the center to let it be chosen automatically.
 
-**Dibujar elementos:** en flow, architecture, er, class y state, las herramientas de la barra (rectángulo, elipse, rombo) crean el elemento del diagrama con ese aspecto cuando existe. Con Alt, o al encerrar otros elementos, dibujan una forma libre.
+**Drawing elements:** in flow, architecture, er, class and state, the toolbar tools (rectangle, ellipse, diamond) create the diagram element with that look when it exists. With Alt, or when you enclose other elements, they draw a free shape.
 
-### Comentarios (`comments`)
+### Comments (`comments`)
 
-Notas fijadas en el dibujo, con respuestas, para revisar en el panel. **No se dibujan** en ninguna exportación.
+Notes pinned on the drawing, with replies, for reviewing in the panel. They are **not drawn** in any export.
 
 ```json
 "comments": [
   { "id": "c1", "x": 1080, "y": 240, "on": "history", "by": "Ana", "at": "2026-12-14T10:00:00Z",
-    "text": "¿El histórico entra en esta fase?", "resolved": false,
-    "replies": [ { "by": "Luis", "at": "2026-12-14T11:30:00Z", "text": "En la siguiente." } ] }
+    "text": "Is the history part of this phase?", "resolved": false,
+    "replies": [ { "by": "Luis", "at": "2026-12-14T11:30:00Z", "text": "In the next one." } ] }
 ]
 ```
 
-- `on`: id del elemento al que se pega (nodo, zona, tarea, forma…). Debe existir. Con `on`, el comentario se ubica en la esquina superior derecha de ese elemento; sin `on`, en `x`, `y`.
-- `at`: fecha y hora ISO. `resolved` (default `false`) y `replies` (default `[]`) son opcionales.
+- `on`: id of the element it sticks to (node, zone, task, shape…). It must exist. With `on`, the comment is placed at the top right corner of that element; without `on`, at `x`, `y`.
+- `at`: ISO date and time. `resolved` (default `false`) and `replies` (default `[]`) are optional.
 
-### Conexiones (`edges`)
+### Connections (`edges`)
 
 `{ "from": "a", "to": "b", "label": "TCP 5432 · TLS", "kind": "flow" }`
 
-| `kind` | Dibujo | Uso |
+| `kind` | Drawing | Use |
 |---|---|---|
-| `flow` (default) | sólida, punta llena naranja | dato en un sentido |
-| `both` | sólida, dos puntas | dato en ambos sentidos |
-| `ret` | punteada gris, punta abierta | dependencia / retorno / logs |
-| `prop` | punteada amarillo oscuro | conexión propuesta |
-| `risk` | sólida roja | camino con riesgo |
-| `sync` | sólida, punta llena | UML llamada síncrona |
-| `async` | sólida, punta abierta | UML mensaje asíncrono |
-| `plain` | línea sin punta | asociación |
+| `flow` (default) | solid, filled orange arrowhead | data in one direction |
+| `both` | solid, two arrowheads | data in both directions |
+| `ret` | gray dashed, open arrowhead | dependency / return / logs |
+| `prop` | dark yellow dashed | proposed connection |
+| `risk` | solid red | path with risk |
+| `sync` | solid, filled arrowhead | UML synchronous call |
+| `async` | solid, open arrowhead | UML asynchronous message |
+| `plain` | line without arrowhead | association |
 
-El `kind` da el aspecto por defecto; estos campos opcionales lo pisan uno a uno. Sirven en `edges` de flow y architecture y en `transitions` de state; en `relations` de er y class, todos menos `line` y `dash`:
+`kind` gives the default look; these optional fields override it one by one. They work on `edges` of flow and architecture and on `transitions` of state; on `relations` of er and class, all except `line` and `dash`:
 
-| Campo | Valores | Default |
+| Field | Values | Default |
 |---|---|---|
-| `route` | `ortho` (tramos rectos en ángulo), `curved` (curva suave), `straight` (línea recta entre los bordes) | `ortho` |
-| `line` | `solid`, `dashed`, `dotted` | la del `kind` (`ret` y `prop` = guiones) |
-| `dash` | `[raya, hueco, …]`: de 2 a 6 números de 0.5 a 64; gana a `line` cuando están juntos | |
-| `weight` | `thin` (1), `normal` (1.4), `thick` (2.4) o un número de 0.5 a 24 | la del `kind`; la punta crece con el número |
-| `color` | `teal`, `green`, `amber`, `red`, `gray`, `blue`, `#rrggbb` o un color del archivo | el del `kind`; la punta toma el mismo color |
-| `start`, `end` | las puntas: `none`, `arrow`, `open`, `triangle`, `triangle-filled`, `diamond`, `diamond-filled`, `circle`, `circle-filled`, `cross`, `slash`, `cf-one`, `cf-zero-one`, `cf-many`, `cf-zero-many` | las del `kind` |
-| `fromCard`, `toCard`, `fromRole`, `toRole` | texto en cada extremo (multiplicidad y papel) | |
-| `headSize` | de 0.5 a 4: multiplica la punta | 1 |
-| `opacity` | de 0 a 1 | 1 |
-| `class` | uno o más estilos del archivo | |
+| `route` | `ortho` (straight segments at right angles), `curved` (smooth curve), `straight` (straight line between the borders) | `ortho` |
+| `line` | `solid`, `dashed`, `dotted` | that of the `kind` (`ret` and `prop` = dashes) |
+| `dash` | `[dash, gap, …]`: 2 to 6 numbers from 0.5 to 64; wins over `line` when both are present | |
+| `weight` | `thin` (1), `normal` (1.4), `thick` (2.4) or a number from 0.5 to 24 | that of the `kind`; the arrowhead grows with the number |
+| `color` | `teal`, `green`, `amber`, `red`, `gray`, `blue`, `#rrggbb` or a color of the file | that of the `kind`; the arrowhead takes the same color |
+| `start`, `end` | the arrowheads: `none`, `arrow`, `open`, `triangle`, `triangle-filled`, `diamond`, `diamond-filled`, `circle`, `circle-filled`, `cross`, `slash`, `cf-one`, `cf-zero-one`, `cf-many`, `cf-zero-many` | those of the `kind` |
+| `fromCard`, `toCard`, `fromRole`, `toRole` | text at each end (multiplicity and role) | |
+| `headSize` | 0.5 to 4: multiplies the arrowhead | 1 |
+| `opacity` | 0 to 1 | 1 |
+| `class` | one or more styles of the file | |
 
-`opacity`, `class`, `dash`, `headSize`, un `weight` con número, un color con nombre propio y, en er y class, `color` y `weight` necesitan `"format": 2`.
+`opacity`, `class`, `dash`, `headSize`, a numeric `weight`, a color with its own name and, in er and class, `color` and `weight` need `"format": 2`.
 
 `{ "from": "ok", "to": "e", "label": "no", "kind": "risk", "route": "curved", "line": "dashed" }`
 
-#### Movimiento de las conexiones (`motion`, `speed`, `travel`)
+#### Connection movement (`motion`, `speed`, `travel`)
 
-Valen en las conexiones de flow, architecture y state, en las relaciones de er y class y en las flechas libres. Sin ellos la conexión se mueve como diga la animación elegida, igual que siempre.
+They apply to the connections of flow, architecture and state, to the relations of er and class and to free arrows. Without them the connection moves as the chosen animation says, as usual.
 
-| Campo | Valores |
+| Field | Values |
 |---|---|
-| `motion` | `none` (quieta siempre, también en la animación de pulsos), `dashes` (guiones que avanzan), `dot` (un punto que viaja), `glow` (la línea late) o, con `"format": 2`, el nombre de una animación del archivo |
+| `motion` | `none` (always still, also in the pulse animation), `dashes` (dashes that advance), `dot` (a dot that travels), `glow` (the line throbs) or, with `"format": 2`, the name of an animation of the file |
 | `speed` | `slow`, `normal`, `fast` |
-| `travel` | `forward` (normal), `back` (al revés) o `both` (va y vuelve). Solo cuenta con `motion` `dashes` o `dot`, o con `carry`. Necesita `"format": 2` |
-| `carry` | un paquete del archivo que pasa siempre por la conexión (no en flechas libres). Necesita `"format": 2` |
-| `every` | cada cuántos milisegundos sale un paquete de `carry`: de 200 a 60000; 1200 por defecto |
+| `travel` | `forward` (normal), `back` (reversed) or `both` (goes and returns). It only counts with `motion` `dashes` or `dot`, or with `carry`. Needs `"format": 2` |
+| `carry` | a packet of the file that always passes along the connection (not on free arrows). Needs `"format": 2` |
+| `every` | how many milliseconds between `carry` packets: 200 to 60000; 1200 by default |
 
-`{ "from": "api", "to": "db", "motion": "dot", "speed": "fast" }` · `{ "from": "api", "to": "db", "carry": "pedido", "every": 900 }`
+`{ "from": "api", "to": "db", "motion": "dot", "speed": "fast" }` · `{ "from": "api", "to": "db", "carry": "order", "every": 900 }`
 
-En la misma conexión son un error `carry` con `motion: "dot"`, y `speed` con una animación propia si no hay `carry`. Con `carry`, `speed` cambia la velocidad del paquete. Si uno viene de un estilo, gana lo escrito en la conexión.
+On the same connection these are errors: `carry` with `motion: "dot"`, and `speed` with your own animation if there is no `carry`. With `carry`, `speed` changes the speed of the packet. If one comes from a style, what is written on the connection wins.
 
-Una conexión con `motion` se mueve sola en el HTML y en las salidas animadas (SVG, GIF, WebP, WebM, MP4), con cualquier animación o sin ninguna: en `build` empieza cuando ya apareció y en `walkthrough` se atenúa con su paso. `speed` sin `motion` cambia la velocidad del movimiento que ponga la animación. En los archivos en bucle el período se ajusta un poco para que el final calce con el comienzo; con `slow` el bucle sin animación dura 4 s en vez de 2, salvo en los guiones. Con movimiento reducido el dibujo queda quieto y completo, y las salidas fijas (SVG, PNG, PDF) no cambian.
+A connection with `motion` moves on its own in HTML and in animated outputs (SVG, GIF, WebP, WebM, MP4), with any animation or none: in `build` it starts once it has appeared and in `walkthrough` it dims with its step. `speed` without `motion` changes the speed of the movement set by the animation. In looping files the period is adjusted slightly so that the end matches the start; with `slow` the loop without animation lasts 4 s instead of 2, except for dashes. With reduced motion the drawing stays still and complete, and static outputs (SVG, PNG, PDF) do not change.
 
-Lo que no para nunca (`every` y la duración de una animación propia) va al tiempo que escribes, y un GIF o un video dura hasta que todo vuelve a empezar junto: unos 2 segundos como mínimo. Si en 20 segundos los tiempos no coinciden en un cuadro entero, Oak los cambia un 2 % como máximo para que la vuelta cierre. Si eso no alcanza, prueba lo mismo hasta 40 segundos y después hasta 60. Y si coincidieran todavía más tarde, los cambia lo menos que puede. Con pasos, o con una duración total escrita en `animate`, manda esa duración y lo que no para va un poco más rápido o más lento para caber en ella, pero la vuelta nunca es más corta que el `every` o la animación más lentos.
+What never stops (`every` and the duration of your own animation) runs at the time you write, and a GIF or a video lasts until everything starts again together: about 2 seconds at least. If in 20 seconds the times do not meet on a whole frame, Oak changes them by 2 % at most so that the loop closes. If that is not enough, it tries the same up to 40 seconds and then up to 60. And if they would meet even later, it changes them as little as it can. With steps, or with a total duration written in `animate`, that duration rules and what never stops runs a bit faster or slower to fit in it, but the loop is never shorter than the slowest `every` or animation.
 
-Las etiquetas se ubican después de trazar todas las conexiones: no tapan nodos, otras etiquetas ni (si hay lugar) las líneas de otras conexiones. Las ramas de una decisión salen por lados distintos del rombo cuando el lado hacia el destino ya está ocupado. Qué pasa de este aspecto a Mermaid y qué vuelve: ver **Estilos en Mermaid**.
+Labels are placed after all connections are routed: they do not cover nodes, other labels or (if there is room) the lines of other connections. The branches of a decision leave from different sides of the diamond when the side toward the target is already taken. What of this look passes to Mermaid and what comes back: see **Styles in Mermaid**.
 
-## Animación (`animate`, `motions`, `packets`, `icons`)
+## Animation (`animate`, `motions`, `packets`, `icons`)
 
-`animate` guarda el guion de la reproducción, en cualquier tipo de diagrama. Con él, las salidas animadas (SVG, GIF, WebP, WebM, MP4) cuentan la historia por pasos; el HTML también, si los pasos tienen acciones. Todo lo que sigue, salvo `animate` con pasos de `ids`, necesita `"format": 2`; las acciones nuevas y los campos de un paquete necesitan `"format": 3` (ver **Datos, cuerpos y vistas (format 3)**).
+`animate` holds the script of the playback, in any diagram type. With it, animated outputs (SVG, GIF, WebP, WebM, MP4) tell the story step by step; HTML too, if the steps have actions. Everything that follows, except `animate` with steps of `ids`, needs `"format": 2`; the new actions and the fields of a packet need `"format": 3` (see **Data, bodies and views (format 3)**).
 
 ```json
 {
-  "type": "architecture", "format": 2, "title": "Compra",
-  "colors": { "listo": "#2f7d4f" },
-  "motions": { "latido": { "durationMs": 600, "frames": [ { "at": 0, "scale": 1 }, { "at": 50, "scale": 1.1, "ease": "out" }, { "at": 100, "scale": 1 } ] } },
-  "packets": { "pedido": { "label": "Pedido", "color": "amber", "shape": "pill", "size": 20, "trail": true }, "recibo": { "color": "listo" } },
-  "nodes": [ { "id": "app", "title": "App" }, { "id": "api", "title": "API" }, { "id": "db", "title": "Pedidos" } ],
-  "edges": [ { "from": "app", "to": "api", "label": "Paga" }, { "from": "api", "to": "db", "label": "Guarda" } ],
+  "type": "architecture", "format": 2, "title": "Purchase",
+  "colors": { "ready": "#2f7d4f" },
+  "motions": { "heartbeat": { "durationMs": 600, "frames": [ { "at": 0, "scale": 1 }, { "at": 50, "scale": 1.1, "ease": "out" }, { "at": 100, "scale": 1 } ] } },
+  "packets": { "order": { "label": "Order", "color": "amber", "shape": "pill", "size": 20, "trail": true }, "receipt": { "color": "ready" } },
+  "nodes": [ { "id": "app", "title": "App" }, { "id": "api", "title": "API" }, { "id": "db", "title": "Orders" } ],
+  "edges": [ { "from": "app", "to": "api", "label": "Pays" }, { "from": "api", "to": "db", "label": "Saves" } ],
   "animate": { "preset": "scene", "loop": true, "steps": [
-    { "label": "Sale el pedido", "actions": [
-      { "do": "send", "packet": "pedido", "path": ["app", "api"], "overMs": 1000, "then": [
-        { "do": "play", "motion": "latido", "on": "api" },
-        { "do": "send", "packet": "pedido", "path": ["api", "db"], "overMs": 800, "then": [
-          { "do": "set", "on": "db", "look": { "fill": "#e3f4e1", "stroke": "listo" }, "overMs": 300 }
+    { "label": "The order leaves", "actions": [
+      { "do": "send", "packet": "order", "path": ["app", "api"], "overMs": 1000, "then": [
+        { "do": "play", "motion": "heartbeat", "on": "api" },
+        { "do": "send", "packet": "order", "path": ["api", "db"], "overMs": 800, "then": [
+          { "do": "set", "on": "db", "look": { "fill": "#e3f4e1", "stroke": "ready" }, "overMs": 300 }
         ] }
       ] }
     ] },
-    { "label": "Vuelve el recibo", "holdMs": 2500, "actions": [
-      { "do": "send", "packet": "recibo", "path": ["db", "api", "app"] }
+    { "label": "The receipt comes back", "holdMs": 2500, "actions": [
+      { "do": "send", "packet": "receipt", "path": ["db", "api", "app"] }
     ] }
   ] }
 }
 ```
 
-- `animate`: `preset`, `durationMs` (la vuelta entera; estira o encoge todo por igual), `loop` (default `true`) y `steps`.
-- `preset`: `build` (los elementos aparecen acumulándose), `walkthrough` (un paso resaltado y el resto atenuado), `pulse` (todo visible y las conexiones en marcha; no corre las acciones) y `scene` (todo visible y solo se mueven las acciones; es el que se usa si hay acciones y no nombras ninguno).
-- Paso: `ids`, `edges` (`[{ "from", "to" }]`), `label` (el texto bajo el dibujo), `holdMs` y `actions`. Lleva al menos `ids`, `actions` o `label`. Con acciones dura hasta que termina la última, o `holdMs` si es más largo.
+- `animate`: `preset`, `durationMs` (the whole loop; stretches or shrinks everything equally), `loop` (default `true`) and `steps`.
+- `preset`: `build` (elements appear and accumulate), `walkthrough` (one step highlighted and the rest dimmed), `pulse` (everything visible and the connections running; it does not run actions) and `scene` (everything visible and only the actions move; it is the one used if there are actions and you name none).
+- Step: `ids`, `edges` (`[{ "from", "to" }]`), `label` (the text under the drawing), `holdMs` and `actions`. It has at least `ids`, `actions` or `label`. With actions it lasts until the last one ends, or `holdMs` if that is longer.
 
-**Animación propia** (`motions`): `durationMs` de 100 a 60000 y de 1 a 20 `frames` en orden, con `at` de 0 a 100. `ease` dice cómo se llega a ese punto: `linear`, `in`, `out`, `smooth` (default), `back` (se pasa un poco y vuelve) o cuatro números `[x1, y1, x2, y2]`, con x de 0 a 1 e y de -2 a 3. Se usa siempre, con `"motion": "latido"` en una pieza o en un estilo, o en un momento, con la acción `play`. Con `"format": 3`, `burst` (de 4 a 40) hace salir chispas desde el centro de la pieza, y los puntos aceptan `scaleX` y `scaleY` (de -4 a 4, multiplican a `scale`).
+**Your own animation** (`motions`): `durationMs` from 100 to 60000 and 1 to 20 `frames` in order, with `at` from 0 to 100. `ease` says how that point is reached: `linear`, `in`, `out`, `smooth` (default), `back` (overshoots a bit and returns) or four numbers `[x1, y1, x2, y2]`, with x from 0 to 1 and y from -2 to 3. Use it always, with `"motion": "heartbeat"` on a piece or in a style, or at one moment, with the `play` action. With `"format": 3`, `burst` (4 to 40) shoots sparks from the center of the piece, and the points accept `scaleX` and `scaleY` (-4 to 4, they multiply `scale`).
 
-Lo que cambia cada pieza, en una animación y en `set`:
+What each piece can change, in an animation and in `set`:
 
-| Pieza | Propiedades |
+| Piece | Properties |
 |---|---|
-| Caja | `scale` (0 a 4), `scaleX` y `scaleY` (-4 a 4), `rotate`, `x`, `y`, `opacity`, `weight`, `radius`, `fill`, `stroke`, `textColor`, `shadowColor`, `shadowX`, `shadowY`, `shadowBlur`, `shadowOpacity`; solo en `set`, de golpe: `shadow`, `dash`, `line`, `fillTo` |
-| Forma libre | lo mismo, con `color` en vez de `fill`, `stroke` y `textColor`, y sin `fillTo` |
-| Conexión y flecha libre | `opacity`, `color`, `weight`; solo en `set`, de golpe: `dash`, `line` (no en er y class) |
-| Zona, carril, namespace | `opacity` |
+| Box | `scale` (0 to 4), `scaleX` and `scaleY` (-4 to 4), `rotate`, `x`, `y`, `opacity`, `weight`, `radius`, `fill`, `stroke`, `textColor`, `shadowColor`, `shadowX`, `shadowY`, `shadowBlur`, `shadowOpacity`; only in `set`, all at once: `shadow`, `dash`, `line`, `fillTo` |
+| Free shape | the same, with `color` instead of `fill`, `stroke` and `textColor`, and without `fillTo` |
+| Connection and free arrow | `opacity`, `color`, `weight`; only in `set`, all at once: `dash`, `line` (not in er and class) |
+| Zone, lane, namespace | `opacity` |
 
-**Paquete** (`packets`), todo opcional: `label`, `icon`, `color`, `textColor`, `size` (6 a 64; 14 por defecto), `shape` (`circle` por defecto, `square`, `diamond`, `hexagon`, `pill`, o `none` para dejar solo el icono) y `trail` (deja una estela). Con `"format": 3` también `fields` (hasta 12 `{ name, value, private? }`), `open` (`arrive` | `always`), `headers` y `body` (un `body` del archivo). Un campo `private` se dibuja `•••` y su valor nunca va en el SVG.
+**Packet** (`packets`), all optional: `label`, `icon`, `color`, `textColor`, `size` (6 to 64; 14 by default), `shape` (`circle` by default, `square`, `diamond`, `hexagon`, `pill`, or `none` to leave only the icon) and `trail` (leaves a wake). With `"format": 3` also `fields` (up to 12 `{ name, value, private? }`), `open` (`arrive` | `always`), `headers` and `body` (a `body` of the file). A `private` field is drawn as `•••` and its value never goes in the SVG.
 
-**Icono propio** (`icons`): nombre → el texto de un `.svg`. Se usa con `"icon": "own:nombre"` en cajas y paquetes. Al dibujar solo quedan formas y degradados. Si existe un icono del catálogo que sirve, prefiérelo.
+**Your own icon** (`icons`): name → the text of a `.svg`. Use it with `"icon": "own:name"` on boxes and packets. When drawing, only shapes and gradients remain. If a catalog icon does the job, prefer it.
 
-**Acciones** (`actions`). Las de una misma lista empiezan juntas; las de `then` empiezan cuando termina la suya, o sea, cuando llega el paquete:
+**Actions** (`actions`). Those in the same list start together; those in `then` start when theirs ends, that is, when the packet arrives:
 
-| `do` | Campos propios | Hace |
+| `do` | Own fields | Does |
 |---|---|---|
-| `send` | `packet`, `path` (de 2 a 13 ids), `count` (1), `everyMs` (200), `ease` | el paquete viaja por esas conexiones; con `count`, `then` espera al último |
-| `play` | `motion`, `on`, `times` (1) | reproduce una animación; `overMs` es una repetición |
-| `set` | `on`, `look`, `ease`; con `"format": 3`, `metrics` | cambia el aspecto hasta el fin de la vuelta; `metrics` da valores a los medidores de la caja |
-| `show`, `hide` | `on` (una **lista**), `with`, `ease` | muestra u oculta |
-| `count` | `on`, `from`, `to`, `before`, `after`, `with` (`up`, `wheel`, `jump`), `ease` | cuenta el número del título de una caja o forma; 1200 ms |
-| `write` | `on`, `text`, `part` (`title` \| `subtitle`), `with` (`fade`, `type`, `flip`) | cambia el subtítulo, el título o el texto de una forma; 500 ms |
-| `camera` | `to` o `follow` (uno solo), `zoom` (1 a 4; 1.6), `cut`, `ease` | enfoca una pieza, todo el diagrama o sigue un paquete; 800 ms |
-| `insert`, `update`, `delete` | `data`, `row` / `key`, `cells` (`update`) | agrega, cambia o quita filas de un dataset |
-| `select` | `data`, `where` | marca las filas que cumplen y atenúa el resto hasta el siguiente paso |
-| `data` | `packet`, `title`, `fields` | cambia el título y los campos de un paquete; `null` quita un campo |
-| `value` | `data` (un dato del escenario), `to` | cambia ese dato y su etiqueta; en `taps`, los del escenario que se acaba de ver; 400 ms. No va en `animate` |
+| `send` | `packet`, `path` (2 to 13 ids), `count` (1), `everyMs` (200), `ease` | the packet travels along those connections; with `count`, `then` waits for the last one |
+| `play` | `motion`, `on`, `times` (1) | plays an animation; `overMs` is one repetition |
+| `set` | `on`, `look`, `ease`; with `"format": 3`, `metrics` | changes the look until the end of the loop; `metrics` gives values to the gauges of the box |
+| `show`, `hide` | `on` (a **list**), `with`, `ease` | shows or hides |
+| `count` | `on`, `from`, `to`, `before`, `after`, `with` (`up`, `wheel`, `jump`), `ease` | counts the number in the title of a box or shape; 1200 ms |
+| `write` | `on`, `text`, `part` (`title` \| `subtitle`), `with` (`fade`, `type`, `flip`) | changes the subtitle, the title or the text of a shape; 500 ms |
+| `camera` | `to` or `follow` (only one), `zoom` (1 to 4; 1.6), `cut`, `ease` | focuses a piece, the whole diagram or follows a packet; 800 ms |
+| `insert`, `update`, `delete` | `data`, `row` / `key`, `cells` (`update`) | adds, changes or removes rows of a dataset |
+| `select` | `data`, `where` | marks the rows that match and dims the rest until the next step |
+| `data` | `packet`, `title`, `fields` | changes the title and fields of a packet; `null` removes a field |
+| `value` | `data` (a datum of the scenario), `to` | changes that datum and its label; in `taps`, those of the scenario just seen; 400 ms. Does not go in `animate` |
 
-- Todas aceptan `overMs`, `delayMs` y `then`. Sin `overMs`: `send`, 900 por tramo; `play`, lo que dura la animación; `set`, 250; `show` y `hide`, 400; `count`, 1200; `write`, 500; `camera`, 800; `value`, 400.
-- `on` es un id o `{ "from": "a", "to": "b" }`; en `show` y `hide`, una lista de ellos.
-- `with`: `fade` (default), `grow`, `draw` (solo conexiones), `slide-left`, `slide-right`, `slide-up`, `slide-down`. En conexiones, flechas libres, zonas, carriles y namespaces, `grow` y las `slide-…` se ven como `fade`. Una pieza cuya primera acción es `show` empieza oculta. Una conexión que ningún `show` ni `hide` nombra acompaña a sus dos cajas: se dibuja con la última que aparece (o con el primer `send` que la recorre) y se va con la primera que se oculta; un `set` de su `opacity` la deja en tus manos.
-- `a -> b` es la primera conexión en ese sentido; si no hay, la primera al revés.
-- **Mensajes de `sequence`** (con `"format": 3`): el envío número n de `a` a `b` toma el mensaje número n de `a` a `b`, también dentro de los bloques. Se cuentan por su hora de inicio y, si empatan, por el orden del archivo; después del último se vuelve al primero. Cada tramo de un camino cuenta para su propio par y `count` es un solo envío. Si no hay mensajes en ese sentido, se usan los del otro, al revés. Cada vuelta, escenario y toque cuenta desde el primero. `play`, `set`, `show` y `hide` sobre `a -> b` nombran el primer mensaje.
-- Si dos cosas cambian la misma propiedad se ve, de menos a más: el aspecto, la animación continua, `set` y `show`, y `play` mientras dura.
-- Máximos: 200 acciones en 8 niveles, 60 paquetes a la vez, 60 segundos por vuelta y 600 en `count` y `times`; `x` e `y` de -4000 a 4000, `rotate` de -3600 a 3600 y `scaleX`/`scaleY` de -4 a 4 en una animación o en `set`; `burst` de 4 a 40; 100 animaciones, 100 paquetes y 40 iconos por archivo (32 KB cada uno, 256 KB en total). Los límites de los datos están en `docs/DSL.md`.
+- All accept `overMs`, `delayMs` and `then`. Without `overMs`: `send`, 900 per segment; `play`, the duration of the animation; `set`, 250; `show` and `hide`, 400; `count`, 1200; `write`, 500; `camera`, 800; `value`, 400.
+- `on` is an id or `{ "from": "a", "to": "b" }`; in `show` and `hide`, a list of them.
+- `with`: `fade` (default), `grow`, `draw` (connections only), `slide-left`, `slide-right`, `slide-up`, `slide-down`. On connections, free arrows, zones, lanes and namespaces, `grow` and the `slide-…` ones look like `fade`. A piece whose first action is `show` starts hidden. A connection that no `show` or `hide` names goes along with its two boxes: it is drawn with the last one that appears (or with the first `send` that runs along it) and leaves with the first one that hides; a `set` of its `opacity` leaves it in your hands.
+- `a -> b` is the first connection in that direction; if there is none, the first one in reverse.
+- **`sequence` messages** (with `"format": 3`): send number n from `a` to `b` takes message number n from `a` to `b`, also inside blocks. Sends are counted by their start time and, on a tie, by the order of the file; after the last one it goes back to the first. Each segment of a path counts for its own pair and `count` is a single send. If there are no messages in that direction, those of the other one are used, in reverse. Each loop, scenario and tap counts from the first one. `play`, `set`, `show` and `hide` on `a -> b` name the first message.
+- If two things change the same property, you see, from weakest to strongest: the look, the continuous animation, `set` and `show`, and `play` while it lasts.
+- Maximums: 200 actions in 8 levels, 60 packets at a time, 60 seconds per loop and 600 in `count` and `times`; `x` and `y` from -4000 to 4000, `rotate` from -3600 to 3600 and `scaleX`/`scaleY` from -4 to 4 in an animation or in `set`; `burst` from 4 to 40; 100 animations, 100 packets and 40 icons per file (32 KB each, 256 KB total). The data limits are in `docs/DSL.md`.
 
-PNG, PDF y el SVG quieto muestran el dibujo completo, antes de la primera acción y sin paquetes. Con `"format": 3`, los gráficos, tablas y medidores muestran sus datos iniciales, `heat` el último momento, la traza completa, y los escenarios y toques nada. Las reglas con más detalle y los mismos ejemplos en texto están en `docs/DSL.md`.
+PNG, PDF and the static SVG show the complete drawing, before the first action and without packets. With `"format": 3`, charts, tables and gauges show their initial data, `heat` the last moment, the trace in full, and scenarios and taps nothing. The rules in more detail and the same examples in text are in `docs/DSL.md`.
 
-## Datos, cuerpos y vistas (format 3)
+## Data, bodies and views (format 3)
 
-Necesita `"format": 3` en la raíz. Trae todo lo de `format 2` y, además, los campos que siguen. La sintaxis en texto, los límites y los ejemplos en `.oak` están en `docs/DSL.md`.
+Needs `"format": 3` at the root. It brings everything in `format 2` plus the fields below. The text syntax, the limits and the `.oak` examples are in `docs/DSL.md`.
 
-| Campo | Tipo | Uso |
+| Field | Type | Use |
 |---|---|---|
-| `datasets` | objeto | `id` → `{ title?, columns: [{ name, type }], rows: (string \| number \| boolean \| null)[][] }`. Tipos `text`, `number`, `bool`; la primera columna es la clave. Hasta 20 datasets, 30 columnas y 500 filas |
-| `bodies` | objeto | `id` → `{ format, type?, title?, text }`; formatos `json xml yaml csv form multipart sql graphql text`; hasta 100 de 64 KB |
-| `scenarios` | lista | `[{ id, title?, expect?, data?, seen?, steps }]`: pasos como los de `animate`, se ejecutan en el jugador; hasta 20. `data` son los valores con los que empieza (`{ "stock": 3 }`) y `seen` dice dónde se ve cada uno: `{ "on": "base" }`, en una etiqueta de esa caja, o `{ "travels": true }`, con los paquetes; sin lugar, solo en la nota. Cambian con la acción `value` |
-| `taps` | lista | `[{ on, hint?, actions }]`: acciones al tocar una pieza; `hint`: `ring`, `hand` o `none`; una por pieza |
-| `traces` | lista | `[{ title, limitMs?, calls: [{ from, to, calls? }] }]`: barras bajo el dibujo con latencias de las conexiones (`latencyMs`); hasta 200 llamadas y 20 niveles |
-| `heat` | objeto | `{ metric, data, on, time?, max? }`: pinta las cajas por una columna; con `time`, deslizador de momentos; la imagen quieta muestra el último |
+| `datasets` | object | `id` → `{ title?, columns: [{ name, type }], rows: (string \| number \| boolean \| null)[][] }`. Types `text`, `number`, `bool`; the first column is the key. Up to 20 datasets, 30 columns and 500 rows |
+| `bodies` | object | `id` → `{ format, type?, title?, text }`; formats `json xml yaml csv form multipart sql graphql text`; up to 100 of 64 KB |
+| `scenarios` | list | `[{ id, title?, expect?, data?, seen?, steps }]`: steps like those of `animate`, they run in the player; up to 20. `data` holds the values it starts with (`{ "stock": 3 }`) and `seen` says where each one is seen: `{ "on": "db" }`, in a label of that box, or `{ "travels": true }`, with the packets; with no place, only in the note. They change with the `value` action |
+| `taps` | list | `[{ on, hint?, actions }]`: actions on tapping a piece; `hint`: `ring`, `hand` or `none`; one per piece |
+| `traces` | list | `[{ title, limitMs?, calls: [{ from, to, calls? }] }]`: bars under the drawing with latencies of the connections (`latencyMs`); up to 200 calls and 20 levels |
+| `heat` | object | `{ metric, data, on, time?, max? }`: paints the boxes by a column; with `time`, a slider of moments; the static image shows the last one |
 
-Campos nuevos en elementos:
+New fields on elements:
 
-- Nodo de arquitectura: `endpoints: [{ id, method, path, status?, body?, note? }]` (hasta 12; métodos `GET POST PUT PATCH DELETE HEAD OPTIONS WS GRPC EVENT`); `table`, `show` (lista de columnas) y `rows` (de 1 a 20) para una tabla viva; `meter`, `meterAs` (`bar`, `dial`, `line`, `number`), `value`, `warn`, `crit`, `max`, `unit` para un medidor.
-- Conexión o mensaje: `latencyMs` (de 0 a 3600000), `body` (nombre de un cuerpo).
-- Gráfico: `data` (consulta) o `points` / `matrix`; nuevas clases `combo`, `scatter`, `radar`, `funnel` y `heatmap` (ver **Gráfico**).
-- Forma libre: `kind: "chart"` con `chart` y `data`; en una forma común, `table` y `tableRows`.
+- Architecture node: `endpoints: [{ id, method, path, status?, body?, note? }]` (up to 12; methods `GET POST PUT PATCH DELETE HEAD OPTIONS WS GRPC EVENT`); `table`, `show` (list of columns) and `rows` (1 to 20) for a live table; `meter`, `meterAs` (`bar`, `dial`, `line`, `number`), `value`, `warn`, `crit`, `max`, `unit` for a gauge.
+- Connection or message: `latencyMs` (0 to 3600000), `body` (name of a body).
+- Chart: `data` (query) or `points` / `matrix`; new kinds `combo`, `scatter`, `radar`, `funnel` and `heatmap` (see **Chart**).
+- Free shape: `kind: "chart"` with `chart` and `data`; on a common shape, `table` and `tableRows`.
 
 ```json
 {
-  "type": "architecture", "format": 3, "title": "Pedidos",
+  "type": "architecture", "format": 3, "title": "Orders",
   "datasets": {
-    "pedidos": {
-      "title": "Pedidos de prueba",
-      "columns": [ { "name": "id", "type": "number" }, { "name": "producto", "type": "text" }, { "name": "estado", "type": "text" }, { "name": "total", "type": "number" } ],
-      "rows": [ [1001, "Zapatillas", "pagado", 45990], [1002, "Polera", "pendiente", 12990] ]
+    "orders": {
+      "title": "Test orders",
+      "columns": [ { "name": "id", "type": "number" }, { "name": "product", "type": "text" }, { "name": "status", "type": "text" }, { "name": "total", "type": "number" } ],
+      "rows": [ [1001, "Sneakers", "paid", 45990], [1002, "T-shirt", "pending", 12990] ]
     },
-    "cpu_dia": { "columns": [ { "name": "servicio", "type": "text" }, { "name": "cpu", "type": "number" } ], "rows": [ ["api", 40] ] }
+    "cpu_day": { "columns": [ { "name": "service", "type": "text" }, { "name": "cpu", "type": "number" } ], "rows": [ ["api", 40] ] }
   },
-  "bodies": { "pedido": { "format": "json", "type": "application/json", "text": "{\"id\": 1001}" } },
-  "packets": { "post": { "label": "POST /pedidos", "open": "arrive", "fields": [ { "name": "producto", "value": "Zapatillas" }, { "name": "token", "value": "tok_9f2", "private": true } ], "body": "pedido" } },
+  "bodies": { "order": { "format": "json", "type": "application/json", "text": "{\"id\": 1001}" } },
+  "packets": { "post": { "label": "POST /orders", "open": "arrive", "fields": [ { "name": "product", "value": "Sneakers" }, { "name": "token", "value": "tok_9f2", "private": true } ], "body": "order" } },
   "nodes": [
-    { "id": "api", "title": "API", "endpoints": [ { "id": "crear", "method": "POST", "path": "/pedidos", "status": 201, "body": "pedido" } ], "table": "pedidos", "show": ["id", "producto", "estado", "total"], "rows": 6, "meter": "cpu", "meterAs": "bar", "value": 40, "warn": 70, "crit": 85, "max": 100, "unit": "%" },
-    { "id": "base", "title": "Pedidos" }
+    { "id": "api", "title": "API", "endpoints": [ { "id": "create", "method": "POST", "path": "/orders", "status": 201, "body": "order" } ], "table": "orders", "show": ["id", "product", "status", "total"], "rows": 6, "meter": "cpu", "meterAs": "bar", "value": 40, "warn": 70, "crit": 85, "max": 100, "unit": "%" },
+    { "id": "db", "title": "Orders" }
   ],
-  "edges": [ { "from": "api", "to": "base", "latencyMs": 20, "body": "pedido" } ],
-  "taps": [ { "on": "api", "hint": "ring", "actions": [ { "do": "count", "on": "api", "from": 0, "to": 12 }, { "do": "camera", "to": "base", "zoom": 1.6 } ] } ],
-  "scenarios": [ { "id": "normal", "title": "Compra normal", "expect": 201, "data": { "stock": 3 }, "seen": { "stock": { "on": "base" } }, "steps": [ { "label": "Compra", "actions": [ { "do": "send", "packet": "post", "path": ["api", "base"], "then": [ { "do": "set", "on": "api", "look": {}, "metrics": { "cpu": 80 } }, { "do": "value", "data": "stock", "to": 2 } ] } ] } ] } ],
-  "traces": [ { "title": "POST /pedidos", "limitMs": 250, "calls": [ { "from": "api", "to": "base" } ] } ],
-  "heat": { "metric": "cpu", "data": "cpu_dia", "on": "servicio", "max": 100 }
+  "edges": [ { "from": "api", "to": "db", "latencyMs": 20, "body": "order" } ],
+  "taps": [ { "on": "api", "hint": "ring", "actions": [ { "do": "count", "on": "api", "from": 0, "to": 12 }, { "do": "camera", "to": "db", "zoom": 1.6 } ] } ],
+  "scenarios": [ { "id": "normal", "title": "Normal purchase", "expect": 201, "data": { "stock": 3 }, "seen": { "stock": { "on": "db" } }, "steps": [ { "label": "Purchase", "actions": [ { "do": "send", "packet": "post", "path": ["api", "db"], "then": [ { "do": "set", "on": "api", "look": {}, "metrics": { "cpu": 80 } }, { "do": "value", "data": "stock", "to": 2 } ] } ] } ] } ],
+  "traces": [ { "title": "POST /orders", "limitMs": 250, "calls": [ { "from": "api", "to": "db" } ] } ],
+  "heat": { "metric": "cpu", "data": "cpu_day", "on": "service", "max": 100 }
 }
 ```
 
-El visor de cuerpos tapa los valores con nombres privados (`correo`, `mail`, `token`, `clave`, `password`, `contraseña`, `tarjeta`, `secret`, `rut`, `pass`, `cvv`), con un botón para mostrarlos. El archivo conserva lo escrito.
+The body viewer masks values with private names (`correo`, `mail`, `token`, `clave`, `password`, `contraseña`, `tarjeta`, `secret`, `rut`, `pass`, `cvv`), with a button to show them. The file keeps what was written.
 
-## Reutilizar y compartir (format 4)
+## Reuse and share (format 4)
 
-Necesita `"format": 4` en la raíz, que incluye todo lo de `format 3`. La sintaxis en texto y las reglas están en `docs/DSL.md`, en **Reutilizar y compartir (format 4)**.
+Needs `"format": 4` at the root, which includes everything in `format 3`. The text syntax and the rules are in `docs/DSL.md`, in **Reuse and share (format 4)**.
 
-| Campo | Tipo | Notas |
+| Field | Type | Notes |
 |---|---|---|
-| `values` | objeto | nombre → texto. Se usa como `{{nombre}}` en títulos y etiquetas |
-| `templates` | objeto | nombre → campos de una caja, menos `id`, `x`, `y` y `locked`. La caja lo toma con `as`, y lo que ella dice gana |
-| `transitions` | objeto | nombre → `{ durationMs, frames }`, los puntos de una entrada. Se usa en `with` de `show` y `hide`. En un diagrama `state` ese nombre es el de sus conexiones: ahí se define en la raíz de un documento de páginas o en un paquete |
-| `effects` | objeto | nombre → `{ actions }`, con `"target"` en lugar de la pieza. Se usa con la acción `{ "do": "run", "effect", "on", "delayMs"? }` |
-| `packages` | objeto | `dueño/nombre` → la copia entera de un paquete: `version`, `order`, `title?`, `author?`, `license?`, `hash?` y sus definiciones. No se cambia a mano |
-| `class` en un estilo `.nombre` | texto | el estilo del que parte, hasta 4 niveles |
+| `values` | object | name → text. Used as `{{name}}` in titles and labels |
+| `templates` | object | name → fields of a box, except `id`, `x`, `y` and `locked`. The box takes it with `as`, and what the box says wins |
+| `transitions` | object | name → `{ durationMs, frames }`, the points of an entrance. Used in `with` of `show` and `hide`. In a `state` diagram that name belongs to its connections: there, define it at the root of a document of pages or in a package |
+| `effects` | object | name → `{ actions }`, with `"target"` in place of the piece. Used with the action `{ "do": "run", "effect", "on", "delayMs"? }` |
+| `packages` | object | `owner/name` → the whole copy of a package: `version`, `order`, `title?`, `author?`, `license?`, `hash?` and its definitions. Do not change it by hand |
+| `class` in a `.name` style | text | the style it starts from, up to 4 levels |
 
 ```json
 {
-  "type": "architecture", "format": 4, "title": "Pagos de {{company}}",
+  "type": "architecture", "format": 4, "title": "Payments of {{company}}",
   "values": { "company": "Acme" },
-  "styles": { ".base": { "order": 1, "radius": 10 }, ".critica": { "order": 2, "class": "base", "weight": 3 } },
-  "templates": { "servicio": { "tech": "nestjs", "class": "critica" } },
-  "transitions": { "caida": { "durationMs": 500, "frames": [{ "at": 0, "y": -60, "opacity": 0 }] } },
-  "effects": { "alerta": { "actions": [{ "do": "set", "on": "target", "look": { "stroke": "red", "glow": 12 } }] } },
-  "nodes": [{ "id": "api", "title": "API", "as": "servicio" }, { "id": "db", "title": "Base", "tech": "postgres" }],
+  "styles": { ".base": { "order": 1, "radius": 10 }, ".critical": { "order": 2, "class": "base", "weight": 3 } },
+  "templates": { "service": { "tech": "nestjs", "class": "critical" } },
+  "transitions": { "drop": { "durationMs": 500, "frames": [{ "at": 0, "y": -60, "opacity": 0 }] } },
+  "effects": { "alert": { "actions": [{ "do": "set", "on": "target", "look": { "stroke": "red", "glow": 12 } }] } },
+  "nodes": [{ "id": "api", "title": "API", "as": "service" }, { "id": "db", "title": "Database", "tech": "postgres" }],
   "edges": [{ "from": "api", "to": "db" }],
-  "animate": { "preset": "scene", "steps": [{ "actions": [{ "do": "show", "on": ["api"], "with": "caida", "then": [{ "do": "run", "effect": "alerta", "on": "api" }] }] }] }
+  "animate": { "preset": "scene", "steps": [{ "actions": [{ "do": "show", "on": ["api"], "with": "drop", "then": [{ "do": "run", "effect": "alert", "on": "api" }] }] }] }
 }
 ```
 
-### Elementos (format 6)
+### Elements (format 6)
 
-Con `"format": 6`, una plantilla dice qué hay dentro de sus cajas (`parts`), y la caja lo llena. Sirve en `architecture`, `flow`, `state` y `class`.
+With `"format": 6`, a template says what is inside its boxes (`parts`), and the box fills it in. It works in `architecture`, `flow`, `state` and `class`.
 
 ```json
 {
   "type": "architecture", "format": 6,
-  "templates": { "servicio": { "w": 210, "h": 92, "parts": {
+  "templates": { "service": { "w": 210, "h": 92, "parts": {
     "title": { "kind": "text", "at": "top-left", "x": 12, "y": 12 },
     "version": { "kind": "text", "at": "top-right", "x": 12, "y": 14, "size": 10 },
-    "salud": { "kind": "status", "at": "bottom-right", "x": 13, "y": 12 },
+    "health": { "kind": "status", "at": "bottom-right", "x": 13, "y": 12 },
     "sql": { "kind": "port", "side": "right" }
   } } },
-  "nodes": [{ "id": "pagos", "title": "Pagos", "as": "servicio", "parts": { "version": "v2.1", "salud": "warn" } }, { "id": "base", "title": "Base" }],
-  "edges": [{ "from": "pagos.sql", "to": "base" }]
+  "nodes": [{ "id": "payments", "title": "Payments", "as": "service", "parts": { "version": "v2.1", "health": "warn" } }, { "id": "db", "title": "Database" }],
+  "edges": [{ "from": "payments.sql", "to": "db" }]
 }
 ```
 
-Cada parte lleva `kind`: `text`, `icon`, `figure`, `line`, `status` o `port`. `title`, `sub` e `icon` muestran lo que ya dice la caja. Una conexión termina en un puerto con `caja.puerto`. Hasta 24 partes y 16 puertos.
+Each part has `kind`: `text`, `icon`, `figure`, `line`, `status` or `port`. `title`, `sub` and `icon` show what the box already says. A connection ends at a port with `box.port`. Up to 24 parts and 16 ports.
 
-## 1. Flujo (`type: "flow"`) — actividad UML
+## 1. Flow (`type: "flow"`) — UML activity
 
 ```json
 {
-  "type": "flow", "title": "Ingesta", "aspect": 2.4,
+  "type": "flow", "title": "Ingestion", "aspect": 2.4,
   "lanes": [ { "id": "core", "title": "Core ingest", "nodes": ["s", "parse", "ok", "save", "e"] } ],
   "nodes": [
     { "id": "s", "kind": "start" },
-    { "id": "parse", "label": "Parse + validar", "sub": "zod" },
-    { "id": "ok", "kind": "decision", "label": "¿Válido?" },
-    { "id": "save", "label": "Guardar", "status": "exist", "icon": "db" },
+    { "id": "parse", "label": "Parse + validate", "sub": "zod" },
+    { "id": "ok", "kind": "decision", "label": "Valid?" },
+    { "id": "save", "label": "Save", "status": "exist", "icon": "db" },
     { "id": "e", "kind": "end" }
   ],
   "edges": [
     { "from": "s", "to": "parse" }, { "from": "parse", "to": "ok" },
-    { "from": "ok", "to": "save", "label": "sí" }, { "from": "ok", "to": "e", "label": "no" },
+    { "from": "ok", "to": "save", "label": "yes" }, { "from": "ok", "to": "e", "label": "no" },
     { "from": "save", "to": "e" }
   ]
 }
 ```
 
-- `kind`: `start`, `end`, `action` (default), `decision` (rombo con texto), `fork` (barra), `note`. También `terminator`, `data`, `document`, `multi-document`, `predefined`, `database`, `manual-input`, `manual-operation`, `preparation`, `connector`, `off-page`, `delay`, `display`, `annotation`, `loop-limit`, `internal-storage`, `stored-data`, `direct-data`, `sequential-data`, `sort`, `collate`, `merge`, `extract`, `or`, `summing-junction`, `punched-card`, `paper-tape`, `parallel-mode`; DFD (`dfd-process`, `dfd-external`, `dfd-store`); UML (`call-behavior`, `object-node`, `pin`, `send-signal`, `accept-event`, `accept-time`, `flow-final`) y BPMN (`bpmn-task`, `bpmn-subprocess`, `bpmn-call`, `bpmn-event`, `bpmn-gateway`, `bpmn-data-object`, `bpmn-data-store`, con su señal en `marker`: `user`, `service`, `start`, `end`, `exclusive`, `parallel`…).
-- `label`, `sub` (línea pequeña), `icon`, `status` (`exist` → etiqueta IMPLEMENTADO, `open` → ABIERTO, `prop` → caja ámbar punteada, `risk` → caja roja).
-- Las etiquetas que salen de una decisión se escriben como guarda: `"sí"` → `[sí]`.
-- `lanes` (carriles): con `direction: "right"` se apilan uno bajo otro; las flechas entre carriles se trazan solas por el espacio entre ellos. Los nodos sin carril van en una franja superior sin título.
+- `kind`: `start`, `end`, `action` (default), `decision` (diamond with text), `fork` (bar), `note`. Also `terminator`, `data`, `document`, `multi-document`, `predefined`, `database`, `manual-input`, `manual-operation`, `preparation`, `connector`, `off-page`, `delay`, `display`, `annotation`, `loop-limit`, `internal-storage`, `stored-data`, `direct-data`, `sequential-data`, `sort`, `collate`, `merge`, `extract`, `or`, `summing-junction`, `punched-card`, `paper-tape`, `parallel-mode`; DFD (`dfd-process`, `dfd-external`, `dfd-store`); UML (`call-behavior`, `object-node`, `pin`, `send-signal`, `accept-event`, `accept-time`, `flow-final`) and BPMN (`bpmn-task`, `bpmn-subprocess`, `bpmn-call`, `bpmn-event`, `bpmn-gateway`, `bpmn-data-object`, `bpmn-data-store`, with its signal in `marker`: `user`, `service`, `start`, `end`, `exclusive`, `parallel`…).
+- `label`, `sub` (small line), `icon`, `status` (`exist` → IMPLEMENTED tag, `open` → OPEN, `prop` → dotted amber box, `risk` → red box).
+- Labels that leave a decision are written as a guard: `"yes"` → `[yes]`.
+- `lanes`: with `direction: "right"` they stack one under the other; arrows between lanes route themselves through the space between them. Nodes without a lane go in an untitled strip at the top.
 
-## 2. Arquitectura (`type: "architecture"`) — contexto / despliegue / C4
+## 2. Architecture (`type: "architecture"`) — context / deployment / C4
 
 ```json
 {
-  "type": "architecture", "title": "Despliegue",
+  "type": "architecture", "title": "Deployment",
   "zones": [
-    { "id": "gcp", "title": "GCP · VPC privada", "kind": "gcp",
-      "nodes": [ { "id": "sql", "title": "Cloud SQL · PostgreSQL 18", "stereotype": "«cloud service»", "icon": "db", "box3d": true, "lines": ["IP privada", "una sola instancia"] } ],
+    { "id": "gcp", "title": "GCP · private VPC", "kind": "gcp",
+      "nodes": [ { "id": "sql", "title": "Cloud SQL · PostgreSQL 18", "stereotype": "«cloud service»", "icon": "db", "box3d": true, "lines": ["Private IP", "a single instance"] } ],
       "zones": [ { "id": "run", "title": "Cloud Run", "note": "«execution environment»", "nodes": [ { "id": "api", "title": "Core API", "icon": "api", "status": "exist" } ] } ] },
-    { "id": "store", "title": "Tienda", "kind": "store", "nodes": [ { "id": "scale", "title": "Balanza", "icon": "scale", "box3d": true } ] }
+    { "id": "store", "title": "Store", "kind": "store", "nodes": [ { "id": "scale", "title": "Scale", "icon": "scale", "box3d": true } ] }
   ],
-  "nodes": [ { "id": "src", "title": "Fuente (PMM)", "variant": "ext" } ],
-  "edges": [ { "from": "src", "to": "api" }, { "from": "sql", "to": "api", "label": "TCP 5432 · lee" }, { "from": "api", "to": "scale", "kind": "both" } ]
+  "nodes": [ { "id": "src", "title": "Source (PMM)", "variant": "ext" } ],
+  "edges": [ { "from": "src", "to": "api" }, { "from": "sql", "to": "api", "label": "TCP 5432 · reads" }, { "from": "api", "to": "scale", "kind": "both" } ]
 }
 ```
 
-- Nodo: `title`, `stereotype` («device», «VM»…), `lines` (texto chico), `icon`, `variant`, `box3d` (nodo 3D de despliegue UML), `status` (etiqueta en la esquina), `width` (fija el ancho).
-- `variant`: `default` (blanco, borde azul), `soft` (gris), `dark` (cabecera azul, texto blanco), `ext` (externo, borde punteado gris), `prop` (ámbar punteado), `risk` (rojo).
-- Zonas (`zones`, se pueden anidar): `kind` = `gcp` (naranja muy claro), `country` (beige, red corporativa / datacenter), `store` (verde claro, tienda), `plain` (solo borde). `note` = subtítulo de la zona.
-- C4: el nodo lleva `kind` (`box`, `person`, `external-person`, `system`, `external-system`, `container`, `component`, `database`, `queue`, `webapp`, `mobile`) y la zona también (`boundary`, `enterprise-boundary`, `system-boundary`, `container-boundary`, `deployment-node`).
-- Las flechas se pueden conectar entre nodos de zonas distintas.
-- Mapas del código (los arma `discover`): el nodo lleva `source` (carpeta del repo, `src/render`, o paquete externo, `dep:postgres`) y la conexión lleva `evidence` (`["src/cli.ts:12", …]`, las líneas que la prueban). Al pasar el mouse, el SVG muestra la ruta y la evidencia. `drift` compara por `source`: los nodos sin `source` son tuyos y no se comparan.
+- Node: `title`, `stereotype` («device», «VM»…), `lines` (small text), `icon`, `variant`, `box3d` (3D node of a UML deployment), `status` (tag in the corner), `width` (fixes the width).
+- `variant`: `default` (white, blue border), `soft` (gray), `dark` (blue header, white text), `ext` (external, dotted gray border), `prop` (dotted amber), `risk` (red).
+- Zones (`zones`, can be nested): `kind` = `gcp` (very light orange), `country` (beige, corporate network / datacenter), `store` (light green, store), `plain` (border only). `note` = subtitle of the zone.
+- C4: the node takes `kind` (`box`, `person`, `external-person`, `system`, `external-system`, `container`, `component`, `database`, `queue`, `webapp`, `mobile`) and the zone too (`boundary`, `enterprise-boundary`, `system-boundary`, `container-boundary`, `deployment-node`).
+- Arrows can connect nodes of different zones.
+- Code maps (`discover` builds them): the node has `source` (repo folder, `src/render`, or external package, `dep:postgres`) and the connection has `evidence` (`["src/cli.ts:12", …]`, the lines that prove it). On mouse hover, the SVG shows the path and the evidence. `drift` compares by `source`: nodes without `source` are yours and are not compared.
 
-## 3. Gantt (`type: "gantt"`) — plan en cascada
+## 3. Gantt (`type: "gantt"`) — cascading plan
 
 ```json
 {
   "type": "gantt", "title": "Plan", "today": "2026-12-01", "workdays": false,
   "sections": [
-    { "title": "Análisis", "tasks": [
-      { "id": "req", "name": "Requisitos", "start": "2026-11-02", "duration": "2w", "status": "done", "owner": "Arquitectura" },
-      { "id": "dis", "name": "Diseño", "after": "req", "duration": "10d", "status": "active", "progress": 60 },
-      { "id": "m1", "name": "Diseño aprobado", "after": "dis", "milestone": true }
+    { "title": "Analysis", "tasks": [
+      { "id": "req", "name": "Requirements", "start": "2026-11-02", "duration": "2w", "status": "done", "owner": "Architecture" },
+      { "id": "des", "name": "Design", "after": "req", "duration": "10d", "status": "active", "progress": 60 },
+      { "id": "m1", "name": "Design approved", "after": "des", "milestone": true }
     ] },
-    { "title": "Construcción", "color": "blue", "tasks": [
+    { "title": "Construction", "color": "blue", "tasks": [
       { "id": "api", "name": "API", "after": "m1", "lag": "2d", "duration": "3w", "label": "v1" }
     ] }
   ],
   "holidays": ["2026-12-25"], "summaries": true, "critical": true, "workload": true,
-  "markers": [{ "date": "2026-12-31", "label": "Cierre de año", "color": "amber" }],
+  "markers": [{ "date": "2026-12-31", "label": "Year end", "color": "amber" }],
   "baseline": { "api": { "start": "2026-12-07", "end": "2026-12-25" } }
 }
 ```
 
-- Tarea: `start` (YYYY-MM-DD) **o** `after` (id o lista de ids: empieza el día siguiente al fin del último). Duración con `duration` (`5d`, `2w`) **o** `end` (inclusivo). `milestone: true` = rombo.
-- `status`: `planned` (marrón), `active` (contorno + relleno según `progress`), `done` (naranja), `prop` (amarillo oscuro punteado), `risk` (rojo).
-- `today` dibuja la línea "Hoy". `workdays: true` cuenta solo lunes a viernes. `scale`: `auto` | `day` | `week` | `month`.
-- Las dependencias (`after`) se dibujan como flechas grises.
-- `holidays`: lista de feriados (`["2026-12-25", "2027-01-01"]`). No cuentan en las duraciones (con o sin `workdays`), ninguna tarea empieza en uno y se sombrean en la línea de tiempo.
-- `color` en una sección o en una tarea (la tarea gana): `teal` | `green` | `amber` | `red` | `gray` | `blue`. Tiñe la barra, el hito y las flechas que salen de la tarea; el `status` sigue decidiendo el estilo (relleno, contorno, punteado). La leyenda agrega una muestra por sección con color.
-- `markers`: líneas verticales con etiqueta, como "Hoy": `[{ "date": "2027-02-26", "label": "Límite rollout", "color": "amber" }]` (`color` por defecto `red`). La escala se amplía para mostrarlas.
-- `summaries: true` dibuja en la fila de cada sección una barra resumen desde su primer inicio hasta su último fin, en el color de la sección.
-- `critical: true` marca la ruta crítica: tareas sin holgura antes del fin del plan (contorno rojo) y las flechas entre ellas (rojas). Una tarea con `start` explícito posterior al fin de sus predecesoras les da holgura.
-- `label` en una tarea: texto corto sobre la barra (o al lado si no cabe). `barText` elige qué se escribe: `label` (por defecto, solo las tareas con `label`), `owner`, `name` o `none`.
-- `lag` en una tarea con `after`: espera tras el fin de la última predecesora (`2d`, `1w`), contada como una duración (días hábiles con `workdays` o feriados). `0d` no cambia nada. La ruta crítica la tiene en cuenta.
-- `collapsed: true` en una sección: oculta sus tareas y dibuja solo su barra resumen (aunque `summaries` sea `false`), con ▸ y la cantidad de tareas. Las flechas desde o hacia sus tareas llegan a esa barra; las fechas, la ruta crítica y la escala siguen usando todas las tareas.
-- `baseline`: fechas acordadas por id de tarea, `{ "api": { "start": "2026-12-07", "end": "2026-12-18" } }` (inclusivas; un hito usa `start` = `end` = su fecha). Se dibuja una barra gris fina bajo la tarea y el atraso en días hábiles (`+3d` en rojo, `−2d` en verde si se adelantó). Los ids que no son tareas se ignoran. La escala se amplía para mostrarla.
-- `workload: true` agrega al final "Carga por persona": una fila por `owner` (en orden de aparición) con cuántas de sus tareas (sin hitos) se superponen en cada día, semana o mes de la escala: 1 gris, 2 ámbar, 3 o más rojo.
+- Task: `start` (YYYY-MM-DD) **or** `after` (id or list of ids: it starts the day after the last one ends). Duration with `duration` (`5d`, `2w`) **or** `end` (inclusive). `milestone: true` = diamond.
+- `status`: `planned` (brown), `active` (outline + fill according to `progress`), `done` (orange), `prop` (dotted dark yellow), `risk` (red).
+- `today` draws the "Today" line. `workdays: true` counts only Monday to Friday. `scale`: `auto` | `day` | `week` | `month`.
+- Dependencies (`after`) are drawn as gray arrows.
+- `holidays`: list of holidays (`["2026-12-25", "2027-01-01"]`). They do not count in durations (with or without `workdays`), no task starts on one and they are shaded on the timeline.
+- `color` on a section or on a task (the task wins): `teal` | `green` | `amber` | `red` | `gray` | `blue`. It tints the bar, the milestone and the arrows that leave the task; `status` still decides the style (fill, outline, dotted). The legend adds one sample for each section with a color.
+- `markers`: vertical lines with a label, like "Today": `[{ "date": "2027-02-26", "label": "Rollout limit", "color": "amber" }]` (`color` defaults to `red`). The scale is extended to show them.
+- `summaries: true` draws in the row of each section a summary bar from its first start to its last end, in the color of the section.
+- `critical: true` marks the critical path: tasks with no slack before the end of the plan (red outline) and the arrows between them (red). A task with an explicit `start` later than the end of its predecessors gives them slack.
+- `label` on a task: short text on the bar (or beside it if it does not fit). `barText` chooses what is written: `label` (default, only tasks with `label`), `owner`, `name` or `none`.
+- `lag` on a task with `after`: wait after the end of the last predecessor (`2d`, `1w`), counted like a duration (working days with `workdays` or holidays). `0d` changes nothing. The critical path takes it into account.
+- `collapsed: true` on a section: hides its tasks and draws only its summary bar (even if `summaries` is `false`), with ▸ and the number of tasks. Arrows from or to its tasks reach that bar; dates, critical path and scale still use all the tasks.
+- `baseline`: agreed dates by task id, `{ "api": { "start": "2026-12-07", "end": "2026-12-18" } }` (inclusive; a milestone uses `start` = `end` = its date). A thin gray bar is drawn under the task and the delay in working days (`+3d` in red, `−2d` in green if it was early). Ids that are not tasks are ignored. The scale is extended to show it.
+- `workload: true` adds at the end "Workload per person": one row for each `owner` (in order of appearance) with how many of their tasks (without milestones) overlap on each day, week or month of the scale: 1 gray, 2 amber, 3 or more red.
 
-## 4. Secuencia (`type: "sequence"`) — UML
+## 4. Sequence (`type: "sequence"`) — UML
 
 ```json
 {
   "type": "sequence", "title": "Login", "autonumber": true,
   "participants": [
-    { "id": "u", "label": "Cliente", "kind": "actor" },
+    { "id": "u", "label": "Customer", "kind": "actor" },
     { "id": "api", "tech": "nestjs" },
     { "id": "db", "tech": "postgres", "kind": "database" }
   ],
   "steps": [
     { "from": "u", "to": "api", "label": "POST /login", "activate": true },
-    { "from": "api", "to": "db", "label": "SELECT usuario" },
-    { "block": "alt", "label": "clave correcta",
+    { "from": "api", "to": "db", "label": "SELECT user" },
+    { "block": "alt", "label": "correct password",
       "steps": [ { "from": "api", "to": "u", "label": "200 + JWT", "kind": "reply", "deactivate": true } ],
-      "else": [ { "label": "clave incorrecta", "steps": [ { "from": "api", "to": "u", "label": "401", "kind": "reply", "deactivate": true } ] } ] },
-    { "note": "El JWT dura 15 min", "over": ["u", "api"] }
+      "else": [ { "label": "wrong password", "steps": [ { "from": "api", "to": "u", "label": "401", "kind": "reply", "deactivate": true } ] } ] },
+    { "note": "The JWT lasts 15 min", "over": ["u", "api"] }
   ]
 }
 ```
 
-- Participante `kind`: `participant` (default), `actor`, `service`, `database`, `queue`, `external`. `tech` o `icon` ponen el ícono.
-- Mensaje `kind`: `sync` (default), `async`, `reply` (punteado), `create`, `destroy`. `activate` / `deactivate` dibujan la barra de activación.
-- Pasos: mensaje, nota (`note`, `over` con 1–2 ids, `side`: `over` | `left` | `right`), separador (`divider`) y bloques (`block`: `loop`, `alt`, `opt`, `par`, `critical`, `break`, con `else` opcional). Los bloques se anidan.
+- Participant `kind`: `participant` (default), `actor`, `service`, `database`, `queue`, `external`. `tech` or `icon` set the icon.
+- Message `kind`: `sync` (default), `async`, `reply` (dotted), `create`, `destroy`. `activate` / `deactivate` draw the activation bar.
+- Steps: message, note (`note`, `over` with 1–2 ids, `side`: `over` | `left` | `right`), separator (`divider`) and blocks (`block`: `loop`, `alt`, `opt`, `par`, `critical`, `break`, with optional `else`). Blocks can be nested.
 
-## 5. Entidad–relación (`type: "er"`)
+## 5. Entity–relationship (`type: "er"`)
 
 ```json
 {
-  "type": "er", "title": "Pedidos",
+  "type": "er", "title": "Orders",
   "entities": [
-    { "id": "cliente", "columns": [ { "name": "id", "type": "uuid", "key": "pk" }, { "name": "email", "type": "text", "key": "uk" } ] },
-    { "id": "pedido", "columns": [ { "name": "id", "type": "uuid", "key": "pk" }, { "name": "cliente_id", "type": "uuid", "key": "fk" }, { "name": "nota", "type": "text", "nullable": true } ] }
+    { "id": "customer", "columns": [ { "name": "id", "type": "uuid", "key": "pk" }, { "name": "email", "type": "text", "key": "uk" } ] },
+    { "id": "order", "columns": [ { "name": "id", "type": "uuid", "key": "pk" }, { "name": "customer_id", "type": "uuid", "key": "fk" }, { "name": "note", "type": "text", "nullable": true } ] }
   ],
-  "relations": [ { "from": "cliente", "to": "pedido", "label": "realiza", "fromCard": "one", "toCard": "zero-many", "fromColumns": ["id"], "toColumns": ["cliente_id"] } ]
+  "relations": [ { "from": "customer", "to": "order", "label": "places", "fromCard": "one", "toCard": "zero-many", "fromColumns": ["id"], "toColumns": ["customer_id"] } ]
 }
 ```
 
-- Entidad `kind`: `entity` (default), `view`, `routine`; y en notación de Chen `weak-entity`, `associative`, `attribute`, `key-attribute`, `multivalued`, `derived`, `relationship`, `identifying-relationship`.
-- Entidad: `id` es el nombre de la tabla en SQL; `label` es el nombre visible opcional. En ER, los ids que genera el editor usan `_` (`pedido_cliente`, `entidad_2`); los ids existentes no se reescriben. Un id con punto es `esquema.tabla` (`ventas.pedidos`).
-- Columna: `name`, `type`, `key` (`pk`, `fk`, `uk`), `nullable`, `note`.
-- Cardinalidad (pata de gallo): `one`, `zero-one`, `many`, `zero-many`. `identifying: true` = línea sólida; si no, punteada.
-- Relación: `from`, `to`, `label`, `fromCard`, `toCard`, `identifying` y, opcionales, `fromColumns` / `toColumns` (misma cantidad de columnas; `fromColumns[i]` de `from` se empareja con `toColumns[i]` de `to`). El lado muchos guarda la clave foránea. Una relación con estas columnas está *vinculada*; sin ellas, el SQL deduce la clave por nombre. Una relación es una clave foránea: puede haber varias entre las mismas dos entidades (por ejemplo, dirección de boleta y de envío). En N:N no llevan columnas: el SQL crea una tabla de unión.
-- En el panel, la sección **Clave foránea** de una relación permite **Vincular automáticamente**, elegir las columnas de cada lado (`+ Columna` para clave compuesta) o **Quitar vínculo**. `connect` en ER vincula la relación o agrega la columna FK que falte; una segunda relación entre las mismas tablas necesita una columna `fk` libre o `fromColumns` / `toColumns` explícitos. `relation_key` hace lo mismo en el editor y en MCP.
-- Se puede arrastrar en el panel: las posiciones van en `positions`, como en arquitectura.
+- Entity `kind`: `entity` (default), `view`, `routine`; and in Chen notation `weak-entity`, `associative`, `attribute`, `key-attribute`, `multivalued`, `derived`, `relationship`, `identifying-relationship`.
+- Entity: `id` is the name of the table in SQL; `label` is the optional visible name. In ER, the ids that the editor generates use `_` (`order_customer`, `entity_2`); existing ids are not rewritten. An id with a dot is `schema.table` (`sales.orders`).
+- Column: `name`, `type`, `key` (`pk`, `fk`, `uk`), `nullable`, `note`.
+- Cardinality (crow's foot): `one`, `zero-one`, `many`, `zero-many`. `identifying: true` = solid line; otherwise dotted.
+- Relation: `from`, `to`, `label`, `fromCard`, `toCard`, `identifying` and, optional, `fromColumns` / `toColumns` (same number of columns; `fromColumns[i]` of `from` pairs with `toColumns[i]` of `to`). The many side holds the foreign key. A relation with these columns is *linked*; without them, the SQL infers the key by name. A relation is one foreign key: there can be several between the same two entities (for example, billing and shipping address). In N:N they have no columns: the SQL creates a join table.
+- In the panel, the **Foreign key** section of a relation lets you **Link automatically**, choose the columns of each side (`+ Column` for a composite key) or **Remove link**. `connect` in ER links the relation or adds the missing FK column; a second relation between the same tables needs a free `fk` column or explicit `fromColumns` / `toColumns`. `relation_key` does the same in the editor and in MCP.
+- You can drag in the panel: positions go in `positions`, as in architecture.
 
-### Exportar ER a SQL y leer una base de datos
+### Export ER to SQL and read a database
 
-- **ER → SQL**: `open-arch-kit convert modelo.json --to sql --dialect postgres|mysql|mariadb|sqlite|sqlserver [--out esquema.sql]` o la tool `convert` del MCP. Solo los diagramas `er` se convierten; el dialecto por defecto es `postgres`. En el panel, la sección SQL de **Exportar** permite **Copiar SQL** o **Descargar .sql** (`<nombre>.<dialecto>.sql`) en los 5 dialectos y recuerda el último elegido. Un tipo de columna que no tiene la forma de un tipo SQL (`varchar(80)`, `numeric(12,2)[]`, `enum('a','b')`) no se escribe: se usa el tipo por defecto y se avisa.
-- Una relación vinculada se exporta con su clave exacta (`fromColumns` / `toColumns`, aunque las columnas referenciadas no sean la `pk`); si nombra columnas o entidades que no existen, se informa y se trata como sin vínculo. Una relación sin vínculo deduce la clave por nombre y agrega las columnas que falten con su aviso. Las relaciones 1:1 agregan la restricción `unique`; las N:N crean una tabla de unión. Un id con punto se escribe calificado: `ventas.pedidos` → `"ventas"."pedidos"`.
-- **Base de datos → ER**: `open-arch-kit discover-db --url-env DATABASE_URL --out docs/base.oak` (o `.json`) o `--sqlite datos/tienda.db`; acepta `--schema` (repetible), `--tables a,b`, `--dialect` y `--timeout <segundos>` (cuánto esperar a la base en total, 15 por defecto; súbelo si es grande o lenta). Con `--full` (apagado por defecto) también lee índices, vistas, procedimientos y funciones, checks, triggers y detalles de columnas, y escribe un informe en texto (en inglés) por stderr; stdout sigue llevando solo el diagrama. El informe se corta en unos 40.000 caracteres e indica cuánto quedó fuera. Los cuerpos de vistas, rutinas y triggers solo se leen para saber qué usan y nunca se guardan. Un MySQL 8 que está en otro equipo necesita `?ssl-mode=VERIFY_IDENTITY` al final de la URL (o `REQUIRED` si su certificado es propio). Imprime la fuente enmascarada, la cantidad de tablas y relaciones y las advertencias; el nombre del diagrama sale del nombre de la base. La tool del MCP `discover_database` acepta `urlEnv`, `sqlitePath`, `dialect`, `schemas`, `tables`, `timeoutSeconds`, `full` (agrega el informe antes del diagrama) y `outPath` opcional (`.oak` o `.json`), y devuelve el diagrama ER, el resumen y las advertencias. Cada clave foránea del catálogo produce una relación con sus columnas en `fromColumns` / `toColumns` (las N:N y las relaciones sin columnas quedan una por par); si no puede nombrar las columnas referenciadas, queda sin vínculo.
-- **Panel web local**: el diálogo de importación de base de datos usa la ruta local `POST /api/discover-db` con `{ url?, sqlitePath?, dialect?, schemas?, tables?, full?, timeoutSeconds? }` (`full` es la casilla del diálogo para dibujar índices, vistas y procedimientos), que devuelve `{ text, name, dialect, warnings }`. Esa ruta no existe en el servidor en la nube.
-- **Seguridad**: la URL de conexión lleva contraseña. No se registra, no se escribe en disco, no aparece en mensajes de error ni en resultados de tools, y no se envía al modelo; se enmascara como `usuario:***@host`. Prefiere `--url-env` / `urlEnv` (nombre de la variable de entorno): `--url` queda en el historial de la shell. La introspección lee solo metadatos (`information_schema`, `pg_catalog`, `sys.*`, `PRAGMA`), nunca datos de tablas, y usa sesiones de solo lectura donde el driver lo permite (PostgreSQL read-only, MySQL/MariaDB `START TRANSACTION READ ONLY`, SQLite `readOnly`). La tool MCP `discover_database` no tiene argumento `url`. Los drivers PostgreSQL, MySQL/MariaDB y SQL Server son opcionales (`npm i pg mysql2 mssql`); SQLite usa `node:sqlite` (Node 22.5+).
+- **ER → SQL**: `open-arch-kit convert model.json --to sql --dialect postgres|mysql|mariadb|sqlite|sqlserver [--out schema.sql]` or the MCP tool `convert`. Only `er` diagrams are converted; the default dialect is `postgres`. In the panel, the SQL section of **Export** offers **Copy SQL** or **Download .sql** (`<name>.<dialect>.sql`) in the 5 dialects and remembers the last one chosen. A column type that does not have the shape of an SQL type (`varchar(80)`, `numeric(12,2)[]`, `enum('a','b')`) is not written: the default type is used and there is a warning.
+- A linked relation is exported with its exact key (`fromColumns` / `toColumns`, even if the referenced columns are not the `pk`); if it names columns or entities that do not exist, this is reported and it is treated as unlinked. An unlinked relation infers the key by name and adds the missing columns with a warning. 1:1 relations add the `unique` constraint; N:N relations create a join table. An id with a dot is written qualified: `sales.orders` → `"sales"."orders"`.
+- **Database → ER**: `open-arch-kit discover-db --url-env DATABASE_URL --out docs/db.oak` (or `.json`) or `--sqlite data/store.db`; it accepts `--schema` (repeatable), `--tables a,b`, `--dialect` and `--timeout <seconds>` (how long to wait for the database in total, 15 by default; raise it if the database is large or slow). With `--full` (off by default) it also reads indexes, views, procedures and functions, checks, triggers and column details, and writes a text report (in English) to stderr; stdout still carries only the diagram. The report is cut at about 40,000 characters and says how much was left out. The bodies of views, routines and triggers are only read to know what they use and are never stored. A MySQL 8 on another computer needs `?ssl-mode=VERIFY_IDENTITY` at the end of the URL (or `REQUIRED` if its certificate is its own). It prints the masked source, the number of tables and relations and the warnings; the name of the diagram comes from the name of the database. The MCP tool `discover_database` accepts `urlEnv`, `sqlitePath`, `dialect`, `schemas`, `tables`, `timeoutSeconds`, `full` (adds the report before the diagram) and optional `outPath` (`.oak` or `.json`), and returns the ER diagram, the summary and the warnings. Each foreign key of the catalog produces a relation with its columns in `fromColumns` / `toColumns` (N:N relations and relations without columns stay one per pair); if it cannot name the referenced columns, it stays unlinked.
+- **Local web panel**: the database import dialog uses the local route `POST /api/discover-db` with `{ url?, sqlitePath?, dialect?, schemas?, tables?, full?, timeoutSeconds? }` (`full` is the checkbox of the dialog to draw indexes, views and procedures), which returns `{ text, name, dialect, warnings }`. That route does not exist on the cloud server.
+- **Security**: the connection URL carries a password. It is not logged, not written to disk, does not appear in error messages or in tool results, and is not sent to the model; it is masked as `user:***@host`. Prefer `--url-env` / `urlEnv` (name of the environment variable): `--url` stays in the shell history. Introspection reads only metadata (`information_schema`, `pg_catalog`, `sys.*`, `PRAGMA`), never table data, and uses read-only sessions where the driver allows it (PostgreSQL read-only, MySQL/MariaDB `START TRANSACTION READ ONLY`, SQLite `readOnly`). The MCP tool `discover_database` has no `url` argument. The PostgreSQL, MySQL/MariaDB and SQL Server drivers are optional (`npm i pg mysql2 mssql`); SQLite uses `node:sqlite` (Node 22.5+).
 
-## 6. Clases (`type: "class"`) — UML
+## 6. Classes (`type: "class"`) — UML
 
 ```json
 {
-  "type": "class", "title": "Dominio",
+  "type": "class", "title": "Domain",
   "classes": [
-    { "id": "Repo", "stereotype": "interface", "methods": ["+guardar(p: Pedido): void"] },
-    { "id": "PedidoRepo", "attributes": ["-db: Pool"], "methods": ["+guardar(p: Pedido): void"] },
-    { "id": "Pedido", "attributes": ["+id: string", "+total: number"] }
+    { "id": "Repo", "stereotype": "interface", "methods": ["+save(o: Order): void"] },
+    { "id": "OrderRepo", "attributes": ["-db: Pool"], "methods": ["+save(o: Order): void"] },
+    { "id": "Order", "attributes": ["+id: string", "+total: number"] }
   ],
   "relations": [
-    { "from": "PedidoRepo", "to": "Repo", "kind": "implementation" },
-    { "from": "PedidoRepo", "to": "Pedido", "kind": "dependency", "label": "usa" }
+    { "from": "OrderRepo", "to": "Repo", "kind": "implementation" },
+    { "from": "OrderRepo", "to": "Order", "kind": "dependency", "label": "uses" }
   ],
-  "namespaces": [ { "id": "infra", "title": "infraestructura", "classes": ["PedidoRepo"] } ]
+  "namespaces": [ { "id": "infra", "title": "infrastructure", "classes": ["OrderRepo"] } ]
 }
 ```
 
-- Miembros como texto UML: `+` público, `-` privado, `#` protegido, `~` paquete.
-- Relación `kind`: `inheritance`, `implementation`, `composition`, `aggregation`, `association` (default), `dependency`, `directed-association`, `usage`, `include`, `extend`, `anchor`. `fromCard` / `toCard` = multiplicidad ("1", "0..*"); `fromRole` / `toRole`, el papel.
-- Clase `kind`: `class` (default), `object`, `package`, `component` (con `ports`: `provided`, `required`, `both`), `node`, `actor`, `usecase`, `note`, `artifact`, `device`, `execution-environment`, `provided-interface`, `required-interface`.
-- Sentido: en `inheritance` / `implementation`, `from` = hija y `to` = padre o interfaz. En `composition` / `aggregation`, `from` = el todo (lleva el rombo) y `to` = la parte. Igual que Mermaid: `Car *-- Wheel`.
+- Members as UML text: `+` public, `-` private, `#` protected, `~` package.
+- Relation `kind`: `inheritance`, `implementation`, `composition`, `aggregation`, `association` (default), `dependency`, `directed-association`, `usage`, `include`, `extend`, `anchor`. `fromCard` / `toCard` = multiplicity ("1", "0..*"); `fromRole` / `toRole`, the role.
+- Class `kind`: `class` (default), `object`, `package`, `component` (with `ports`: `provided`, `required`, `both`), `node`, `actor`, `usecase`, `note`, `artifact`, `device`, `execution-environment`, `provided-interface`, `required-interface`.
+- Direction: in `inheritance` / `implementation`, `from` = child and `to` = parent or interface. In `composition` / `aggregation`, `from` = the whole (it carries the diamond) and `to` = the part. Same as Mermaid: `Car *-- Wheel`.
 
-## 7. Estados (`type: "state"`) — máquina de estados UML
+## 7. States (`type: "state"`) — UML state machine
 
 ```json
 {
-  "type": "state", "title": "Pedido",
+  "type": "state", "title": "Order",
   "states": [
     { "id": "ini", "kind": "start" },
-    { "id": "pendiente", "label": "Pendiente" },
-    { "id": "pago", "label": "En pago", "states": [
-      { "id": "p0", "kind": "start" }, { "id": "autoriza", "label": "Autorizando", "do": "llamar PSP" }, { "id": "ok", "kind": "choice" }
+    { "id": "pending", "label": "Pending" },
+    { "id": "payment", "label": "In payment", "states": [
+      { "id": "p0", "kind": "start" }, { "id": "authorize", "label": "Authorizing", "do": "call PSP" }, { "id": "ok", "kind": "choice" }
     ] },
-    { "id": "pagado", "label": "Pagado", "entry": "emitir boleta" },
+    { "id": "paid", "label": "Paid", "entry": "issue receipt" },
     { "id": "fin", "kind": "end" }
   ],
   "transitions": [
-    { "from": "ini", "to": "pendiente" }, { "from": "pendiente", "to": "pago", "label": "pagar" },
-    { "from": "p0", "to": "autoriza" }, { "from": "autoriza", "to": "ok" },
-    { "from": "ok", "to": "pagado", "label": "[aprobado]" }, { "from": "ok", "to": "pendiente", "label": "[rechazado]" },
-    { "from": "pagado", "to": "fin" }
+    { "from": "ini", "to": "pending" }, { "from": "pending", "to": "payment", "label": "pay" },
+    { "from": "p0", "to": "authorize" }, { "from": "authorize", "to": "ok" },
+    { "from": "ok", "to": "paid", "label": "[approved]" }, { "from": "ok", "to": "pending", "label": "[rejected]" },
+    { "from": "paid", "to": "fin" }
   ]
 }
 ```
 
-- Estado `kind`: `state` (default), `start`, `end`, `choice`, `fork`, `join`, `history`, `junction`, `deep-history`, `entry-point`, `exit-point`, `terminate`. `entry`, `exit`, `do` = actividades internas. `states` anidados = estado compuesto.
-- Se puede arrastrar en el panel (`positions`).
+- State `kind`: `state` (default), `start`, `end`, `choice`, `fork`, `join`, `history`, `junction`, `deep-history`, `entry-point`, `exit-point`, `terminate`. `entry`, `exit`, `do` = internal activities. Nested `states` = composite state.
+- You can drag in the panel (`positions`).
 
-## 8. Mapa mental (`type: "mindmap"`)
+## 8. Mind map (`type: "mindmap"`)
 
 ```json
 {
-  "type": "mindmap", "title": "Plataforma de precios", "layout": "both",
-  "root": { "label": "Precios", "children": [
-    { "label": "Fuentes", "children": [ { "label": "ERP", "tech": "erp" }, { "label": "Competencia" } ] },
-    { "label": "Riesgos", "status": "risk", "children": [ { "label": "Datos tarde", "note": "SLA 6 h" } ] }
+  "type": "mindmap", "title": "Pricing platform", "layout": "both",
+  "root": { "label": "Prices", "children": [
+    { "label": "Sources", "children": [ { "label": "ERP", "tech": "erp" }, { "label": "Competitors" } ] },
+    { "label": "Risks", "status": "risk", "children": [ { "label": "Late data", "note": "SLA 6 h" } ] }
   ] }
 }
 ```
 
-- Nodo: `label`, `tech` / `icon`, `note`, `status`, `children`. `layout`: `both` (ramas a los dos lados, default) o `right`.
+- Node: `label`, `tech` / `icon`, `note`, `status`, `children`. `layout`: `both` (branches on both sides, default) or `right`.
 
 ## 9. Git (`type: "gitgraph"`)
 
@@ -664,199 +664,199 @@ Cada parte lleva `kind`: `text`, `icon`, `figure`, `line`, `status` o `port`. `t
 }
 ```
 
-- Acciones como en Mermaid `gitGraph`: `commit` (`message`, `id`, `tag`, `kind`: `normal` | `highlight` | `reverse`), `branch`, `checkout`, `merge` (`tag`, `id`), `cherry-pick` (`id`). `direction: "down"` = vertical.
+- Actions as in Mermaid `gitGraph`: `commit` (`message`, `id`, `tag`, `kind`: `normal` | `highlight` | `reverse`), `branch`, `checkout`, `merge` (`tag`, `id`), `cherry-pick` (`id`). `direction: "down"` = vertical.
 
-## 10. Gráfico (`type: "chart"`)
-
-```json
-{
-  "type": "chart", "title": "Ventas por mes", "kind": "bar", "unit": "MM$",
-  "categories": ["Ene", "Feb", "Mar"],
-  "series": [ { "name": "Real", "values": [120, 135, 150] }, { "name": "Meta", "values": [130, 140, 150], "status": "prop" } ]
-}
-```
-
-- `kind`: `bar`, `hbar`, `stacked`, `line`, `area`, `pie`, `donut` y, con `"format": 3`, `combo`, `scatter`, `radar`, `funnel`, `heatmap`. Torta y dona usan la primera serie; con `"format": 3` tienen como máximo 6 partes contando «Otros» (las 5 más grandes y el resto), porcentajes que suman 100 y el total en el hueco de la dona.
-- `unit` (sufijo), `yMin` / `yMax`, `showValues` (default `true`). Serie con `status: "prop"` = proyección.
-- Con `"format": 3`: `combo` dibuja barras y una línea con el acumulado en dos paneles con un solo eje x (nunca dos ejes y); `scatter` usa `points: [{ x, y, group?, size?, label? }]`, con una forma y color por grupo; `radar` dibuja de 3 a 8 ejes (valores negativos como 0); `funnel` dibuja la primera serie con el porcentaje del inicio y lo perdido; `heatmap` usa `matrix: { x, y, values }` (o `categories` y `series`). Las líneas y áreas piden un eje ordenado (número o fecha) o avisan.
-- `data`: consulta a un `dataset` del archivo: `{ "from", "by"?, "sum"?, "count"?, "avg"?, "split"?, "x"?, "y"?, "color"?, "size"?, "max"?, "steps"?, "sort"?, "top"? }`. Sin `sum` ni `avg` cuenta filas; un `null` en números se salta; `sort` es `value` o `name`; `top` junta el resto en «Otros». Con `data` no van `categories`, `series`, `points` ni `matrix`.
+## 10. Chart (`type: "chart"`)
 
 ```json
 {
-  "type": "chart", "format": 3, "title": "Ventas por hora", "kind": "combo", "unit": "M CLP",
-  "datasets": { "pedidos": { "columns": [ { "name": "hora", "type": "number" }, { "name": "total", "type": "number" } ], "rows": [ [9, 58980], [10, 45990] ] } },
-  "data": { "from": "pedidos", "by": "hora", "sum": "total", "sort": "name" }
+  "type": "chart", "title": "Sales per month", "kind": "bar", "unit": "MM$",
+  "categories": ["Jan", "Feb", "Mar"],
+  "series": [ { "name": "Actual", "values": [120, 135, 150] }, { "name": "Target", "values": [130, 140, 150], "status": "prop" } ]
 }
 ```
 
-## 10b. Sankey (`type: "sankey"`) — flujo de cantidades
+- `kind`: `bar`, `hbar`, `stacked`, `line`, `area`, `pie`, `donut` and, with `"format": 3`, `combo`, `scatter`, `radar`, `funnel`, `heatmap`. Pie and donut use the first series; with `"format": 3` they have at most 6 parts counting «Other» (the 5 largest and the rest), percentages that add up to 100 and the total in the hole of the donut.
+- `unit` (suffix), `yMin` / `yMax`, `showValues` (default `true`). A series with `status: "prop"` = projection.
+- With `"format": 3`: `combo` draws bars and a line with the cumulative value in two panels with a single x axis (never two y axes); `scatter` uses `points: [{ x, y, group?, size?, label? }]`, with one shape and color for each group; `radar` draws 3 to 8 axes (negative values as 0); `funnel` draws the first series with the percentage of the start and what was lost; `heatmap` uses `matrix: { x, y, values }` (or `categories` and `series`). Lines and areas need an ordered axis (number or date) or they warn.
+- `data`: query on a `dataset` of the file: `{ "from", "by"?, "sum"?, "count"?, "avg"?, "split"?, "x"?, "y"?, "color"?, "size"?, "max"?, "steps"?, "sort"?, "top"? }`. Without `sum` or `avg` it counts rows; a `null` in numbers is skipped; `sort` is `value` or `name`; `top` groups the rest into «Other». With `data` there are no `categories`, `series`, `points` or `matrix`.
 
 ```json
 {
-  "type": "sankey", "format": 3, "title": "Por dónde pasan los pedidos", "unit": "$",
-  "nodes": [ { "id": "web", "title": "Sitio web" }, { "id": "pagado", "title": "Pagado", "color": "green" } ],
-  "links": [ { "from": "web", "to": "pagado", "value": 120 } ]
+  "type": "chart", "format": 3, "title": "Sales per hour", "kind": "combo", "unit": "M CLP",
+  "datasets": { "orders": { "columns": [ { "name": "hour", "type": "number" }, { "name": "total", "type": "number" } ], "rows": [ [9, 58980], [10, 45990] ] } },
+  "data": { "from": "orders", "by": "hour", "sum": "total", "sort": "name" }
 }
 ```
 
-- `nodes`: `[{ id, title?, color? }]`; `links`: `[{ from, to, value }]` con `value` mayor que 0. Un ciclo es un error.
-- O `data` (la misma consulta del gráfico): `steps` son las columnas de cada nivel, `color` agrupa las bandas. No van juntas con `links`.
-- `unit` (sufijo), `direction` (`right` o `down`). Hasta 60 nodos y 200 conexiones.
-
-## 10c. Topic (`type: "topic"`) — particiones y grupos
+## 10b. Sankey (`type: "sankey"`) — flow of quantities
 
 ```json
 {
-  "type": "topic", "format": 3, "id": "pedidos", "title": "Pedidos", "partitions": 3, "keyName": "cliente",
-  "events": [ { "key": "Ana", "label": "creado", "partition": 0, "offset": 0 }, { "key": "Beto", "label": "creado", "partition": 1, "offset": 0 } ],
-  "groups": [ { "id": "correo", "title": "Correo", "paceMs": 1500, "stopMs": 2300, "backMs": 7300, "committed": [1, 1, 0] } ]
+  "type": "sankey", "format": 3, "title": "Where the orders go", "unit": "$",
+  "nodes": [ { "id": "web", "title": "Website" }, { "id": "paid", "title": "Paid", "color": "green" } ],
+  "links": [ { "from": "web", "to": "paid", "value": 120 } ]
 }
 ```
 
-- `events`: `[{ key?, label, partition?, offset? }]`; sin `partition`, se calcula con `(murmur2(clave) & 0x7fffffff) % partitions`; los eventos sin clave se quedan en una partición por lote.
-- `groups`: `[{ id, title?, paceMs?, stopMs?, backMs?, committed? }]`; el offset confirmado es el siguiente a leer; el lag es el final menos el confirmado; leer no borra y el orden vale solo dentro de cada partición.
-- Hasta 12 particiones, 200 eventos y 6 grupos.
+- `nodes`: `[{ id, title?, color? }]`; `links`: `[{ from, to, value }]` with `value` greater than 0. A cycle is an error.
+- Or `data` (the same query as the chart): `steps` are the columns of each level, `color` groups the bands. They do not go together with `links`.
+- `unit` (suffix), `direction` (`right` or `down`). Up to 60 nodes and 200 connections.
+
+## 10c. Topic (`type: "topic"`) — partitions and groups
+
+```json
+{
+  "type": "topic", "format": 3, "id": "orders", "title": "Orders", "partitions": 3, "keyName": "customer",
+  "events": [ { "key": "Ana", "label": "created", "partition": 0, "offset": 0 }, { "key": "Beto", "label": "created", "partition": 1, "offset": 0 } ],
+  "groups": [ { "id": "email", "title": "Email", "paceMs": 1500, "stopMs": 2300, "backMs": 7300, "committed": [1, 1, 0] } ]
+}
+```
+
+- `events`: `[{ key?, label, partition?, offset? }]`; without `partition`, it is computed with `(murmur2(key) & 0x7fffffff) % partitions`; events without a key stay in one partition per batch.
+- `groups`: `[{ id, title?, paceMs?, stopMs?, backMs?, committed? }]`; the committed offset is the next one to read; lag is the end minus the committed offset; reading does not delete and order holds only inside each partition.
+- Up to 12 partitions, 200 events and 6 groups.
 
 ## 11. Wireframe (`type: "wireframe"`)
 
 ```json
 {
   "type": "wireframe", "title": "Checkout", "device": "phone",
-  "screens": [ { "title": "Pago", "elements": [
+  "screens": [ { "title": "Payment", "elements": [
     { "kind": "navbar", "text": "Acme" },
-    { "kind": "title", "text": "Pagar pedido" },
-    { "kind": "input", "text": "Número de tarjeta" },
-    { "kind": "row", "children": [ { "kind": "input", "text": "MM/AA" }, { "kind": "input", "text": "CVV" } ] },
-    { "kind": "checkbox", "text": "Guardar tarjeta", "checked": true },
-    { "kind": "button", "text": "Pagar $12.990", "variant": "primary", "width": "fill", "note": "Deshabilitado hasta validar" }
+    { "kind": "title", "text": "Pay order" },
+    { "kind": "input", "text": "Card number" },
+    { "kind": "row", "children": [ { "kind": "input", "text": "MM/YY" }, { "kind": "input", "text": "CVV" } ] },
+    { "kind": "checkbox", "text": "Save card", "checked": true },
+    { "kind": "button", "text": "Pay $12.990", "variant": "primary", "width": "fill", "note": "Disabled until validated" }
   ] } ]
 }
 ```
 
-- `device`: `phone`, `tablet`, `desktop` (también por pantalla). Varias `screens` van lado a lado.
-- Controles (`kind`): contenedores `row`, `column`, `card`, `section` (con `children`); navegación `navbar`, `sidebar`, `header`, `footer`, `tabs`, `breadcrumb`, `menu`, `pagination`, `stepper`; texto `title`, `text`, `link`, `badge`, `alert`, `divider`, `spacer`; formularios `button`, `input`, `textarea`, `select`, `search`, `checkbox`, `radio`, `toggle`, `slider`, `datepicker`; medios `image`, `avatar`, `icon`, `video`, `map`, `chart`; datos `list`, `table`, `progress`, `modal`.
-- `items` = opciones, filas o pestañas. Convenciones:
-  - `input`, `textarea`, `select`, `search`, `datepicker`: `items[0]` es la etiqueta sobre el campo; `text` es el placeholder.
-  - `list`: cada ítem es `"título|subtítulo|valor"`.
-  - `table`: celdas separadas por `|`; la primera fila es la cabecera. Una celda `[Pagado]` se dibuja como insignia.
-  - `stepper`: `value` 0–100 marca el paso actual. `chart`: `items` numéricos = alto de las barras. `variant`: `default`, `primary`, `secondary`, `danger`, `ghost`. `value` 0–100 para `slider` / `progress`. `note` = nota adhesiva al lado.
+- `device`: `phone`, `tablet`, `desktop` (also per screen). Several `screens` go side by side.
+- Controls (`kind`): containers `row`, `column`, `card`, `section` (with `children`); navigation `navbar`, `sidebar`, `header`, `footer`, `tabs`, `breadcrumb`, `menu`, `pagination`, `stepper`; text `title`, `text`, `link`, `badge`, `alert`, `divider`, `spacer`; forms `button`, `input`, `textarea`, `select`, `search`, `checkbox`, `radio`, `toggle`, `slider`, `datepicker`; media `image`, `avatar`, `icon`, `video`, `map`, `chart`; data `list`, `table`, `progress`, `modal`.
+- `items` = options, rows or tabs. Conventions:
+  - `input`, `textarea`, `select`, `search`, `datepicker`: `items[0]` is the label above the field; `text` is the placeholder.
+  - `list`: each item is `"title|subtitle|value"`.
+  - `table`: cells separated by `|`; the first row is the header. A `[Paid]` cell is drawn as a badge.
+  - `stepper`: `value` 0–100 marks the current step. `chart`: numeric `items` = height of the bars. `variant`: `default`, `primary`, `secondary`, `danger`, `ghost`. `value` 0–100 for `slider` / `progress`. `note` = sticky note beside it.
 
-## Texto, Mermaid, D2 y Structurizr
+## Text, Mermaid, D2 and Structurizr
 
-- **`.oak`**: el mismo diagrama en texto corto. Ver `docs/DSL.md`. El panel en vivo lo edita igual que un `.json` (también en el lienzo).
-- **Lienzo**: un diagrama se edita en un lienzo libre con puntos, sin hoja, título ni leyenda (los gráficos sí la muestran). «Página», junto al zoom, muestra la hoja con su título y leyenda, tal como se exporta. Un diagrama nuevo empieza sin título; se agrega en las propiedades. Arrastrar en vacío selecciona lo que queda entero en el recuadro (con Alt, también lo que toca; con Shift, se suma); el lienzo se mueve arrastrando con el botón derecho, el central o con Espacio.
-- **Importar**: `.mmd` / `.mermaid` (flowchart, sequence, state, er, class, mindmap, gitGraph, gantt, pie, xychart, architecture-beta), `.d2` y `.dsl` (Structurizr) se dibujan directo. Lo que no se puede llevar se informa como "no se pudo llevar".
-- **Convertir**: `open-arch-kit convert archivo --to oak|json|mermaid|sql [--dialect postgres|mysql|mariadb|sqlite|sqlserver]`, la tool `convert` del MCP o "Importar…" / "Copiar como Mermaid" / SQL en el panel. Ver también **Exportar ER a SQL y leer una base de datos**.
+- **`.oak`**: the same diagram in short text. See `docs/DSL.md`. The live panel edits it the same as a `.json` (also on the canvas).
+- **Canvas**: a diagram is edited on a free canvas with dots, without sheet, title or legend (charts do show the legend). «Page», next to the zoom, shows the sheet with its title and legend, as it is exported. A new diagram starts without a title; it is added in the properties. Dragging on empty space selects what is entirely inside the rectangle (with Alt, also what it touches; with Shift, it adds to the selection); the canvas moves by dragging with the right button, the middle button or with Space.
+- **Import**: `.mmd` / `.mermaid` (flowchart, sequence, state, er, class, mindmap, gitGraph, gantt, pie, xychart, architecture-beta), `.d2` and `.dsl` (Structurizr) are drawn directly. What cannot be carried over is reported as "no se pudo llevar" (could not be carried over).
+- **Convert**: `open-arch-kit convert file --to oak|json|mermaid|sql [--dialect postgres|mysql|mariadb|sqlite|sqlserver]`, the MCP tool `convert` or "Import…" / "Copy as Mermaid" / SQL in the panel. See also **Export ER to SQL and read a database**.
 
-### Estilos en Mermaid
+### Styles in Mermaid
 
-Pasan en las dos direcciones. Lo que no cabe se informa.
+They pass in both directions. What does not fit is reported.
 
-| Oak | Mermaid | Dónde |
+| Oak | Mermaid | Where |
 |---|---|---|
-| `styles.node` | `classDef default` (en state, una clase más: Mermaid no admite `default` ahí) | flow, architecture, state, class, er |
-| `styles[".nombre"]` | `classDef nombre` | igual |
-| `class` de un nodo | `class a,b nombre` (`cssClass` en class) | igual |
-| `fill`, `stroke`, `textColor`, `weight`, `line`, `dash`, `opacity`, `radius`, `font`, `fontSize` escritos en un nodo | `style a …` | igual; en class no hay `radius`, y en er tampoco `line`, `dash` ni `opacity` |
-| `color`, `weight`, `line`, `dash`, `opacity` de una conexión, propios o de su estilo | `linkStyle` por conexión; además `dashed`/`dotted` → `-.->` y `thick` → `==>` | flow, architecture |
-| `start` y `end` de una conexión: `arrow`, `circle-filled`, `cross` o `none`, al final o iguales en las dos puntas | `-->`, `--o`, `--x`, `---`, `o--o`, `x--x` | flow, architecture |
-| `motion: dashes` de una conexión, con su `speed` | `a e@--> b` y `e@{ animate: true }` (o `animation: fast`) | flow, architecture |
+| `styles.node` | `classDef default` (in state, one more class: Mermaid does not allow `default` there) | flow, architecture, state, class, er |
+| `styles[".name"]` | `classDef name` | same |
+| `class` of a node | `class a,b name` (`cssClass` in class) | same |
+| `fill`, `stroke`, `textColor`, `weight`, `line`, `dash`, `opacity`, `radius`, `font`, `fontSize` written on a node | `style a …` | same; in class there is no `radius`, and in er there is also no `line`, `dash` or `opacity` |
+| `color`, `weight`, `line`, `dash`, `opacity` of a connection, its own or from its style | `linkStyle` for each connection; also `dashed`/`dotted` → `-.->` and `thick` → `==>` | flow, architecture |
+| `start` and `end` of a connection: `arrow`, `circle-filled`, `cross` or `none`, at the end or equal at both ends | `-->`, `--o`, `--x`, `---`, `o--o`, `x--x` | flow, architecture |
+| `motion: dashes` of a connection, with its `speed` | `a e@--> b` and `e@{ animate: true }` (or `animation: fast`) | flow, architecture |
 
-- **Hacia Mermaid**: se pierden `align`, `valign`, `shadow` y su detalle, `fillTo`, `fillAngle`, `rotate`, `route`, `headSize`, `travel`, `carry` y `every`, las otras puntas y los otros movimientos, las animaciones, los paquetes, los iconos propios y las acciones, y también todo el estilo de las conexiones de state, class y er. Un diagrama er solo admite números enteros: `weight` y `fontSize` se redondean. Un nombre con `-` se escribe con `_`. Un archivo sin `format` pasa solo `fill`, `stroke`, `textColor`, `weight`, `line` y `opacity` de sus nodos, y nada en er.
-- **Arquitectura**: `architecture-beta` no admite estilos. Si un nodo lleva alguno de los campos de la tabla, o una conexión en un archivo con `format`, sale como `flowchart`. En un archivo sin `format` y sin etiquetas, los estilos que están solo en las conexiones se pierden.
-- **Desde Mermaid**: `classDef`, `class` y `style` de flowchart, state, class, er y architecture pasan a `styles`, `class` y campos propios, con `"format": 2` si hace falta. También `:::nombre` (flowchart, state, class, er), `cssClass` (class) y `linkStyle` (flowchart; `linkStyle default` pasa a `styles.edge`). De una caja se leen `fill`, `stroke`, `color`, `font-size`, `font-family`, `rx`, `ry`, `stroke-width`, `stroke-dasharray` y `opacity`; de una conexión, `stroke`, `stroke-width`, `stroke-dasharray` y `opacity`, y también `==>` (`weight: thick`), `--o`, `--x` y `e@{ animate: true }`. Un `stroke-dasharray` igual al de `dashed` (`6 4`) o `dotted` (`2 4`) pasa a `line`; otro, a `dash`. Los nombres se adaptan (`Mi_Clase` → `mi-clase`) y los colores de CSS pasan a `#rrggbb` (`white` → `#ffffff`, `#f9f` → `#ff99ff`).
+- **To Mermaid**: these are lost: `align`, `valign`, `shadow` and its detail, `fillTo`, `fillAngle`, `rotate`, `route`, `headSize`, `travel`, `carry` and `every`, the other arrowheads and the other motions, animations, packets, own icons and actions, and also all the style of the connections of state, class and er. An er diagram allows only integer numbers: `weight` and `fontSize` are rounded. A name with `-` is written with `_`. A file without `format` passes only `fill`, `stroke`, `textColor`, `weight`, `line` and `opacity` of its nodes, and nothing in er.
+- **Architecture**: `architecture-beta` does not allow styles. If a node has any of the fields in the table, or a connection in a file with `format`, it comes out as `flowchart`. In a file without `format` and without labels, the styles that are only on connections are lost.
+- **From Mermaid**: `classDef`, `class` and `style` of flowchart, state, class, er and architecture pass to `styles`, `class` and own fields, with `"format": 2` if needed. Also `:::name` (flowchart, state, class, er), `cssClass` (class) and `linkStyle` (flowchart; `linkStyle default` passes to `styles.edge`). From a box, `fill`, `stroke`, `color`, `font-size`, `font-family`, `rx`, `ry`, `stroke-width`, `stroke-dasharray` and `opacity` are read; from a connection, `stroke`, `stroke-width`, `stroke-dasharray` and `opacity`, and also `==>` (`weight: thick`), `--o`, `--x` and `e@{ animate: true }`. A `stroke-dasharray` equal to that of `dashed` (`6 4`) or `dotted` (`2 4`) passes to `line`; another one, to `dash`. Names are adapted (`Mi_Clase` → `mi-clase`) and CSS colors pass to `#rrggbb` (`white` → `#ffffff`, `#f9f` → `#ff99ff`).
 
-## Tecnologías (`tech`) e íconos
+## Technologies (`tech`) and icons
 
-Un nodo de arquitectura (o una acción de flujo) puede declarar `"tech": "<clave>"`. Hereda título, estereotipo e
-ícono; cualquier campo que escribas (`title`, `stereotype`, `icon`) gana.
+An architecture node (or a flow action) can declare `"tech": "<key>"`. It inherits title, stereotype and
+icon; any field that you write (`title`, `stereotype`, `icon`) wins.
 
 ```json
-{ "id": "sql", "tech": "gcp.cloudsql", "title": "Cloud SQL · PostgreSQL 18", "lines": ["IP privada"] }
+{ "id": "sql", "tech": "gcp.cloudsql", "title": "Cloud SQL · PostgreSQL 18", "lines": ["Private IP"] }
 { "id": "cache", "tech": "redis" }
 { "id": "q", "tech": "aws.sqs" }
 ```
 
-Catálogo completo: tool `list_tech` (filtro opcional). Grupos:
+Full catalog: tool `list_tech` (optional filter). Groups:
 
 - **Google Cloud**: gcp.cloudrun, gcp.functions, gcp.gke, gcp.compute, gcp.cloudsql, gcp.alloydb, gcp.spanner, gcp.bigtable, gcp.firestore, gcp.memorystore, gcp.bigquery, gcp.gcs, gcp.pubsub, gcp.tasks, gcp.scheduler, gcp.workflows, gcp.dataflow, gcp.dataproc, gcp.composer, gcp.looker, gcp.vertexai, gcp.apigateway, gcp.apigee, gcp.lb, gcp.cdn, gcp.armor, gcp.dns, gcp.vpc, gcp.vpn, gcp.interconnect, gcp.secretmanager, gcp.kms, gcp.iam, gcp.logging, gcp.monitoring, gcp.artifactregistry, gcp.cloudbuild
 - **AWS**: aws.ec2, aws.lambda, aws.ecs, aws.fargate, aws.eks, aws.rds, aws.aurora, aws.dynamodb, aws.elasticache, aws.s3, aws.sqs, aws.sns, aws.eventbridge, aws.kinesis, aws.msk, aws.stepfunctions, aws.redshift, aws.athena, aws.glue, aws.opensearch, aws.bedrock, aws.apigateway, aws.alb, aws.cloudfront, aws.route53, aws.waf, aws.vpc, aws.directconnect, aws.cognito, aws.iam, aws.secretsmanager, aws.kms, aws.cloudwatch, aws.ecr
 - **Azure**: azure.appservice, azure.functions, azure.aks, azure.vm, azure.sql, azure.cosmosdb, azure.redis, azure.blob, azure.servicebus, azure.eventhubs, azure.apim, azure.frontdoor, azure.keyvault, azure.entra, azure.monitor
-- **Bases de datos**: postgres, mysql, mariadb, sqlserver, oracle, sqlite, mongodb, redis, memcached, cassandra, elasticsearch, clickhouse, neo4j, influxdb, timescale, cockroachdb, snowflake, databricks, supabase, minio
-- **Mensajería / datos**: kafka, rabbitmq, pulsar, nats, mqtt, spark, flink, airflow
-- **Aplicación**: nestjs, nodejs, fastify, typescript, react, nextjs, vue, angular, spring, java, dotnet, python, fastapi, django, go, php, graphql
-- **Infraestructura**: docker, kubernetes, helm, openshift, nginx, apache, tomcat, traefik, envoy, istio, kong, cloudflare, terraform, vault, keycloak, auth0, linux, ubuntu, redhat, windows, vmware, vpn, firewall, lb
-- **Observabilidad y CI/CD**: grafana, prometheus, datadog, newrelic, sentry, opentelemetry, jaeger, github, githubactions, gitlab, jenkins, argocd
-- **Genéricos**: user, browser, mobile, api, service, server, vm, db, cache, queue, topic, storage, file, sftp, mail, cron, erp, pos, scale, device, store, datacenter, dashboard, ai
+- **Databases**: postgres, mysql, mariadb, sqlserver, oracle, sqlite, mongodb, redis, memcached, cassandra, elasticsearch, clickhouse, neo4j, influxdb, timescale, cockroachdb, snowflake, databricks, supabase, minio
+- **Messaging / data**: kafka, rabbitmq, pulsar, nats, mqtt, spark, flink, airflow
+- **Application**: nestjs, nodejs, fastify, typescript, react, nextjs, vue, angular, spring, java, dotnet, python, fastapi, django, go, php, graphql
+- **Infrastructure**: docker, kubernetes, helm, openshift, nginx, apache, tomcat, traefik, envoy, istio, kong, cloudflare, terraform, vault, keycloak, auth0, linux, ubuntu, redhat, windows, vmware, vpn, firewall, lb
+- **Observability and CI/CD**: grafana, prometheus, datadog, newrelic, sentry, opentelemetry, jaeger, github, githubactions, gitlab, jenkins, argocd
+- **Generic**: user, browser, mobile, api, service, server, vm, db, cache, queue, topic, storage, file, sftp, mail, cron, erp, pos, scale, device, store, datacenter, dashboard, ai
 
-Íconos (`icon`):
+Icons (`icon`):
 
-- **Locales** (línea fina, estilo del informe): db, server, cloud, pubsub, run, cache, scale, store, shield, lock, key, user, file, clock, alert, check, monitor, network, sync, api, history, analytics, layers, filter, trash, gear, queue, function, bucket, container, lb, cdn, gateway, firewall, browser, mobile, mail, search, ai, stream, registry, warehouse, vm, erp, chip, bell, dashboard, scheduler, cert, cluster, payment, git.
-- **Logos de marca**: `"si:<slug>"` de [simpleicons.org](https://simpleicons.org) (3.400+; el proyecto es CC0, pero algunos logos tienen licencia propia: ver `notices/icons/si.md`). Busca con `list_icons` + `query`. AWS y Azure no tienen logos por producto en Simple Icons: el catálogo usa el ícono local de la función y el proveedor va en el estereotipo.
-- `"iconColor": "theme"` (default): todo en el azul del informe. `"iconColor": "brand"`: logos en su color oficial (ojo: algunos son rojos o amarillos; la regla "rojo solo para riesgos" deja de cumplirse).
+- **Local** (thin line, report style): db, server, cloud, pubsub, run, cache, scale, store, shield, lock, key, user, file, clock, alert, check, monitor, network, sync, api, history, analytics, layers, filter, trash, gear, queue, function, bucket, container, lb, cdn, gateway, firewall, browser, mobile, mail, search, ai, stream, registry, warehouse, vm, erp, chip, bell, dashboard, scheduler, cert, cluster, payment, git.
+- **Brand logos**: `"si:<slug>"` from [simpleicons.org](https://simpleicons.org) (3.400+; the project is CC0, but some logos have their own license: see `notices/icons/si.md`). Search with `list_icons` + `query`. AWS and Azure have no per-product logos in Simple Icons: the catalog uses the local icon of the function and the provider goes in the stereotype.
+- `"iconColor": "theme"` (default): everything in the blue of the report. `"iconColor": "brand"`: logos in their official color (note: some are red or yellow; the rule "red only for risks" no longer holds).
 
-## Páginas (`type: "pages"`)
+## Pages (`type: "pages"`)
 
-Todo documento tiene una o más páginas, en la web y en local. Uno con una sola página se escribe como su diagrama, sin nada más. Con dos o más, el archivo lleva la lista `pages`. El editor muestra abajo a la izquierda en cuál estás, con flechas para pasar a la anterior o la siguiente.
+Every document has one or more pages, on the web and locally. One with a single page is written as its diagram, with nothing else. With two or more, the file has the `pages` list. The editor shows at the bottom left which one you are on, with arrows to go to the previous or the next one.
 
-- **Ver todas**: el nombre de la página abre la lista. Ahí se va a una, se le cambia el nombre (`F2`), se borra (`Supr`) y se ordena arrastrando (`Alt` + `↑` `↓`). Desde 8 páginas tiene un buscador por nombre, tipo o número.
-- **Agregar una página**: el botón `+` junto al nombre, o el comando `page_add`. Sirve en cualquier documento: lo que ya tenía queda como la primera página (`page-1`), y se dibuja igual.
+- **See all**: the name of the page opens the list. There you go to one, change its name (`F2`), delete it (`Del`) and reorder by dragging (`Alt` + `↑` `↓`). From 8 pages on it has a search box by name, type or number.
+- **Add a page**: the `+` button next to the name, or the command `page_add`. It works in any document: what it already had stays as the first page (`page-1`), and it is drawn the same.
 
 ```json
 {
   "type": "pages",
-  "title": "Plataforma de precios",
+  "title": "Pricing platform",
   "pages": [
-    { "id": "arquitectura", "name": "Arquitectura", "diagram": { "file": "arch.json" } },
-    { "id": "avance", "name": "Avance", "diagram": { "type": "chart", "...": "en línea" } }
+    { "id": "architecture", "name": "Architecture", "diagram": { "file": "arch.json" } },
+    { "id": "progress", "name": "Progress", "diagram": { "type": "chart", "...": "inline" } }
   ]
 }
 ```
 
-- `pages[].id`: único; `name`: el nombre de la página.
-- `diagram`: el spec en línea, o `{ "file": "ruta" }` relativo al archivo de páginas (`.json`, `.oak`, `.mmd`, `.d2`, `.dsl`). Los errores de un archivo referido nombran ese archivo y su línea.
-- `render paginas.json` escribe `paginas-<id>.svg` / `.png` por página, **un** `paginas.html` con una pestaña por página y **un** `paginas.pdf` con una página por diagrama (cada una de su tamaño).
-- `format`, `colors`, `styles`, `motions`, `packets` e `icons` en la raíz valen para todas las páginas en línea (ver **Estilos y colores con nombre**). Con `"format": 3`, `datasets` y `bodies` también.
-- En `.oak`: `pages "Título"` y cada `page id "Nombre"` con su diagrama indentado debajo (ver `docs/DSL.md`).
-- Mermaid y SQL no admiten varias páginas: el editor convierte la que está a la vista.
+- `pages[].id`: unique; `name`: the name of the page.
+- `diagram`: the spec inline, or `{ "file": "path" }` relative to the pages file (`.json`, `.oak`, `.mmd`, `.d2`, `.dsl`). The errors of a referenced file name that file and its line.
+- `render pages.json` writes `pages-<id>.svg` / `.png` for each page, **one** `pages.html` with a tab for each page and **one** `pages.pdf` with one page per diagram (each of its own size).
+- `format`, `colors`, `styles`, `motions`, `packets` and `icons` at the root apply to all inline pages (see **Named styles and colors**). With `"format": 3`, `datasets` and `bodies` too.
+- In `.oak`: `pages "Title"` and each `page id "Name"` with its diagram indented below (see `docs/DSL.md`).
+- Mermaid and SQL do not allow several pages: the editor converts the one in view.
 
-## Mapa del código y drift
+## Code map and drift
 
-- **Dibujar**: `open-arch-kit discover <carpeta> --out mapa.json` (o `.oak`), o la tool `discover_architecture`. Lee los manifiestos (package.json, go.mod, pyproject, requirements, pom, Dockerfile, docker-compose) y los imports de JS/TS, Python y Go. Cada paquete es un nodo; con `--depth modules` (default) las carpetas de `src/` también. Las bases de datos, colas y caché salen de los imports reales, no del texto.
-- **Revisar**: el mapa es un borrador. Cambia títulos, agrega nodos a mano, mueve cajas en el panel: `drift` no los pisa.
-- **Comparar**: `open-arch-kit drift <carpeta> --diagram mapa.json` (o la tool `drift_report`) lista partes nuevas, partes que ya no existen, tecnología cambiada y conexiones nuevas o perdidas, con su evidencia. Sale con 1 si hay diferencias: úsalo en CI.
-- **Actualizar**: `--write` (o `write: true`) agrega lo nuevo, quita lo que ya no está y conserva posiciones, títulos y nodos manuales.
+- **Draw**: `open-arch-kit discover <folder> --out map.json` (or `.oak`), or the tool `discover_architecture`. It reads the manifests (package.json, go.mod, pyproject, requirements, pom, Dockerfile, docker-compose) and the imports of JS/TS, Python and Go. Each package is a node; with `--depth modules` (default) the folders of `src/` are too. Databases, queues and cache come from the real imports, not from the text.
+- **Review**: the map is a draft. Change titles, add nodes by hand, move boxes in the panel: `drift` does not overwrite them.
+- **Compare**: `open-arch-kit drift <folder> --diagram map.json` (or the tool `drift_report`) lists new parts, parts that no longer exist, changed technology and new or lost connections, with their evidence. It exits with 1 if there are differences: use it in CI.
+- **Update**: `--write` (or `write: true`) adds what is new, removes what is no longer there and keeps positions, titles and manual nodes.
 
-## Revisar el dibujo (`lint`)
+## Check the drawing (`lint`)
 
-- **Qué hace**: `open-arch-kit lint <archivo.oak|.json|carpeta>...` mira el dibujo terminado y escribe una línea por problema (archivo, línea, columna, regla y gravedad) y un resumen. `--profile draft|standard|presentation|strict`, `--themes light,dark`, `--widths 930,358`, `--rules R02,G04` o `--skip R02`, `--format json`, `--lang en`.
-- **Salida**: 0 pasa, 1 hay problemas que bloquean, 2 la orden o la configuración están mal, 3 algo no se pudo medir.
-- **Lo que ya estaba**: `--write-baseline base.json` guarda lo de hoy; con `--baseline base.json` solo bloquea lo nuevo o lo que empeora, y lo demás se sigue mostrando. Si cambia el perfil o la versión de las reglas, hay que crearla de nuevo.
-- **Excepciones**: `oak-lint.json` junto al diagrama o en la carpeta actual: `profile`, `themes`, `widths`, `skip`, `limits` y `exceptions: [{ "rule", "subject", "reason", "until" }]`. El motivo es obligatorio.
-- **Arreglar**: `--fix` escribe el archivo solo si no cambió mientras tanto; `--fix --dry-run` muestra el cambio y no escribe. Las líneas puestas a mano no se mueven sin `--manual-routes`.
-- **Agentes**: las tools `diagram_lint` (solo lee) y `diagram_autofix` (`mode: "preview"` y después `"apply"` con `expectedRevision` y `patchId`). Están sin cuenta o con `OAK_TOOLS=all`.
+- **What it does**: `open-arch-kit lint <file.oak|.json|folder>...` looks at the finished drawing and writes one line for each problem (file, line, column, rule and severity) and a summary. `--profile draft|standard|presentation|strict`, `--themes light,dark`, `--widths 930,358`, `--rules R02,G04` or `--skip R02`, `--format json`, `--lang en`.
+- **Exit**: 0 passes, 1 there are blocking problems, 2 the command or the configuration is wrong, 3 something could not be measured.
+- **What was already there**: `--write-baseline base.json` saves what exists today; with `--baseline base.json` only what is new or gets worse blocks, and the rest is still shown. If the profile or the rules version changes, you must create it again.
+- **Exceptions**: `oak-lint.json` next to the diagram or in the current folder: `profile`, `themes`, `widths`, `skip`, `limits` and `exceptions: [{ "rule", "subject", "reason", "until" }]`. The reason is mandatory.
+- **Fix**: `--fix` writes the file only if it did not change in the meantime; `--fix --dry-run` shows the change and does not write. Lines placed by hand are not moved without `--manual-routes`.
+- **Agents**: the tools `diagram_lint` (read only) and `diagram_autofix` (`mode: "preview"` and then `"apply"` with `expectedRevision` and `patchId`). They are available without an account or with `OAK_TOOLS=all`.
 
-## Edición con tools del MCP (comandos del editor)
+## Editing with MCP tools (editor commands)
 
-El editor y el agente usan el mismo código: cada comando es uno del editor, así que hace lo mismo que el botón o el atajo (borrar entrega el contenido de una zona, mover respeta lo bloqueado, un solo paso deshacible). Se corren como operaciones de `canvas_edit` (con `file`, archivo del panel, o `path`, archivo directo) o de `cloud_edit_doc` (documento de la cuenta), y sus argumentos se piden con `command_help`. Las de diagrama llevan también `page` (página de un documento de páginas; por defecto la abierta en el panel). Con `OAK_TOOLS=all` cada comando es además una herramienta propia.
+The editor and the agent use the same code: each command is one of the editor's, so it does the same as the button or the shortcut (deleting hands over the content of a zone, moving respects what is locked, a single undoable step). They run as operations of `canvas_edit` (with `file`, a panel file, or `path`, a direct file) or of `cloud_edit_doc` (account document), and you request their arguments with `command_help`. Diagram commands also take `page` (page of a pages document; by default the one open in the panel). With `OAK_TOOLS=all` each command is also a tool of its own.
 
-- Elementos: `add_node`, `set_text` (texto visible de un elemento; `followId` hace que el id siga al texto), `set_fields` (campos de contenido del inspector validados por su tipo; `null` quita un campo), `diagram_settings` (título, antetítulo, bajada, dirección, color de íconos y leyenda), `duplicate` (copia también las conexiones entre los duplicados), `rename` (cambia el id y actualiza conexiones, zonas, comentarios y los pasos y acciones de `animate`), `delete`, `style` (aspecto de los elementos, también su `class`; `null` quita un campo), `table_edit` (filas, columnas y celdas de una forma `table` o `list`).
-- Estilos: `style_rule` trabaja sobre los estilos y colores del archivo, con `action`: `set_style` (`name`: `node`, `edge`, `shape` o `.nombre`; `look`: las propiedades, `null` quita una), `set_color` (`name`, `value`), `rename_style` y `rename_color` (`name`, `to`; cambian también los usos), `move_style` (`name`, `to`: lugar desde 0), `remove_style` y `remove_color` (si está en uso se niega y dice dónde; con `force` quita también los usos). `level` elige `file` (común a las páginas) o `page`; sin él usa el nivel donde el nombre existe, y la página para uno nuevo. Cuando dos o más elementos llevan el mismo aspecto, crea el estilo con `style_rule` y dales la `class` con `style`, en vez de repetir campos. `explain_element` dice de qué clase viene cada valor. `look_apply` pone un aspecto completo en el archivo o en una página (`look`: `signal`, `blueprint`, `terminal`, `paper`, `pastel`, `ink` o `none`; `level`: `file` o `page`).
-- Disposición: `move` (respeta `locked`), `nudge` (desplaza por `dx`, `dy`; una pieza de los demás diagramas va a cualquier lugar, con su `shiftX` y su `shiftY`), `resize` (cambia el tamaño de nodos y formas libres; una pieza de los demás diagramas crece entera, con su `scale`), `rotate` (gira nodos, piezas y formas libres sobre su centro: `angle` = giro final, `by` = grados que se suman), `lock` (bloquea o desbloquea posiciones), `align` (`left|center|right|top|middle|bottom`), `distribute` (`h|v`, 3 nodos o más), `auto_arrange` (quita las posiciones fijadas; las bloqueadas se quedan), `reparent` (mueve nodos y zonas a otro carril, zona, namespace o estado compuesto, o `root`), `group` (agrupa o desagrupa formas libres; con cajas y zonas, las encierra en una zona nueva o la quita y deja su contenido), `order` (capas: `front|back|forward|backward`).
-- Conexiones: `connect` (agrega una conexión con tipo, etiqueta, preset, marcadores, línea, multiplicidades y roles; en ER acepta `fromColumns` / `toColumns` y, sin ellas, vincula la relación o agrega la columna FK que falte; una segunda relación entre las mismas tablas necesita una columna `fk` libre o columnas explícitas), `reverse_edge`, `reconnect_edge` (`end`: `from|to`, `node`, `side` opcional), `edge_route` (`via`, `exit`, `enter`, `labelAt`, `reset` para el trazado manual), `relation_key` (clave de una relación ER: `action` `auto` vincula o agrega la columna FK que falte, `set` usa `fromColumns` / `toColumns`, `clear` quita el vínculo). Una conexión se nombra `"origen->destino"` o por su ruta (`edges.2`).
-- Partes: `part_add`, `part_delete`, `part_duplicate`, `part_rename`, `part_key` para secuencia, mapa mental, gantt, gitgraph, gráfico y wireframe; `chart_edit` edita datos, series, categorías y tipo de un gráfico; `gantt_edit` edita enlaces, tareas, avance, fechas, secciones plegadas, línea base, hitos y feriados de una carta Gantt.
-- Animación: `animation_edit` edita el bloque `animate` de cualquier tipo de diagrama, con los pasos contados desde 0: `set` (`preset`, `durationMs`, `loop`; `null` quita el campo), `auto` (escribe el orden automático como pasos), `add_step`, `update_step`, `move_step`, `remove_step` y `clear` (los pasos, o todo con `scope: "all"`). `add_step` y `update_step` toman también `actions`, la lista entera de acciones del paso. Una acción se nombra por su `step` y su lugar, una lista de números desde 0 (`[0, 1]` es la segunda acción debajo de la primera): `actionPath` en la tool, donde `path` es el archivo, y `path` en los `args` de un op `command`. `add_action` (`do`: la acción; sin lugar, al final del paso), `update_action` (`changes`; `null` quita una opción), `move_action` (`to`, `toStep`), `indent_action` (`by`: 1 la mete debajo de la anterior, -1 la saca) y `remove_action` (con `lift`, lo que tiene debajo sube un nivel). Al borrar un elemento salen también sus pasos y sus acciones, y al renombrarlo lo siguen.
-- Animaciones, paquetes e iconos propios: `motion_define` (`action`: `set` con `name`, `durationMs` y `frames`; `rename`; `remove`) y `packet_define` (`set_packet` con `name` y `packet`, donde `null` quita un campo; `rename_packet`, `remove_packet`; `set_icon` con `name` y `svg`; `rename_icon`, `remove_icon`). `level` y `force` funcionan como en `style_rule`: borrar algo en uso se niega y dice dónde, y renombrar cambia sus usos.
-- Portapapeles: `paste` pega nodos copiados en el editor en `x`, `y`.
-- Comentarios: `start_thread`, `reply_comment`, `resolve_thread`.
-- Páginas, en cualquier documento: `page_add`, `page_rename`, `page_move`, `page_delete`.
-- Documento: `replace` reemplaza el documento completo en modo archivo.
-- Además de comandos, `canvas_edit` tiene operaciones de bajo nivel (`set`, `add`, `delete`, `move`, `replace`). Un comando va así: `{ "op": "command", "name": "align", "args": { ... }, "page": "p1" }` para correr cualquier comando dentro de la misma lista de operaciones.
+- Elements: `add_node`, `set_text` (visible text of an element; `followId` makes the id follow the text), `set_fields` (content fields of the inspector, validated by their type; `null` removes a field), `diagram_settings` (title, kicker, subtitle, direction, icon color and legend), `duplicate` (also copies the connections between the duplicates), `rename` (changes the id and updates connections, zones, comments and the steps and actions of `animate`), `delete`, `style` (appearance of elements, also their `class`; `null` removes a field), `table_edit` (rows, columns and cells of a `table` or `list` shape).
+- Styles: `style_rule` works on the styles and colors of the file, with `action`: `set_style` (`name`: `node`, `edge`, `shape` or `.name`; `look`: the properties, `null` removes one), `set_color` (`name`, `value`), `rename_style` and `rename_color` (`name`, `to`; they also change the uses), `move_style` (`name`, `to`: position from 0), `remove_style` and `remove_color` (if it is in use it refuses and says where; with `force` it also removes the uses). `level` chooses `file` (shared by the pages) or `page`; without it, it uses the level where the name exists, and the page for a new one. When two or more elements have the same appearance, create the style with `style_rule` and give them the `class` with `style`, instead of repeating fields. `explain_element` says which class each value comes from. `look_apply` puts a complete appearance on the file or on a page (`look`: `signal`, `blueprint`, `terminal`, `paper`, `pastel`, `ink` or `none`; `level`: `file` or `page`).
+- Layout: `move` (respects `locked`), `nudge` (shifts by `dx`, `dy`; a piece of the other diagrams goes anywhere, with its `shiftX` and `shiftY`), `resize` (changes the size of nodes and free shapes; a piece of the other diagrams grows as a whole, with its `scale`), `rotate` (rotates nodes, pieces and free shapes around their center: `angle` = final rotation, `by` = degrees to add), `lock` (locks or unlocks positions), `align` (`left|center|right|top|middle|bottom`), `distribute` (`h|v`, 3 nodes or more), `auto_arrange` (removes pinned positions; locked ones stay), `reparent` (moves nodes and zones to another lane, zone, namespace or composite state, or `root`), `group` (groups or ungroups free shapes; with boxes and zones, it encloses them in a new zone or removes it and keeps its content), `order` (layers: `front|back|forward|backward`).
+- Connections: `connect` (adds a connection with type, label, preset, markers, line, multiplicities and roles; in ER it accepts `fromColumns` / `toColumns` and, without them, links the relation or adds the missing FK column; a second relation between the same tables needs a free `fk` column or explicit columns), `reverse_edge`, `reconnect_edge` (`end`: `from|to`, `node`, optional `side`), `edge_route` (`via`, `exit`, `enter`, `labelAt`, `reset` for the manual path), `relation_key` (key of an ER relation: `action` `auto` links or adds the missing FK column, `set` uses `fromColumns` / `toColumns`, `clear` removes the link). A connection is named `"source->target"` or by its path (`edges.2`).
+- Parts: `part_add`, `part_delete`, `part_duplicate`, `part_rename`, `part_key` for sequence, mind map, gantt, gitgraph, chart and wireframe; `chart_edit` edits data, series, categories and type of a chart; `gantt_edit` edits links, tasks, progress, dates, collapsed sections, baseline, milestones and holidays of a Gantt chart.
+- Animation: `animation_edit` edits the `animate` block of any diagram type, with steps counted from 0: `set` (`preset`, `durationMs`, `loop`; `null` removes the field), `auto` (writes the automatic order as steps), `add_step`, `update_step`, `move_step`, `remove_step` and `clear` (the steps, or everything with `scope: "all"`). `add_step` and `update_step` also take `actions`, the whole list of actions of the step. An action is named by its `step` and its position, a list of numbers from 0 (`[0, 1]` is the second action under the first): `actionPath` in the tool, where `path` is the file, and `path` in the `args` of a `command` op. `add_action` (`do`: the action; without a position, at the end of the step), `update_action` (`changes`; `null` removes an option), `move_action` (`to`, `toStep`), `indent_action` (`by`: 1 puts it under the previous one, -1 takes it out) and `remove_action` (with `lift`, what is under it moves up one level). Deleting an element also removes its steps and actions, and renaming it makes them follow.
+- Own animations, packets and icons: `motion_define` (`action`: `set` with `name`, `durationMs` and `frames`; `rename`; `remove`) and `packet_define` (`set_packet` with `name` and `packet`, where `null` removes a field; `rename_packet`, `remove_packet`; `set_icon` with `name` and `svg`; `rename_icon`, `remove_icon`). `level` and `force` work as in `style_rule`: deleting something in use refuses and says where, and renaming changes its uses.
+- Clipboard: `paste` pastes nodes copied in the editor at `x`, `y`.
+- Comments: `start_thread`, `reply_comment`, `resolve_thread`.
+- Pages, in any document: `page_add`, `page_rename`, `page_move`, `page_delete`.
+- Document: `replace` replaces the complete document in file mode.
+- Besides commands, `canvas_edit` has low-level operations (`set`, `add`, `delete`, `move`, `replace`). A command goes like this: `{ "op": "command", "name": "align", "args": { ... }, "page": "p1" }` to run any command inside the same list of operations.
 
-## Flujo de trabajo recomendado (agentes)
+## Recommended workflow (agents)
 
-0. Si tienes `cloud_create_doc`, los diagramas viven en el editor de la persona: créalos con ella, cámbialos con `cloud_edit_doc` y dale el enlace; no abras un panel ni dejes archivos. Si no la tienes y la persona quiere ver mientras trabajas: `live_preview` con la carpeta de los specs. Después solo escribe/edita los `.json` o `.oak` en esa carpeta; el panel se actualiza solo.
-1. Escribe el spec. Usa `validate` si dudas. Si dos o más elementos llevan el mismo aspecto, defínelo una vez como estilo.
-2. `render_diagram` con `preview: true` → mira el PNG. Corrige: textos largos → acórtalos; diagrama muy ancho → agrega `aspect` o usa `direction: "down"`; demasiados cruces → reordena nodos/edges (el orden del JSON influye).
-3. Repite hasta que se vea profesional (mínimo 2 revisiones).
-4. Si piden movimiento: define primero las animaciones y los paquetes, y cuenta una idea por paso, de tres a seis pasos con un texto corto. Un paquete es un dato que viaja, un latido es que algo recibió, un cambio de color es que algo quedó distinto. Lo que no cuenta nada se queda quieto. Deja de 2 a 4 segundos en el último paso.
+0. If you have `cloud_create_doc`, the diagrams live in the person's editor: create them with it, change them with `cloud_edit_doc` and give them the link; do not open a panel or leave files. If you do not have it and the person wants to watch while you work: `live_preview` with the folder of the specs. Then only write/edit the `.json` or `.oak` files in that folder; the panel updates by itself.
+1. Write the spec. Use `validate` if in doubt. If two or more elements have the same appearance, define it once as a style.
+2. `render_diagram` with `preview: true` → look at the PNG. Fix: long texts → shorten them; diagram too wide → add `aspect` or use `direction: "down"`; too many crossings → reorder nodes/edges (the order of the JSON matters).
+3. Repeat until it looks professional (at least 2 reviews).
+4. If they ask for motion: define the animations and packets first, and tell one idea per step, three to six steps with a short text. A packet is data that travels, a pulse is something that received, a color change is something that ended up different. What tells nothing stays still. Leave 2 to 4 seconds on the last step.

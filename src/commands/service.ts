@@ -12,15 +12,15 @@ import { defineCommand, refuse, type Command, type CommandCtx } from './types.js
 /* The rows of a box that receives calls, the traces of a call through several boxes, and the heat map. */
 
 const ENDPOINT_ACTIONS = ['add', 'set', 'rename', 'move', 'delete'] as const;
-const Box = z.string().min(1).describe('Id de la caja.');
-const Id = z.string().min(1).describe('Id del endpoint en su caja (minúsculas, números y -). Desde afuera se nombra caja.id.');
-const Method = z.enum(HTTP_METHODS).describe(`Método: ${HTTP_METHODS.join(', ')}.`);
-const PathText = z.string().min(1).describe('Ruta, tema o nombre: /pedidos/{id}.');
-const Status = z.number().int().describe('Respuesta normal, de 100 a 599.');
-const BodyName = z.string().min(1).describe('Nombre de un cuerpo del archivo (body_edit).');
-const Note = z.string().min(1).describe('Nota corta.');
-const At = z.number().int().min(0).describe('Lugar en la lista, contando desde 0 (default: al final).');
-const To = z.string().min(1).describe('Id nuevo.');
+const Box = z.string().min(1).describe('Box id.');
+const Id = z.string().min(1).describe('Id of the endpoint in its box (lowercase letters, numbers and -). From outside it is named box.id.');
+const Method = z.enum(HTTP_METHODS).describe(`Method: ${HTTP_METHODS.join(', ')}.`);
+const PathText = z.string().min(1).describe('Path, topic or name: /orders/{id}.');
+const Status = z.number().int().describe('Normal response, from 100 to 599.');
+const BodyName = z.string().min(1).describe('Name of a body of the file (body_edit).');
+const Note = z.string().min(1).describe('Short note.');
+const At = z.number().int().min(0).describe('Place in the list, counting from 0 (default: at the end).');
+const To = z.string().min(1).describe('New id.');
 
 const EndpointArgsSchema = z.discriminatedUnion(
   'action',
@@ -70,14 +70,14 @@ function editEndpoint(doc: JsonObject, args: EndpointArgs, shared: CommandCtx['s
 
 const endpointEditCommand = defineCommand({
   name: 'endpoint_edit',
-  title: 'Endpoints de una caja',
+  title: 'Endpoints of a box',
   description:
-    'Crea y cambia los endpoints de una caja de architecture: las filas con método y ruta que se ven dentro de ella. Una conexión, un paquete o un toque los nombra como caja.id. Acciones (campo action): ' +
-    'add {box, id, method, url, status?, body?, note?, at?}; set {box, id, method?, url?, status?, body?, note?}: null quita status, body o note; ' +
-    'rename {box, id, to}: las conexiones y las acciones lo siguen; move {box, id, at}; delete {box, id}: sus conexiones pasan a la caja. Un solo paso deshacible.',
+    'Creates and changes the endpoints of an architecture box: the rows with method and path shown inside it. A connection, a packet or a tap names them as box.id. Actions (action field): ' +
+    'add {box, id, method, url, status?, body?, note?, at?}; set {box, id, method?, url?, status?, body?, note?}: null removes status, body or note; ' +
+    'rename {box, id, to}: connections and actions follow it; move {box, id, at}; delete {box, id}: its connections move to the box. One undoable step.',
   args: EndpointArgsSchema,
   toolShape: {
-    action: z.enum(ENDPOINT_ACTIONS).describe('Qué hacer con el endpoint.'),
+    action: z.enum(ENDPOINT_ACTIONS).describe('What to do with the endpoint.'),
     box: Box,
     id: Id,
     method: Method.optional(),
@@ -94,11 +94,11 @@ const endpointEditCommand = defineCommand({
 });
 
 const TRACE_ACTIONS = ['add', 'set', 'move', 'delete'] as const;
-const Trace = z.number().int().min(0).describe('Traza, contando desde 0.');
-const Title = z.string().min(1).describe('Nombre de la traza.');
-const Limit = z.number().int().describe('Tiempo máximo que debería tardar, en ms: lo que se pasa se marca.');
-const Calls = z.array(JsonObjectSchema).describe('Llamadas: [{ from, to, calls? }]. calls son las que hace to antes de responder. Cada una va por una conexión del diagrama, y tarda su latencyMs (set_fields).');
-const TracePlace = z.number().int().min(0).describe('Lugar en la lista, contando desde 0.');
+const Trace = z.number().int().min(0).describe('Trace, counting from 0.');
+const Title = z.string().min(1).describe('Trace name.');
+const Limit = z.number().int().describe('Maximum time it should take, in ms: what goes over it is marked.');
+const Calls = z.array(JsonObjectSchema).describe('Calls: [{ from, to, calls? }]. calls are the ones that to makes before it responds. Each one goes along a connection of the diagram, and takes its latencyMs (set_fields).');
+const TracePlace = z.number().int().min(0).describe('Place in the list, counting from 0.');
 
 const TraceArgsSchema = z.discriminatedUnion(
   'action',
@@ -137,13 +137,13 @@ function editTrace(doc: JsonObject, args: TraceArgs): ListEdit | Refusal {
 
 const traceEditCommand = defineCommand({
   name: 'trace_edit',
-  title: 'Trazas',
+  title: 'Traces',
   description:
-    'Crea y cambia las trazas de un diagrama de architecture o flow: el camino de una llamada por varias cajas y cuánto tarda cada tramo. Acciones (campo action): ' +
-    'add {title, limitMs?, calls, to?}; set {at, title?, limitMs?, calls?}: null quita limitMs y calls reemplaza todas; move {at, to}; delete {at}. Un solo paso deshacible.',
+    'Creates and changes the traces of an architecture or flow diagram: the path of a call through several boxes and how long each leg takes. Actions (action field): ' +
+    'add {title, limitMs?, calls, to?}; set {at, title?, limitMs?, calls?}: null removes limitMs and calls replaces all of them; move {at, to}; delete {at}. One undoable step.',
   args: TraceArgsSchema,
   toolShape: {
-    action: z.enum(TRACE_ACTIONS).describe('Qué hacer con la traza.'),
+    action: z.enum(TRACE_ACTIONS).describe('What to do with the trace.'),
     at: Trace.optional(),
     title: Title.optional(),
     limitMs: Limit.nullable().optional(),
@@ -157,16 +157,16 @@ const traceEditCommand = defineCommand({
 
 const heatSetCommand = defineCommand({
   name: 'heat_set',
-  title: 'Mapa de calor',
+  title: 'Heat map',
   description:
-    'Pinta las cajas de un diagrama de architecture o flow según una medida de una tabla de datos (dataset_edit). metric, data y on hacen falta la primera vez; después cambia solo lo que se da. null quita time o max. off: true quita el mapa. Un solo paso deshacible.',
+    'Colors the boxes of an architecture or flow diagram by a metric of a data table (dataset_edit). metric, data and on are required the first time; after that only what is given changes. null removes time or max. off: true removes the map. One undoable step.',
   args: z.object({
-    metric: z.string().min(1).optional().describe('Columna de números que da el color.'),
-    data: z.string().min(1).optional().describe('Tabla de datos.'),
-    on: z.string().min(1).optional().describe('Columna con el id de la caja.'),
-    time: z.string().min(1).nullable().optional().describe('Columna del momento, para recorrerlo en el tiempo.'),
-    max: z.number().nullable().optional().describe('Valor del color más fuerte (default: el mayor de la columna).'),
-    off: z.boolean().optional().describe('true quita el mapa de calor.'),
+    metric: z.string().min(1).optional().describe('Column of numbers that gives the color.'),
+    data: z.string().min(1).optional().describe('Data table.'),
+    on: z.string().min(1).optional().describe('Column with the box id.'),
+    time: z.string().min(1).nullable().optional().describe('Column of the moment, to move through it in time.'),
+    max: z.number().nullable().optional().describe('Value of the strongest color (default: the largest in the column).'),
+    off: z.boolean().optional().describe('true removes the heat map.'),
   }),
   scope: 'diagram',
   types: ['architecture', 'flow'],

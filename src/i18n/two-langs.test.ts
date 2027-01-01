@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { repairMessage } from '../assist/prompt.js';
-import { editMessage } from '../mcp/target.js';
+import { editData } from '../mcp/target.js';
 import { loadSource } from '../source.js';
 import { DRAW_LANGS } from 'oak-format/engine/model/kinds.js';
 import { renderDiagram } from 'oak-format/engine/render/index.js';
@@ -13,8 +13,8 @@ import { speakIn } from './request-lang.js';
 describe('an editor in one language and an agent in another', () => {
   it.each(DRAW_LANGS)('keeps the reason why nothing changed, said in %s', (lang) => {
     const summary = speakIn(lang, () => `${noChange()}b`);
-    const out = editMessage({}, { file: 'a.json', summary, detail: 'a, b', changed: false, lines: { before: 1, after: 1 } });
-    expect(out).toBe(`${summary}\na, b`);
+    const out = editData({ file: 'a.json', summary, detail: 'a, b', changed: false, lines: { before: 1, after: 1 } });
+    expect(out).toEqual({ file: 'a.json', changed: false, reason: summary, detail: 'a, b' });
   });
 
   it('asks the model again for a summary in the language of the editor', () => {

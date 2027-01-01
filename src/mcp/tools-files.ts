@@ -11,17 +11,18 @@ import { STARTERS } from '../live-data.js';
 import { nameFrom, slug } from 'oak-format/engine/names.js';
 import { formatOf, sourceFormat } from '../source.js';
 import { DIAGRAM_TYPES, type DiagramType } from 'oak-format/engine/types.js';
-import { EDITABLE_FORMATS, runOps, checkDoc, describeChecked, docKind, ifMissing, lineCount, readDoc, writeAtomic } from './document.js';
-import { attempt, lossNote, ok } from './result.js';
+import { EDITABLE_FORMATS, runOps, checkDoc, ifMissing, lineCount, readDoc, writeAtomic } from './document.js';
+import { attempt, fail, lostIn, ok, type Data } from './result.js';
 import { FEW_TOOLS, type ToolMode } from './tool-mode.js';
 import { EditableFormatSchema, template, templateText, type EditableFormat } from './tools-catalog.js';
+import { checkedFacts } from './tools-validate.js';
 
-const AbsolutePath = (what: string) => z.string().min(1).refine(isAbsolute, { message: 'debe ser una ruta absoluta' }).describe(what);
+const AbsolutePath = (what: string) => z.string().min(1).refine(isAbsolute, { message: 'must be an absolute path' }).describe(what);
 
 function editableFormat(path: string): EditableFormat {
   const format = formatOf(path);
   if (format === 'json' || format === 'oak') return format;
-  throw new Error(`${path}: diagram_save escribe .json o .oak (${format ?? 'extensión desconocida'}). Para importar otros formatos usa convert.`);
+  throw new Error(`${path}: diagram_save writes .json or .oak (${format ?? 'unknown extension'}). To import other formats use convert.`);
 }
 
 function createdText(args: { template?: string; type?: DiagramType; title?: string }, format: EditableFormat): string {
@@ -31,27 +32,57 @@ function createdText(args: { template?: string; type?: DiagramType; title?: stri
     const data = toJson(loadDoc(t.content, `${t.id}.${t.format}`, t.format).data);
     return serialize(isJsonObject(data) ? { ...data, title: args.title } : data, format);
   }
-  if (args.type === undefined) throw new Error('diagram_create: pasa template (list_starter_templates) o type.');
+  if (args.type === undefined) throw new Error('diagram_create: pass template (list_starter_templates) or type.');
   const starter = toJson(STARTERS[args.type]);
   return serialize(isJsonObject(starter) && args.title !== undefined ? { ...starter, title: args.title } : starter, format);
 }
 
-async function renderNext(data: unknown, kind: string, path: string, outDir: string, formats: readonly RenderFormat[]): Promise<{ files: string[]; png?: Buffer }> {
+interface Drawn {
+  /** The files of the diagram, or of all the pages together. */
+  files: Partial<Record<RenderFormat, string>>;
+  pages?: { id: string; files: Partial<Record<RenderFormat, string>> }[];
+  png?: Buffer;
+}
+
+async function renderNext(data: unknown, kind: string, path: string, outDir: string, formats: readonly RenderFormat[]): Promise<Drawn> {
   const name = nameFrom(path);
   if (kind === 'pages') {
     const res = await exportPages(data, dirname(path), outDir, name, formats);
-    return { files: [...res.pages.flatMap((p) => Object.values(p.files)), ...Object.values(res.files)] };
+    return { files: res.files, pages: res.pages.map(({ id, files }) => ({ id, files })) };
   }
-  const res = await exportDiagram(data, outDir, name, formats);
-  return { files: Object.values(res.files), ...(res.png ? { png: res.png } : {}) };
+  const { files, png } = await exportDiagram(data, outDir, name, formats);
+  return { files, png };
 }
 
-function openReport(doc: Doc): string[] {
-  const data: JsonValue = toJson(doc.data);
-  const json = doc.format === 'json' ? doc.text : `${JSON.stringify(data, null, 2)}\n`;
-  const out = ['--- JSON ---', json.trimEnd()];
-  const oak = doc.format === 'oak' ? doc.text : toOak(data);
-  return [`--- .oak (${doc.format === 'oak' ? 'el archivo' : 'equivalente'}) ---`, oak.trimEnd(), '', ...out];
+/** What is wrong in a file that opens all the same: the problems, or the message, of the error that a tool would give. */
+function faultOf(err: unknown): Data {
+  const error = fail(err).structuredContent?.error;
+  if (!isJsonObject(error)) return {};
+  const { code: _code, message, ...rest } = error;
+  return { ...rest, ...(message === undefined ? {} : { error: message }) };
+}
+
+/** A file that cannot be read as a diagram is given as its text, with what is wrong. */
+async function unreadable(path: string, err: unknown): Promise<Data> {
+  const text = await readFile(path, 'utf8');
+  const format = sourceFormat(text, path);
+  return { file: path, format, editable: EDITABLE_FORMATS.has(format), valid: false, ...faultOf(err), text };
+}
+
+async function opened(path: string): Promise<Data> {
+  let doc: Doc;
+  try {
+    doc = await readDoc(path);
+  } catch (err) {
+    return unreadable(path, err);
+  }
+  const status = await checkDoc(doc, dirname(path)).then(
+    (checked) => ({ valid: true, ...checkedFacts(checked) }),
+    (err: unknown) => ({ valid: false, ...faultOf(err) }),
+  );
+  const json: JsonValue = toJson(doc.data);
+  const oak = doc.format === 'oak' ? doc.text : toOak(json);
+  return { file: path, format: doc.format, editable: EDITABLE_FORMATS.has(doc.format), ...status, ...lostIn(doc.losses), text: oak, json };
 }
 
 export function registerFileTools(server: McpServer, { isOnline, hasAll }: ToolMode = FEW_TOOLS): void {
@@ -64,60 +95,45 @@ function registerFileMakers(server: McpServer): void {
   server.registerTool(
     'diagram_create',
     {
-      title: 'Crear diagrama (modo archivo)',
+      title: 'Create diagram (file mode)',
       description:
-        'Crea un archivo de diagrama nuevo (.oak o .json) en una carpeta, desde una plantilla (list_starter_templates) o un tipo en blanco, sin necesitar el panel. Lo valida y devuelve la ruta y el texto. Después edítalo con canvas_edit pasando path, o reescríbelo con diagram_save.',
+        'Creates a new diagram file (.oak or .json) in a folder, from a template (list_starter_templates) or a blank type, without needing the panel. Validates it and returns {file, type, title?, plays?, lines, text}. Then edit it with canvas_edit passing path, or rewrite it with diagram_save.',
       inputSchema: {
-        dir: AbsolutePath('Carpeta absoluta donde crear el archivo (se crea si no existe).'),
-        template: z.string().optional().describe('Id de la plantilla (list_starter_templates).'),
-        type: z.enum(DIAGRAM_TYPES).optional().describe('Tipo de diagrama si no hay plantilla.'),
-        name: z.string().optional().describe('Nombre del archivo sin extensión (default: la plantilla, el título o el tipo).'),
-        title: z.string().optional().describe('Título del diagrama.'),
-        format: EditableFormatSchema.optional().describe('oak (default) o json.'),
-        overwrite: z.boolean().optional().describe('Reemplaza el archivo si ya existe (default false).'),
+        dir: AbsolutePath('Absolute folder where the file is created (it is made if it does not exist).'),
+        template: z.string().optional().describe('Id of the template (list_starter_templates).'),
+        type: z.enum(DIAGRAM_TYPES).optional().describe('Diagram type when there is no template.'),
+        name: z.string().optional().describe('File name without extension (default: the template, the title or the type).'),
+        title: z.string().optional().describe('Title of the diagram.'),
+        format: EditableFormatSchema.optional().describe('oak (default) or json.'),
+        overwrite: z.boolean().optional().describe('Replaces the file if it already exists (default false).'),
       },
     },
     (args) =>
       attempt(async () => {
         const format = args.format ?? 'oak';
         const text = createdText(args, format);
-        const path = join(args.dir, `${slug((args.name ?? args.template ?? args.title ?? args.type ?? 'diagrama').replace(/\.(oak|json)$/i, ''))}.${format}`);
+        const path = join(args.dir, `${slug((args.name ?? args.template ?? args.title ?? args.type ?? 'diagram').replace(/\.(oak|json)$/i, ''))}.${format}`);
         const checked = await checkDoc(openText(text, path, format), args.dir);
         await mkdir(args.dir, { recursive: true });
         if (args.overwrite) await writeAtomic(path, text);
         else {
           await writeFile(path, text, { encoding: 'utf8', flag: 'wx' }).catch((err: unknown) => {
-            throw err instanceof Error && 'code' in err && err.code === 'EEXIST' ? new Error(`Ya existe ${path}: pasa overwrite: true u otro name.`) : err;
+            throw err instanceof Error && 'code' in err && err.code === 'EEXIST' ? new Error(`${path} already exists: pass overwrite: true or another name.`) : err;
           });
         }
-        return ok(`Creado ${path} · ${describeChecked(checked)} · ${lineCount(text)} líneas\n\n${text}`);
+        return ok({ file: path, ...checkedFacts(checked), lines: lineCount(text), text });
       }),
   );
 
   server.registerTool(
     'diagram_open',
     {
-      title: 'Abrir diagrama (modo archivo)',
+      title: 'Open diagram (file mode)',
       description:
-        'Lee un archivo de diagrama (.oak, .json, .mmd, .d2, .dsl, .excalidraw) sin panel: devuelve la validación, el texto .oak y el spec JSON. Útil antes de editarlo con path.',
-      inputSchema: { path: AbsolutePath('Ruta absoluta del archivo.') },
+        'Reads a diagram file (.oak, .json, .mmd, .d2, .dsl, .excalidraw) without the panel. Returns {file, format, editable, valid, type?, title?, plays?, problems? or error?, lost?, text, json}: the validation, the .oak text (the file, or its equivalent) and the JSON spec. A file that cannot be read gives its raw content in text and no json. editable false means read only: save a .oak/.json copy with diagram_save or convert. Useful before editing it with path.',
+      inputSchema: { path: AbsolutePath('Absolute path of the file.') },
     },
-    ({ path }) =>
-      attempt(async () => {
-        let doc: Doc;
-        try {
-          doc = await readDoc(path);
-        } catch (err) {
-          const text = await readFile(path, 'utf8');
-          return ok(`${path}\nValidación: con errores\n${err instanceof Error ? err.message : String(err)}\n\n--- texto ---\n${text}`);
-        }
-        const status = await checkDoc(doc, dirname(path)).then(
-          (c) => `OK · ${describeChecked(c)}`,
-          (err: unknown) => `con errores\n${err instanceof Error ? err.message : String(err)}`,
-        );
-        const editable = EDITABLE_FORMATS.has(doc.format) ? '' : ` · solo lectura: guarda una copia .oak/.json con diagram_save o convert`;
-        return ok([`${path} · ${doc.format}${editable}`, `Validación: ${status}${lossNote(doc.losses)}`, '', ...openReport(doc)].join('\n'));
-      }),
+    ({ path }) => attempt(async () => ok(await opened(path))),
   );
 }
 
@@ -125,16 +141,16 @@ function registerFileSaver(server: McpServer, isOnline: boolean): void {
   server.registerTool(
     'diagram_save',
     {
-      title: 'Guardar diagrama (modo archivo)',
+      title: 'Save diagram (file mode)',
       description:
-        `${isOnline ? 'Solo si la persona quiere un archivo en su equipo (si no, cloud_create_doc). ' : ''}Escribe un diagrama .oak o .json sin panel, nuevo o ya existente: con text (cualquier formato soportado; se convierte al del archivo), spec (JSON) u ops (las de canvas_edit, sobre el archivo actual). Valida antes de escribir (si falla no toca el archivo y dice todos los errores con su línea) y, con render, lo dibuja al lado (svg, png, pdf, html, gif…).`,
+        `${isOnline ? 'Only if the person wants a file on their computer (otherwise cloud_create_doc). ' : ''}Writes a .oak or .json diagram without the panel, new or existing: with text (any supported format; it is converted to that of the file), spec (JSON) or ops (those of canvas_edit, on the current file). Validates before writing (if it fails it does not touch the file and reports every error with its line) and, with render, draws it alongside (svg, png, pdf, html, gif…). Returns {file, type, title?, plays?, lines, files?, pages?, lost?}.`,
       inputSchema: {
-        path: AbsolutePath('Ruta absoluta del .oak o .json a escribir.'),
-        text: z.string().optional().describe('Contenido nuevo como texto (.oak, JSON, Mermaid, D2, Structurizr, Excalidraw).'),
-        spec: z.record(z.string(), z.unknown()).optional().describe('Contenido nuevo como spec JSON.'),
-        ops: z.array(CanvasOpSchema).optional().describe('Operaciones de canvas_edit a aplicar sobre el contenido (o sobre el archivo actual).'),
-        render: z.array(z.enum(RENDER_FORMATS)).optional().describe('Formatos a dibujar junto al archivo, ej. ["svg","png"]; gif, mp4 o svg-animated salen con la animación del diagrama.'),
-        outDir: z.string().optional().describe('Carpeta de las imágenes (default: la del archivo).'),
+        path: AbsolutePath('Absolute path of the .oak or .json to write.'),
+        text: z.string().optional().describe('New content as text (.oak, JSON, Mermaid, D2, Structurizr, Excalidraw).'),
+        spec: z.record(z.string(), z.unknown()).optional().describe('New content as a JSON spec.'),
+        ops: z.array(CanvasOpSchema).optional().describe('canvas_edit operations to apply to the content (or to the current file).'),
+        render: z.array(z.enum(RENDER_FORMATS)).optional().describe('Formats to draw next to the file, e.g. ["svg","png"]; gif, mp4 or svg-animated come out with the animation of the diagram.'),
+        outDir: z.string().optional().describe('Folder for the images (default: that of the file).'),
       },
     },
     (args) =>
@@ -144,25 +160,20 @@ function registerFileSaver(server: McpServer, isOnline: boolean): void {
         let base: string;
         if (args.text !== undefined) {
           const from = sourceFormat(args.text);
-          const doc = openText(args.text, 'texto', from);
+          const doc = openText(args.text, 'text', from);
           losses = doc.losses;
           base = from === format ? args.text : serialize(toJson(doc.data), format);
         } else if (args.spec !== undefined) base = serialize(toJson(args.spec), format, await readFile(args.path, 'utf8').catch(ifMissing(undefined)));
         else if (args.ops !== undefined) base = await readFile(args.path, 'utf8');
-        else throw new Error('diagram_save: pasa text, spec u ops.');
+        else throw new Error('diagram_save: pass text, spec or ops.');
         const written = openText(base, args.path, format);
         const doc = args.ops && args.ops.length > 0 ? (await runOps(written, args.ops)).doc : written;
         const checked = await checkDoc(doc, dirname(args.path));
         await mkdir(dirname(args.path), { recursive: true });
         await writeAtomic(args.path, doc.text);
-        const lines = [`Guardado ${args.path} · ${describeChecked(checked)} · ${lineCount(doc.text)} líneas`];
-        let png: Buffer | undefined;
-        if (args.render && args.render.length > 0) {
-          const out = await renderNext(doc.data, checked.kind, args.path, args.outDir ?? dirname(args.path), args.render);
-          lines.push(...out.files);
-          png = out.png;
-        }
-        return ok(`${lines.join('\n')}${lossNote(losses)}`, png);
+        const drawn = args.render && args.render.length > 0 ? await renderNext(doc.data, checked.kind, args.path, args.outDir ?? dirname(args.path), args.render) : undefined;
+        const data = { file: args.path, ...checkedFacts(checked), lines: lineCount(doc.text), files: drawn?.files, pages: drawn?.pages, ...lostIn(losses) };
+        return ok(data, drawn?.png);
       }),
   );
 }

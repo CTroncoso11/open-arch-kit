@@ -32,14 +32,14 @@ const quote = (text: string): string => JSON.stringify(text);
 
 /** One readable block per comment for the agent: where it is, who wrote it, its text and its replies. */
 export function describeComment({ page, comment: c }: CommentEntry): string {
-  const where = [page === undefined ? '' : `página ${page}`, c.on === undefined ? `en ${Math.round(c.x)},${Math.round(c.y)}` : `sobre ${c.on}`].filter(Boolean).join(' · ');
-  const head = `- ${c.id} (${where})${c.resolved ? ' · resuelto' : ''}: ${c.by ?? 'anónimo'}${c.at ? ` (${c.at})` : ''}: ${quote(c.text)}`;
-  const replies = c.replies.map((r) => `    ↳ ${r.by ?? 'anónimo'}${r.at ? ` (${r.at})` : ''}: ${quote(r.text)}`);
+  const where = [page === undefined ? '' : `page ${page}`, c.on === undefined ? `at ${Math.round(c.x)},${Math.round(c.y)}` : `on ${c.on}`].filter(Boolean).join(' · ');
+  const head = `- ${c.id} (${where})${c.resolved ? ' · resolved' : ''}: ${c.by ?? 'anonymous'}${c.at ? ` (${c.at})` : ''}: ${quote(c.text)}`;
+  const replies = c.replies.map((r) => `    ↳ ${r.by ?? 'anonymous'}${r.at ? ` (${r.at})` : ''}: ${quote(r.text)}`);
   return [head, ...replies].join('\n');
 }
 
 export function describeComments(entries: readonly CommentEntry[]): string {
   const open = entries.filter((e) => !e.comment.resolved).length;
-  if (entries.length === 0) return 'Comentarios: (ninguno)';
-  return [`Comentarios (${entries.length} · ${open} sin resolver):`, ...entries.map(describeComment)].join('\n');
+  if (entries.length === 0) return 'Comments: (none)';
+  return [`Comments (${entries.length} · ${open} unresolved):`, ...entries.map(describeComment)].join('\n');
 }

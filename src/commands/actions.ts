@@ -15,21 +15,21 @@ import { edited, type CommandResult } from './types.js';
 
 export const ACTION_EDITS = ['add_action', 'update_action', 'move_action', 'indent_action', 'remove_action'] as const;
 
-const PLACE_HELP = 'los números, desde 0, que llevan a la acción: [1] es la segunda del paso y [1, 0] la primera que espera a que esa termine';
+const PLACE_HELP = 'the numbers, from 0, that lead to the action: [1] is the second one of the step and [1, 0] the first one that waits for that one to end';
 const Path = z.array(z.number().int().min(0)).min(1);
-const At = Path.describe(`Lugar de la acción en el paso: ${PLACE_HELP}.`);
-const Step = z.number().int().min(0).describe('Paso de la acción, contando desde 0.');
-const ToStep = z.number().int().min(0).describe('Paso al que va la acción (default: el mismo).');
-export const ToPath = Path.describe('Lugar en el que queda, contado sin la acción que se mueve.');
-const Do = JsonObjectSchema.describe('La acción: { do, y sus opciones }.');
-const Changes = JsonObjectSchema.describe('Opciones que cambian; null quita una y las demás quedan como están.');
-const By = z.literal([1, -1]).describe('1: que espere a la acción de arriba; -1: que no la espere.');
-const Lift = z.boolean().describe('true quita solo esa acción, y lo que la esperaba sube un nivel.');
+const At = Path.describe(`Place of the action in the step: ${PLACE_HELP}.`);
+const Step = z.number().int().min(0).describe('Step of the action, counting from 0.');
+const ToStep = z.number().int().min(0).describe('Step that the action goes to (default: the same one).');
+export const ToPath = Path.describe('Place where it ends up, counted without the action that moves.');
+const Do = JsonObjectSchema.describe('The action: { do, and its options }.');
+const Changes = JsonObjectSchema.describe('Options that change; null removes one and the others stay as they are.');
+const By = z.literal([1, -1]).describe('1: wait for the action above; -1: do not wait for it.');
+const Lift = z.boolean().describe('true removes only that action, and what waited for it moves up one level.');
 
 /** Whose steps an edit changes; without either, those of the animation. */
 export const Where = {
-  scenario: z.string().min(1).optional().describe('Id del escenario que se edita (default: la animación).'),
-  tap: z.string().min(1).optional().describe('Pieza cuyo toque se edita.'),
+  scenario: z.string().min(1).optional().describe('Id of the scenario to edit (default: the animation).'),
+  tap: z.string().min(1).optional().describe('Piece whose tap is edited.'),
 };
 
 export const ActionEditSchemas = [
@@ -52,23 +52,23 @@ export const ActionEditShape = {
 };
 
 export const ACTIONS_HELP =
-  'Las acciones de un paso empiezan juntas; las de then, cuando termina la que las lleva. do: ' +
-  'send {packet, path: [ids en el orden del viaje], count?, everyMs?}: un paquete viaja; ' +
-  'play {motion, on, times?}: una animación en un elemento; ' +
-  'set {on, look, metrics?}: cambia su aspecto (x, y, scale, rotate, opacity, fill, stroke, color, weight, shadow…) o el valor de su medidor, metrics {medida: número}; ' +
-  'show y hide {on: [elementos], with? (fade, grow, draw, slide-left, slide-right, slide-up, slide-down)}: entran y salen. ' +
-  'count {on, from, to, before?, after?, with? (up, wheel, jump)}: un número que cambia; write {on, text, part? (title, subtitle), with? (fade, type, flip)}: cambia un texto; ' +
-  'camera {to? | follow?, zoom? (1 a 4), cut?}: va a una pieza, sigue a un paquete o, sin ellos, muestra todo; ' +
-  'insert {data, row}, update {data, key, cells}, delete {data, key} y select {data, where}: filas de una tabla; data {packet, title?, fields}: cambia lo que lleva un paquete (null quita un dato); ' +
-  'value {data, to}: cambia un dato del caso. ' +
-  'on es un id (una fila de una caja es caja.fila), o {from, to} para una conexión; show y hide llevan una lista. Todas aceptan overMs (cuánto dura; en play, cada vez), delayMs (cuánto espera) y then, y todas menos play aceptan ease. ';
+  'The actions of a step start together; those in then start when the one that holds them ends. do: ' +
+  'send {packet, path: [ids in travel order], count?, everyMs?}: a packet travels; ' +
+  'play {motion, on, times?}: an animation on an element; ' +
+  'set {on, look, metrics?}: changes its appearance (x, y, scale, rotate, opacity, fill, stroke, color, weight, shadow…) or the value of its gauge, metrics {metric: number}; ' +
+  'show and hide {on: [elements], with? (fade, grow, draw, slide-left, slide-right, slide-up, slide-down)}: they enter and leave. ' +
+  'count {on, from, to, before?, after?, with? (up, wheel, jump)}: a number that changes; write {on, text, part? (title, subtitle), with? (fade, type, flip)}: changes a text; ' +
+  'camera {to? | follow?, zoom? (1 to 4), cut?}: goes to a piece, follows a packet or, without them, shows everything; ' +
+  'insert {data, row}, update {data, key, cells}, delete {data, key} and select {data, where}: rows of a table; data {packet, title?, fields}: changes what a packet carries (null removes a datum); ' +
+  'value {data, to}: changes a datum of the case. ' +
+  'on is an id (a row of a box is box.row), or {from, to} for a connection; show and hide take a list. All accept overMs (how long it lasts; in play, each time), delayMs (how long it waits) and then, and all but play accept ease. ';
 
 export const ACTION_EDITS_HELP =
-  'add_action {step, path?, do}: la agrega ahí, o al final del paso. ' +
-  'update_action {step, path, changes}: cambia solo esas opciones; null quita una. ' +
-  'move_action {step, path, toStep?, to}: la mueve con lo que la espera. ' +
-  'indent_action {step, path, by}: 1 la pone a esperar a la de arriba, -1 la saca un nivel. ' +
-  'remove_action {step, path, lift?}: la quita. Un paso que queda sin nada se va. ';
+  'add_action {step, path?, do}: adds it there, or at the end of the step. ' +
+  'update_action {step, path, changes}: changes only those options; null removes one. ' +
+  'move_action {step, path, toStep?, to}: moves it with what waits for it. ' +
+  'indent_action {step, path, by}: 1 makes it wait for the one above, -1 moves it out one level. ' +
+  'remove_action {step, path, lift?}: removes it. A step left with nothing is removed. ';
 
 const placeText = (path: ActionPath): string => `[${path.join(', ')}]`;
 

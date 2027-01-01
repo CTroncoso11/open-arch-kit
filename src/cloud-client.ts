@@ -18,6 +18,8 @@ import { z } from 'zod';
 import { agentName, AGENT_COLOR, AGENT_ID } from './agent-identity.js';
 import { CLOUD_BASE, CloudDocRowSchema, ConnectorLinkSchema, DocRoleSchema, IdSchema, InviteSchema, MemberSchema, SavedVersionSchema, TeamSchema, VersionContentSchema, VersionSchema, cloudPaths, type CloudDocRow, type Invite, type Member, type SavedVersion, type Team, type Version } from './cloud-api.js';
 import { askedWaitMs, attempt, backoff, isTransient, neverSent, outsideFailure, OutsideFailure, reasonOf } from './effects.js';
+import { cloudClientTexts } from './i18n/cloud-client.js';
+import { LANG_COOKIE, uiLang } from 'oak-format/engine/i18n/lang.js';
 import { bytesOf } from './sync/socket-bytes.js';
 import type { DocFormat, JsonObject } from './sync/json-yjs.js';
 import { CLOSE, MESSAGE_AUTH, MESSAGE_AWARENESS, MESSAGE_QUERY_AWARENESS, MESSAGE_STORED, MESSAGE_SYNC, SESSION_COOKIE } from './sync/protocol.js';
@@ -80,7 +82,7 @@ const nodeSocket: SocketFactory = (url, headers, on) => {
   ws.on('error', (err) => {
     const status = /^Unexpected server response: (\d+)$/.exec(err.message)?.[1];
     const transient = isTransient(err) || (status !== undefined && UNAVAILABLE.has(Number(status)));
-    on.error(new OutsideFailure({ message: `No se pudo conectar a ${shownUrl(url)}: ${reasonOf(err)}`, transient, cause: err }));
+    on.error(new OutsideFailure({ message: cloudClientTexts().cannotConnect(shownUrl(url), reasonOf(err)), transient, cause: err }));
   });
   return { send: (data) => ws.send(data), close: () => ws.close() };
 };
@@ -96,6 +98,13 @@ function authHeaders(auth: CloudAuth): Record<string, string> {
   if (auth.token) headers.authorization = `Bearer ${auth.token}`;
   if (auth.cookie) headers.cookie = auth.cookie;
   return headers;
+}
+
+/** With the cookie of the editor that says the language: the server gives its reasons in it, and in Spanish without one. */
+function restHeaders(auth: CloudAuth = {}): Record<string, string> {
+  const lang = uiLang();
+  const cookies = [...(auth.cookie ? [auth.cookie] : []), ...(lang === 'es' ? [] : [`${LANG_COOKIE}=${lang}`])];
+  return authHeaders({ ...auth, ...(cookies.length > 0 ? { cookie: cookies.join('; ') } : {}) });
 }
 
 export const withSlash = (url: string): string => (url.endsWith('/') ? url : `${url}/`);
@@ -167,7 +176,7 @@ export function connectDoc(serverUrl: string, id: string, auth: CloudAuth, optio
     settle(Effect.fail(failure), unstored);
   };
   /** The next time the server answers with its state. It listens from this moment on. */
-  const answered = (late: string, answers = waiting): Promise<void> => {
+  const answered = (late: (id: string, seconds: number) => string, answers = waiting): Promise<void> => {
     if (failure) return Promise.reject(failure);
     const answer = Deferred.makeUnsafe<void, OutsideFailure>();
     answers.add(answer);
@@ -176,14 +185,14 @@ export function connectDoc(serverUrl: string, id: string, auth: CloudAuth, optio
         Effect.timeoutOrElse({
           duration: timeoutMs,
           orElse: () => {
-            fail(new Error(`${late} en ${timeoutMs / 1000} s.`));
+            fail(new Error(late(id, timeoutMs / 1000)));
             return Deferred.await(answer);
           },
         }),
       ),
     );
   };
-  const synced = answered(`El servidor no envió el documento ${id}`);
+  const synced = answered(cloudClientTexts().notSent);
   synced.catch(() => undefined);
 
   const syncStep1 = (): Uint8Array => message(MESSAGE_SYNC, (enc) => syncProtocol.writeSyncStep1(enc, doc));
@@ -214,7 +223,7 @@ export function connectDoc(serverUrl: string, id: string, auth: CloudAuth, optio
       stored = decoding.readVarUint(dec) === 1;
       if (stored) settle(Effect.void, unstored);
     } else if (type === MESSAGE_AUTH) {
-      authProtocol.readAuthMessage(dec, doc, (_doc, reason) => fail(new Error(`Sin permiso para el documento ${id}: ${reason}`)));
+      authProtocol.readAuthMessage(dec, doc, (_doc, reason) => fail(new Error(cloudClientTexts().noPermission(id, reason))));
     }
   };
 
@@ -229,7 +238,7 @@ export function connectDoc(serverUrl: string, id: string, auth: CloudAuth, optio
     message: receive,
     close: (code) => {
       open = false;
-      fail(new OutsideFailure({ message: `Se cerró la conexión con el documento ${id}.`, transient: code !== undefined && SOCKET_LOST.has(code) }));
+      fail(new OutsideFailure({ message: cloudClientTexts().lost(id), transient: code !== undefined && SOCKET_LOST.has(code) }));
     },
     error: fail,
   });
@@ -239,10 +248,10 @@ export function connectDoc(serverUrl: string, id: string, auth: CloudAuth, optio
     awareness,
     synced,
     flush: async () => {
-      const confirmed = answered(`El servidor no confirmó los cambios del documento ${id}`);
+      const confirmed = answered(cloudClientTexts().notConfirmed);
       send(syncStep1());
       await confirmed;
-      if (!stored) await answered(`El servidor no pudo guardar los cambios del documento ${id}`, unstored);
+      if (!stored) await answered(cloudClientTexts().notStored, unstored);
     },
     close: () => {
       if (closed) return;
@@ -251,7 +260,7 @@ export function connectDoc(serverUrl: string, id: string, auth: CloudAuth, optio
       doc.off('update', onUpdate);
       awareness.off('update', onAwareness);
       awareness.destroy();
-      fail(new Error(`Conexión con el documento ${id} cerrada.`));
+      fail(new Error(cloudClientTexts().left(id)));
       socket?.close();
     },
   };
@@ -378,13 +387,13 @@ export class CloudClient {
         body: { name: [...(this.deps.name ?? AGENT_USER.name)].slice(0, MAX_NAME).join('') },
         repeatable: true,
         refusal: (status, reason) => {
-          const hint = status === 400 ? '' : ' En la nube hace falta un token personal (--token o OAK_TOKEN).';
-          return `No se pudo entrar a ${this.config.url} (HTTP ${status})${reason}.${hint}`;
+          const texts = cloudClientTexts();
+          return `${texts.loginRefused(this.config.url, status, reason)}${status === 400 ? '' : ` ${texts.needsToken}`}`;
         },
       }),
     );
     const cookie = sessionCookie(headers);
-    if (!cookie) throw new Error(`${this.config.url} no devolvió la cookie de sesión ${SESSION_COOKIE}.`);
+    if (!cookie) throw new Error(cloudClientTexts().noCookie(this.config.url, SESSION_COOKIE));
     return { cookie };
   }
 
@@ -400,7 +409,7 @@ export class CloudClient {
 
   /** One try of a request. */
   private exchange({ method, path, auth, body, refusal }: Exchange): Effect.Effect<Reply, OutsideFailure> {
-    const headers = { ...(auth && authHeaders(auth)), ...(body && { 'content-type': 'application/json' }) };
+    const headers = { ...restHeaders(auth), ...(body && { 'content-type': 'application/json' }) };
     return Effect.tryPromise({
       try: async (signal) => {
         const res = await this.fetch(this.endpoint(path), { method, headers, signal, ...(body && { body: JSON.stringify(body) }) });
@@ -413,11 +422,11 @@ export class CloudClient {
           retryAfterMs: retryAfterMs(res.headers.get('retry-after')),
         });
       },
-      catch: (e) => (e instanceof OutsideFailure ? e : new OutsideFailure({ message: `No se pudo conectar a ${this.config.url}: ${reasonOf(e)}`, transient: isTransient(e), cause: e })),
+      catch: (e) => (e instanceof OutsideFailure ? e : new OutsideFailure({ message: cloudClientTexts().cannotConnect(this.config.url, reasonOf(e)), transient: isTransient(e), cause: e })),
     }).pipe(
       Effect.timeoutOrElse({
         duration: REQUEST_TIMEOUT_MS,
-        orElse: () => Effect.fail(new OutsideFailure({ message: `${this.config.url} no respondió en ${REQUEST_TIMEOUT_MS / 1000} s.`, transient: true })),
+        orElse: () => Effect.fail(new OutsideFailure({ message: cloudClientTexts().noAnswer(this.config.url, REQUEST_TIMEOUT_MS / 1000), transient: true })),
       }),
     );
   }
@@ -436,7 +445,7 @@ export class CloudClient {
       Schedule.while(({ input }) => input.status === 429),
       Schedule.addDelay(({ input }) => {
         const ms = input.retryAfterMs ?? DEFAULT_RETRY_MS;
-        this.deps.log?.(`El servidor limitó las solicitudes: espero ${Math.ceil(ms / 1000)} s y sigo.`);
+        this.deps.log?.(cloudClientTexts().limited(Math.ceil(ms / 1000)));
         return this.pause(ms);
       }),
     );
@@ -447,7 +456,7 @@ export class CloudClient {
   }
 
   private async request(method: Method, path: string, body?: object): Promise<unknown> {
-    const refusal = (status: number, reason: string): string => `${method} /${path}: el servidor respondió HTTP ${status}${reason}.`;
+    const refusal = (status: number, reason: string): string => cloudClientTexts().refused(method, path, status, reason);
     const signedIn = async (): Promise<Effect.Effect<Reply, OutsideFailure>> =>
       this.send({ method, path, auth: await this.auth(), ...(body && { body }), repeatable: method !== 'POST', refusal });
     const expired = (e: OutsideFailure): boolean => e.status === 401 && !this.config.token;

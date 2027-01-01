@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PanelRefusal } from './panel-refusal.js';
-import { panelCall, session } from './panel.js';
+import type { PanelState } from '../canvas.js';
+import { panelCall, panelData, session } from './panel.js';
 
 const lost = (code: string): TypeError => new TypeError('fetch failed', { cause: Object.assign(new Error(`${code} 127.0.0.1`), { code }) });
 
@@ -73,7 +74,46 @@ describe('a call to the live panel', () => {
       gone = init.signal;
       return new Promise<Response>(() => undefined);
     });
-    expect(await outcome(panelCall('api/source'))).toMatchObject({ message: expect.stringContaining('no respondió') as string });
+    expect(await outcome(panelCall('api/source'))).toMatchObject({ message: expect.stringContaining('did not answer') as string });
     expect(gone?.aborted).toBe(true);
+  });
+});
+
+describe('what the person sees in the panel', () => {
+  const PANEL = { clientId: 'c', file: 'a.oak', page: 'p1', selection: ['api', 'gone'], viewport: { zoom: 1.256 }, dirty: true, at: '2026-01-01T00:00:00Z' };
+  const comment = { id: 'q', x: 1.4, y: 2, text: 'Hi', resolved: false, replies: [{ by: 'Ana', text: 'Yes' }] };
+  const STATE: PanelState = {
+    url: 'http://127.0.0.1:1/',
+    dir: '/d',
+    pid: 1,
+    panels: 1,
+    panel: PANEL,
+    files: [{ path: 'a.oak', kind: 'flow', format: 'oak', title: 'A', valid: false }],
+    elements: [{ id: 'api', element: { id: 'api' } }, { id: 'gone', element: null }],
+    comments: [{ path: 'comments.0', comment }],
+  };
+
+  it('is the open file, its page, what is selected, its comments and the files', () => {
+    expect(panelData(STATE)).toEqual({
+      url: 'http://127.0.0.1:1/',
+      dir: '/d',
+      file: 'a.oak',
+      unsaved: true,
+      page: 'p1',
+      zoom: 1.26,
+      selection: [{ id: 'api', element: { id: 'api' } }, { id: 'gone', missing: true }],
+      comments: [{ id: 'q', x: 1, y: 2, resolved: false, text: 'Hi', replies: [{ by: 'Ana', text: 'Yes' }] }],
+      files: [{ file: 'a.oak', kind: 'flow', format: 'oak', valid: false }],
+    });
+  });
+
+  it('has no file when none is open, and keeps the problem of one that cannot be read', () => {
+    const empty = panelData({ ...STATE, panel: { ...PANEL, file: null, page: null, selection: [], dirty: false, viewport: {} }, elements: [] });
+    expect(Object.keys(empty).sort()).toEqual(['dir', 'files', 'selection', 'url']);
+    expect(panelData({ ...STATE, elements: [], problem: 'L1' })).toMatchObject({ problem: 'L1', selection: [{ id: 'api' }, { id: 'gone' }] });
+  });
+
+  it('is an error when no tab has it open', () => {
+    expect(() => panelData({ ...STATE, panel: null })).toThrow(/no tab has it open.*live_preview/);
   });
 });

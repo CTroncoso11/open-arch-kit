@@ -54,7 +54,10 @@ describe('the tools that an agent gets', () => {
   });
 });
 
-/** Words of a text that look like a tool; the names of fields and of values have no `_` in these texts. */
+/** Values of a field of an answer that the descriptions explain. */
+const ANSWER_VALUES = ['cannot_ask', 'too_large'];
+
+/** Words of a text that look like a tool; other names of fields and of values have no `_` in these texts. */
 const namedIn = (words: string): string[] => [...new Set(words.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? [])];
 
 describe('what an agent reads', () => {
@@ -65,15 +68,15 @@ describe('what an agent reads', () => {
     const client = await open(env);
     const { tools } = await client.listTools();
     const commands = text(await call(client, 'command_help'));
-    const known = new Set([...tools.map(({ name }) => name), ...namedIn(commands), 'cloud_edit_doc', 'cloud_read_doc']);
+    const known = new Set([...tools.map(({ name }) => name), ...namedIn(commands), ...ANSWER_VALUES, 'cloud_edit_doc', 'cloud_read_doc']);
     const words = [client.getInstructions() ?? '', ...tools.map(({ description }) => description ?? '')].join('\n');
     expect(namedIn(words).filter((name) => !known.has(name))).toEqual([]);
   });
 
   it('says how a command runs, and whether it is a tool too', async () => {
-    expect((await open({})).getInstructions()).toMatch(/connect.*corren en canvas_edit.*No son tools/);
-    expect((await open(ONLINE)).getInstructions()).toMatch(/connect.*corren en cloud_edit_doc.*No son tools/);
-    expect((await open({ OAK_TOOLS: 'all' })).getInstructions()).toMatch(/También son tools/);
+    expect((await open({})).getInstructions()).toMatch(/connect.*run in canvas_edit.*They are not tools/);
+    expect((await open(ONLINE)).getInstructions()).toMatch(/connect.*run in cloud_edit_doc.*They are not tools/);
+    expect((await open({ OAK_TOOLS: 'all' })).getInstructions()).toMatch(/They are also tools/);
   });
 
   it('command_help gives the list, the ones of a type, and all the arguments of some', async () => {
@@ -89,13 +92,14 @@ describe('what an agent reads', () => {
 
   it('guide gives the core and the index, and then a chapter', async () => {
     const client = await open({});
-    expect(text(await call(client, 'guide', { topic: 'dsl' }))).toBe(guideAnswer('dsl'));
-    expect(text(await call(client, 'guide', { topic: 'dsl', chapter: 'flow' }))).toBe(guideAnswer('dsl', 'flow'));
+    expect((await call(client, 'guide', { topic: 'dsl' })).structuredContent).toEqual(guideAnswer('dsl'));
+    expect((await call(client, 'guide', { topic: 'dsl', chapter: 'flow' })).structuredContent).toEqual(guideAnswer('dsl', 'flow'));
   });
 
   it('a template is made with the tool that the agent has', async () => {
-    expect(text(await call(await open({}), 'list_starter_templates'))).toContain('diagram_create');
-    const online = text(await call(await open(ONLINE), 'list_starter_templates'));
+    const adviceOf = async (env: NodeJS.ProcessEnv): Promise<string | undefined> => (await (await open(env)).listTools()).tools.find(({ name }) => name === 'list_starter_templates')?.description;
+    expect(await adviceOf({})).toContain('diagram_create');
+    const online = await adviceOf(ONLINE);
     expect(online).toContain('cloud_create_doc');
     expect(online).not.toContain('diagram_create');
   });

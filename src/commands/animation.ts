@@ -20,19 +20,19 @@ const ANIMATION_ACTIONS = ['set', 'auto', 'add_step', 'update_step', 'move_step'
 
 const { preset: Preset, durationMs: Duration, loop: Loop } = AnimateSchema.shape;
 const { label: Label, holdMs: Hold } = AnimateStepSchema.shape;
-const Ids = z.array(z.string().min(1)).describe('Elementos del paso (id, o ruta JSON de una parte sin id). Los extremos de edges entran solos.');
+const Ids = z.array(z.string().min(1)).describe('Elements of the step (id, or the JSON path of a part without id). The ends of edges are added automatically.');
 const Edges = z
   .array(z.object({ from: z.string().min(1), to: z.string().min(1) }))
-  .describe('Conexiones del paso; sin edges, toma las que unen lo que ya se mostró.');
-const ACTIONS_OF_STEP = 'Acciones del paso, en vez de las que tenga: las mismas que toma add_action en do.';
-const StepIndex = z.number().int().min(0).describe('Posición del paso, contando desde 0.');
+  .describe('Connections of the step; without edges, it takes those that join what is already shown.');
+const ACTIONS_OF_STEP = 'Actions of the step, instead of the ones it has: the same ones that add_action takes in do.';
+const StepIndex = z.number().int().min(0).describe('Position of the step, counting from 0.');
 
 const SetFields = {
-  preset: Preset.nullable().describe('null lo quita: con acciones queda scene.'),
-  durationMs: Duration.nullable().describe('Duración total en ms. null la quita.'),
-  loop: Loop.nullable().describe('true repite, false la reproduce una vez. null lo quita (se repite).'),
+  preset: Preset.nullable().describe('null removes it: with actions it becomes scene.'),
+  durationMs: Duration.nullable().describe('Total duration in ms. null removes it.'),
+  loop: Loop.nullable().describe('true repeats, false plays it once. null removes it (it repeats).'),
 };
-const ClearScope = z.enum(['steps', 'all']).describe('steps (default) vuelve al orden automático; all quita toda la animación.');
+const ClearScope = z.enum(['steps', 'all']).describe('steps (default) returns to the automatic order; all removes the whole animation.');
 
 /** Arguments of `animation_edit`: every index counts from 0. */
 const AnimationArgsSchema = z.discriminatedUnion(
@@ -53,35 +53,35 @@ export type AnimationArgs = z.output<typeof AnimationArgsSchema>;
 type ArgsOf<A extends AnimationArgs['action']> = Extract<AnimationArgs, { action: A }>;
 
 const AnimationMcpShape = {
-  action: z.enum(ANIMATION_ACTIONS).describe('Acción a realizar sobre la animación.'),
+  action: z.enum(ANIMATION_ACTIONS).describe('Action to do on the animation.'),
   ...Where,
   ...SetFields,
   ids: Ids.optional(),
   edges: Edges.nullable().optional(),
-  label: Label.nullable().describe('Texto del paso. null lo quita (update_step).'),
-  holdMs: Hold.nullable().describe('Cuánto dura el paso en ms. null lo quita (update_step).'),
-  actions: z.array(JsonObjectSchema).nullable().optional().describe(`${ACTIONS_OF_STEP} null las quita (update_step).`),
+  label: Label.nullable().describe('Text of the step. null removes it (update_step).'),
+  holdMs: Hold.nullable().describe('How long the step lasts in ms. null removes it (update_step).'),
+  actions: z.array(JsonObjectSchema).nullable().optional().describe(`${ACTIONS_OF_STEP} null removes them (update_step).`),
   at: StepIndex.optional(),
-  from: StepIndex.optional().describe('Paso que se mueve, contando desde 0.'),
-  to: z.union([StepIndex, ToPath]).optional().describe('Dónde queda, contando desde 0: el número del paso (move_step) o el lugar de la acción (move_action), contado sin ella.'),
+  from: StepIndex.optional().describe('Step to move.'),
+  to: z.union([StepIndex, ToPath]).optional().describe('Where it ends up: the step number (move_step) or the place of the action (move_action), counted without it.'),
   scope: ClearScope.optional(),
   ...ActionEditShape,
 };
 
 const DESCRIPTION =
-  'Edita la animación del diagrama (el bloque animate) como el editor; cada llamada es un solo paso deshacible. Los pasos se cuentan desde 0. Sin pasos se sigue el orden de las conexiones. Un paso tiene elementos, un texto o acciones. ' +
+  'Edits the animation of the diagram (the animate block); each call is one undoable step. Steps are counted from 0. Without steps it follows the connections. ' +
   ACTIONS_HELP +
-  'Qué se puede hacer (campo action): ' +
-  'set {preset?, durationMs?, loop?}: preset es scene (solo se mueven las acciones), build (se arma), walkthrough (recorrido) o pulse (las conexiones laten, sin acciones); null quita el campo. ' +
-  'auto: escribe el orden automático como pasos y reemplaza los que haya. ' +
-  'add_step {ids?, edges?, label?, holdMs?, actions?, at?}: agrega un paso (al final si no hay at). ' +
-  'update_step {at, ids?, edges?, label?, holdMs?, actions?}: cambia solo lo indicado; null quita. ' +
-  'move_step {from, to}: lo mueve. ' +
+  'What you can do (action field): ' +
+  'set {preset?, durationMs?, loop?}: preset is scene (only the actions move), build (it assembles), walkthrough (a tour) or pulse (the connections pulse, without actions); null removes the field. ' +
+  'auto: replaces the steps with the automatic order. ' +
+  'add_step {ids?, edges?, label?, holdMs?, actions?, at?}: adds a step (default: at the end). ' +
+  'update_step {at, ids?, edges?, label?, holdMs?, actions?}: changes only what is given. ' +
+  'move_step {from, to}: moves it. ' +
   'remove_step {at}. ' +
-  'clear {scope?}: quita los pasos (steps, default) o toda la animación (all). ' +
+  'clear {scope?}: removes the steps (default) or all the animation (all). ' +
   ACTION_EDITS_HELP +
-  'Con scenario se editan los pasos de ese escenario, y con tap las acciones de ese toque (step: 0). ' +
-  'El movimiento continuo (motion, speed, carry) se cambia con style.';
+  'With scenario you edit the steps of that scenario, and with tap the actions of that tap (step: 0). ' +
+  'Change continuous movement (motion, speed, carry) with style.';
 
 const NO_BOX: MotionBox = { x: 0, y: 0, width: 0, height: 0 };
 
@@ -297,7 +297,7 @@ function editAnimation(doc: JsonObject, args: AnimationArgs, { boxes }: CommandC
 
 const animationEditCommand = defineCommand({
   name: 'animation_edit',
-  title: 'Editar animación',
+  title: 'Edit animation',
   description: DESCRIPTION,
   args: AnimationArgsSchema,
   toolShape: AnimationMcpShape,

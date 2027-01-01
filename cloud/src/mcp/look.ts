@@ -17,9 +17,9 @@ export const lookWithoutBrowser: NonNullable<CloudDocDeps['look']> = async (doc,
     kept.set(key, known);
     return known;
   }
-  const { rendered, text } = await drawingFor(doc, name, options);
+  const { rendered, data } = await drawingFor(doc, name, options);
   const { png, scale } = pictureOf(rendered, options.theme, options.part !== undefined);
-  const look = { png, text: text + smallNote(scale) };
+  const look = { png, data: { ...data, ...smallNote(scale) } };
   kept.set(key, look);
   for (const oldest of kept.keys()) {
     if (kept.size <= MAX_KEPT) break;

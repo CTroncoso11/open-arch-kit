@@ -136,7 +136,7 @@ export class WorkingCopy {
         throw new RefusedChange(`#${i + 1} ${named}${reason}${insteadText(result.instead)}${others}`, reason);
       }
       doc = result.doc ?? doc;
-      batch.add(result);
+      batch.add(call.name, result);
     }
     if (doc !== before) this.current = this.written(doc, text);
     return { ...batch.report(), changed: this.current !== text };

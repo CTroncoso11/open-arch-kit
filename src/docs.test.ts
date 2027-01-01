@@ -77,7 +77,7 @@ describe('docs/DSL.md, text and data', () => {
 describe('the rule that the docs give for times that do not meet', () => {
   test.each(['DSL.md', 'GUIDE.md'])('%s says it so', (name) => {
     expect(readFileSync(join(ROOT, 'docs', name), 'utf8')).toContain(
-      'Si en 20 segundos los tiempos no coinciden en un cuadro entero, Oak los cambia un 2 % como máximo para que la vuelta cierre. Si eso no alcanza, prueba lo mismo hasta 40 segundos y después hasta 60. Y si coincidieran todavía más tarde, los cambia lo menos que puede.',
+      'If in 20 seconds the times do not meet on a whole frame, Oak changes them by 2 % at most so that the loop closes. If that is not enough, it tries the same up to 40 seconds and then up to 60. And if they would meet even later, it changes them as little as it can.',
     );
   });
 });
@@ -87,9 +87,9 @@ const markRows = (roles: number, more: number): { keys: string[]; marks: string[
   [...DSL.matchAll(/^\| ((?:`\w+`(?:, )?)+) \| (.+) \|$/gm)].flatMap(([, keys = '', cells = '']) => {
     const all = cells.split(' | ');
     const marks = all.slice(0, roles);
-    return all.length === roles + more && marks.every((mark) => /^(?:sí|—)/.test(mark)) ? [{ keys: [...keys.matchAll(/\w+/g)].map(([key]) => key), marks, rest: all.slice(roles) }] : [];
+    return all.length === roles + more && marks.every((mark) => /^(?:yes|—)/.test(mark)) ? [{ keys: [...keys.matchAll(/\w+/g)].map(([key]) => key), marks, rest: all.slice(roles) }] : [];
   });
-const takenIn = (rows: ReturnType<typeof markRows>, column: number): string[] => rows.flatMap(({ keys, marks }) => (marks[column]?.startsWith('sí') ? keys : [])).sort();
+const takenIn = (rows: ReturnType<typeof markRows>, column: number): string[] => rows.flatMap(({ keys, marks }) => (marks[column]?.startsWith('yes') ? keys : [])).sort();
 
 describe('the table of what each element takes', () => {
   const COLUMNS: readonly DressRole[] = ['node', 'edge', 'relation', 'shape', 'arrow', 'zone', 'piece', 'link'];
@@ -106,27 +106,27 @@ describe('the table of what an animation and `set` change', () => {
 
   test.each(COLUMNS.map((role, i) => [role, i] as const))('%s', (role, i) => {
     expect(takenIn(rows, i)).toEqual([...setKeys(role)].sort());
-    expect(takenIn(rows.filter(({ rest }) => rest[0] === 'de a poco'), i)).toEqual([...frameKeys(role)].sort());
+    expect(takenIn(rows.filter(({ rest }) => rest[0] === 'gradually'), i)).toEqual([...frameKeys(role)].sort());
   });
 
   test('says which ones change at once', () => {
-    for (const { keys, rest } of rows) expect(keys.every(isFrameKey), keys.join()).toBe(rest[0] === 'de a poco');
+    for (const { keys, rest } of rows) expect(keys.every(isFrameKey), keys.join()).toBe(rest[0] === 'gradually');
   });
 });
 
 describe('the limits and the usual times', () => {
   test.each([
-    `| Animaciones y paquetes | ${LOOK_LIMIT} de cada uno por archivo |`,
-    `| Puntos de una animación | ${FRAMES_MAX} |`,
-    `| Duración de una animación | de ${MOTION_MIN_MS} ms a ${MOTION_MAX_MS / 1000} s |`,
-    `| Acciones | ${ACTIONS_MAX} por diagrama, en ${ACTION_LEVELS_MAX} niveles |`,
-    `| Tramos de un \`send\` | ${SEND_LEGS_MAX} |`,
-    `| Paquetes a la vez en pantalla | ${PACKETS_ON_SCREEN_MAX} |`,
-    `| \`count\` y \`times\` | ${REPEAT_MAX} |`,
-    `| Una vuelta con acciones | ${SCENE_MAX_MS / 1000} s |`,
-    `| Iconos propios | ${ICONS_MAX} por archivo, de ${ICON_BYTES_MAX / 1024} KB cada uno y ${ICONS_BYTES_MAX / 1024} KB en total |`,
-    `\`send\`, ${SEND_LEG_MS} ms por tramo; \`play\`, lo que dura su animación; \`set\`, ${SET_MS} ms; \`show\` y \`hide\`, ${SHOW_MS} ms |`,
-    `| cuántos paquetes salen y cada cuánto | 1 y ${SEND_EVERY_MS} ms |`,
+    `| Animations and packets | ${LOOK_LIMIT} of each per file |`,
+    `| Points of an animation | ${FRAMES_MAX} |`,
+    `| Duration of an animation | from ${MOTION_MIN_MS} ms to ${MOTION_MAX_MS / 1000} s |`,
+    `| Actions | ${ACTIONS_MAX} per diagram, in ${ACTION_LEVELS_MAX} levels |`,
+    `| Legs of a \`send\` | ${SEND_LEGS_MAX} |`,
+    `| Packets on screen at once | ${PACKETS_ON_SCREEN_MAX} |`,
+    `| \`count\` and \`times\` | ${REPEAT_MAX} |`,
+    `| A loop with actions | ${SCENE_MAX_MS / 1000} s |`,
+    `| Custom icons | ${ICONS_MAX} per file, ${ICON_BYTES_MAX / 1024} KB each and ${ICONS_BYTES_MAX / 1024} KB in total |`,
+    `\`send\`, ${SEND_LEG_MS} ms per leg; \`play\`, as long as its animation; \`set\`, ${SET_MS} ms; \`show\` and \`hide\`, ${SHOW_MS} ms |`,
+    `| how many packets leave and how often | 1 and ${SEND_EVERY_MS} ms |`,
   ])('%s', (line) => {
     expect(DSL).toContain(line);
   });
@@ -135,14 +135,14 @@ describe('the limits and the usual times', () => {
 describe('what an agent reads', () => {
   test.each(['json', 'dsl'] as const)('the %s guide says when to use a style, and with which command', (topic) => {
     const text = guideText(topic);
-    expect(text).toContain('dos o más elementos');
+    expect(text).toContain('two or more elements');
     expect(text).toContain('`style_rule`');
   });
 });
 
 describe('a colour with transparency, in the two guides', () => {
   test.each(['DSL.md', 'GUIDE.md'])('%s says who takes it', (name) => {
-    expect(read('docs', name)).toMatch(/#rrggbbaa[^]*sólidos/);
+    expect(read('docs', name)).toMatch(/#rrggbbaa[^]*solid/);
   });
 
   test('is not for a text', async () => {

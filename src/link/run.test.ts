@@ -293,10 +293,11 @@ describe('runLink over more files than it reads', () => {
     await Promise.all(Array.from({ length: 4000 }, (_, i) => writeFile(join(repo, 'aaa', `f${i}.ts`), i === 0 ? 'export class Fresh {}\n' : '')));
     await rm(join(repo, 'schema.sql'));
     const said: string[] = [];
-    const { summary, obsolete } = await runLink({ repo, to: SERVER, sink, log: (line) => said.push(line) });
+    const { summary, obsolete, warning } = await runLink({ repo, to: SERVER, sink, log: (line) => said.push(line) });
 
     expect(obsolete).toEqual([]);
     expect(summary).toContain('se leyeron solo 4000');
+    expect(warning).toContain('se leyeron solo 4000');
     expect(said.join()).toContain('se leyeron solo 4000');
     for (const [id, doc] of before) {
       const now = sink.docs.get(id);

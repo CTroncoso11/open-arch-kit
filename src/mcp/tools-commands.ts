@@ -6,9 +6,9 @@ import { issuesText } from '../commands/types.js';
 import { commandArgs, hasOwnPath } from './document.js';
 import { attempt, ok } from './result.js';
 import { ACTION_PATH } from './scene-text.js';
-import { TargetShape, editMessage, editTarget, readTarget, shortEditMessage } from './target.js';
+import { TargetShape, editData, editTarget, readTarget, shortEditData } from './target.js';
 
-export const PageArg = z.string().optional().describe('Id de la página en un documento de páginas (default: la abierta en el panel, o la única).');
+export const PageArg = z.string().optional().describe('Id of the page in a pages document (default: the one open in the panel, or the only one).');
 
 /** Commands of the shared registry that an agent with all the tools gets as named ones, in listing order. */
 export const COMMAND_TOOLS: readonly string[] = [
@@ -73,7 +73,7 @@ export const COMMAND_TOOLS: readonly string[] = [
   'replace',
 ];
 
-/** Tools that answer in one line (no line counts), like a reply in a thread. */
+/** Tools that answer without line counts, like a reply in a thread. */
 const SHORT_REPLY: ReadonlySet<string> = new Set(['start_thread', 'reply_comment', 'resolve_thread']);
 
 const TargetArgs = z.looseObject({ file: TargetShape.file, path: TargetShape.path, page: PageArg });
@@ -99,7 +99,7 @@ function toolOf(cmd: Command): { title: string; description: string; inputSchema
   const shape = Object.fromEntries(Object.entries(own).map(([key, field]) => [key === 'path' ? ACTION_PATH : key, field]));
   return {
     title: cmd.title,
-    description: `${cmd.description} En esta herramienta el path de una acción se llama ${ACTION_PATH}, porque path es el archivo.`,
+    description: `${cmd.description} In this tool the path of an action is called ${ACTION_PATH}, because path is the file.`,
     inputSchema: { ...target, ...shape },
   };
 }
@@ -114,8 +114,8 @@ function registerCommandTool(server: McpServer, cmd: Command): void {
       const wrong = hasOwnPath(cmd) ? cmd.args.safeParse(given).error : undefined;
       if (wrong) throw new Error(`${cmd.name}: ${issuesText(wrong, (field) => (field === 'path' ? ACTION_PATH : field))}`);
       const op: CanvasOp = { op: 'command', name: cmd.name, args: given, ...(at === undefined ? {} : { page: at }) };
-      const message = SHORT_REPLY.has(cmd.name) ? shortEditMessage : editMessage;
-      return ok(message(read.target, await editTarget(read.target, [op])));
+      const dataOf = SHORT_REPLY.has(cmd.name) ? shortEditData : editData;
+      return ok(dataOf(await editTarget(read.target, [op])));
     }),
   );
 }
@@ -124,7 +124,7 @@ function registerCommandTool(server: McpServer, cmd: Command): void {
 export function registerCommandTools(server: McpServer): void {
   for (const name of COMMAND_TOOLS) {
     const cmd = commandByName(name);
-    if (!cmd) throw new Error(`Comando sin registrar: ${name}`);
+    if (!cmd) throw new Error(`Command not registered: ${name}`);
     registerCommandTool(server, cmd);
   }
 }

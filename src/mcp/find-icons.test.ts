@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { writeIconLibFixture } from '../test-utils/icon-lib-fixture.js';
 import { useIconLibsDir } from 'oak-format/engine/icon-libs.js';
 import { isIconName } from 'oak-format/engine/icons.js';
-import { describeIconMatches, findIconsFor } from './find-icons.js';
+import { findIconsFor, iconMatchesData } from './find-icons.js';
 
 describe('findIconsFor', () => {
   it.each([
@@ -34,16 +34,16 @@ describe('findIconsFor', () => {
     expect(findIconsFor('redis').brands[0]).toEqual({ slug: 'si:redis', title: 'Redis' });
   });
 
-  it('says when nothing matches', () => {
-    expect(describeIconMatches(findIconsFor('zzqqxx'))).toMatch(/^Nada para "zzqqxx"/);
+  it('gives empty lists when nothing matches', () => {
+    expect(iconMatchesData(findIconsFor('zzqqxx'))).toEqual({ concept: 'zzqqxx', matched: [], icons: [], tech: [], libraryIcons: [], logos: [] });
   });
 
   it('describes the matches for the agent', () => {
-    const text = describeIconMatches(findIconsFor('cola de mensajes'));
-    expect(text).toMatch(/^"cola de mensajes" → cola/);
-    expect(text).toContain('Íconos locales (icon): queue, pubsub, stream');
-    expect(text).toMatch(/^- gcp\.pubsub {2}Pub\/Sub/m);
-    expect(text).toMatch(/^- si:rabbitmq {2}RabbitMQ$/m);
+    const data = iconMatchesData(findIconsFor('cola de mensajes'));
+    expect(data).toMatchObject({ concept: 'cola de mensajes', matched: expect.arrayContaining(['cola']) });
+    expect(data.icons).toEqual(expect.arrayContaining(['queue', 'pubsub', 'stream']));
+    expect(data.tech).toContainEqual(expect.objectContaining({ key: 'gcp.pubsub', title: 'Pub/Sub' }));
+    expect(data.logos).toContainEqual({ slug: 'si:rabbitmq', title: 'RabbitMQ' });
   });
 
   it('adds library icon hits after the curated tech matches', () => {
@@ -53,11 +53,9 @@ describe('findIconsFor', () => {
     try {
       const found = findIconsFor('base de datos');
       expect(found.libs.map((hit) => hit.name)).toContain('aws4:rds');
-      const text = describeIconMatches(found);
-      expect(text).toContain('Íconos de bibliotecas (icon):');
-      expect(text).toContain('- aws4:rds · RDS · AWS / Database');
-      expect(text.indexOf('Tecnologías (tech')).toBeLessThan(text.indexOf('Íconos de bibliotecas (icon)'));
-      expect(text.indexOf('Íconos de bibliotecas (icon)')).toBeLessThan(text.indexOf('Logos (icon)'));
+      const data = iconMatchesData(found);
+      expect(data.libraryIcons).toContainEqual({ name: 'aws4:rds', title: 'RDS', library: 'AWS', category: 'Database' });
+      expect(Object.keys(data)).toEqual(['concept', 'matched', 'icons', 'tech', 'libraryIcons', 'logos']);
     } finally {
       useIconLibsDir();
       rmSync(dir, { recursive: true, force: true });

@@ -4,10 +4,13 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import * as Y from 'yjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SavedVersion } from '../cloud-api.js';
+import { speakUsually } from '../i18n/request-lang.js';
 import { DOC_META, jsonSync, type JsonObject } from '../sync/json-yjs.js';
 import { PROPOSAL_KEY } from '../sync/proposal.js';
 import { DOC_ID, FLOW, FakeServer, SERVER, call, text } from './test-fakes.js';
 import { compareDocs, registerCloudAdminTools } from './tools-cloud-admin.js';
+
+speakUsually('en');
 
 const sync = jsonSync(Y);
 const OLD: JsonObject = { ...FLOW, nodes: [{ id: 'a', label: 'A' }], edges: [] };
@@ -77,8 +80,8 @@ describe('cloud admin tools', () => {
   it('lists versions and saves one by name', async () => {
     const calls: FetchCall[] = [];
     const client = await start(new FakeServer(FLOW), calls);
-    expect(JSON.parse(text(await call(client, 'cloud_versions', { id: DOC_ID })))).toEqual([VERSION]);
-    expect(text(await call(client, 'cloud_save_version', { id: DOC_ID, name: 'Hito' }))).toContain('id v2');
+    expect((await call(client, 'cloud_versions', { id: DOC_ID })).structuredContent).toEqual({ versions: [VERSION] });
+    expect((await call(client, 'cloud_save_version', { id: DOC_ID, name: 'Hito' })).structuredContent).toEqual({ id: 'v2', name: 'Hito', saved: true });
     expect(calls.find((c) => c.method === 'POST' && c.path.endsWith('/versions'))?.body).toBe(JSON.stringify({ name: 'Hito' }));
   });
 
@@ -86,7 +89,7 @@ describe('cloud admin tools', () => {
     const client = await start(new FakeServer(FLOW), [], { id: 'v1', same: 'Antes' });
     const res = await call(client, 'cloud_save_version', { id: DOC_ID, name: 'Hito' });
     expect(res.isError, text(res)).toBeFalsy();
-    expect(text(res)).toContain('nada cambió desde la versión "Antes" (id v1)');
+    expect(res.structuredContent).toEqual({ saved: false, sameAs: { id: 'v1', name: 'Antes' } });
   });
 
   it('detects a move against the auto layout when only the current side pins the element', async () => {
@@ -94,15 +97,14 @@ describe('cloud admin tools', () => {
     const client = await start(new FakeServer(pinned));
     const res = await call(client, 'cloud_version_compare', { id: DOC_ID, versionId: 'v1' });
     expect(res.isError, text(res)).toBeFalsy();
-    expect(text(res)).toContain('changed node A (posición)');
+    expect(res.structuredContent).toMatchObject({ items: [{ status: 'changed', target: 'node', label: 'A', aspects: ['position'] }] });
   });
 
   it('compares a version with the live room', async () => {
     const client = await start(new FakeServer(FLOW));
     const res = await call(client, 'cloud_version_compare', { id: DOC_ID, versionId: 'v1' });
     expect(res.isError, text(res)).toBeFalsy();
-    expect(text(res)).toContain('2 agregados');
-    expect(text(res)).toContain('added node B');
+    expect(res.structuredContent).toMatchObject({ summary: { added: 2, removed: 0, changed: 0 }, items: expect.arrayContaining([{ status: 'added', target: 'node', label: 'B', aspects: [] }]) });
   });
 
   it('compares what is drawn: a shared style that changes marks the elements that use it', async () => {
@@ -112,14 +114,19 @@ describe('cloud admin tools', () => {
       styles: { '.critico': { order: 1, weight } },
       pages: [{ id: 'p', name: 'P', diagram: { ...FLOW, nodes: [{ id: 'a', label: 'A', class: 'critico' }, { id: 'b', label: 'B' }] } }],
     });
-    expect(await compareDocs(pages(2), pages(4), 'p')).toBe('1 cambiado\nchanged node A (estilo)');
+    expect(await compareDocs(pages(2), pages(4), 'p')).toEqual({ summary: { added: 0, removed: 0, changed: 1 }, items: [{ status: 'changed', target: 'node', label: 'A', aspects: ['style'] }] });
   });
 
   it('says in words what changed in the definitions of format 4, also of what is not a graph', async () => {
     const flow = (version: string): JsonObject => ({ ...FLOW, format: 4, values: { version }, packages: { 'acme/brand': { version: Number(version), order: 1 } } });
-    expect(await compareDocs(flow('1'), flow('2'))).toBe('constante version: "1" → "2" · paquete acme/brand: versión 1 → 2');
+    expect(await compareDocs(flow('1'), flow('2'))).toEqual({ summary: { added: 0, removed: 0, changed: 0 }, items: [], definitions: ['constant version: "1" → "2"', 'package acme/brand: version 1 → 2'] });
     const sequence = (version: string): JsonObject => ({ type: 'sequence', format: 4, values: { version }, participants: [{ id: 'a', label: 'A' }], messages: [] });
-    expect(await compareDocs(sequence('1'), sequence('2'))).toContain('constante version: "1" → "2"');
+    expect(await compareDocs(sequence('1'), sequence('2'))).toEqual({ comparable: false, definitions: ['constant version: "1" → "2"'] });
+  });
+
+  it('tells what changed of the movement', async () => {
+    const moving = (labels: string[]): JsonObject => ({ ...FLOW, animate: { steps: labels.map((label) => ({ label })) } });
+    expect(await compareDocs(moving(['one']), moving(['one', 'two']))).toMatchObject({ items: [], animation: { steps: { added: 1, removed: 0, changed: 0 }, settingsChanged: false } });
   });
 
   it('restores a version into the room as one replace', async () => {
@@ -127,6 +134,7 @@ describe('cloud admin tools', () => {
     const client = await start(server);
     const res = await call(client, 'cloud_version_restore', { id: DOC_ID, versionId: 'v1' });
     expect(res.isError, text(res)).toBeFalsy();
+    expect(res.structuredContent).toMatchObject({ id: DOC_ID, changed: true, type: 'flow' });
     await new Promise((done) => setTimeout(done, 0));
     expect(sync.readDoc(server.doc)).toEqual(OLD);
   });
@@ -134,9 +142,8 @@ describe('cloud admin tools', () => {
   it('lists the proposal of one document and scans only editable documents without id', async () => {
     const server = new FakeServer(FLOW, PROPOSAL);
     const client = await start(server);
-    expect(JSON.parse(text(await call(client, 'cloud_proposals', { id: DOC_ID })))).toMatchObject({ repo: 'D:/repo', commit: 'abc', added: 1, applicable: true });
-    const all = JSON.parse(text(await call(client, 'cloud_proposals')));
-    expect(all.map((p: { id: string }) => p.id)).toEqual([DOC_ID]);
+    expect((await call(client, 'cloud_proposals', { id: DOC_ID })).structuredContent).toMatchObject({ proposals: [{ id: DOC_ID, repo: 'D:/repo', commit: 'abc', added: 1, applicable: true }] });
+    expect((await call(client, 'cloud_proposals')).structuredContent).toEqual({ proposals: [expect.objectContaining({ id: DOC_ID, title: 'Pedido' })] });
   });
 
   it('accepts a proposal three-way and clears it', async () => {
@@ -144,7 +151,7 @@ describe('cloud admin tools', () => {
     const client = await start(server);
     const res = await call(client, 'cloud_proposal_accept', { id: DOC_ID });
     expect(res.isError, text(res)).toBeFalsy();
-    expect(text(res)).toContain('aplicada');
+    expect(res.structuredContent).toEqual({ id: DOC_ID, proposal: 'accepted', repo: 'D:/repo' });
     await new Promise((done) => setTimeout(done, 0));
     expect(sync.readDoc(server.doc)).toEqual(PROPOSED);
     expect(server.doc.getMap(DOC_META).get(PROPOSAL_KEY)).toBeUndefined();
@@ -153,7 +160,7 @@ describe('cloud admin tools', () => {
   it('rejects a proposal without touching the diagram', async () => {
     const server = new FakeServer(FLOW, PROPOSAL);
     const client = await start(server);
-    expect(text(await call(client, 'cloud_proposal_reject', { id: DOC_ID }))).toContain('descartada');
+    expect((await call(client, 'cloud_proposal_reject', { id: DOC_ID })).structuredContent).toEqual({ id: DOC_ID, proposal: 'rejected', repo: 'D:/repo' });
     await new Promise((done) => setTimeout(done, 0));
     expect(sync.readDoc(server.doc)).toEqual(FLOW);
     expect(server.doc.getMap(DOC_META).get(PROPOSAL_KEY)).toBeUndefined();
@@ -161,12 +168,20 @@ describe('cloud admin tools', () => {
 
   it('says so when there is no proposal', async () => {
     const client = await start(new FakeServer(FLOW));
-    expect(text(await call(client, 'cloud_proposal_accept', { id: DOC_ID }))).toContain('no hay una propuesta');
+    expect((await call(client, 'cloud_proposal_accept', { id: DOC_ID })).structuredContent).toEqual({ id: DOC_ID, proposal: 'none' });
+    expect((await call(client, 'cloud_proposals', { id: DOC_ID })).structuredContent).toEqual({ proposals: [] });
+  });
+
+  it('does not accept a proposal that was too large to carry its content', async () => {
+    const { base: _base, content: _content, ...head } = PROPOSAL;
+    const server = new FakeServer(FLOW, head);
+    expect((await call(await start(server), 'cloud_proposal_accept', { id: DOC_ID })).structuredContent).toEqual({ id: DOC_ID, proposal: 'too_large', repo: 'D:/repo' });
+    expect(sync.readDoc(server.doc)).toEqual(FLOW);
   });
 
   it('lists teams and their members', async () => {
     const client = await start(new FakeServer(FLOW));
-    expect(JSON.parse(text(await call(client, 'cloud_teams')))).toEqual([TEAM]);
-    expect(JSON.parse(text(await call(client, 'cloud_team_members', { teamId: 't1' })))).toEqual([MEMBER]);
+    expect((await call(client, 'cloud_teams')).structuredContent).toEqual({ teams: [TEAM] });
+    expect((await call(client, 'cloud_team_members', { teamId: 't1' })).structuredContent).toEqual({ members: [MEMBER] });
   });
 });

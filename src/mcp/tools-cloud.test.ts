@@ -4,7 +4,8 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import * as awarenessProtocol from 'y-protocols/awareness';
 import * as Y from 'yjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DOC_META, jsonSync, type JsonObject } from '../sync/json-yjs.js';
+import { speakUsually } from '../i18n/request-lang.js';
+import { jsonSync, type JsonObject } from '../sync/json-yjs.js';
 import { AGENT_USER, CloudClient, connectDoc, type DocConnection, type SocketFactory } from '../cloud-client.js';
 import type { LinkOptions, LinkResult } from '../link/index.js';
 import { checkDoc } from './document.js';
@@ -13,7 +14,20 @@ import { DOC_ID, FLOW, FakeServer, SERVER, agentState, call, isAgent, text, tick
 import { registerCloudLinkTool } from './tools-cloud-link.js';
 import { greetServer, registerCloudTools } from './tools-cloud.js';
 
-const runLink = vi.fn(async (options: LinkOptions): Promise<LinkResult> => ({ repo: options.repo, docs: [], obsolete: [], summary: `vinculado ${options.repo}`, runs: 1 }));
+speakUsually('en');
+
+const LINKED: Omit<LinkResult, 'repo'> = {
+  docs: [
+    { key: 'arch', id: 'l1', title: 'repo · Arquitectura', created: true },
+    { key: 'classes', id: 'l2', title: 'repo · Clases', created: false, proposed: 3 },
+    { key: 'er', id: 'l3', title: 'repo · Datos', created: false, proposed: 0 },
+    { key: 'classes:a', id: 'l4', title: 'repo · Clases · a', created: false, unreadable: true },
+  ],
+  obsolete: [{ key: 'classes:b', id: 'l5', title: 'repo · Clases · b', created: false }],
+  summary: '',
+  runs: 1,
+};
+const runLink = vi.fn(async (options: LinkOptions): Promise<LinkResult> => ({ ...LINKED, repo: options.repo }));
 
 const sync = jsonSync(Y);
 
@@ -34,7 +48,7 @@ function fakeFetch(calls: FetchCall[]): typeof fetch {
     if (url.endsWith('/api/cloud/docs') && init?.method === 'POST') return Response.json({ id: 'new1' }, { status: 201 });
     if (url.endsWith('/api/cloud/auth/local')) return new Response('{}', { headers: { 'set-cookie': 'oak_session=s3cret; HttpOnly; Path=/' } });
     if (url.endsWith('/api/cloud/docs')) {
-      const authorized = headers.get('cookie') === 'oak_session=s3cret' || headers.get('authorization') === 'Bearer tk';
+      const authorized = headers.get('cookie')?.split('; ').includes('oak_session=s3cret') || headers.get('authorization') === 'Bearer tk';
       return authorized ? Response.json(ROWS) : new Response('', { status: 401 });
     }
     return new Response('', { status: 404 });
@@ -111,7 +125,8 @@ describe('cloud tools', () => {
     expect(names).toEqual(expect.arrayContaining(['cloud_list_docs', 'cloud_read_doc', 'cloud_edit_doc', 'cloud_link_repo']));
     const res = await call(client, 'cloud_list_docs');
     expect(res.isError).toBeFalsy();
-    expect(JSON.parse(text(res))).toEqual([{ id: DOC_ID, title: 'Pedido', kind: 'flow', updatedAt: '2026-12-17T10:00:00Z', role: 'owner', url: `${SERVER}/#/d/${DOC_ID}` }]);
+    expect(res.structuredContent).toEqual({ docs: [{ id: DOC_ID, title: 'Pedido', kind: 'flow', updatedAt: '2026-12-17T10:00:00Z', role: 'owner', url: `${SERVER}/#/d/${DOC_ID}` }] });
+    expect(JSON.parse(text(res))).toEqual(res.structuredContent);
     expect(calls.map((c) => `${c.method} ${new URL(c.url).pathname}`)).toEqual(['POST /api/cloud/auth/local', 'GET /api/cloud/docs']);
   });
 
@@ -119,7 +134,7 @@ describe('cloud tools', () => {
     const calls: FetchCall[] = [];
     const { client } = await startTools({ OAK_SERVER_URL: SERVER, OAK_TOKEN: 'tk' }, new FakeServer(FLOW), calls);
     const res = await call(client, 'cloud_create_doc', { text: 'flow right\ntitle "Orders"\na "A"\nb "B"\na -> b\n', title: 'My orders' });
-    expect(text(res)).toContain(`${SERVER}/#/d/new1`);
+    expect(res.structuredContent).toEqual({ id: 'new1', title: 'My orders', type: 'flow', url: `${SERVER}/#/d/new1`, issues: [] });
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ method: 'POST', body: { title: 'My orders', format: 'oak', content: { type: 'flow' } } });
     await call(client, 'cloud_create_doc', { spec: FLOW });
@@ -163,7 +178,7 @@ describe('cloud tools', () => {
   it('passes on the reason of a server error', async () => {
     const refusing: typeof fetch = async () => Response.json({ error: 'No tienes acceso a este documento.' }, { status: 403 });
     const client = new CloudClient({ url: SERVER, token: 'tk' }, { fetch: refusing });
-    await expect(client.listDocs()).rejects.toThrow('GET /api/cloud/docs: el servidor respondió HTTP 403: No tienes acceso a este documento.');
+    await expect(client.listDocs()).rejects.toThrow('GET /api/cloud/docs: the server answered HTTP 403: No tienes acceso a este documento.');
   });
 
   it('reads the live document through the room', async () => {
@@ -171,7 +186,7 @@ describe('cloud tools', () => {
     const { client } = await startTools({ OAK_SERVER_URL: SERVER }, server);
     const res = await call(client, 'cloud_read_doc', { id: DOC_ID });
     expect(res.isError).toBeFalsy();
-    expect(JSON.parse(text(res))).toEqual(FLOW);
+    expect(res.structuredContent).toEqual({ id: DOC_ID, title: 'Pedido', type: 'flow', format: 'json', text: JSON.stringify(FLOW, null, 2) });
     expect(server.connections[0]?.headers.cookie).toBe('oak_session=s3cret');
   });
 
@@ -198,7 +213,7 @@ describe('cloud tools', () => {
 
     const res = await pending;
     expect(res.isError, text(res)).toBeFalsy();
-    expect(text(res)).toContain('b: label');
+    expect(res.structuredContent).toMatchObject({ id: DOC_ID, changed: true, type: 'flow', title: 'Pedido', done: [{ command: 'set', ids: ['b'] }, { command: 'add', ids: ['c'] }] });
     await human.flush();
     await tick();
 
@@ -223,7 +238,9 @@ describe('cloud tools', () => {
     const res = await call(client, 'cloud_edit_doc', { id: DOC_ID, ops });
     expect(res.isError, text(res)).toBeFalsy();
     expect(sync.readDoc(server.doc)).toMatchObject({ format: 2, motions: { latido: { durationMs: 600 } }, packets: { pedido: { label: 'Pedido' } }, animate: { steps: [{ label: 'Sale' }] } });
-    expect(text(await call(client, 'cloud_read_doc', { id: DOC_ID, explain: 'packet pedido' }))).toContain('packet pedido "Pedido"');
+    const explained = await call(client, 'cloud_read_doc', { id: DOC_ID, explain: 'packet pedido' });
+    expect(explained.structuredContent).toEqual({ id: DOC_ID, explain: expect.anything() });
+    expect(text(explained)).toContain('Pedido');
     const wrong = await call(client, 'cloud_read_doc', { id: DOC_ID, explain: 'motion latdo' });
     expect(wrong.isError).toBe(true);
     expect(text(wrong)).toContain('latido');
@@ -280,7 +297,7 @@ describe('cloud tools', () => {
     const { client } = await startTools({ OAK_SERVER_URL: SERVER }, server);
     const res = await call(client, 'cloud_edit_doc', { id: DOC_ID, ops: [{ op: 'set', id: 'nada', fields: { label: 'x' } }] });
     expect(res.isError).toBe(true);
-    expect(text(res)).toContain('No existe el elemento "nada"');
+    expect(text(res)).toMatch(/element.*nada/);
     expect(sync.readDoc(server.doc)).toEqual(FLOW);
   });
 
@@ -297,7 +314,18 @@ describe('cloud tools', () => {
     const { client } = await startTools({ OAK_SERVER_URL: SERVER, OAK_TOKEN: 'tk' }, new FakeServer(FLOW));
     const res = await call(client, 'cloud_link_repo', { repo: 'D:/repo', only: 'arch' });
     expect(res.isError, text(res)).toBeFalsy();
-    expect(text(res)).toBe('vinculado D:/repo');
+    expect(res.structuredContent).toEqual({
+      repo: 'D:/repo',
+      server: SERVER,
+      counts: { created: 1, proposed: 1, unchanged: 1, unreadable: 1, obsolete: 1 },
+      documents: [
+        { id: 'l1', title: 'repo · Arquitectura', status: 'created' },
+        { id: 'l2', title: 'repo · Clases', status: 'proposed', changes: 3 },
+        { id: 'l3', title: 'repo · Datos', status: 'unchanged' },
+        { id: 'l4', title: 'repo · Clases · a', status: 'unreadable' },
+        { id: 'l5', title: 'repo · Clases · b', status: 'obsolete' },
+      ],
+    });
     expect(runLink).toHaveBeenCalledWith({ repo: 'D:/repo', only: 'arch', watch: false, to: SERVER, token: 'tk' });
   });
 
@@ -307,9 +335,9 @@ describe('cloud tools', () => {
     expect(once.isError, text(once)).toBeFalsy();
     expect(runLink).toHaveBeenLastCalledWith({ repo: 'D:/repo', only: 'er', watch: false, propose: true, to: SERVER });
     const watching = await call(client, 'cloud_link_repo', { repo: 'D:/repo', watch: true });
-    expect(text(watching)).toContain('propuesta para aplicar o descartar en el panel');
+    expect(watching.structuredContent).toEqual({ repo: 'D:/repo', server: SERVER, watching: true, mode: 'propose' });
     const applying = await call(client, 'cloud_link_repo', { repo: 'D:/repo', watch: true, propose: false });
-    expect(text(applying)).toContain('actualiza los documentos');
+    expect(applying.structuredContent).toMatchObject({ watching: true, mode: 'apply' });
   });
 });
 
@@ -321,6 +349,6 @@ describe('connectDoc', () => {
     };
     const conn = connectDoc(SERVER, DOC_ID, {}, { socket: silent, timeoutMs: 20 });
     rooms.push(conn);
-    await expect(conn.synced).rejects.toThrow('no envió el documento');
+    await expect(conn.synced).rejects.toThrow('did not send the document');
   });
 });

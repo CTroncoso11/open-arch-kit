@@ -8,9 +8,9 @@ import { isErrno } from '../live-http.js';
 import { startLive, type LiveServer } from '../live.js';
 import { openUrl } from '../net.js';
 import { EXPLAIN_REF_HELP, explainRef } from './explain-ref.js';
-import { describePanel, discoveredPanel, panelCall, panelState, session } from './panel.js';
+import { discoveredPanel, panelCall, panelData, panelState, session } from './panel.js';
 import { attempt, ok, parseJsonText } from './result.js';
-import { TargetShape, editMessage, editTarget, readTarget } from './target.js';
+import { TargetShape, editData, editTarget, readTarget } from './target.js';
 import { FEW_TOOLS, type ToolMode } from './tool-mode.js';
 import { PageArg } from './tools-commands.js';
 
@@ -23,12 +23,12 @@ function registerPanelTools(server: McpServer): void {
   server.registerTool(
     'live_preview',
     {
-      title: 'Panel en vivo',
+      title: 'Live panel',
       description:
-        'Abre (o reutiliza) un panel web local que vigila una carpeta de diagramas (.json, .oak, .mmd, .d2, .dsl) y redibuja los diagramas cada vez que se guarda un archivo. Abre una pestaña en el navegador de la persona: úsalo solo si pide ver el panel o los cambios en vivo.',
+        'Opens (or reuses) a local web panel that watches a folder of diagrams (.json, .oak, .mmd, .d2, .dsl) and redraws the diagrams each time a file is saved. Opens a tab in the browser of the person: use it only if they ask to see the panel or the changes live. Returns the url, the watched dir, and reused: true when the panel was already open.',
       inputSchema: {
-        dir: z.string().optional().describe('Carpeta a vigilar (absoluta). Default: carpeta de trabajo del proceso.'),
-        open: z.boolean().optional().describe('Abrir el navegador (default true).'),
+        dir: z.string().optional().describe('Folder to watch (absolute). Default: working folder of the process.'),
+        open: z.boolean().optional().describe('Open the browser (default true).'),
         port: z.number().int().min(1024).max(65535).optional(),
       },
     },
@@ -43,57 +43,55 @@ function registerPanelTools(server: McpServer): void {
         const panel =
           running && samePath(running.dir, dir) ? running : (session.live ??= await startPanel(dir, args.port ?? 4800));
         if (args.open ?? true) openUrl(panel.url);
-        const reused = panel === running ? ' (ya estaba abierto)' : '';
-        return ok(`Panel en vivo: ${panel.url}${reused}\nVigilando: ${panel.dir}\nCada diagrama guardado en esa carpeta se redibuja solo.`);
+        return ok({ url: panel.url, dir: panel.dir, reused: panel === running });
       }),
   );
 
   server.registerTool(
     'canvas_state',
     {
-      title: 'Estado del lienzo',
+      title: 'Canvas state',
       description:
-        'Lo que la persona ve en el panel en vivo: URL, carpeta, archivo abierto (y su página), elementos seleccionados (con su JSON), los comentarios del archivo (sin resolver primero) y la lista de archivos. Úsalo antes de editar para saber sobre qué trabajar ("esto", "lo seleccionado").',
+        'What the person sees in the live panel: url, folder (dir), open file (and its page), selected elements (selection, with their JSON), the comments of the file (unresolved first) and the list of files. unsaved: true means that the panel has changes that are not saved. Use it before editing to know what to work on ("this", "the selected one").',
       inputSchema: {},
     },
-    () => attempt(async () => ok(describePanel(await panelState()))),
+    () => attempt(async () => ok(panelData(await panelState()))),
   );
 
   server.registerTool(
     'canvas_screenshot',
     {
-      title: 'Captura del lienzo',
+      title: 'Canvas screenshot',
       description:
-        'PNG del diagrama abierto en el panel (o de file), dibujado desde el archivo guardado, con los elementos seleccionados resaltados en naranja. Con selectionOnly recorta a la selección.',
+        'PNG of the diagram open in the panel (or of file), drawn from the saved file, with the selected elements highlighted in orange (selection gives their ids). With selectionOnly it crops to the selection.',
       inputSchema: {
         file: TargetShape.file,
-        selectionOnly: z.boolean().optional().describe('Recorta la imagen a los elementos seleccionados (default false).'),
+        selectionOnly: z.boolean().optional().describe('Crop the image to the selected elements (default false).'),
       },
     },
     (args) =>
       attempt(async () => {
         const res = await panelCall('api/agent/screenshot', { file: args.file, selectionOnly: args.selectionOnly });
-        const info = AgentShotInfoSchema.parse(parseJsonText(decodeURIComponent(res.headers.get('x-oak-shot') ?? '')));
+        const { file, width, height, selection } = AgentShotInfoSchema.parse(parseJsonText(decodeURIComponent(res.headers.get('x-oak-shot') ?? '')));
         const png = Buffer.from(await res.arrayBuffer());
-        const marked = info.selection.length > 0 ? ` · resaltado: ${info.selection.join(', ')}` : '';
-        return ok(`${info.file} · ${info.width}×${info.height} px${marked}`, png);
+        return ok({ file, width, height, ...(selection.length > 0 ? { selection } : {}) }, png);
       }),
   );
 
   server.registerTool(
     'fit_view',
     {
-      title: 'Encuadrar la vista',
-      description: 'Encuadra el lienzo del panel: todo el diagrama, o con ids solo esos elementos. Solo cambia la vista de la persona, no el archivo.',
+      title: 'Fit the view',
+      description: 'Fits the canvas of the panel: the whole diagram, or with ids only those elements. Only changes the view of the person, not the file.',
       inputSchema: {
         file: TargetShape.file,
-        ids: z.array(z.string().min(1)).optional().describe('Elementos a encuadrar (default: todo el diagrama).'),
+        ids: z.array(z.string().min(1)).optional().describe('Elements to fit (default: the whole diagram).'),
       },
     },
     (args) =>
       attempt(async () => {
         await panelCall('api/agent/view', { file: args.file, ids: args.ids });
-        return ok(`Vista ajustada en el panel${args.ids && args.ids.length > 0 ? ` a ${args.ids.join(', ')}` : ' a todo el diagrama'}.`);
+        return ok({ fitted: args.ids && args.ids.length > 0 ? args.ids : 'all' });
       }),
   );
 }
@@ -105,29 +103,30 @@ export function registerCanvasTools(server: McpServer, { isOnline, hasAll }: Too
   server.registerTool(
     'canvas_edit',
     {
-      title: 'Editar en el lienzo',
+      title: 'Edit on the canvas',
       description:
-        `${isOnline ? 'Cambia un archivo .json o .oak de este equipo (path) con una lista de operaciones, lo valida y lo guarda. Los diagramas de la persona se cambian con cloud_edit_doc. ' : 'Cambia el diagrama abierto en el panel (o file) con una lista de operaciones, lo valida y lo guarda; el panel lo muestra al instante como un solo paso que la persona puede deshacer. Con path trabaja sobre el archivo sin panel. '}` +
-        `Usa comandos del editor, {op: "command", name, args, page?}: add_node, connect, set_text, set_fields, style, move, delete, reparent, order, animation_edit, page_add, start_thread, reply_comment… ${hasAll ? 'Cada uno también es una tool.' : 'command_help los lista y da sus argumentos.'} ` +
-        'Van varios en una llamada y entran todos o ninguno. Las ops crudas set {id, fields} (null borra), add {to, item, index?}, delete {ids}, move {id, x, y} y replace {text} son el último recurso. Si el resultado tiene errores no se guarda, y los dice todos. ' +
-        'id acepta el id del elemento, una ruta como "edges.2" o "." para la raíz. Solo .json y .oak; los .mmd/.d2/.dsl hay que convertirlos antes.',
-      inputSchema: { ...TargetShape, ops: z.array(CanvasOpSchema).min(1).describe('Operaciones, en orden.') },
+        `${isOnline ? 'Changes a .json or .oak file of this computer (path) with a list of operations, validates it and saves it. The diagrams of the person are changed with cloud_edit_doc. ' : 'Changes the diagram open in the panel (or file) with a list of operations, validates it and saves it; the panel shows it at once as a single step that the person can undo. With path it works on the file without a panel. '}` +
+        `Use commands of the editor, {op: "command", name, args, page?}: add_node, connect, set_text, set_fields, style, move, delete, reparent, order, animation_edit, page_add, start_thread, reply_comment… ${hasAll ? 'Each one is also a tool.' : 'command_help lists them and gives their arguments.'} ` +
+        'Put several in one call: all of them go in or none. The raw ops set {id, fields} (null deletes), add {to, item, index?}, delete {ids}, move {id, x, y} and replace {text} are the last resort. If the result has errors it is not saved, and all of them are given. ' +
+        'id takes the id of the element, a path like "edges.2" or "." for the root. Only .json and .oak; convert .mmd/.d2/.dsl files first. ' +
+        'Returns file, changed, done (what each command touched) and lines; changed: false means that the file already was like that.',
+      inputSchema: { ...TargetShape, ops: z.array(CanvasOpSchema).min(1).describe('Operations, in order.') },
     },
-    (args) => attempt(async () => ok(editMessage(args, await editTarget(args, args.ops)))),
+    (args) => attempt(async () => ok(editData(await editTarget(args, args.ops)))),
   );
 
   server.registerTool(
     'explain_element',
     {
-      title: 'Explicar un elemento',
+      title: 'Explain an element',
       description:
-        'Qué es un elemento del diagrama: tipo, etiqueta, tecnología e ícono, en qué zona/carril/grupo está, sus conexiones de entrada y salida con etiquetas, de qué estilo viene cada valor de su aspecto, los pasos y las acciones de la animación que lo usan, los comentarios sobre él y las referencias guardadas (source de código, evidencia file:line, notas, enlaces). También explica la animación entera, y un estilo, color, animación, paquete o icono propio del archivo: qué dice, en qué línea y quién lo usa (ver id).',
-      inputSchema: { ...TargetShape, page: PageArg, id: z.string().min(1).describe(`Elemento: ${REF_HELP}. También ${EXPLAIN_REF_HELP}.`) },
+        'What an element of the diagram is: kind, label, technology (tech) and icon, in which zone/lane/group it is (container, outermost first), its connections in and out with labels, which style each value of its look comes from, the steps and the actions of the animation that use it, the comments on it and the stored references (source in the code, evidence file:line, notes, links). Also explains the whole animation, and a style, color, animation, packet or own icon of the file: what it says, on which line and what uses it (see id).',
+      inputSchema: { ...TargetShape, page: PageArg, id: z.string().min(1).describe(`Element: ${REF_HELP}. Also ${EXPLAIN_REF_HELP}.`) },
     },
     (args) =>
       attempt(async () => {
         const read = await readTarget(args);
-        return ok(`${read.name}\n${await explainRef(read, args.page ?? read.page, args.id)}`);
+        return ok({ file: read.name, ...(await explainRef(read, args.page ?? read.page, args.id)) });
       }),
   );
 }

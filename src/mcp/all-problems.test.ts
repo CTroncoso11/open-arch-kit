@@ -9,9 +9,15 @@ import { call, connectClient, text } from './test-fakes.js';
 import { registerCanvasTools } from './tools-canvas.js';
 import { registerFileTools } from './tools-files.js';
 import { registerRenderTools } from './tools-render.js';
+import { speakUsually } from '../i18n/request-lang.js';
+
+speakUsually('en');
 
 const TWO_WRONG = 'architecture\napi "API" [fil: #ff0000]\napi -> nada : x';
-const BOTH = /:2:12 .*«fil».*→ escribe `fill`\n.*:3:8 .*"nada".*→ crea "nada": `nada "Nada"`/;
+const BOTH = [
+  expect.objectContaining({ line: 2, col: 12, message: expect.stringMatching(/“fil”.*→.*`fill`/) }),
+  expect.objectContaining({ line: 3, col: 8, message: expect.stringMatching(/"nada".*→.*`nada "Nada"`/) }),
+];
 const GOOD = 'architecture\n\napi "API"\n';
 
 let dir = '';
@@ -31,23 +37,31 @@ afterAll(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-async function refusal(name: string, args: Record<string, unknown>): Promise<string> {
+interface Refusal {
+  code: string;
+  message?: string;
+  problems?: { line?: number; col?: number; path?: string; message: string }[];
+  moreProblems?: number;
+  fixes?: string[];
+}
+
+async function refusal(name: string, args: Record<string, unknown>): Promise<Refusal> {
   const res = await call(client, name, args);
   expect(res.isError, text(res)).toBe(true);
-  return text(res);
+  return (JSON.parse(text(res)) as { error: Refusal }).error;
 }
 
 describe('a refused diagram tells all its problems', () => {
   it('validate gives each one with its line and what puts it right', async () => {
-    expect(await refusal('validate', { text: TWO_WRONG })).toMatch(BOTH);
+    expect(await refusal('validate', { text: TWO_WRONG })).toMatchObject({ problems: BOTH });
   });
 
   it('canvas_edit and diagram_save do too, and leave the file as it was', async () => {
     const path = join(dir, 'api.oak');
     await writeFile(path, GOOD);
-    expect(await refusal('canvas_edit', { path, ops: [{ op: 'replace', text: TWO_WRONG }] })).toMatch(BOTH);
-    expect(await refusal('diagram_save', { path, text: TWO_WRONG })).toMatch(BOTH);
-    expect(await refusal('diagram_save', { path, ops: [{ op: 'replace', text: TWO_WRONG }] })).toMatch(BOTH);
+    expect(await refusal('canvas_edit', { path, ops: [{ op: 'replace', text: TWO_WRONG }] })).toMatchObject({ problems: BOTH });
+    expect(await refusal('diagram_save', { path, text: TWO_WRONG })).toMatchObject({ problems: BOTH });
+    expect(await refusal('diagram_save', { path, ops: [{ op: 'replace', text: TWO_WRONG }] })).toMatchObject({ problems: BOTH });
     expect(await readFile(path, 'utf8')).toBe(GOOD);
   });
 
@@ -64,33 +78,35 @@ describe('a refused diagram tells all its problems', () => {
     const path = join(dir, 'json.oak');
     await writeFile(path, GOOD);
     const replace = (text: string): Record<string, unknown> => ({ path, ops: [{ op: 'replace', text }] });
-    expect(await refusal('canvas_edit', replace('{\n "type": "flow",\n "nodes": [{"id": "a"}],\n "edges": [{"from": "a", "to": "z"}]\n}'))).toMatch(/:4:\d+ .*"z"/);
+    expect(await refusal('canvas_edit', replace('{\n "type": "flow",\n "nodes": [{"id": "a"}],\n "edges": [{"from": "a", "to": "z"}]\n}'))).toMatchObject({ problems: [expect.objectContaining({ line: 4, message: expect.stringContaining('"z"') })] });
     const res = await call(client, 'canvas_edit', replace('{"type": "flow", "nodes": [{"id": "a", "label": "A"}], "edges": []}'));
     expect(res.isError ?? false, text(res)).toBe(false);
     expect(await readFile(path, 'utf8')).toMatch(/^flow\n/);
   });
 
   it('a syntax error does not hide the others', async () => {
-    const said = await refusal('validate', { text: 'flow\n\na "A" [\nb "B"\nb -> nadie\n' });
-    expect(said.split('\n').filter((line) => /^texto:\d+:\d+ /.test(line)).length).toBeGreaterThan(1);
+    const { problems = [] } = await refusal('validate', { text: 'flow\n\na "A" [\nb "B"\nb -> nadie\n' });
+    expect(problems.filter((problem) => problem.line !== undefined && problem.col !== undefined).length).toBeGreaterThan(1);
   });
 
   it('a diagram given as data has paths and no lines, because the agent has no text', async () => {
     const spec = { type: 'flow', direction: 'sideways', nodes: [{ id: 'a' }], edges: [{ from: 'a', to: 'z' }] };
-    const said = await refusal('validate', { spec });
-    expect(said).toMatch(/• direction: .*\n• edges\.0\.to: .*"z"/);
-    expect(said).not.toMatch(/:\d+:\d+/);
+    const { problems = [] } = await refusal('validate', { spec });
+    expect(problems.map(({ path }) => path)).toEqual(['direction', 'edges.0.to']);
+    expect(problems[1]?.message).toContain('"z"');
+    for (const problem of problems) expect(problem).not.toHaveProperty('line');
   });
 
   it('what a drawing leaves out with a notice also stops a file, and the fix of its kind is still told', async () => {
-    const said = await refusal('validate', { text: 'flow format 2\n\na "A" [class: nope]\nb "B" [class: otra]\n' });
-    expect(said).toMatch(/:3:\d+ .*nope.*\n.*:4:\d+ .*otra/);
-    expect(said).toMatch(/Cómo arreglarlo:\n- Estilo: .*style_rule/);
-    expect(said.match(/no existe el estilo/g)).toHaveLength(2);
+    const { problems = [], fixes = [] } = await refusal('validate', { text: 'flow format 2\n\na "A" [class: nope]\nb "B" [class: otra]\n' });
+    expect(problems.map(({ line }) => line)).toEqual([3, 4]);
+    expect(problems[0]?.message).toContain('nope');
+    expect(problems[1]?.message).toContain('otra');
+    expect(fixes).toContainEqual(expect.stringMatching(/^Style: .*style_rule/));
   });
 
   it('keeps the message of the reader when the analysis knows less', () => {
-    expect(() => openText('git graph\n', 'x.oak')).toThrow(/x\.oak:1:1 .*La primera línea debe ser/);
+    expect(() => openText('git graph\n', 'x.oak')).toThrow(/x\.oak:1:1 .*first line/i);
   });
 
   it('cuts a text that is all wrong', () => {
@@ -104,11 +120,12 @@ describe('a refused diagram tells all its problems', () => {
       said = err instanceof Error ? err.message : '';
     }
     expect(said.split('\n').length).toBeLessThanOrEqual(41);
-    expect(said).toMatch(/… y \d+ problemas más\.$/);
+    expect(said).toMatch(/… and \d+ more problems\.$/);
   });
 
   it('a format that is only read keeps its own errors', async () => {
-    expect(await refusal('validate', { text: '{"type":"excalidraw","version":2,"elements":7}' })).toContain('Error:');
+    const refused = await refusal('validate', { text: '{"type":"excalidraw","version":2,"elements":7}' });
+    expect(refused.message ?? refused.problems?.[0]?.message).toBeTruthy();
   });
 
   it('an action is found by actionPath in a command too', async () => {

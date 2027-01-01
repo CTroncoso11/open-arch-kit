@@ -3,8 +3,6 @@ import type { readPack, withPackage } from 'oak-format/engine/model/four/pack.js
 import type { Definitions } from 'oak-format/engine/specs/look.js';
 import type { Box, DIAGRAM_TYPES, IconCatalog, JsonObject, Selection } from '../model/index.js';
 import { commandsTexts } from '../i18n/commands.js';
-import { commandsEn } from '../i18n/en/commands.js';
-import { commandsEs } from '../i18n/es/commands.js';
 
 export type DiagramType = (typeof DIAGRAM_TYPES)[number];
 
@@ -97,9 +95,6 @@ export interface Command {
 
 export const noChange = (): string => commandsTexts().common.noChange;
 
-/** Whether a summary says that nothing changed, in any language: the editor and the MCP server can speak different ones. */
-export const saysNoChange = (summary: string): boolean => [commandsEs, commandsEn].some((texts) => summary.startsWith(texts.common.noChange));
-
 export function refuse(reason: string, instead?: readonly string[]): CommandResult {
   return { touched: [], summary: reason, refused: reason, ...(instead ? { instead } : {}) };
 }
@@ -117,7 +112,7 @@ export const issuesText = (error: z.ZodError, named: (field: string) => string =
 export function defineCommand<T>(def: CommandDef<T>): Command {
   const { run, toolShape, ...meta } = def;
   const shape = toolShape ?? (def.args instanceof z.ZodObject ? def.args.shape : undefined);
-  if (!shape) throw new Error(`${def.name}: un comando con args de unión necesita toolShape.`);
+  if (!shape) throw new Error(`${def.name}: a command with union args needs toolShape.`);
   return {
     ...meta,
     toolShape: shape,

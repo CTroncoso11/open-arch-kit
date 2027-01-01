@@ -64,6 +64,11 @@ export function sourceFormat(text: string, filename?: string): SourceFormat {
 }
 
 export class SourceError extends Error {
+  /** Whether its lines are of a text that somebody wrote: a diagram given as data has none. */
+  readonly hasLines: boolean = true;
+  /** How many more there are than the ones told. */
+  readonly more: number = 0;
+
   constructor(file: string, readonly diagnostics: Diagnostic[]) {
     super(diagnostics.map((d) => `${file}:${d.line}:${d.col}  ${d.path ? d.path + ': ' : ''}${d.message}`).join('\n'));
   }

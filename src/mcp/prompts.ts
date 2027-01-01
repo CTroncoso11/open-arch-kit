@@ -2,7 +2,7 @@ import { ResourceTemplate, type McpServer } from '@modelcontextprotocol/sdk/serv
 import type { GetPromptResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { FOUR_ADVICE } from '../assist/guide-note.js';
-import { TEMPLATES } from '../templates.js';
+import { localTemplates } from '../templates.js';
 import { guideText } from '../guide.js';
 import { template } from './tools-catalog.js';
 
@@ -10,72 +10,76 @@ const TEMPLATE_URI = 'open-arch-kit://templates';
 
 const userPrompt = (text: string): GetPromptResult => ({ messages: [{ role: 'user', content: { type: 'text', text } }] });
 
-const STYLE_ADVICE = 'Cuando dos o más elementos lleven el mismo aspecto, defínelo una vez como estilo (format 2, líneas color y style) y dales su class.';
+const LANGUAGE_ADVICE = 'Write the texts of the diagram in the language of the person.';
+const STYLE_ADVICE = 'When two or more elements have the same look, define it once as a style (format 2, color and style lines) and give them its class.';
 /** Movement is only for who asks for it. */
 const motionAdvice = (explain: string): string =>
-  `Si la persona pide movimiento, con comandos: define los paquetes (packet_define) y las animaciones (motion_define), cuenta la historia en pocos pasos con animation_edit (preset scene) y revisa qué pasa y cuándo con ${explain}.`;
+  `If the person asks for movement, with commands: define the packets (packet_define) and the animations (motion_define), tell the story in few steps with animation_edit (preset scene) and check what happens and when with ${explain}.`;
 const EXPLAIN_FILE = 'explain_element, id "animate"';
 const EXPLAIN_CLOUD = 'cloud_read_doc, explain "animate"';
 
-const commandAdvice = (tool: string): string => `Los comandos corren en ${tool}: {op: "command", name, args, page?}. command_help los lista y, con names, da sus argumentos.`;
+const commandAdvice = (tool: string): string => `The commands run in ${tool}: {op: "command", name, args, page?}. command_help lists them and, with names, gives their arguments.`;
 
 /** The same for the data of an architecture. */
 const DATA_ADVICE =
-  'Si la persona da datos reales o de ejemplo (filas, medidas, tiempos, cuerpos JSON): guárdalos con los comandos dataset_edit y body_edit, y muéstralos con set_fields (tabla viva, medidor), endpoint_edit, trace_edit o heat_set. No inventes medidas.';
+  'If the person gives real or sample data (rows, measures, times, JSON bodies): keep them with the commands dataset_edit and body_edit, and show them with set_fields (live table, gauge), endpoint_edit, trace_edit or heat_set. Do not make up measures.';
 
 export function flowchartPrompt(description: string, path?: string, online = false): string {
   const isInCloud = !path && online;
-  const target = isInCloud ? 'Créalo con cloud_create_doc y dale el enlace a la persona.' : path ? `Guárdalo en ${path} con diagram_save (render ["svg","png"]).` : 'Guárdalo con diagram_save en la carpeta de trabajo, o pásalo a render_diagram.';
+  const target = isInCloud ? 'Create it with cloud_create_doc and give the person the link.' : path ? `Save it in ${path} with diagram_save (render ["svg","png"]).` : 'Save it with diagram_save in the working folder, or give it to render_diagram.';
   return [
-    'Dibuja un diagrama de flujo (type flow) con open-arch-kit a partir de esta descripción:',
+    'Draw a flowchart (type flow) with open-arch-kit from this description:',
     '',
     description,
     '',
-    'Pasos:',
-    '1. Lee el lenguaje .oak con la tool guide (topic "dsl") y su chapter "flow".',
-    '2. Mira list_starter_templates (proceso-aprobacion, onboarding-usuario) por si una plantilla sirve de base (get_starter_template).',
-    '3. Escribe el flujo en .oak: un nodo por paso con verbo en infinitivo, decisiones como "decision id \\"¿Pregunta?\\"" con salidas etiquetadas (sí/no), start y end, carriles (lane) por responsable si hay más de uno.',
-    '4. Valida con validate (text): dice todos los errores, con su línea y cómo arreglarlos. Corrígelos de una vez.',
+    'Steps:',
+    '1. Read the .oak language with the tool guide (topic "dsl") and its chapter "flow".',
+    '2. Look at list_starter_templates (type "flow") in case a template is a good base (get_starter_template).',
+    '3. Write the flow in .oak: one node for each step with a verb first, decisions as "decision id \\"Question?\\"" with labeled exits (yes/no), start and end, and lanes (lane) by responsible if there is more than one.',
+    '4. Check it with validate (text): it gives all the problems, with their line and how to fix them. Correct them all at once.',
     `5. ${target}`,
-    `6. Revisa la imagen${isInCloud ? ' (cloud_look)' : ''}: si algo no se entiende, ajusta etiquetas o la dirección (flow right / flow down).`,
-    'Estilo: ámbar (status prop) solo para lo propuesto y rojo (risk) solo para riesgos; no inventes pasos que la descripción no diga.',
+    `6. Check the image${isInCloud ? ' (cloud_look)' : ''}: if something is not clear, adjust the labels or the direction (flow right / flow down).`,
+    'Style: amber (status prop) only for what is proposed and red (risk) only for risks; do not make up steps that the description does not say.',
+    LANGUAGE_ADVICE,
     STYLE_ADVICE,
     FOUR_ADVICE,
     motionAdvice(isInCloud ? EXPLAIN_CLOUD : EXPLAIN_FILE),
-    commandAdvice(isInCloud ? 'cloud_edit_doc' : 'canvas_edit (con path)'),
+    commandAdvice(isInCloud ? 'cloud_edit_doc' : 'canvas_edit (with path)'),
   ].join('\n');
 }
 
 export function architecturePrompt(dir: string, outPath?: string, online = false): string {
   if (online && !outPath) {
     return [
-      `Arma los diagramas del repositorio ${dir} en el editor de la persona con open-arch-kit.`,
+      `Build the diagrams of the repository ${dir} in the editor of the person with open-arch-kit.`,
       '',
-      'Pasos:',
-      `1. Llama a cloud_link_repo con repo "${dir}" y only "arch": lee el código en este equipo y crea el diagrama en su cuenta.`,
-      '2. Léelo con cloud_read_doc y mejóralo con cloud_edit_doc: zonas por capa o despliegue, "tech" del catálogo (list_tech, find_icons_for) y conexiones con su protocolo.',
-      '3. Míralo con cloud_look y corrige lo que no se entienda.',
-      '4. Dale el enlace a la persona (url de cloud_list_docs).',
-      'No borres los nodos con "source" a mano: vienen del código.',
+      'Steps:',
+      `1. Call cloud_link_repo with repo "${dir}" and only "arch": it reads the code on this computer and creates the diagram in their account.`,
+      '2. Read it with cloud_read_doc and improve it with cloud_edit_doc: zones by layer or deployment, "tech" of the catalog (list_tech, find_icons_for) and connections with their protocol.',
+      '3. Look at it with cloud_look and correct what is not clear.',
+      '4. Give the person the link (url of cloud_list_docs).',
+      LANGUAGE_ADVICE,
+      'Do not delete the nodes with "source" by hand: they come from the code.',
       commandAdvice('cloud_edit_doc'),
     ].join('\n');
   }
-  const out = outPath ?? `${dir.replace(/[\\/]+$/, '')}/docs/arquitectura.oak`;
+  const out = outPath ?? `${dir.replace(/[\\/]+$/, '')}/docs/architecture.oak`;
   return [
-    `Arma el diagrama de arquitectura del repositorio ${dir} con open-arch-kit.`,
+    `Build the architecture diagram of the repository ${dir} with open-arch-kit.`,
     '',
-    'Pasos:',
-    `1. Llama a discover_architecture con dir "${dir}" y outPath "${out}": lee paquetes, módulos, dependencias y servicios externos, con evidencia file:line.`,
-    '2. Revisa el resultado: agrupa en zonas (zone) por capa o despliegue, pon "tech" del catálogo (list_tech, find_icons_for) a bases de datos, colas y nubes, y etiqueta las conexiones con el protocolo (HTTP, SQL, eventos).',
-    '3. Usa explain_element para revisar un nodo dudoso (sus conexiones y la evidencia en el código).',
-    `4. Edita con canvas_edit pasando path "${out}" y los comandos add_node, style, move y delete; dibújalo con diagram_save (render ["svg","png"]) o render_diagram.`,
-    '5. Más adelante, drift_report compara el diagrama con el código y lista lo que cambió.',
+    'Steps:',
+    `1. Call discover_architecture with dir "${dir}" and outPath "${out}": it reads packages, modules, dependencies and external services, with file:line evidence.`,
+    '2. Check the result: group in zones (zone) by layer or deployment, give "tech" of the catalog (list_tech, find_icons_for) to databases, queues and clouds, and label the connections with the protocol (HTTP, SQL, events).',
+    '3. Use explain_element to check a doubtful node (its connections and the evidence in the code).',
+    `4. Edit with canvas_edit with path "${out}" and the commands add_node, style, move and delete; draw it with diagram_save (render ["svg","png"]) or render_diagram.`,
+    '5. Later, drift_report compares the diagram with the code and lists what changed.',
+    LANGUAGE_ADVICE,
     STYLE_ADVICE,
     FOUR_ADVICE,
     motionAdvice(EXPLAIN_FILE),
     DATA_ADVICE,
     commandAdvice('canvas_edit'),
-    'No borres los nodos con "source" a mano: vienen del código. Lo que no sale del código, agrégalo como nodo sin source.',
+    'Do not delete the nodes with "source" by hand: they come from the code. What does not come from the code, add it as a node without source.',
   ].join('\n');
 }
 
@@ -89,30 +93,30 @@ interface TextResource {
 }
 
 const templateList = (): string =>
-  JSON.stringify(TEMPLATES.map(({ id, type, title, description, format }) => ({ id, type, title, description, format, uri: `${TEMPLATE_URI}/${id}` })));
+  JSON.stringify(localTemplates().map(({ id, type, title, description, format }) => ({ id, type, title, description, format, uri: `${TEMPLATE_URI}/${id}` })));
 
 const RESOURCES: readonly TextResource[] = [
   {
     name: 'guide',
     uri: 'open-arch-kit://docs/guide',
-    title: 'Guía de los diagramas',
-    description: 'El formato JSON de los diagramas, las reglas de estilo y los íconos.',
+    title: 'Diagram guide',
+    description: 'The JSON format of the diagrams, the style rules and the icons.',
     mimeType: 'text/markdown',
     text: () => guideText('json'),
   },
   {
     name: 'dsl',
     uri: 'open-arch-kit://docs/dsl',
-    title: 'Lenguaje .oak',
-    description: 'Cómo escribir un diagrama como texto .oak.',
+    title: 'The .oak language',
+    description: 'How to write a diagram as .oak text.',
     mimeType: 'text/markdown',
     text: () => guideText('dsl'),
   },
   {
     name: 'templates',
     uri: TEMPLATE_URI,
-    title: 'Lista de plantillas',
-    description: 'Las plantillas de inicio, con su tipo y la dirección de cada una.',
+    title: 'Template list',
+    description: 'The starter templates, with the type and the address of each one.',
     mimeType: 'application/json',
     text: templateList,
   },
@@ -122,11 +126,11 @@ export function registerPromptsAndResources(server: McpServer, online = false): 
   server.registerPrompt(
     'flowchart_from_description',
     {
-      title: 'Diagrama de flujo desde una descripción',
-      description: 'Convierte la descripción de un proceso en un diagrama de flujo.',
+      title: 'Flowchart from a description',
+      description: 'Turns the description of a process into a flowchart.',
       argsSchema: {
-        description: z.string().describe('El proceso, contado con tus palabras.'),
-        path: z.string().optional().describe('Archivo donde guardar el diagrama.'),
+        description: z.string().describe('The process, in your own words.'),
+        path: z.string().optional().describe('File where the diagram is saved.'),
       },
     },
     ({ description, path }) => userPrompt(flowchartPrompt(description, path, online)),
@@ -134,11 +138,11 @@ export function registerPromptsAndResources(server: McpServer, online = false): 
   server.registerPrompt(
     'architecture_from_codebase',
     {
-      title: 'Arquitectura desde el código',
-      description: 'Dibuja la arquitectura de un repositorio a partir de su código.',
+      title: 'Architecture from the code',
+      description: 'Draws the architecture of a repository from its code.',
       argsSchema: {
-        dir: z.string().describe('Carpeta del repositorio.'),
-        outPath: z.string().optional().describe('Archivo de salida; si falta, se usa docs/arquitectura.oak dentro del repositorio.'),
+        dir: z.string().describe('Folder of the repository.'),
+        outPath: z.string().optional().describe('Output file; docs/architecture.oak inside the repository when it is missing.'),
       },
     },
     ({ dir, outPath }) => userPrompt(architecturePrompt(dir, outPath, online)),
@@ -152,10 +156,10 @@ export function registerPromptsAndResources(server: McpServer, online = false): 
     'template',
     new ResourceTemplate(`${TEMPLATE_URI}/{id}`, {
       list: () => ({
-        resources: TEMPLATES.map((t) => ({ uri: `${TEMPLATE_URI}/${t.id}`, name: t.id, title: t.title, description: t.description, mimeType: 'text/plain' })),
+        resources: localTemplates().map((t) => ({ uri: `${TEMPLATE_URI}/${t.id}`, name: t.id, title: t.title, description: t.description, mimeType: 'text/plain' })),
       }),
     }),
-    { title: 'Texto de una plantilla', description: 'El texto .oak de una plantilla, por su id.', mimeType: 'text/plain' },
+    { title: 'Text of a template', description: 'The .oak text of a template, by its id.', mimeType: 'text/plain' },
     (uri, { id }) => ({ contents: [{ uri: uri.href, mimeType: 'text/plain', text: template(String(id)).content }] }),
   );
 }

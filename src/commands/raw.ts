@@ -14,16 +14,16 @@ export { toJson };
 const ElementRef = z.string().min(1);
 
 const SetShape = {
-  id: ElementRef.describe('Id del elemento, ruta JSON como "edges.2", o "." para la raíz (title, direction...).'),
-  fields: z.record(z.string(), z.unknown()).describe('Campos a mezclar; null borra el campo.'),
+  id: ElementRef.describe('Element id, a JSON path such as "edges.2", or "." for the root (title, direction...).'),
+  fields: z.record(z.string(), z.unknown()).describe('Fields to merge; null deletes the field.'),
 };
 const AddShape = {
-  to: z.string().min(1).describe('Ruta JSON de un arreglo: "nodes", "edges", "zones.0.nodes", "steps"...'),
-  item: z.unknown().describe('Elemento a insertar (objeto JSON).'),
-  index: z.number().int().min(0).optional().describe('Posición (default: al final).'),
+  to: z.string().min(1).describe('JSON path of an array: "nodes", "edges", "zones.0.nodes", "steps"...'),
+  item: z.unknown().describe('Element to insert (JSON object).'),
+  index: z.number().int().min(0).optional().describe('Position (default: at the end).'),
 };
 const DeleteShape = {
-  ids: z.array(ElementRef).min(1).describe('Ids (o rutas como "edges.2"). También borra las conexiones y posiciones que los usan.'),
+  ids: z.array(ElementRef).min(1).describe('Ids (or paths such as "edges.2"). Also deletes the connections and positions that use them.'),
 };
 const MoveShape = { id: ElementRef, x: z.number(), y: z.number() };
 
@@ -32,7 +32,7 @@ export const RawOpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('add'), ...AddShape }),
   z.object({ op: z.literal('delete'), ...DeleteShape }),
   z.object({ op: z.literal('move'), ...MoveShape }),
-  z.object({ op: z.literal('replace'), text: z.string().describe('Fuente completa nueva, en el formato del archivo (.json o .oak).') }),
+  z.object({ op: z.literal('replace'), text: z.string().describe('Full new source, in the format of the file (.json or .oak).') }),
 ]);
 export type RawOp = z.infer<typeof RawOpSchema>;
 /** The ops applied to the parsed JSON; `replace` swaps the whole text and is handled by the caller. */
@@ -249,16 +249,16 @@ const rawCommand = <S extends z.ZodRawShape>(op: DataOp['op'], title: string, de
     },
   });
 
-const rawSetCommand = rawCommand('set', 'Mezclar campos', 'Mezcla campos en un elemento (id, ruta JSON del archivo o "." para la raíz); null borra el campo.', SetShape);
-const rawAddCommand = rawCommand('add', 'Insertar en un arreglo', 'Inserta un elemento en el arreglo de una ruta JSON del archivo (se crea si falta), al final o en index.', AddShape);
-const rawDeleteCommand = rawCommand('delete', 'Borrar por id o ruta', 'Borra elementos por id o ruta JSON, con las conexiones, listas de ids y posiciones que los usan.', DeleteShape);
-const rawMoveCommand = rawCommand('move', 'Fijar posición', 'Fija la posición de un nodo (flow, architecture, er, class, state) en la raíz del archivo; conserva el bloqueo.', MoveShape);
+const rawSetCommand = rawCommand('set', 'Merge fields', 'Merges fields into an element (id, JSON path of the file or "." for the root); null deletes the field.', SetShape);
+const rawAddCommand = rawCommand('add', 'Insert into an array', 'Inserts an element into the array at a JSON path of the file (created if missing), at the end or at index.', AddShape);
+const rawDeleteCommand = rawCommand('delete', 'Delete by id or path', 'Deletes elements by id or JSON path, with the connections, id lists and positions that use them.', DeleteShape);
+const rawMoveCommand = rawCommand('move', 'Set position', 'Sets the position of a node (flow, architecture, er, class, state) at the root of the file; keeps the lock.', MoveShape);
 
 const replaceCommand = defineCommand({
   name: 'replace',
-  title: 'Reemplazar documento',
-  description: 'Reemplaza el documento completo (por ejemplo para restaurar una versión). Un solo paso deshacible.',
-  args: z.object({ doc: JsonObjectSchema.describe('Documento nuevo completo (JSON).') }),
+  title: 'Replace document',
+  description: 'Replaces the whole document (for example to restore a version). One undoable step.',
+  args: z.object({ doc: JsonObjectSchema.describe('Full new document (JSON).') }),
   scope: 'file',
   replaces: true,
   run(doc, args) {

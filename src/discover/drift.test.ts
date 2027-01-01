@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderDiagram } from 'oak-format/engine/render/index.js';
+import { speakIn } from '../i18n/request-lang.js';
 import { ArchSpecSchema } from 'oak-format/engine/types.js';
 import { applyDrift, discoverFiles, driftReport, formatDrift, toArchSpec, type SourceFile } from './index.js';
 import type { ArchInput } from '../convert/shared.js';
@@ -90,6 +91,15 @@ describe('driftReport', () => {
       '+ conexión nueva: apps/web → apps/api/src (importa) — apps/web/src/main.tsx:2',
       '- conexión sin respaldo en el código: apps/web → dep:postgres',
       '- conexión sin respaldo en el código: apps/old → apps/web',
+    ]);
+    expect(speakIn('en', () => formatDrift(report)).split('\n')).toEqual([
+      'Differences between the diagram and the code (6):',
+      '+ missing in the diagram: dep:redis (Redis) — apps/api/package.json:1',
+      '- no longer in the code: apps/old (Viejo, node "old")',
+      '~ different technology in apps/web: diagram vue, code react',
+      '+ new connection: apps/web → apps/api/src (imports) — apps/web/src/main.tsx:2',
+      '- connection without support in the code: apps/web → dep:postgres',
+      '- connection without support in the code: apps/old → apps/web',
     ]);
   });
 

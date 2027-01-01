@@ -5,7 +5,7 @@ import { diagramOf } from '../draw-source.js';
 import { isObject, isPagesDoc, viewOf, type JsonObject } from '../model/index.js';
 import { assertDrawable } from './draw-limit.js';
 import { cropTo } from './look-crop.js';
-import { noticeNote } from './result.js';
+import { warningsOf } from './result.js';
 
 export interface LookOptions {
   page?: string;
@@ -16,39 +16,56 @@ export interface LookOptions {
   part?: string[];
 }
 
+interface Size {
+  width: number;
+  height: number;
+}
+
+/** What the drawing of an image is, in pixels of the drawing. */
+export interface LookData extends Size, ReturnType<typeof warningsOf> {
+  type: string;
+  title?: string;
+  page?: string;
+  /** The case whose end is shown. */
+  scenario?: string;
+  /** The boxes that are shown, when the image is not of the whole drawing, and the size of all of it. */
+  part?: string[];
+  whole?: Size;
+  /** How much smaller the image is than its drawing, when its texts cannot be read. */
+  scale?: number;
+  textReadable?: false;
+}
+
 export interface Look {
   png: Buffer;
-  text: string;
+  data: LookData;
 }
 
 const idsOf = (list: unknown): string[] => (Array.isArray(list) ? list.flatMap((item) => (isObject(item) && typeof item.id === 'string' ? [item.id] : [])) : []);
 
 function needsPage(doc: JsonObject, page: string | undefined): void {
   const ids = isPagesDoc(doc) ? idsOf(doc.pages) : [];
-  if (page !== undefined && !ids.includes(page)) throw new Error(ids.length > 0 ? `No existe la página "${page}". Páginas: ${ids.join(', ')}.` : 'Este documento no tiene páginas: no pases page.');
+  if (page !== undefined && !ids.includes(page)) throw new Error(ids.length > 0 ? `There is no page "${page}". Pages: ${ids.join(', ')}.` : 'This document has no pages: do not pass page.');
 }
 
 function needsCase({ scenarios = [] }: DiagramSpec, scenario: string): void {
   const ids = scenarios.map(({ id }) => id);
-  if (!ids.includes(scenario)) throw new Error(`No existe el escenario "${scenario}". ${ids.length > 0 ? `Escenarios: ${ids.join(', ')}.` : 'El diagrama no tiene.'}`);
+  if (!ids.includes(scenario)) throw new Error(`There is no scenario "${scenario}". ${ids.length > 0 ? `Scenarios: ${ids.join(', ')}.` : 'The diagram has none.'}`);
 }
 
-const sizeOf = ({ width, height }: RenderedDiagram): string => `${Math.round(width)}×${Math.round(height)} px`;
+const sizeOf = ({ width, height }: RenderedDiagram): Size => ({ width: Math.round(width), height: Math.round(height) });
 
 /** Under this part of its size, the small texts of a drawing cannot be read. */
 const READABLE = 0.6;
 
 /** What an agent has to know of an image that is much smaller than its drawing, so it does not judge what it cannot see. */
-export function smallNote(scale: number): string {
-  if (scale >= READABLE) return '';
-  return `\n\nOJO: la imagen va reducida al ${Math.max(1, Math.round(scale * 100))} % y los textos no se leen. Sirve para ver la forma, no para revisar los textos. Para leerlos, pide una parte: cloud_look con part y los ids de unas pocas cajas vecinas. O lee el documento con cloud_read_doc.`;
-}
+export const smallNote = (scale: number): Pick<LookData, 'scale' | 'textReadable'> =>
+  scale >= READABLE ? {} : { scale: Math.max(0.01, Math.round(scale * 100) / 100), textReadable: false };
 
 interface LookDrawing {
   spec: DiagramSpec;
   rendered: RenderedDiagram;
-  /** What the drawing is, its size and its warnings. */
-  text: string;
+  data: LookData;
 }
 
 /** The drawing of a document that lives in no file, before it is an image. */
@@ -59,7 +76,14 @@ export async function drawingFor(doc: JsonObject, name: string, { page, scenario
   const { spec, rendered: whole, notices } = await diagramOf(noFileRefs, name, doc, page, false);
   if (scenario !== undefined) needsCase(spec, scenario);
   const rendered = part === undefined ? whole : cropTo(whole, part);
-  const shown = [spec.type, ...(spec.title ? [`"${spec.title}"`] : []), ...(page === undefined ? [] : [`página ${page}`]), ...(scenario === undefined ? [] : [`final del escenario ${scenario}`])];
-  const size = `${sizeOf(rendered)}${part === undefined ? '' : `, la parte de ${part.join(', ')} de un dibujo de ${sizeOf(whole)}`}`;
-  return { spec, rendered, text: `${shown.join(' · ')} · ${size}${noticeNote(notices, whole.warnings)}` };
+  const data: LookData = {
+    type: spec.type,
+    ...(spec.title ? { title: spec.title } : {}),
+    ...(page === undefined ? {} : { page }),
+    ...(scenario === undefined ? {} : { scenario }),
+    ...sizeOf(rendered),
+    ...(part === undefined ? {} : { part, whole: sizeOf(whole) }),
+    ...warningsOf(notices, whole.warnings),
+  };
+  return { spec, rendered, data };
 }

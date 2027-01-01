@@ -12,7 +12,7 @@ const Text = z.string();
 const Name = z.string().min(1);
 const Index = z.number().int().min(0);
 const Time = z.number().int().min(0).nullable().optional();
-const Times = { paceMs: Time.describe('Milisegundos por evento.'), stopMs: Time.describe('Cuándo se apaga.'), backMs: Time.describe('Cuándo vuelve.') };
+const Times = { paceMs: Time.describe('Milliseconds per event.'), stopMs: Time.describe('When it goes down.'), backMs: Time.describe('When it comes back.') };
 
 const TopicArgsSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('partitions'), count: z.number().int().optional(), keyName: Text.optional() }),
@@ -92,14 +92,14 @@ function run(doc: JsonObject, args: TopicArgs): CommandResult {
 
 const topicEditCommand = defineCommand({
   name: 'topic_edit',
-  title: 'Editar tema de eventos',
+  title: 'Edit event topic',
   description:
-    'Edita un tema de eventos (type "topic"), un cambio por paso: partitions {count?, keyName?}; add_event {label, key?, at?}; set_event {index, label?, key?}; delete_event {index}; add_group {title, id?, paceMs?, stopMs?, backMs?}; set_group {index, title?, paceMs?, stopMs?, backMs?} (null quita un tiempo); delete_group {index}. Los índices cuentan desde 0. La partición y el offset salen solos de la clave.',
+    'Edits an event topic (type "topic"), one change per step: partitions {count?, keyName?}; add_event {label, key?, at?}; set_event {index, label?, key?}; delete_event {index}; add_group {title, id?, paceMs?, stopMs?, backMs?}; set_group {index, title?, paceMs?, stopMs?, backMs?} (null removes a time); delete_group {index}. Indexes count from 0. The partition and the offset come from the key automatically.',
   args: TopicArgsSchema,
   toolShape: {
-    action: z.enum(['partitions', 'add_event', 'set_event', 'delete_event', 'add_group', 'set_group', 'delete_group']).describe('Qué hacer.'),
-    count: z.number().int().optional().describe('Cuántas particiones.'),
-    keyName: Text.optional().describe('Qué es la clave: cliente.'),
+    action: z.enum(['partitions', 'add_event', 'set_event', 'delete_event', 'add_group', 'set_group', 'delete_group']).describe('What to do.'),
+    count: z.number().int().optional().describe('How many partitions.'),
+    keyName: Text.optional().describe('What the key is: customer.'),
     label: Name.optional(),
     key: Text.optional(),
     at: Index.optional(),

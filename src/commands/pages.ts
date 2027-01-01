@@ -5,7 +5,7 @@ import { JsonObjectSchema } from './schemas.js';
 import { defineCommand, edited, refuse, type CommandResult } from './types.js';
 import { commandsTexts } from '../i18n/commands.js';
 
-const PageId = z.string().min(1).describe('Id de la página.');
+const PageId = z.string().min(1).describe('Page id.');
 
 /** The page `id` of a document, or the refusal text. */
 function pageOf(doc: JsonObject, id: string): PageInfo | string {
@@ -27,11 +27,11 @@ function changed(doc: JsonObject, change: (file: JsonObject) => JsonObject): Jso
 
 const pageAddCommand = defineCommand({
   name: 'page_add',
-  title: 'Agregar página',
-  description: 'Agrega una página al final de cualquier documento con el diagrama dado (por ejemplo la plantilla inicial de un tipo). En un documento de una sola página, lo que ya tiene queda como la primera. Un solo paso deshacible.',
+  title: 'Add page',
+  description: 'Adds a page at the end of any document with the given diagram (for example the starter template of a type). In a single-page document, what it already has stays as the first page. One undoable step.',
   args: z.object({
-    name: z.string().describe('Nombre de la página (default: su id).'),
-    diagram: JsonObjectSchema.describe('Diagrama de la página (spec JSON con type).'),
+    name: z.string().describe('Page name (default: its id).'),
+    diagram: JsonObjectSchema.describe('Diagram of the page (JSON spec with type).'),
   }),
   scope: 'file',
   run(doc, { name, diagram }, { refusal }) {
@@ -47,9 +47,9 @@ const pageAddCommand = defineCommand({
 
 const pageRenameCommand = defineCommand({
   name: 'page_rename',
-  title: 'Renombrar página',
-  description: 'Cambia el nombre visible de una página (su id no cambia). Un solo paso deshacible.',
-  args: z.object({ id: PageId, name: z.string().min(1).describe('Nombre nuevo.') }),
+  title: 'Rename page',
+  description: 'Changes the visible name of a page (its id does not change). One undoable step.',
+  args: z.object({ id: PageId, name: z.string().min(1).describe('New name.') }),
   scope: 'file',
   run(doc, { id, name }) {
     return onPage(doc, id, () => edited(doc, changed(doc, (file) => renamePage(file, id, name)), [id], commandsTexts().pages.renamedPage(id, name.trim())));
@@ -58,9 +58,9 @@ const pageRenameCommand = defineCommand({
 
 const pageMoveCommand = defineCommand({
   name: 'page_move',
-  title: 'Mover página',
-  description: 'Cambia el orden de una página: to es su posición nueva (0 = primera). Un solo paso deshacible.',
-  args: z.object({ id: PageId, to: z.number().int().min(0).describe('Posición nueva (0 = primera).') }),
+  title: 'Move page',
+  description: 'Changes the order of a page: to is its new position (0 = first). One undoable step.',
+  args: z.object({ id: PageId, to: z.number().int().min(0).describe('New position (0 = first).') }),
   scope: 'file',
   run(doc, { id, to }) {
     return onPage(doc, id, () => edited(doc, changed(doc, (file) => movePage(file, id, to)), [id], commandsTexts().pages.movedPage(id, to)));
@@ -69,8 +69,8 @@ const pageMoveCommand = defineCommand({
 
 const pageDeleteCommand = defineCommand({
   name: 'page_delete',
-  title: 'Borrar página',
-  description: 'Quita una página del documento con su diagrama; la última página no se puede borrar. Un solo paso deshacible.',
+  title: 'Delete page',
+  description: 'Removes a page from the document with its diagram; the last page cannot be deleted. One undoable step.',
   args: z.object({ id: PageId }),
   scope: 'file',
   run(doc, { id }) {

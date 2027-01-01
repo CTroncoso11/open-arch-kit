@@ -12,6 +12,7 @@ import {
   type DriftReport,
 } from './discover/index.js';
 import type { DrawLang } from 'oak-format/engine/model/kinds.js';
+import { filesTexts } from './i18n/files.js';
 import { convertTexts } from './i18n/convert.js';
 import { isJsonObject, toJson } from './json-value.js';
 import { canRead, readDiagram } from 'oak-format/engine/read-diagram.js';
@@ -55,7 +56,7 @@ function isArchInput(data: unknown): data is ArchInput {
 
 function readArchDiagram(path: string): ArchInput {
   const ext = extname(path).toLowerCase();
-  if (ext !== '.json' && ext !== '.oak') throw new Error(`${path}: el diagrama para comparar debe ser .json o .oak.`);
+  if (ext !== '.json' && ext !== '.oak') throw new Error(filesTexts().notComparable(path));
   const src = readSource(path);
   src.check(readDiagram);
   if (!isArchInput(src.data)) throw new Error(`${path}: no es un diagrama de arquitectura.`);

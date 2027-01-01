@@ -88,10 +88,34 @@ function textOf(result: CallToolResult): string {
   return result.content.flatMap((c) => (c.type === 'text' ? [c.text] : [])).join('\n');
 }
 
-async function okText(name: string, args: Record<string, unknown> = {}): Promise<string> {
+const DataSchema = z.record(z.string(), z.unknown());
+
+/** The data of an answer: the same object in structuredContent and, as text, in the first content. */
+function dataOf(result: CallToolResult): Record<string, unknown> {
+  const [first] = result.content;
+  const data = DataSchema.parse(JSON.parse(first?.type === 'text' ? first.text : ''));
+  expect(result.structuredContent).toEqual(data);
+  return data;
+}
+
+const ErrorSchema = z.object({
+  error: z.object({
+    code: z.string(),
+    message: z.string().optional(),
+    problems: z.array(z.object({ line: z.number().optional(), col: z.number().optional(), path: z.string().optional(), message: z.string() })).optional(),
+    moreProblems: z.number().optional(),
+    fixes: z.array(z.string()).optional(),
+  }),
+});
+
+const errorOf = (result: CallToolResult): z.infer<typeof ErrorSchema>['error'] => ErrorSchema.parse(dataOf(result)).error;
+
+const textField = (data: Record<string, unknown>): string => z.string().parse(data.text);
+
+async function okData(name: string, args: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
   const result = await call(name, args);
   expect(result.isError ?? false, textOf(result)).toBe(false);
-  return textOf(result);
+  return dataOf(result);
 }
 
 beforeAll(async () => {
@@ -124,7 +148,7 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
     const uris = (await connected().listResources()).resources.map((r) => r.uri);
     expect(uris).toEqual(expect.arrayContaining(['open-arch-kit://docs/guide', 'open-arch-kit://docs/dsl', 'open-arch-kit://templates', 'open-arch-kit://templates/flujo-git']));
     const prompt = await connected().getPrompt({ name: 'architecture_from_codebase', arguments: { dir: '/repo' } });
-    expect(prompt.messages[0]?.content).toMatchObject({ type: 'text', text: expect.stringContaining('discover_architecture con dir "/repo" y outPath "/repo/docs/arquitectura.oak"') });
+    expect(prompt.messages[0]?.content).toMatchObject({ type: 'text', text: expect.stringContaining('discover_architecture with dir "/repo" and outPath "/repo/docs/architecture.oak"') });
     const flow = await connected().getPrompt({ name: 'flowchart_from_description', arguments: { description: 'Pedir vacaciones' } });
     expect(flow.messages[0]?.content).toMatchObject({ text: expect.stringContaining('Pedir vacaciones') });
   });
@@ -142,51 +166,50 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
 
   describe('guide', () => {
     it('returns the core of the JSON guide and its index by default, far shorter than the whole', async () => {
-      const text = await okText('guide');
-      expect(text).toBe(guideAnswer('json'));
-      expect(text.length).toBeLessThan(guideText('json').length / 2);
+      const data = await okData('guide');
+      expect(data).toEqual(guideAnswer('json'));
+      expect(textField(data).length).toBeLessThan(guideText('json').length / 2);
     });
 
     it('returns one chapter of the .oak language', async () => {
-      const text = await okText('guide', { topic: 'dsl', chapter: 'flow' });
-      expect(text).toBe(guideAnswer('dsl', 'flow'));
-      expect(await okText('guide', { topic: 'dsl' })).toContain('flow');
+      expect(await okData('guide', { topic: 'dsl', chapter: 'flow' })).toEqual(guideAnswer('dsl', 'flow'));
+      expect((await okData('guide', { topic: 'dsl' })).chapters).toContainEqual(expect.objectContaining({ id: 'flow' }));
     });
   });
 
   describe('validate', () => {
     it('accepts an inline spec', async () => {
       const spec = { type: 'flow', title: 'Inline', nodes: [{ id: 'a' }, { id: 'b' }], edges: [{ from: 'a', to: 'b' }] };
-      expect(await okText('validate', { spec })).toBe('OK · flow · "Inline"');
+      expect(await okData('validate', { spec })).toEqual({ valid: true, type: 'flow', title: 'Inline' });
     });
 
     it('accepts .oak text', async () => {
-      expect(await okText('validate', { text: SAMPLES.flowOak })).toBe('OK · flow · "Mini"');
+      expect(await okData('validate', { text: SAMPLES.flowOak })).toEqual({ valid: true, type: 'flow', title: 'Mini' });
     });
 
     it('accepts Mermaid text and lists the losses', async () => {
-      const text = await okText('validate', { text: SAMPLES.lossyMmd });
-      expect(text).toMatch(/^OK · flow/);
-      expect(text).toContain('No se pudo llevar:\n- ');
+      const data = await okData('validate', { text: SAMPLES.lossyMmd });
+      expect(data).toMatchObject({ valid: true, type: 'flow' });
+      expect(data.lost).toEqual(expect.arrayContaining([expect.any(String)]));
     });
 
     it('accepts a file path', async () => {
-      expect(await okText('validate', { path: join(dir, 'flow.json') })).toBe('OK · flow · "Ingest: from message to price table"');
+      expect(await okData('validate', { path: join(dir, 'flow.json') })).toMatchObject({ valid: true, type: 'flow', title: 'Ingest: from message to price table' });
     });
 
     it.each([
-      ['a .oak syntax error', { text: SAMPLES.brokenOak }, /texto:2:5 /],
-      ['a schema error in JSON text', { text: SAMPLES.invalidSchemaJson }, /texto:3:\d+ /],
-    ])('returns isError with the line for %s', async (_label, args, pattern) => {
+      ['a .oak syntax error', { text: SAMPLES.brokenOak }, { line: 2, col: 5 }],
+      ['a schema error in JSON text', { text: SAMPLES.invalidSchemaJson }, { line: 3, col: expect.any(Number) }],
+    ])('returns isError with the line for %s', async (_label, args, place) => {
       const result = await call('validate', { ...args });
       expect(result.isError).toBe(true);
-      expect(textOf(result)).toMatch(pattern);
+      expect(errorOf(result).problems?.[0]).toMatchObject(place);
     });
 
     it('rejects an edge to a missing node', async () => {
       const result = await call('validate', { text: SAMPLES.danglingOak });
       expect(result.isError).toBe(true);
-      expect(textOf(result)).toMatch(/texto:4:\d+ /);
+      expect(errorOf(result).problems?.[0]).toMatchObject({ line: 4, col: expect.any(Number) });
     });
 
     it('returns isError for a missing file', async () => {
@@ -197,7 +220,7 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
     it('returns isError when no source is given', async () => {
       const result = await call('validate', { kind: 'diagram' });
       expect(result.isError).toBe(true);
-      expect(textOf(result)).toContain('Pasa spec');
+      expect(errorOf(result).message).toContain('Pass spec');
     });
   });
 
@@ -207,7 +230,7 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
       const result = await call('render_diagram', { path: join(dir, 'mini.oak'), outDir, formats: ['svg'], preview: false });
       expect(result.isError ?? false, textOf(result)).toBe(false);
       expect(result.content.some((c) => c.type === 'image')).toBe(false);
-      expect(textOf(result)).toMatch(/^flow · \d+×\d+ px\nsvg: .+mini\.svg$/);
+      expect(dataOf(result)).toEqual({ type: 'flow', width: expect.any(Number), height: expect.any(Number), files: { svg: expect.stringMatching(/mini\.svg$/) } });
       expect(await readdir(outDir)).toEqual(['mini.svg']);
     });
 
@@ -237,22 +260,23 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
       ['json', 'flow.out.json', /^\{\n {2}"type": "flow"/],
     ])('converts to %s and saves to outPath', async (to, file, pattern) => {
       const outPath = join(dir, file);
-      const text = await okText('convert', { path: join(dir, 'flow.json'), to, outPath });
-      expect(text).toContain(`Guardado en ${outPath}`);
-      expect(await readFile(outPath, 'utf8')).toMatch(pattern);
+      const data = await okData('convert', { path: join(dir, 'flow.json'), to, outPath });
+      expect(data).toMatchObject({ format: to, file: outPath });
+      const saved = await readFile(outPath, 'utf8');
+      expect(saved).toMatch(pattern);
+      expect(textField(data)).toBe(saved);
     });
 
     it('converts Mermaid text to .oak and lists the losses', async () => {
-      const text = await okText('convert', { text: SAMPLES.lossyMmd, to: 'oak' });
-      const oak = text.split('\n\nNo se pudo llevar:')[0] ?? '';
-      expect(loadSource(oak, 'oak').errors).toEqual([]);
-      expect(text).toContain('No se pudo llevar:\n- ');
+      const data = await okData('convert', { text: SAMPLES.lossyMmd, to: 'oak' });
+      expect(loadSource(textField(data), 'oak').errors).toEqual([]);
+      expect(data.lost).toEqual(expect.arrayContaining([expect.any(String)]));
     });
 
     it('returns isError for broken input', async () => {
       const result = await call('convert', { text: SAMPLES.brokenOak, to: 'json' });
       expect(result.isError).toBe(true);
-      expect(textOf(result)).toMatch(/texto:2:5 /);
+      expect(errorOf(result).problems?.[0]).toMatchObject({ line: 2, col: 5 });
     });
   });
 
@@ -261,20 +285,22 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
       const outPath = join(dir, 'map.oak');
       const result = await call('discover_architecture', { dir: join(dir, 'repo'), outPath });
       expect(result.isError ?? false, textOf(result)).toBe(false);
-      expect(textOf(result)).toContain(`Guardado en ${outPath}`);
+      expect(dataOf(result)).toMatchObject({ file: outPath });
       expect(result.content.some((c) => c.type === 'image')).toBe(true);
       const oak = await readFile(outPath, 'utf8');
+      expect(textField(dataOf(result))).toBe(oak);
       expect(loadSource(oak, 'oak').errors).toEqual([]);
       expect(oak).toMatch(/source: "?src\/api"?/);
     });
 
     it('reports a module added after the map, then updates the diagram', async () => {
       const diagram = join(dir, 'drift.json');
-      await okText('discover_architecture', { dir: join(dir, 'repo'), outPath: diagram, preview: false });
+      await okData('discover_architecture', { dir: join(dir, 'repo'), outPath: diagram, preview: false });
       await mkdir(dirname(join(dir, MINI_REPO_WEB.path)), { recursive: true });
       await writeFile(join(dir, MINI_REPO_WEB.path), MINI_REPO_WEB.text, 'utf8');
-      expect(await okText('drift_report', { dir: join(dir, 'repo'), diagram })).toContain('src/web');
-      expect(await okText('drift_report', { dir: join(dir, 'repo'), diagram, write: true })).toContain(`Diagrama actualizado: ${diagram}`);
+      const missing = [expect.objectContaining({ source: 'src/web' })];
+      expect(await okData('drift_report', { dir: join(dir, 'repo'), diagram })).toMatchObject({ file: diagram, clean: false, missing });
+      expect(await okData('drift_report', { dir: join(dir, 'repo'), diagram, write: true })).toMatchObject({ file: diagram, updated: diagram });
       expect(await readFile(diagram, 'utf8')).toContain('"source": "src/web"');
     });
 
@@ -310,86 +336,93 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
         db.close();
       }
       const outPath = join(dir, 'mcp-tienda-er.json');
-      const text = await okText('discover_database', { sqlitePath: dbPath, outPath });
-      expect(text).toContain(`Guardado en ${outPath}`);
-      expect(text).toContain('3 tablas');
-      expect(text).toContain('2 relaciones');
-      expect(text).toContain('Advertencias:');
-      expect(text).toContain('se plegó');
+      const data = await okData('discover_database', { sqlitePath: dbPath, outPath });
+      expect(data).toMatchObject({ file: outPath, dialect: 'sqlite', tables: 3, relations: 2 });
+      expect(data.warnings).toContainEqual({ message: expect.stringMatching(/fold|join table/i) });
       const saved = z.object({
         type: z.literal('er'),
         title: z.string(),
         entities: z.array(z.object({ id: z.string() })),
         relations: z.array(z.object({ from: z.string(), to: z.string() })),
       }).parse(JSON.parse(await readFile(outPath, 'utf8')));
-      expect(saved.title).toBe('mcp-tienda · datos');
+      expect(saved.title).toBe('mcp-tienda · data');
       expect(saved.entities.map((entity) => entity.id)).toEqual(['clientes', 'pedidos', 'productos']);
       expect(saved.relations).toHaveLength(2);
-      expect(text).toContain('"type": "er"');
+      expect(textField(data)).toContain('"type": "er"');
     });
 
     it('returns the diagram as .oak without outPath and fails clearly for a missing source', async () => {
-      const text = await okText('discover_database', { sqlitePath: join(dir, 'mcp-tienda.db') });
-      expect(text).toMatch(/^er\n[\s\S]*^entity clientes/m);
+      const data = await okData('discover_database', { sqlitePath: join(dir, 'mcp-tienda.db') });
+      expect(data).not.toHaveProperty('file');
+      expect(textField(data)).toMatch(/^er\n[\s\S]*^entity clientes/m);
       const missing = await call('discover_database', {});
       expect(missing.isError).toBe(true);
-      expect(textOf(missing)).toContain('Falta la URL de conexión o la ruta de SQLite');
+      expect(errorOf(missing).message).toContain('The connection URL or the SQLite path is missing');
     });
   });
 
   describe('catalogs', () => {
+    const Named = z.object({ id: z.string(), label: z.string(), family: z.string(), scope: z.string() });
+    const shapesOf = async (args: Record<string, unknown> = {}) => z.array(Named).parse((await okData('list_shapes', args)).shapes);
+    const Keyed = z.object({ key: z.string(), title: z.string(), stereotype: z.string(), icon: z.string() });
+    const Categories = z.array(z.object({ name: z.string(), tech: z.array(Keyed) }));
+
     it('finds cloud icons by query', async () => {
-      expect(await okText('list_icons', { query: 'firestore' })).toMatch(/^cloud:gcp-firestore {2}/m);
+      expect((await okData('list_icons', { query: 'firestore' })).logos).toContainEqual(expect.objectContaining({ slug: 'cloud:gcp-firestore' }));
     });
 
     it('lists local icons without a query', async () => {
-      expect(await okText('list_icons')).toMatch(/^Locales: .+/);
+      const data = await okData('list_icons');
+      expect(z.array(z.string()).parse(data.local).length).toBeGreaterThan(0);
     });
 
     it('filters the tech catalog', async () => {
-      const text = await okText('list_tech', { filter: 'gcp' });
-      expect(text).toMatch(/^gcp\.firestore\s/m);
-      const rows = text.split('\n').filter((l) => l && !l.startsWith('## '));
-      expect(rows.length).toBeGreaterThan(0);
-      for (const row of rows) expect(row.toLowerCase()).toContain('gcp');
+      const categories = Categories.parse((await okData('list_tech', { filter: 'gcp' })).categories);
+      const rows = categories.flatMap(({ name, tech }) => tech.map((t) => ({ name, ...t })));
+      expect(rows.map((r) => r.key)).toContain('gcp.firestore');
+      for (const row of rows) expect(Object.values(row).join(' ').toLowerCase()).toContain('gcp');
     });
 
     it('says when the tech filter matches nothing', async () => {
-      expect(await okText('list_tech', { filter: 'zzz-no-existe' })).toBe('(sin resultados)');
+      expect(await okData('list_tech', { filter: 'zzz-no-existe' })).toEqual({ categories: [] });
     });
 
     it('lists the shape catalog filtered by type and text', async () => {
-      const all = await okText('list_shapes');
-      expect(all.split('\n').length).toBeGreaterThan(40);
-      const flow = await okText('list_shapes', { type: 'flow', filter: 'decision' });
-      expect(flow).toContain('flow-decision · Decisión · Diagrama de flujo · flow');
-      expect(await okText('list_shapes', { filter: 'limit' })).toContain('c4-boundary · Límite · C4 · architecture');
-      expect(await okText('list_shapes', { filter: 'LÍMITE' })).toContain('c4-boundary · Límite · C4 · architecture');
-      expect(await okText('list_shapes', { filter: 'zzz-no-existe' })).toBe('(sin resultados)');
+      expect((await shapesOf()).length).toBeGreaterThan(40);
+      expect(await shapesOf({ type: 'flow', filter: 'decision' })).toContainEqual({ id: 'flow-decision', label: 'Decision', family: 'flowchart', scope: 'flow' });
+      const boundary = { id: 'c4-boundary', label: 'Boundary', family: 'c4', scope: 'architecture' };
+      expect(await shapesOf({ filter: 'limit' })).toContainEqual(boundary);
+      expect(await shapesOf({ filter: 'LÍMITE' })).toContainEqual(boundary);
+      expect(await okData('list_shapes', { filter: 'zzz-no-existe' })).toEqual({ shapes: [] });
     });
 
     it('find_icons_for maps a Spanish concept to icons, tech keys and logos', async () => {
-      const text = await okText('find_icons_for', { concept: 'cola de mensajes' });
-      expect(text).toContain('Íconos locales (icon): queue, pubsub, stream');
-      expect(text).toMatch(/^- gcp\.pubsub /m);
-      expect(text).toMatch(/^- si:rabbitmq /m);
-      expect(await okText('find_icons_for', { concept: 'pago' })).toContain('payment');
+      const data = await okData('find_icons_for', { concept: 'cola de mensajes' });
+      expect(z.array(z.string()).parse(data.icons).slice(0, 3)).toEqual(['queue', 'pubsub', 'stream']);
+      expect(data.tech).toContainEqual(expect.objectContaining({ key: 'gcp.pubsub' }));
+      expect(data.logos).toContainEqual(expect.objectContaining({ slug: 'si:rabbitmq' }));
+      expect((await okData('find_icons_for', { concept: 'pago' })).icons).toContain('payment');
     });
 
+    const Listed = z.array(z.object({ id: z.string(), type: z.string(), title: z.string(), description: z.string() }));
+
     it('lists the starter templates, filtered by type', async () => {
-      expect(await okText('list_starter_templates')).toMatch(new RegExp(`^${TEMPLATES.length} plantillas`));
-      const arch = await okText('list_starter_templates', { type: 'architecture' });
-      expect(arch).toMatch(/^3 plantillas/);
-      expect(arch).toContain('- c4-contexto · architecture · ');
+      expect(Listed.parse((await okData('list_starter_templates')).templates).map((t) => t.id)).toEqual(TEMPLATES.map((t) => t.id));
+      const arch = Listed.parse((await okData('list_starter_templates', { type: 'architecture' })).templates);
+      expect(arch).toHaveLength(3);
+      expect(arch).toContainEqual(expect.objectContaining({ id: 'c4-contexto', type: 'architecture' }));
     });
 
     it('get_starter_template returns .oak or JSON text and names the templates for an unknown id', async () => {
-      expect(await okText('get_starter_template', { id: 'login-oauth' })).toMatch(/\n\nsequence\b/);
-      const json = await okText('get_starter_template', { id: 'login-oauth', format: 'json' });
-      expect(JSON.parse(json.slice(json.indexOf('{')))).toMatchObject({ type: 'sequence' });
+      const oak = await okData('get_starter_template', { id: 'login-oauth' });
+      expect(oak).toMatchObject({ id: 'login-oauth', type: 'sequence', format: 'oak' });
+      expect(textField(oak)).toMatch(/^sequence\b/);
+      const json = await okData('get_starter_template', { id: 'login-oauth', format: 'json' });
+      expect(json.format).toBe('json');
+      expect(JSON.parse(textField(json))).toMatchObject({ type: 'sequence' });
       const bad = await call('get_starter_template', { id: 'nada' });
       expect(bad.isError).toBe(true);
-      expect(textOf(bad)).toContain('Plantillas: proceso-aprobacion,');
+      expect(errorOf(bad).message).toContain('Templates: proceso-aprobacion,');
     });
   });
 
@@ -397,28 +430,28 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
     const files = (): string => join(dir, 'files');
 
     it('diagram_create writes a template as .oak, validated, and refuses to overwrite', async () => {
-      const text = await okText('diagram_create', { dir: files(), template: 'proceso-aprobacion' });
+      const data = await okData('diagram_create', { dir: files(), template: 'proceso-aprobacion' });
       const path = join(files(), 'proceso-aprobacion.oak');
-      expect(text.startsWith(`Creado ${path} · flow · "`)).toBe(true);
+      expect(data).toMatchObject({ file: path, type: 'flow', title: expect.any(String) });
+      expect(textField(data)).toBe(await readFile(path, 'utf8'));
       expect(loadSource(await readFile(path, 'utf8'), 'oak').errors).toEqual([]);
       const again = await call('diagram_create', { dir: files(), template: 'proceso-aprobacion' });
       expect(again.isError).toBe(true);
-      expect(textOf(again)).toContain('Ya existe');
+      expect(errorOf(again).message).toContain('already exists');
     });
 
     it('diagram_create makes a JSON file from a type with a title', async () => {
-      await okText('diagram_create', { dir: files(), type: 'state', title: 'Pedido', name: 'pedido', format: 'json' });
+      await okData('diagram_create', { dir: files(), type: 'state', title: 'Pedido', name: 'pedido', format: 'json' });
       expect(JSON.parse(await readFile(join(files(), 'pedido.json'), 'utf8'))).toMatchObject({ type: 'state', title: 'Pedido' });
     });
 
     it('diagram_open returns the validation, the .oak text and the JSON spec', async () => {
-      const text = await okText('diagram_open', { path: join(files(), 'graph.json') });
-      expect(text).toContain('Validación: OK · architecture');
-      expect(text).toMatch(/--- \.oak \(equivalente\) ---\narchitecture\b/);
-      expect(text).toContain('--- JSON ---\n{');
+      const data = await okData('diagram_open', { path: join(files(), 'graph.json') });
+      expect(data).toMatchObject({ valid: true, type: 'architecture', format: 'json', editable: true, json: { type: 'architecture' } });
+      expect(textField(data)).toMatch(/^architecture\b/);
       const broken = join(files(), 'roto.oak');
       await writeFile(broken, SAMPLES.brokenOak, 'utf8');
-      expect(await okText('diagram_open', { path: broken })).toMatch(/Validación: con errores\n.+roto\.oak:2:5/);
+      expect(await okData('diagram_open', { path: broken })).toMatchObject({ file: broken, valid: false, problems: [{ line: 2, col: 5 }], text: SAMPLES.brokenOak });
     });
 
     describe('order', () => {
@@ -431,7 +464,7 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
       });
       const zOfIds = async (path: string): Promise<Record<string, number | undefined>> => {
         const spec = z.object({ nodes: z.array(z.object({ id: z.string(), z: z.number().optional() })), shapes: z.array(z.object({ id: z.string(), z: z.number().optional() })) }).parse(
-          JSON.parse(textOf(await call('diagram_open', { path })).split('--- JSON ---\n')[1] ?? '{}'),
+          (await okData('diagram_open', { path })).json,
         );
         return Object.fromEntries([...spec.nodes, ...spec.shapes].map((e) => [e.id, e.z]));
       };
@@ -444,55 +477,55 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
       for (const [ext, text] of [['json', JSON_STACK], ['oak', STACK]] as const) {
         it(`brings to front and sends to back on a .${ext} file`, async () => {
           const path = await fresh(`capas-${ext}.${ext}`, text);
-          expect(await okText('order', { path, ids: ['a'], to: 'front' })).toMatch(/^Guardado .+: a queda al frente \(z 1\)\n.*\nOrden de fondo a frente: b, c, bg, a\./s);
+          expect(await okData('order', { path, ids: ['a'], to: 'front' })).toMatchObject({ file: path, changed: true, done: [{ command: 'order', ids: ['a'] }], detail: 'Order from back to front: b, c, bg, a.' });
           expect(await zOfIds(path)).toMatchObject({ a: 1 });
-          expect(await okText('order', { path, ids: ['c'], to: 'back' })).toContain('Orden de fondo a frente: c, b, bg, a.');
+          expect(await okData('order', { path, ids: ['c'], to: 'back' })).toMatchObject({ detail: 'Order from back to front: c, b, bg, a.' });
           expect((await zOfIds(path)).c).toBe(-1);
-          expect(await okText('order', { path, ids: ['a'], to: 'backward' })).toContain('Orden de fondo a frente: c, b, a, bg.');
-          expect(await okText('order', { path, ids: ['b'], to: 'forward' })).toMatch(/b sube un nivel/);
+          expect(await okData('order', { path, ids: ['a'], to: 'backward' })).toMatchObject({ detail: 'Order from back to front: c, b, a, bg.' });
+          expect(await okData('order', { path, ids: ['b'], to: 'forward' })).toMatchObject({ changed: true, done: [{ command: 'order', ids: expect.arrayContaining(['b']) }], detail: 'Order from back to front: c, a, b, bg.' });
         });
       }
 
       it('keeps the relative order of several ids sent to the front', async () => {
         const path = await fresh('capas-multi.json', JSON_STACK);
-        const text = await okText('order', { path, ids: ['b', 'a'], to: 'front' });
-        expect(text).toContain('a, b quedan al frente');
-        expect(text).toContain('Orden de fondo a frente: c, bg, a, b.');
+        const data = await okData('order', { path, ids: ['b', 'a'], to: 'front' });
+        expect(data).toMatchObject({ changed: true, done: [{ command: 'order', ids: expect.arrayContaining(['a', 'b']) }], detail: 'Order from back to front: c, bg, a, b.' });
       });
 
       it('writes nothing when the elements are already there and removes z that returns to 0', async () => {
         const path = await fresh('capas-noop.json', JSON_STACK);
         const before = await readFile(path, 'utf8');
-        expect(await okText('order', { path, ids: ['bg'], to: 'front' })).toMatch(/^Sin cambios: bg ya está arriba/);
+        expect(await okData('order', { path, ids: ['bg'], to: 'front' })).toMatchObject({ file: path, changed: false, reason: expect.stringMatching(/bg is already/) });
         expect(await readFile(path, 'utf8')).toBe(before);
-        await okText('order', { path, ids: ['a'], to: 'front' });
-        await okText('order', { path, ids: ['b'], to: 'front' });
-        await okText('style', { path, ids: ['a', 'b'], z: null });
+        await okData('order', { path, ids: ['a'], to: 'front' });
+        await okData('order', { path, ids: ['b'], to: 'front' });
+        await okData('style', { path, ids: ['a', 'b'], z: null });
         expect(await zOfIds(path)).toEqual({ a: undefined, b: undefined, c: undefined, bg: undefined });
       });
 
       it('style_rule gives a style to one page or to the whole file, and style uses it', async () => {
         const page = (id: string): object => ({ id, name: id, diagram: { type: 'flow', nodes: [{ id: 'a', label: 'A' }], edges: [] } });
         const path = await fresh('estilos.json', JSON.stringify({ type: 'pages', pages: [page('uno'), page('dos')] }));
-        await okText('style_rule', { path, page: 'dos', action: 'set_style', name: '.critico', look: { opacity: 0.5 } });
-        await okText('style_rule', { path, action: 'set_color', name: 'marca', value: '#c33c00', level: 'file' });
-        await okText('style', { path, page: 'dos', ids: ['a'], class: 'critico', fill: 'marca' });
+        await okData('style_rule', { path, page: 'dos', action: 'set_style', name: '.critico', look: { opacity: 0.5 } });
+        await okData('style_rule', { path, action: 'set_color', name: 'marca', value: '#c33c00', level: 'file' });
+        await okData('style', { path, page: 'dos', ids: ['a'], class: 'critico', fill: 'marca' });
         expect(JSON.parse(await readFile(path, 'utf8'))).toMatchObject({
           format: 2,
           colors: { marca: '#c33c00' },
           pages: [page('uno'), { diagram: { styles: { '.critico': { order: 1, opacity: 0.5 } }, nodes: [{ class: 'critico', fill: 'marca' }] } }],
         });
-        expect(textOf(await call('style_rule', { path, page: 'dos', action: 'remove_style', name: '.critico' }))).toMatch(/en uso: dos: a\./);
+        const removed = await call('style_rule', { path, page: 'dos', action: 'remove_style', name: '.critico' });
+        expect(textOf(removed)).toMatch(/in use[^"]*dos: a\b/);
       });
 
       it('rejects forward or backward with several ids, unknown ids and elements that do not stack', async () => {
         const path = await fresh('capas-errors.json', JSON_STACK);
         const several = await call('order', { path, ids: ['a', 'b'], to: 'forward' });
         expect(several.isError).toBe(true);
-        expect(textOf(several)).toMatch(/exactamente un id/);
+        expect(errorOf(several).message).toMatch(/exactly one id/);
         const unknown = await call('order', { path, ids: ['fantasma'], to: 'front' });
         expect(unknown.isError).toBe(true);
-        expect(textOf(unknown)).toContain('no existe el elemento "fantasma"');
+        expect(errorOf(unknown).message).toContain('there is no element "fantasma"');
         const edge = await call('order', { path, ids: ['edges.0'], to: 'front' });
         expect(edge.isError).toBe(true);
       });
@@ -500,18 +533,18 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
 
     it('diagram_save converts Mermaid text into a .oak file and renders an SVG next to it', async () => {
       const path = join(files(), 'desde-mermaid.oak');
-      const text = await okText('diagram_save', { path, text: SAMPLES.lossyMmd, render: ['svg'] });
-      expect(text).toMatch(/^Guardado .+desde-mermaid\.oak · flow · \d+ líneas\n.+desde-mermaid\.svg/);
-      expect(text).toContain('No se pudo llevar:');
+      const data = await okData('diagram_save', { path, text: SAMPLES.lossyMmd, render: ['svg'] });
+      expect(data).toMatchObject({ file: path, type: 'flow', lines: expect.any(Number), files: { svg: expect.stringMatching(/desde-mermaid\.svg$/) } });
+      expect(data.lost).toEqual(expect.arrayContaining([expect.any(String)]));
       expect(loadSource(await readFile(path, 'utf8'), 'oak').errors).toEqual([]);
       expect(existsSync(join(files(), 'desde-mermaid.svg'))).toBe(true);
     });
 
     it('diagram_save imports Excalidraw and applies ops to the current file', async () => {
       const path = join(files(), 'pizarra.oak');
-      await okText('diagram_save', { path, text: EXCALIDRAW });
+      await okData('diagram_save', { path, text: EXCALIDRAW });
       expect(await readFile(path, 'utf8')).toMatch(/inicio -> fin/);
-      await okText('diagram_save', { path, ops: [{ op: 'set', id: 'inicio', fields: { label: 'Comienzo' } }] });
+      await okData('diagram_save', { path, ops: [{ op: 'set', id: 'inicio', fields: { label: 'Comienzo' } }] });
       expect(await readFile(path, 'utf8')).toContain('"Comienzo"');
     });
 
@@ -525,16 +558,15 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
 
     it('the granular tools and explain_element work on a file with path, without a panel', async () => {
       const path = join(files(), 'graph.json');
-      expect(await okText('add_node', { path, label: 'Cola', tech: 'gcp.pubsub', parent: 'gcp', from: 'api' })).toMatch(/^Guardado .+graph\.json: agrega cola en gcp\n.+Archivo validado y escrito\.$/);
-      await okText('style', { path, ids: ['api->cola'], line: 'dashed', route: 'curved' });
-      const explained = await okText('explain_element', { path, id: 'cola' });
-      expect(explained).toContain('Dentro de: zona gcp ("GCP")');
-      expect(explained).toContain('Entradas (1):\n- api → cola');
+      expect(await okData('add_node', { path, label: 'Cola', tech: 'gcp.pubsub', parent: 'gcp', from: 'api' })).toMatchObject({ file: path, changed: true, done: [{ command: 'add_node', ids: expect.arrayContaining(['cola']) }] });
+      expect(JSON.parse(await readFile(path, 'utf8'))).toMatchObject({ zones: [{ id: 'gcp', nodes: [{ id: 'api' }, { id: 'cola' }] }] });
+      await okData('style', { path, ids: ['api->cola'], line: 'dashed', route: 'curved' });
+      expect(await okData('explain_element', { path, id: 'cola' })).toMatchObject({ container: [{ kind: 'zone', id: 'gcp', label: 'GCP' }], connections: { in: [{ from: 'api', to: 'cola' }] } });
       expect(JSON.parse(await readFile(path, 'utf8'))).toMatchObject({ edges: [{}, { from: 'api', to: 'cola', line: 'dashed', route: 'curved' }] });
     });
 
     it('converts an Excalidraw drawing with the convert tool', async () => {
-      const text = await okText('convert', { text: EXCALIDRAW, to: 'oak' });
+      const text = textField(await okData('convert', { text: EXCALIDRAW, to: 'oak' }));
       expect(text).toMatch(/^flow\b/);
       expect(text).toContain('inicio -> fin');
     });
@@ -556,12 +588,13 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
     it('says to call live_preview when no panel is running', async () => {
       const result = await call('canvas_state');
       expect(result.isError).toBe(true);
-      expect(textOf(result)).toMatch(/live_preview/);
+      expect(errorOf(result).message).toMatch(/live_preview/);
     });
 
     it('live_preview starts the panel and announces it', async () => {
-      const text = await okText('live_preview', { dir: canvasDir(), open: false });
-      url = /Panel en vivo: (\S+)/.exec(text)?.[1] ?? '';
+      const data = await okData('live_preview', { dir: canvasDir(), open: false });
+      url = z.string().parse(data.url);
+      expect(data).toMatchObject({ dir: canvasDir(), reused: false });
       expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/);
       expect(JSON.parse(await readFile(DISCOVERY, 'utf8'))).toMatchObject({ url, dir: canvasDir() });
     });
@@ -569,33 +602,32 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
     it('canvas_state errors clearly while no tab has the panel open', async () => {
       const result = await call('canvas_state');
       expect(result.isError).toBe(true);
-      expect(textOf(result)).toMatch(/ninguna pestaña/);
+      expect(errorOf(result).message).toMatch(/no tab has it open/);
     });
 
     it('canvas_state shows the open file, the selected elements with their JSON and the files', async () => {
       expect((await report({ clientId: 'fake-tab', file: 'flow.json', selection: ['recv', 'edges.0'] })).status).toBe(200);
-      const text = await okText('canvas_state');
-      expect(text).toContain(`Panel: ${url}`);
-      expect(text).toContain(`Carpeta: ${canvasDir()}`);
-      expect(text).toContain('Archivo abierto: flow.json');
-      expect(text).toContain('Zoom: 125%');
-      expect(text).toContain('- recv: {"id":"recv","label":"Receive message","sub":"pull · ≤ 5,000 in flight"}');
-      expect(text).toContain('- edges.0: {"from":"start","to":"recv"}');
-      expect(text).toMatch(/^- mini\.oak · flow · oak$/m);
+      const data = await okData('canvas_state');
+      expect(data).toMatchObject({ url, dir: canvasDir(), file: 'flow.json', zoom: 1.25 });
+      expect(data.selection).toEqual([
+        { id: 'recv', element: { id: 'recv', label: 'Receive message', sub: 'pull · ≤ 5,000 in flight' } },
+        { id: 'edges.0', element: { from: 'start', to: 'recv' } },
+      ]);
+      expect(data.files).toContainEqual({ file: 'mini.oak', kind: 'flow', format: 'oak', valid: true });
     });
 
     it('canvas_edit set and move change the open .json file', async () => {
-      const text = await okText('canvas_edit', { ops: [{ op: 'set', id: 'recv', fields: { label: 'Recibir', sub: null } }, { op: 'move', id: 'recv', x: 120, y: 40 }] });
-      expect(text).toMatch(/^Guardado flow\.json: recv: label, sub; mueve recv a 120,40/);
+      const data = await okData('canvas_edit', { ops: [{ op: 'set', id: 'recv', fields: { label: 'Recibir', sub: null } }, { op: 'move', id: 'recv', x: 120, y: 40 }] });
+      expect(data).toMatchObject({ file: 'flow.json', changed: true, done: [{ command: 'set', ids: expect.arrayContaining(['recv']) }, { command: 'move', ids: expect.arrayContaining(['recv']) }] });
       const saved = await flowFile();
       expect(saved.nodes.find((n) => n.id === 'recv')).toEqual({ id: 'recv', label: 'Recibir' });
       expect(saved.positions?.recv).toEqual({ x: 120, y: 40 });
     });
 
     it('canvas_edit add and delete keep the diagram consistent', async () => {
-      await okText('canvas_edit', { file: 'flow.json', ops: [{ op: 'add', to: 'nodes', item: { id: 'nuevo', label: 'Nuevo' }, index: 0 }, { op: 'add', to: 'edges', item: { from: 'nuevo', to: 'start' } }] });
+      await okData('canvas_edit', { file: 'flow.json', ops: [{ op: 'add', to: 'nodes', item: { id: 'nuevo', label: 'Nuevo' }, index: 0 }, { op: 'add', to: 'edges', item: { from: 'nuevo', to: 'start' } }] });
       expect((await flowFile()).nodes[0]).toEqual({ id: 'nuevo', label: 'Nuevo' });
-      await okText('canvas_edit', { ops: [{ op: 'delete', ids: ['parse', 'recv'] }] });
+      await okData('canvas_edit', { ops: [{ op: 'delete', ids: ['parse', 'recv'] }] });
       const saved = await flowFile();
       expect(saved.nodes.map((n) => n.id)).not.toContain('parse');
       expect(saved.edges.some((e) => ['parse', 'recv'].includes(e.from) || ['parse', 'recv'].includes(e.to))).toBe(false);
@@ -604,7 +636,7 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
     });
 
     it('canvas_edit works on a .oak file and replace keeps the given text', async () => {
-      await okText('canvas_edit', {
+      await okData('canvas_edit', {
         file: 'mini.oak',
         ops: [
           { op: 'set', id: 'a', fields: { label: 'Alfa' } },
@@ -618,60 +650,63 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
       expect(oak).toContain('"Alfa"');
       expect(oak).toMatch(/b -> c/);
       expect(oak).toMatch(/@ ?10, ?20/);
-      await okText('canvas_edit', { file: 'mini.oak', ops: [{ op: 'delete', ids: ['b'] }] });
+      await okData('canvas_edit', { file: 'mini.oak', ops: [{ op: 'delete', ids: ['b'] }] });
       expect(await readFile(join(canvasDir(), 'mini.oak'), 'utf8')).not.toMatch(/-> c|b ->/);
       const replaced = 'flow\ntitle "Nuevo"\n\nx "X"\ny "Y"\n\nx -> y\n';
-      await okText('canvas_edit', { file: 'mini.oak', ops: [{ op: 'replace', text: replaced }] });
+      await okData('canvas_edit', { file: 'mini.oak', ops: [{ op: 'replace', text: replaced }] });
       expect(await readFile(join(canvasDir(), 'mini.oak'), 'utf8')).toBe(replaced);
     });
 
     it('canvas_edit refuses invalid results with the line, and read-only formats', async () => {
       const bad = await call('canvas_edit', { file: 'mini.oak', ops: [{ op: 'replace', text: 'flow\n\na "A"\na -> fantasma\n' }] });
       expect(bad.isError).toBe(true);
-      expect(textOf(bad)).toMatch(/L4:\d+/);
+      // A refusal of the panel has its lines inside the message, not as problems.
+      expect(errorOf(bad)).toMatchObject({ code: 'invalid_diagram', problems: [{ line: 4, path: 'edges.0.to' }] });
       const several = await call('canvas_edit', { file: 'mini.oak', ops: [{ op: 'replace', text: 'flow\n\na "A" [fil: #ff0000]\na -> fantasma\n' }] });
-      expect(textOf(several)).toMatch(/L3:\d+ .*escribe `fill`\nL4:\d+ .*crea "fantasma"/);
+      expect(errorOf(several).problems).toMatchObject([{ line: 3, message: expect.stringContaining('`fill`') }, { line: 4, message: expect.stringContaining('create "fantasma"') }]);
       const mmd = await call('canvas_edit', { file: 'old.mmd', ops: [{ op: 'delete', ids: ['A'] }] });
       expect(mmd.isError).toBe(true);
-      expect(textOf(mmd)).toMatch(/solo lectura.+convert/);
+      expect(errorOf(mmd).message).toMatch(/read only.+convert/);
     });
 
     it('canvas_state lists the comments of the open file, unresolved first', async () => {
       await report({ clientId: 'fake-tab', file: 'talk.json', page: null, selection: [] });
-      const text = await okText('canvas_state');
-      expect(text).toContain('Comentarios (2 · 1 sin resolver):\n- duda (sobre a): Ana (2026-12-14T10:00:00Z): "¿Esto va en Cloud Run?"\n- viejo (en 10,10) · resuelto');
+      const data = await okData('canvas_state');
+      expect(data.comments).toEqual([
+        { id: 'duda', on: 'a', resolved: false, by: 'Ana', at: '2026-12-14T10:00:00Z', text: '¿Esto va en Cloud Run?', replies: [] },
+        { id: 'viejo', x: 10, y: 10, resolved: true, text: 'Ya está', replies: [] },
+      ]);
     });
 
     it('list_comments filters the unresolved ones and names the page of a pages document', async () => {
-      const open = await okText('list_comments', { file: 'talk.json', unresolved: true });
-      expect(open).toMatch(/^talk\.json\nComentarios \(1 · 1 sin resolver\):\n- duda /);
-      expect(await okText('list_comments', { file: 'book.json' })).toContain('- duda (página p1 · sobre a)');
+      expect(await okData('list_comments', { file: 'talk.json', unresolved: true })).toMatchObject({ file: 'talk.json', comments: [{ id: 'duda', resolved: false }] });
+      expect(await okData('list_comments', { file: 'book.json' })).toMatchObject({ comments: [{ id: 'duda', page: 'p1', on: 'a' }, { id: 'viejo', page: 'p1' }] });
     });
 
     it('reply_comment adds the agent reply, resolves it and saves through the canvas edit path', async () => {
-      const text = await okText('reply_comment', { file: 'talk.json', id: 'duda', text: 'Sí, con min 1', resolve: true });
-      expect(text).toBe('Guardado talk.json: respondió el comentario duda y lo resolvió. El panel ya lo muestra y la persona puede deshacerlo.');
+      const data = await okData('reply_comment', { file: 'talk.json', id: 'duda', text: 'Sí, con min 1', resolve: true });
+      expect(data).toMatchObject({ file: 'talk.json', changed: true, done: [{ command: 'reply_comment', ids: expect.any(Array) }] });
       const saved = z
         .object({ comments: z.array(z.object({ id: z.string(), resolved: z.boolean().optional(), replies: z.array(z.object({ by: z.string(), at: z.string(), text: z.string() })).optional() })) })
         .parse(JSON.parse(await readFile(join(canvasDir(), 'talk.json'), 'utf8')));
       const duda = saved.comments.find((c) => c.id === 'duda');
       expect(duda?.resolved).toBe(true);
       expect(duda?.replies).toEqual([{ by: 'Agente · open-arch-kit-tests', at: expect.stringMatching(/^\d{4}-\d\d-\d\dT.+Z$/), text: 'Sí, con min 1' }]);
-      await okText('reply_comment', { file: 'book.json', id: 'duda', text: 'Visto' });
+      await okData('reply_comment', { file: 'book.json', id: 'duda', text: 'Visto' });
       expect(await readFile(join(canvasDir(), 'book.json'), 'utf8')).toContain('"Visto"');
     });
 
     it('reply_comment names the existing comments when the id is unknown', async () => {
       const result = await call('reply_comment', { file: 'talk.json', id: 'nada', text: 'x' });
       expect(result.isError).toBe(true);
-      expect(textOf(result)).toMatch(/No existe el comentario "nada"\. Comentarios: viejo, duda\./);
+      expect(errorOf(result).message).toMatch(/"nada"[\s\S]*viejo, duda/);
     });
 
     it('canvas_screenshot returns the open diagram as a PNG with the selection', async () => {
       await report({ clientId: 'fake-tab', file: 'flow.json', selection: ['valid'] });
       const result = await call('canvas_screenshot', { selectionOnly: true });
       expect(result.isError ?? false, textOf(result)).toBe(false);
-      expect(textOf(result)).toMatch(/^flow\.json · \d+×\d+ px · resaltado: valid$/);
+      expect(dataOf(result)).toEqual({ file: 'flow.json', width: expect.any(Number), height: expect.any(Number), selection: ['valid'] });
       const image = result.content.find((c) => c.type === 'image');
       if (image?.type !== 'image') throw new Error('no image content');
       expect(image.mimeType).toBe('image/png');
@@ -689,8 +724,8 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
 
       it('add_node adds a connected node to a zone of the open file and pins it', async () => {
         await report({ clientId: 'fake-tab', file: 'graph.json', selection: [] });
-        const text = await okText('add_node', { label: 'Base de datos', tech: 'gcp.cloudsql', parent: 'gcp', from: 'api', edgeLabel: 'SQL', x: 400, y: 80 });
-        expect(text).toMatch(/^Guardado graph\.json: agrega base-de-datos en gcp\n\d+ → \d+ líneas\. El panel ya lo muestra/);
+        const text = await okData('add_node', { label: 'Base de datos', tech: 'gcp.cloudsql', parent: 'gcp', from: 'api', edgeLabel: 'SQL', x: 400, y: 80 });
+        expect(text).toMatchObject({ file: 'graph.json', changed: true, done: [{ command: 'add_node', ids: expect.arrayContaining(['base-de-datos']) }], lines: { before: expect.any(Number), after: expect.any(Number) } });
         const saved = await graph();
         expect(saved.zones[0]?.nodes.map((n) => n.id)).toEqual(['api', 'base-de-datos']);
         expect(saved.edges[1]).toEqual({ from: 'api', to: 'base-de-datos', label: 'SQL' });
@@ -698,8 +733,8 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
       });
 
       it('move and style change positions, node paint and edge style', async () => {
-        await okText('move', { moves: [{ id: 'api', x: 200, y: 60 }] });
-        await okText('style', { ids: ['api', 'api->base-de-datos'], fill: '#e0f2fe', line: 'dashed' });
+        await okData('move', { moves: [{ id: 'api', x: 200, y: 60 }] });
+        await okData('style', { ids: ['api', 'api->base-de-datos'], fill: '#e0f2fe', line: 'dashed' });
         const saved = await graph();
         expect(saved.positions?.api).toEqual({ x: 200, y: 60 });
         expect(saved.zones[0]?.nodes[0]?.fill).toBe('#e0f2fe');
@@ -707,7 +742,7 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
       });
 
       it('style sets z on a node and rejects values out of range', async () => {
-        await okText('style', { ids: ['api'], z: 3 });
+        await okData('style', { ids: ['api'], z: 3 });
         expect((await graph()).zones[0]?.nodes[0]).toMatchObject({ z: 3 });
         expect((await call('style', { ids: ['api'], z: 1.5 })).isError).toBe(true);
         expect((await call('style', { ids: ['api'], z: 2_000_000 })).isError).toBe(true);
@@ -716,44 +751,55 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
       it('style says which fields do not apply', async () => {
         const result = await call('style', { ids: ['gcp'], route: 'curved' });
         expect(result.isError).toBe(true);
-        expect(textOf(result)).toMatch(/route no aplica a gcp/);
+        expect(errorOf(result).message).toMatch(/route does not apply to gcp/);
       });
 
       it('a refusal says which tool does what was asked', async () => {
-        const result = await call('set_fields', { ids: ['api'], fields: { title: 'X' } });
-        expect(result.isError).toBe(true);
-        expect(textOf(result)).toMatch(/"title" no se escribe aquí: cambia el texto del elemento.*\n\nCómo arreglarlo:\n- Usa set_text\.\n- Usa diagram_settings\./);
+        const refusal = /"title" is not written here: change the text of the element/;
+        for (const where of [{}, { path: join(canvasDir(), 'graph.json') }]) {
+          const result = await call('set_fields', { ...where, ids: ['api'], fields: { title: 'X' } });
+          expect(result.isError).toBe(true);
+          const error = errorOf(result);
+          expect(error).toMatchObject({ code: 'refused', message: expect.stringMatching(refusal) });
+          expect(error.fixes?.slice(0, 2)).toEqual(['Use set_text.', 'Use diagram_settings.']);
+        }
       });
 
       it('explain_element describes a node with its zone, connections and code source', async () => {
-        const text = await okText('explain_element', { id: 'api' });
-        expect(text).toMatch(/^graph\.json\napi · nodo de un diagrama architecture · "Core API"/);
-        expect(text).toContain('Entradas (1):\n- user → api : HTTPS');
-        expect(text).toContain('Salidas (1):\n- api → base-de-datos : SQL');
-        expect(text).toContain('- source: src/api');
+        expect(await okData('explain_element', { id: 'api' })).toMatchObject({
+          file: 'graph.json',
+          id: 'api',
+          kind: 'node',
+          type: 'architecture',
+          label: 'Core API',
+          connections: { in: [{ from: 'user', to: 'api', label: 'HTTPS' }], out: [{ from: 'api', to: 'base-de-datos', label: 'SQL' }] },
+          references: { source: 'src/api' },
+        });
       });
 
       it('start_thread pins a comment and resolve_thread resolves and reopens it', async () => {
-        expect(await okText('start_thread', { on: 'api', text: '¿Min instances 1?' })).toMatch(/^Guardado graph\.json: abrió el comentario \S+ sobre api\. El panel/);
+        const started = await okData('start_thread', { on: 'api', text: '¿Min instances 1?' });
+        expect(started).toMatchObject({ file: 'graph.json', changed: true, done: [{ command: 'start_thread' }] });
+        expect(started).not.toHaveProperty('lines');
         const thread = (await graph()).comments?.[0];
         expect(thread).toMatchObject({ on: 'api', by: 'Agente · open-arch-kit-tests' });
         const id = thread?.id ?? '';
-        await okText('resolve_thread', { id, text: 'Sí' });
+        await okData('resolve_thread', { id, text: 'Sí' });
         expect((await graph()).comments?.[0]).toMatchObject({ resolved: true, replies: [{ text: 'Sí' }] });
-        expect(await okText('resolve_thread', { id, reopen: true })).toContain('reabrió el comentario');
+        expect(await okData('resolve_thread', { id, reopen: true })).toMatchObject({ file: 'graph.json', changed: true, done: [{ command: 'resolve_thread' }] });
         expect((await graph()).comments?.[0]?.resolved).toBeFalsy();
         const point = await call('start_thread', { text: 'sin lugar' });
         expect(point.isError).toBe(true);
       });
 
       it('delete removes a connection given as from->to', async () => {
-        await okText('delete', { ids: ['api->base-de-datos'] });
+        await okData('delete', { ids: ['api->base-de-datos'] });
         expect((await graph()).edges).toEqual([{ from: 'user', to: 'api', label: 'HTTPS' }]);
       });
 
       it('fit_view asks the open panel to frame elements', async () => {
-        expect(await okText('fit_view', { ids: ['api'] })).toBe('Vista ajustada en el panel a api.');
-        expect(await okText('fit_view', { file: 'graph.json' })).toBe('Vista ajustada en el panel a todo el diagrama.');
+        expect(await okData('fit_view', { ids: ['api'] })).toEqual({ fitted: ['api'] });
+        expect(await okData('fit_view', { file: 'graph.json' })).toEqual({ fitted: 'all' });
       });
     });
 
@@ -766,7 +812,7 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
         expect(online.getInstructions()).toContain('cloud_create_doc');
         const res = CallToolResultSchema.parse(await online.callTool({ name: 'canvas_edit', arguments: { ops: [{ op: 'delete', ids: ['x'] }] } }));
         expect(res.isError).toBe(true);
-        expect(textOf(res)).toContain('cloud_create_doc');
+        expect(errorOf(res).message).toContain('cloud_create_doc');
       } finally {
         await online.close();
       }
@@ -776,9 +822,9 @@ describe.skipIf(buildError !== undefined)('open-arch-kit MCP server', () => {
       const second = await startClient();
       try {
         const state = CallToolResultSchema.parse(await second.callTool({ name: 'canvas_state', arguments: {} }, CallToolResultSchema, { timeout: 60_000 }));
-        expect(textOf(state)).toContain(`Panel: ${url}`);
+        expect(dataOf(state)).toMatchObject({ url });
         const again = CallToolResultSchema.parse(await second.callTool({ name: 'live_preview', arguments: { dir: canvasDir(), open: false } }, CallToolResultSchema, { timeout: 60_000 }));
-        expect(textOf(again)).toContain(`Panel en vivo: ${url} (ya estaba abierto)`);
+        expect(dataOf(again)).toMatchObject({ url, dir: canvasDir(), reused: true });
       } finally {
         await second.close();
       }

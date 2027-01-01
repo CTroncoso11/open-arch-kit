@@ -5,6 +5,7 @@ import { PAINT_KEYS } from 'oak-format/engine/model/look/resolve.js';
 import { commandByName } from '../commands/index.js';
 import { SourceError } from '../source.js';
 import { PanelRefusal } from './panel-refusal.js';
+import { Refused } from './refused.js';
 
 /* The message of a mistake says what is wrong; this says which command, tool or line of the text solves it. It goes by the field, not by the message. */
 
@@ -23,22 +24,22 @@ const endsIn =
     names.includes(last(keys));
 
 const FIXES: readonly Fix[] = [
-  { fits: endsIn('packet', 'carry'), text: () => 'Paquete: créalo con packet_define {action: "set_packet", name, packet: {label?, color?, …}}, o con la línea `packet <nombre>` en el .oak.' },
-  { fits: (keys) => /(^|\.)(table|heat\.data|data\.from)$/.test(keys.join('.')) || (inAction(keys) && endsIn('data')(keys)), text: () => 'Tabla de datos: créala con dataset_edit {action: "create", name, columns, rows} o {name, text}. En la acción value, data es un dato del escenario: agrégalo con scenario_edit {action: "set", id, data}.' },
-  { fits: (keys) => keys.includes('seen'), text: () => 'Dato de un escenario: cada nombre de seen tiene que estar en data, y on es el id de una caja (scenario_edit {action: "set", id, data, seen}).' },
-  { fits: endsIn('body'), text: () => 'Cuerpo: créalo con body_edit {action: "create", name, text, format?}.' },
-  { fits: endsIn('endpoints'), text: () => 'Endpoint: créalo con endpoint_edit {action: "add", box, id, method, url}; se nombra caja.id.' },
-  { fits: endsIn('metrics'), text: () => 'Medida: el nombre es el meter de la caja (set_fields {meter, value, max, unit}).' },
-  { fits: endsIn('motion'), text: () => 'Animación propia: créala con motion_define {action: "set", name, durationMs, frames}, o con la línea `motion <nombre> 600ms` y sus líneas `at` en el .oak.' },
-  { fits: (keys) => inAction(keys) && endsIn('on', 'path', 'from', 'to')(keys), text: () => 'Piezas de una acción: usa ids del diagrama. Una conexión tiene que existir entre las dos piezas (en cualquier sentido): créala con connect.' },
+  { fits: endsIn('packet', 'carry'), text: () => 'Packet: create it with packet_define {action: "set_packet", name, packet: {label?, color?, …}}, or with the line `packet <name>` in the .oak.' },
+  { fits: (keys) => /(^|\.)(table|heat\.data|data\.from)$/.test(keys.join('.')) || (inAction(keys) && endsIn('data')(keys)), text: () => 'Dataset: create it with dataset_edit {action: "create", name, columns, rows} or {name, text}. In the action value, data is a value of the scenario: add it with scenario_edit {action: "set", id, data}.' },
+  { fits: (keys) => keys.includes('seen'), text: () => 'Value of a scenario: each name in seen must be in data, and on is the id of a box (scenario_edit {action: "set", id, data, seen}).' },
+  { fits: endsIn('body'), text: () => 'Body: create it with body_edit {action: "create", name, text, format?}.' },
+  { fits: endsIn('endpoints'), text: () => 'Endpoint: create it with endpoint_edit {action: "add", box, id, method, url}; its name is box.id.' },
+  { fits: endsIn('metrics'), text: () => 'Measure: the name is the meter of the box (set_fields {meter, value, max, unit}).' },
+  { fits: endsIn('motion'), text: () => 'Own animation: create it with motion_define {action: "set", name, durationMs, frames}, or with the line `motion <name> 600ms` and its `at` lines in the .oak.' },
+  { fits: (keys) => inAction(keys) && endsIn('on', 'path', 'from', 'to')(keys), text: () => 'Pieces of an action: use ids of the diagram. A connection must exist between the two pieces (in either direction): create it with connect.' },
   {
     fits: (keys) => inAction(keys) && keys.includes('look'),
-    text: () => `Lo que set cambia · caja: ${setKeys('node').join(', ')} · forma: ${setKeys('shape').join(', ')} · conexión: ${setKeys('edge').join(', ')} · grupo: ${setKeys('zone').join(', ')}.`,
+    text: () => `What set changes · box: ${setKeys('node').join(', ')} · shape: ${setKeys('shape').join(', ')} · connection: ${setKeys('edge').join(', ')} · group: ${setKeys('zone').join(', ')}.`,
   },
-  { fits: endsIn('class'), text: () => 'Estilo: créalo con style_rule {action: "set_style", name: ".nombre", look}, o con la línea `style .nombre [ … ]` en el .oak.' },
-  { fits: endsIn(...PAINT_KEYS), text: () => `Color: usa #rrggbb, #rrggbbaa para uno con transparencia (solo en fondos y bordes), la paleta (${Object.keys(PALETTE).join(', ')}) o un color del archivo, que se crea con style_rule {action: "set_color", name, value}.` },
-  { fits: endsIn('icon'), text: () => 'Icono: búscalo con find_icons_for. Uno propio se agrega con packet_define {action: "set_icon", name, svg} y se usa como own:<nombre>.' },
-  { fits: endsIn('tech'), text: () => 'Tecnología: busca su clave con list_tech o find_icons_for.' },
+  { fits: endsIn('class'), text: () => 'Style: create it with style_rule {action: "set_style", name: ".name", look}, or with the line `style .name [ … ]` in the .oak.' },
+  { fits: endsIn(...PAINT_KEYS), text: () => `Color: use #rrggbb, #rrggbbaa for one with transparency (only in fills and borders), the palette (${Object.keys(PALETTE).join(', ')}) or a color of the file, which style_rule {action: "set_color", name, value} creates.` },
+  { fits: endsIn('icon'), text: () => 'Icon: search it with find_icons_for. Add one of your own with packet_define {action: "set_icon", name, svg} and use it as own:<name>.' },
+  { fits: endsIn('tech'), text: () => 'Technology: search its key with list_tech or find_icons_for.' },
 ];
 
 function pathsOf(err: unknown): Keys[] {
@@ -47,17 +48,12 @@ function pathsOf(err: unknown): Keys[] {
 }
 
 /** An agent looks for a tool with the name it reads, and most commands are not one. */
-const RUN_COMMAND = 'Los comandos corren en canvas_edit o cloud_edit_doc: {op: "command", name, args, page?}. command_help {names} da sus argumentos.';
+const RUN_COMMAND = 'Commands run in canvas_edit or cloud_edit_doc: {op: "command", name, args, page?}. command_help {names} gives their arguments.';
 const namesCommand = (text: string): boolean => (text.match(/\w+/g) ?? []).some((word) => commandByName(word) !== undefined);
 
-const fixesText = (fixes: readonly string[]): string =>
-  fixes.length > 0 ? `\n\nCómo arreglarlo:\n- ${fixes.join('\n- ')}${fixes.some(namesCommand) ? `\n${RUN_COMMAND}` : ''}` : '';
-
-/** The commands and tools that do what a command refused to do. */
-export const insteadNote = (instead: readonly string[] = []): string => fixesText(instead.map((tool) => `Usa ${tool}.`));
-
-/** How to fix a file that was refused, one line for each kind of mistake; empty when its messages already say all. */
-export function fixNote(err: unknown): string {
-  const paths = pathsOf(err);
-  return fixesText([...new Set(paths.flatMap((keys) => FIXES.filter(({ fits }) => fits(keys)).map(({ text }) => text())))]);
+/** How to put right what was refused, one line for each kind of mistake; empty when its messages already say all. */
+export function fixesFor(err: unknown): string[] {
+  const own = err instanceof Refused || (err instanceof PanelRefusal && err.instead.length > 0) ? err.instead.map((tool) => `Use ${tool}.`) : pathsOf(err).flatMap((keys) => FIXES.filter(({ fits }) => fits(keys)).map(({ text }) => text()));
+  const fixes = [...new Set(own)];
+  return fixes.some(namesCommand) ? [...fixes, RUN_COMMAND] : fixes;
 }

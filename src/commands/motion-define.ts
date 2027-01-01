@@ -12,18 +12,18 @@ import { defineCommand, type Command } from './types.js';
 
 const ACTIONS = ['set', 'rename', 'remove'] as const;
 
-const Name = nameText().describe('Nombre de la animación (minúsculas, números y -).');
-const Duration = z.number({ error: () => commandsTexts().schema.number }).describe('Cuánto dura una repetición, en ms (100 a 60000).');
+const Name = nameText().describe('Animation name (lowercase letters, numbers and -).');
+const Duration = z.number({ error: () => commandsTexts().schema.number }).describe('How long one repetition lasts, in ms (100 to 60000).');
 const Frames = z
   .array(JsonObjectSchema, { error: () => commandsTexts().look.notFrames })
-  .describe('Los puntos en orden, hasta 20: { at (0 a 100), ease?, y lo que vale ahí cada propiedad }. Reemplaza todos los que haya.');
-const Burst = z.number({ error: () => commandsTexts().schema.number }).describe('Chispas que salen del centro de la pieza, de 4 a 40; null las quita.');
-const BurstColor = z.string({ error: () => commandsTexts().schema.text }).describe('Un solo color para todas las chispas (format 4); null lo quita.');
-const BurstFigure = z.enum(BURST_FIGURES).describe('Figura de las chispas (format 4); null la quita.');
-const Ripple = z.number({ error: () => commandsTexts().schema.number }).describe(`Aros que salen de la pieza en cada vuelta, de ${RIPPLE_MIN} a ${RIPPLE_MAX} (format 4); null los quita.`);
-const Shine = z.boolean().describe('Una banda de luz que cruza la pieza en cada vuelta (format 4); null la quita.');
+  .describe('The points in order, up to 20: { at (0 to 100), ease?, and the value of each property there }. Replaces all existing ones.');
+const Burst = z.number({ error: () => commandsTexts().schema.number }).describe('Sparks that come out of the center of the piece, from 4 to 40; null removes them.');
+const BurstColor = z.string({ error: () => commandsTexts().schema.text }).describe('One color for all the sparks (format 4); null removes it.');
+const BurstFigure = z.enum(BURST_FIGURES).describe('Figure of the sparks (format 4); null removes it.');
+const Ripple = z.number({ error: () => commandsTexts().schema.number }).describe(`Rings that come out of the piece on each loop, from ${RIPPLE_MIN} to ${RIPPLE_MAX} (format 4); null removes them.`);
+const Shine = z.boolean().describe('A band of light that crosses the piece on each loop (format 4); null removes it.');
 const LIGHTS = { burst: Burst.nullable().optional(), burstColor: BurstColor.nullable().optional(), burstFigure: BurstFigure.nullable().optional(), ripple: Ripple.nullable().optional(), shine: Shine.nullable().optional() };
-const Rename = nameText().describe('Nombre nuevo.');
+const Rename = nameText().describe('New name.');
 
 const MotionArgsSchema = z.discriminatedUnion(
   'action',
@@ -36,11 +36,11 @@ const MotionArgsSchema = z.discriminatedUnion(
 );
 
 const DESCRIPTION =
-  'Crea, cambia, renombra y borra las animaciones propias del archivo, hechas de puntos. Una animación se usa siempre, con motion en un elemento o en un estilo (style, style_rule), o en un momento, con la acción play de un paso (animation_edit). Acciones (campo action): ' +
-  'set {name, durationMs?, frames?, burst?, burstColor?, burstFigure?, ripple?, shine?}: la crea (una nueva necesita durationMs, y frames o una luz: burst chispas, ripple aros, shine una banda de luz) o cambia solo lo que se da. Cada punto lleva at (0 a 100, en orden y sin repetir), ease? (cómo se llega: linear, in, out, smooth, back o cuatro números [x1, y1, x2, y2]) y propiedades: en cajas y formas scale (0 a 4), scaleX y scaleY (-4 a 4, solo un lado), rotate (grados), x, y (px), opacity, weight, radius, shadowColor, shadowX, shadowY, shadowBlur, shadowOpacity; en cajas también fill, stroke, textColor; en cajas y formas, con format 4, blur (0 a 12) y glow (0 a 24); en formas y conexiones color; en conexiones opacity y weight. Ejemplo de latido: [{"at": 0, "scale": 1}, {"at": 50, "scale": 1.1, "ease": "out"}, {"at": 100, "scale": 1}]. ' +
-  'rename {name, to}: cambia el nombre y todos sus usos. ' +
-  'remove {name, force?}: se niega si algo la usa y dice dónde; force: true quita también esos usos. ' +
-  'En un archivo de varias páginas, level elige file (común) o page. Un solo paso deshacible.';
+  'Creates, changes, renames and deletes the file\'s own animations, made of points. An animation is used all the time, with motion on an element or in a style (style, style_rule), or at one moment, with the play action of a step (animation_edit). Actions (action field): ' +
+  'set {name, durationMs?, frames?, burst?, burstColor?, burstFigure?, ripple?, shine?}: creates it (a new one needs durationMs, and frames or a light: burst sparks, ripple rings, shine a band of light) or changes only what is given. Each point has at (0 to 100, in order and without repeats), ease? (how it is reached: linear, in, out, smooth, back or four numbers [x1, y1, x2, y2]) and properties: on boxes and shapes scale (0 to 4), scaleX and scaleY (-4 to 4, one side only), rotate (degrees), x, y (px), opacity, weight, radius, shadowColor, shadowX, shadowY, shadowBlur, shadowOpacity; on boxes also fill, stroke, textColor; on boxes and shapes, with format 4, blur (0 to 12) and glow (0 to 24); on shapes and connections color; on connections opacity and weight. Heartbeat example: [{"at": 0, "scale": 1}, {"at": 50, "scale": 1.1, "ease": "out"}, {"at": 100, "scale": 1}]. ' +
+  'rename {name, to}: changes the name and all its uses. ' +
+  'remove {name, force?}: refuses if something uses it and says where; force: true also removes those uses. ' +
+  'In a file with several pages, level picks file (shared) or page. One undoable step.';
 
 /** The file with the animation as the call leaves it, or what is wrong with it. */
 function written(file: JsonObject, level: DefinitionLevel, name: string, given: Readonly<Record<string, Json | undefined>>): { doc: JsonObject; summary: string } | Refusal {
@@ -54,11 +54,11 @@ function written(file: JsonObject, level: DefinitionLevel, name: string, given: 
 
 const motionDefineCommand = defineCommand({
   name: 'motion_define',
-  title: 'Animaciones propias',
+  title: 'Own animations',
   description: DESCRIPTION,
   args: MotionArgsSchema,
   toolShape: {
-    action: z.enum(ACTIONS).describe('Qué hacer con la animación.'),
+    action: z.enum(ACTIONS).describe('What to do with the animation.'),
     name: Name,
     durationMs: Duration.optional(),
     frames: Frames.optional(),

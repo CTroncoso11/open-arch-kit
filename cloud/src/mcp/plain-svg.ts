@@ -142,7 +142,7 @@ function themeRules(css: string): Rule[] {
 export function plainSvg(svg: string, isPart = false): string {
   const document = parseDocument(svg, { xmlMode: true });
   const root = document.children.find(isTag);
-  if (!root) throw new Error('El dibujo no es un SVG.');
+  if (!root) throw new Error('The drawing is not an SVG.');
   const style = root.children.find((child) => isTag(child) && child.name === 'style');
   const [x = 0, y = 0, w = 0, h = 0] = (root.attribs.viewBox ?? '').split(/[\s,]+/).map(Number);
   flatten(root, themeRules(style ? cssOf([style]) : ''), new Map(), false, isPart ? placeOfRoot({ x, y, w, h }) : undefined);

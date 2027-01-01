@@ -28,8 +28,8 @@ const PLACES_SHOWN = 8;
 export const nameText = (): z.ZodString => z.string({ error: () => commandsTexts().schema.text }).min(1, { error: () => commandsTexts().schema.notEmpty });
 export const LevelSchema = z
   .enum(['file', 'page'], { error: () => commandsTexts().look.badLevel })
-  .describe('file: lo común a todas las páginas; page: lo de una página. Default: donde el nombre ya existe, y la página para uno nuevo.');
-export const ForceSchema = z.boolean().describe('true borra también los usos.');
+  .describe('file: what is shared by all pages; page: what belongs to one page. Default: where the name already exists, and the page for a new one.');
+export const ForceSchema = z.boolean().describe('true also deletes the uses.');
 
 /** The level a command works on: the one it asks for, else the one that has the entry, else the page. */
 export function levelWhere(file: JsonObject, isThere: (owner: JsonObject) => boolean, page: string | undefined, asked: z.output<typeof LevelSchema> | undefined): DefinitionLevel | Refusal {

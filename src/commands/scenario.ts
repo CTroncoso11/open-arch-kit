@@ -16,16 +16,16 @@ import { droppedActions } from './wrongs.js';
 const indexIn = (list: readonly Json[], field: CaseKey, name: string): number => list.findIndex((item) => objects([item])[0]?.[field] === name);
 
 const SCENARIO_ACTIONS = ['add', 'copy', 'set', 'rename', 'rename_datum', 'move', 'delete'] as const;
-const Id = z.string().min(1).describe('Id del escenario (minúsculas, números y -).');
-const Title = z.string().min(1).describe('Nombre que se ve en la lista de escenarios.');
-const Expect = z.union([z.string().min(1), z.number()]).describe('Resultado esperado, como 200 o "rechazado".');
-const Data = JsonObjectSchema.describe('Datos de entrada: { nombre: valor }.');
-const Seen = z.record(z.string(), JsonObjectSchema).describe('Dónde se ve cada dato: { nombre: { on: caja } }, o { nombre: { travels: true } } si va en el paquete. Un dato sin lugar no se dibuja.');
-const Datum = z.string().min(1).describe('Dato al que se le cambia el nombre.');
-const Place = z.number().int().min(0).describe('Lugar en la lista, contando desde 0 (default: al final).');
-const Rename = z.string().min(1).describe('Id nuevo.');
-const Steps = z.array(JsonObjectSchema).describe('Pasos, como los de animate (default: ninguno; después se agregan con animation_edit y scenario).');
-const Of = z.string().min(1).describe('Escenario que se copia (default: la animación).');
+const Id = z.string().min(1).describe('Scenario id (lowercase letters, numbers and -).');
+const Title = z.string().min(1).describe('Name shown in the list of scenarios.');
+const Expect = z.union([z.string().min(1), z.number()]).describe('Expected result, such as 200 or "rejected".');
+const Data = JsonObjectSchema.describe('Input data: { name: value }.');
+const Seen = z.record(z.string(), JsonObjectSchema).describe('Where each datum is shown: { name: { on: box } }, or { name: { travels: true } } if it goes in the packet. A datum without a place is not drawn.');
+const Datum = z.string().min(1).describe('Datum to rename.');
+const Place = z.number().int().min(0).describe('Place in the list, counting from 0 (default: at the end).');
+const Rename = z.string().min(1).describe('New id.');
+const Steps = z.array(JsonObjectSchema).describe('Steps, like those of animate (default: none; add them later with animation_edit and scenario).');
+const Of = z.string().min(1).describe('Scenario to copy (default: the animation).');
 
 const ScenarioArgsSchema = z.discriminatedUnion(
   'action',
@@ -118,17 +118,17 @@ function editScenario(doc: JsonObject, args: ScenarioArgs): ListEdit | Refusal {
 
 const scenarioEditCommand = defineCommand({
   name: 'scenario_edit',
-  title: 'Escenarios',
+  title: 'Scenarios',
   description:
-    'Crea y cambia los escenarios del diagrama: casos con sus propios pasos, que se eligen y se reproducen aparte de la animación. Acciones (campo action): ' +
-    'add {id, title?, expect?, data?, seen?, steps?, at?}; copy {id, of?, title?, expect?, data?, seen?, at?}: con los pasos de la animación, o los pasos y los datos del escenario of; ' +
-    'set {id, title?, expect?, data?, seen?}: null quita el campo; rename {id, to}; rename_datum {id, name, to}: con su lugar y sus cambios, también los de los toques si ningún otro escenario tiene ese dato; move {id, at}; delete {id}. ' +
-    'data son los valores con los que empieza, como { stock: 3 }, y seen dice en qué caja se ve cada uno, o si viaja en el paquete. data y seen se escriben completos: un dato que ya no está en data se va con su lugar y sus cambios, y si ningún escenario lo tiene ya, también con los de los toques. ' +
-    'Un dato cambia en un paso con la acción value {data, to} de animation_edit. ' +
-    'Sus pasos y acciones se editan con animation_edit y scenario: id. Un solo paso deshacible.',
+    'Creates and changes the scenarios of the diagram: cases with their own steps, which are chosen and played apart from the animation. Actions (action field): ' +
+    'add {id, title?, expect?, data?, seen?, steps?, at?}; copy {id, of?, title?, expect?, data?, seen?, at?}: with the steps of the animation, or the steps and data of the scenario of; ' +
+    'set {id, title?, expect?, data?, seen?}: null removes the field; rename {id, to}; rename_datum {id, name, to}: with its place and its changes, also those of the taps if no other scenario has that datum; move {id, at}; delete {id}. ' +
+    'data is the starting values, such as { stock: 3 }, and seen says in which box each one is shown, or whether it travels in the packet. Write data and seen in full: a datum no longer in data is removed with its place and its changes, and, if no scenario has it any more, with those of the taps too. ' +
+    'A datum changes in a step with the value {data, to} action of animation_edit. ' +
+    'Edit its steps and actions with animation_edit and scenario: id. One undoable step.',
   args: ScenarioArgsSchema,
   toolShape: {
-    action: z.enum(SCENARIO_ACTIONS).describe('Qué hacer con el escenario.'),
+    action: z.enum(SCENARIO_ACTIONS).describe('What to do with the scenario.'),
     id: Id,
     title: Title.nullable().optional(),
     expect: Expect.nullable().optional(),
@@ -145,10 +145,10 @@ const scenarioEditCommand = defineCommand({
 });
 
 const TAP_ACTIONS = ['add', 'set', 'delete'] as const;
-const On = z.string().min(1).describe('Pieza que se toca: id de una caja o de una forma, o caja.fila de un endpoint.');
-const Hint = z.enum(TAP_HINTS).describe('Señal de que se puede tocar: ring (default), hand o none.');
-const Actions = z.array(JsonObjectSchema).describe('Las acciones: las mismas que toma animation_edit en do.');
-const TapTo = z.string().min(1).describe('Otra pieza para el mismo toque.');
+const On = z.string().min(1).describe('Piece that is tapped: id of a box or a shape, or box.row of an endpoint.');
+const Hint = z.enum(TAP_HINTS).describe('Sign that it can be tapped: ring (default), hand or none.');
+const Actions = z.array(JsonObjectSchema).describe('The actions: the same ones that animation_edit takes in do.');
+const TapTo = z.string().min(1).describe('Another piece for the same tap.');
 
 const TapArgsSchema = z.discriminatedUnion(
   'action',
@@ -180,14 +180,14 @@ function editTap(doc: JsonObject, args: TapArgs): ListEdit | Refusal {
 
 const tapEditCommand = defineCommand({
   name: 'tap_edit',
-  title: 'Al tocar una pieza',
+  title: 'When a piece is tapped',
   description:
-    'Define qué pasa cuando la persona toca una pieza del diagrama: una lista de acciones que se reproduce en ese momento. Cada pieza tiene un solo toque. Acciones (campo action): ' +
-    'add {on, hint?, actions}; set {on, hint?, actions?, to?}: cambia la señal (null vuelve a ring), todas las acciones o la pieza; delete {on}. ' +
-    'Las acciones son las de animation_edit; con tap: pieza y step: 0 también se editan de a una. Un solo paso deshacible.',
+    'Defines what happens when the person taps a piece of the diagram: a list of actions that plays at that moment. Each piece has only one tap. Actions (action field): ' +
+    'add {on, hint?, actions}; set {on, hint?, actions?, to?}: changes the sign (null returns to ring), all the actions or the piece; delete {on}. ' +
+    'The actions are those of animation_edit; with tap: piece and step: 0 they can also be edited one at a time. One undoable step.',
   args: TapArgsSchema,
   toolShape: {
-    action: z.enum(TAP_ACTIONS).describe('Qué hacer con el toque.'),
+    action: z.enum(TAP_ACTIONS).describe('What to do with the tap.'),
     on: On,
     hint: Hint.nullable().optional(),
     actions: Actions.optional(),

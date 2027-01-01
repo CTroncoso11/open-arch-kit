@@ -137,12 +137,12 @@ export function matchIcons(concept: string, shelf: IconShelf): IconMatches {
 /** `elsewhere`: what else to try when nothing fits. */
 export function iconMatchesText(m: IconMatches, elsewhere = ''): string {
   const empty = m.icons.length === 0 && m.tech.length === 0 && m.libs.length === 0 && m.brands.length === 0;
-  if (empty) return `Nada para "${m.query}". Prueba con otra palabra (español o inglés)${elsewhere}.`;
+  if (empty) return `Nothing for "${m.query}". Try another word (Spanish or English)${elsewhere}.`;
   const lines = [`"${m.query}"${m.concepts.length > 0 ? ` → ${m.concepts.join(', ')}` : ''}`];
-  lines.push(`Íconos locales (icon): ${m.icons.join(', ') || '(ninguno)'}`);
-  lines.push(`Tecnologías (tech, ponen título, estereotipo e ícono):${m.tech.length > 0 ? '' : ' (ninguna)'}`, ...m.tech.map((t) => `- ${t.key}  ${t.title} · ${t.stereotype} · ${t.icon}`));
-  lines.push(`Íconos de bibliotecas (icon):${m.libs.length > 0 ? '' : ' (ninguno)'}`, ...m.libs.map((l) => `- ${iconHitRow(l)}`));
-  lines.push(`Logos (icon):${m.brands.length > 0 ? '' : ' (ninguno)'}`, ...m.brands.map((b) => `- ${b.slug}  ${b.title}`));
-  lines.push('', 'Uso: en un nodo "icon": "<ícono>" o "tech": "<clave>" (tech ya trae ícono).');
+  lines.push(`Local icons (icon): ${m.icons.join(', ') || '(none)'}`);
+  lines.push(`Technologies (tech, set title, stereotype and icon):${m.tech.length > 0 ? '' : ' (none)'}`, ...m.tech.map((t) => `- ${t.key}  ${t.title} · ${t.stereotype} · ${t.icon}`));
+  lines.push(`Library icons (icon):${m.libs.length > 0 ? '' : ' (none)'}`, ...m.libs.map((l) => `- ${iconHitRow(l)}`));
+  lines.push(`Logos (icon):${m.brands.length > 0 ? '' : ' (none)'}`, ...m.brands.map((b) => `- ${b.slug}  ${b.title}`));
+  lines.push('', 'Usage: on a node "icon": "<icon>" or "tech": "<key>" (tech already brings an icon).');
   return lines.join('\n');
 }

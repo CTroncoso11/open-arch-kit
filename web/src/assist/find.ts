@@ -21,7 +21,7 @@ async function shelf(): Promise<IconShelf> {
 
 function shapesText(words: string): string {
   const found = CATALOG.filter(({ id, label, keywords }) => matchesSearch(`${id} ${label} ${keywords.join(' ')}`, words)).slice(0, SHAPE_LIMIT);
-  return [`Formas (shape):${found.length > 0 ? '' : ' (ninguna)'}`, ...found.map(({ id, label, kind }) => `- ${id}  ${label} · ${kind === 'free' ? 'libre' : kind}`)].join('\n');
+  return [`Shapes (shape):${found.length > 0 ? '' : ' (none)'}`, ...found.map(({ id, label, kind }) => `- ${id}  ${label} · ${kind === 'free' ? 'free' : kind}`)].join('\n');
 }
 
 /** Icons, technologies and shapes that fit some words, as text for a model. */

@@ -141,26 +141,26 @@ export const cardinalityProblem = (cards: { fromCard?: unknown; toCard?: unknown
 
 export const connectCommand = defineCommand({
   name: 'connect',
-  title: 'Conectar elementos',
+  title: 'Connect elements',
   description:
-    'Agrega una conexión de un elemento a otro. Entre nodos es una conexión del diagrama; si un extremo es una forma libre (en cualquier tipo de diagrama), es una flecha pegada a los dos elementos, que los sigue al moverlos. De un nodo a otro, con tipo (kind), etiqueta y preset (list_shapes) opcionales. Acepta marcadores start/end (incluye pata de gallo: cf-one, cf-zero-one, cf-many, cf-zero-many), línea line, multiplicidades fromCard/toCard y roles fromRole/toRole. Un preset con relation fija el tipo de relación de clase; con edge aplica su estilo a la conexión. En ER, fromColumns y toColumns fijan la clave foránea de la relación; sin ellas la clave se deduce y se crean las columnas que falten cuando es la primera relación entre esas tablas. No duplica una conexión que ya existe. Un solo paso deshacible.',
+    'Add a connection from one element to another. Between nodes it is a connection of the diagram; if one end is a free shape (in any diagram type), it is an arrow tied to both elements, which follows them when they move. From one node to another, with optional type (kind), label and preset (list_shapes). Accepts start/end markers (includes crow\'s foot: cf-one, cf-zero-one, cf-many, cf-zero-many), line, multiplicities fromCard/toCard and roles fromRole/toRole. A preset with relation sets the class relation type; with edge it applies its style to the connection. In ER, fromColumns and toColumns set the foreign key of the relation; without them the key is inferred and the missing columns are created when it is the first relation between those tables. Does not duplicate an existing connection. One undoable step.',
   args: z.object({
-    from: z.string().min(1).describe('Id del nodo o de la forma libre de origen.'),
-    to: z.string().min(1).describe('Id del nodo o de la forma libre de destino; caja.fila para un endpoint, caja.puerto para un puerto de su elemento.'),
-    kind: z.string().optional().describe('Tipo de conexión del diagrama (flow, sync, async, prop...) o de relación de clase.'),
-    label: z.string().optional().describe('Etiqueta de la conexión.'),
-    preset: z.string().optional().describe('Preset de conexión (list_shapes): relation en relaciones de clase, edge en conexiones normales.'),
-    start: EdgeMarkerSchema.optional().describe('Marcador inicial: none, arrow, open, triangle, diamond, circle, cross, slash, cf-one, cf-zero-one, cf-many, cf-zero-many.'),
-    end: EdgeMarkerSchema.optional().describe('Marcador final (mismos valores que start).'),
-    line: EdgeLineSchema.optional().describe('Línea: solid, dashed o dotted.'),
-    exit: EdgeSideSchema.optional().describe('Lado fijo por donde sale: top, right, bottom, left (default: automático).'),
-    enter: EdgeSideSchema.optional().describe('Lado fijo por donde entra (default: automático).'),
-    fromCard: z.string().optional().describe('Multiplicidad en el origen.'),
-    toCard: z.string().optional().describe('Multiplicidad en el destino.'),
-    fromRole: z.string().optional().describe('Rol en el origen.'),
-    toRole: z.string().optional().describe('Rol en el destino.'),
-    fromColumns: z.array(z.string()).optional().describe('Columnas de la entidad from que forman la clave foránea (solo ER); van con toColumns.'),
-    toColumns: z.array(z.string()).optional().describe('Columnas de la entidad to que forman la clave foránea (solo ER); van con fromColumns.'),
+    from: z.string().min(1).describe('Id of the source node or free shape.'),
+    to: z.string().min(1).describe('Id of the target node or free shape; box.row for an endpoint, box.port for a port of its element.'),
+    kind: z.string().optional().describe('Connection type of the diagram (flow, sync, async, prop...) or class relation type.'),
+    label: z.string().optional().describe('Label of the connection.'),
+    preset: z.string().optional().describe('Connection preset (list_shapes): relation in class relations, edge in normal connections.'),
+    start: EdgeMarkerSchema.optional().describe('Start marker: none, arrow, open, triangle, diamond, circle, cross, slash, cf-one, cf-zero-one, cf-many, cf-zero-many.'),
+    end: EdgeMarkerSchema.optional().describe('End marker (same values as start).'),
+    line: EdgeLineSchema.optional().describe('Line: solid, dashed or dotted.'),
+    exit: EdgeSideSchema.optional().describe('Fixed side it leaves from: top, right, bottom, left (default: automatic).'),
+    enter: EdgeSideSchema.optional().describe('Fixed side it enters through (default: automatic).'),
+    fromCard: z.string().optional().describe('Multiplicity at the source.'),
+    toCard: z.string().optional().describe('Multiplicity at the target.'),
+    fromRole: z.string().optional().describe('Role at the source.'),
+    toRole: z.string().optional().describe('Role at the target.'),
+    fromColumns: z.array(z.string()).optional().describe('Columns of the from entity that form the foreign key (ER only); give them with toColumns.'),
+    toColumns: z.array(z.string()).optional().describe('Columns of the to entity that form the foreign key (ER only); give them with fromColumns.'),
   }),
   scope: 'diagram',
   run(doc, { from, to, kind, label, preset, start, end, line, exit, enter, fromCard, toCard, fromRole, toRole, fromColumns, toColumns }, ctx): CommandResult {
@@ -244,8 +244,8 @@ export const connectCommand = defineCommand({
 
 const reverseEdgeCommand = defineCommand({
   name: 'reverse_edge',
-  title: 'Invertir conexión',
-  description: 'Invierte el sentido de una conexión: cambia sus extremos, sus cardinalidades y el trazado manual, así la línea mantiene su forma. Un solo paso deshacible.',
+  title: 'Reverse connection',
+  description: 'Reverse the direction of a connection: swaps its ends, its cardinalities and the manual path, so the line keeps its shape. One undoable step.',
   args: z.object({ id: RefSchema }),
   scope: 'diagram',
   types: POSITIONED,
@@ -274,14 +274,14 @@ function reconnected(doc: JsonObject, index: number, end: EdgeEnd, node: string,
 
 const reconnectEdgeCommand = defineCommand({
   name: 'reconnect_edge',
-  title: 'Reconectar conexión',
+  title: 'Reconnect connection',
   description:
-    'Mueve un extremo de una conexión (from: salida, to: entrada) a otro nodo y, con side, fija el lado del nodo donde llega; el trazado manual se descarta. Rechaza bucles donde el tipo no los admite y conexiones repetidas. Un solo paso deshacible.',
+    'Move one end of a connection (from: exit, to: entry) to another node and, with side, fix the side of the node where it arrives; the manual path is discarded. Refuses loops where the type does not allow them and repeated connections. One undoable step.',
   args: z.object({
     id: RefSchema,
-    end: z.enum(['from', 'to']).describe('Extremo que se mueve: from (salida) o to (entrada).'),
-    node: z.string().min(1).describe('Id del nodo nuevo para ese extremo, o caja.fila de un endpoint.'),
-    side: EdgeSideSchema.optional().describe('Lado del nodo: top, right, bottom, left (default: automático).'),
+    end: z.enum(['from', 'to']).describe('End that moves: from (exit) or to (entry).'),
+    node: z.string().min(1).describe('Id of the new node for that end, or box.row of an endpoint.'),
+    side: EdgeSideSchema.optional().describe('Side of the node: top, right, bottom, left (default: automatic).'),
   }),
   scope: 'diagram',
   types: POSITIONED,
@@ -321,17 +321,17 @@ function routeEdgeIndex(doc: JsonObject, ref: string, what: string): number | Re
 
 const edgeRouteCommand = defineCommand({
   name: 'edge_route',
-  title: 'Trazado manual de conexión',
+  title: 'Manual connection path',
   description:
-    'Ajusta el recorrido de una conexión sin reconectarla: via son los puntos de quiebre en orden (px, hasta 64; null o [] los quita), exit y enter fijan el lado fijo por donde sale o entra (top, right, bottom, left; null los deja automáticos) sin mover los extremos, labelAt coloca la etiqueta a lo largo de la línea (0 a 1; null la centra) y reset quita quiebres, lados fijos y posición de etiqueta. Para cambiar los extremos usa reconnect_edge; para el tipo de línea, marcadores o el trazado de una flecha libre usa style (route: ortho, curved, straight). Un solo paso deshacible.',
+    'Adjust the path of a connection without reconnecting it: via are the bend points in order (px, up to 64; null or [] removes them), exit and enter set the fixed side it leaves from or enters through (top, right, bottom, left; null leaves them automatic) without moving the ends, labelAt places the label along the line (0 to 1; null centers it) and reset removes bends, fixed sides and label position. To change the ends use reconnect_edge; for line type, markers or the path of a free arrow use style (route: ortho, curved, straight). One undoable step.',
   args: z
     .object({
-      id: RefSchema.describe('Conexión: "origen->destino" o "edges.N".'),
-      via: z.array(z.object({ x: z.number(), y: z.number() })).max(64).nullable().optional().describe('Puntos de quiebre en orden; null o [] los quita.'),
-      exit: EdgeSideSchema.nullable().optional().describe('Lado de salida fijo: top, right, bottom, left; null lo deja automático.'),
-      enter: EdgeSideSchema.nullable().optional().describe('Lado de entrada fijo: top, right, bottom, left; null lo deja automático.'),
-      labelAt: z.number().min(0).max(1).nullable().optional().describe('Posición de la etiqueta a lo largo de la conexión (0 a 1); null la centra.'),
-      reset: z.boolean().optional().describe('Restablece el recorrido: quita quiebres, lados fijos y posición de etiqueta.'),
+      id: RefSchema.describe('Connection: "source->target" or "edges.N".'),
+      via: z.array(z.object({ x: z.number(), y: z.number() })).max(64).nullable().optional().describe('Bend points in order; null or [] removes them.'),
+      exit: EdgeSideSchema.nullable().optional().describe('Fixed exit side: top, right, bottom, left; null leaves it automatic.'),
+      enter: EdgeSideSchema.nullable().optional().describe('Fixed entry side: top, right, bottom, left; null leaves it automatic.'),
+      labelAt: z.number().min(0).max(1).nullable().optional().describe('Label position along the connection (0 to 1); null centers it.'),
+      reset: z.boolean().optional().describe('Reset the path: removes bends, fixed sides and label position.'),
     })
     .refine((v) => v.via !== undefined || v.exit !== undefined || v.enter !== undefined || v.labelAt !== undefined || v.reset !== undefined, {
       error: () => commandsTexts().edges.routeNeedsField,

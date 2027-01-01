@@ -23,8 +23,8 @@ import { DOC_FORMATS } from '../sync/doc-formats.js';
 import { assertSound, inlineFormat, openText } from './all-problems.js';
 import { viewBoxes, type BoxesProvider } from './boxes.js';
 import { assertDrawable } from './draw-limit.js';
-import { insteadNote } from './fixes.js';
-import { ACTION_PATH, playedBy, playedLine } from './scene-text.js';
+import { Refused } from './refused.js';
+import { ACTION_PATH, playedBy, playsOf, type Plays } from './scene-text.js';
 
 export const EDITABLE_FORMATS: ReadonlySet<SourceFormat> = new Set<SourceFormat>(DOC_FORMATS);
 
@@ -44,8 +44,8 @@ interface CheckedDoc {
   /** Diagram type, or "pages". */
   type: string;
   title?: string;
-  /** What the diagram plays, in one line; missing when nothing moves by steps, animations or packets. */
-  plays?: string;
+  /** What the diagram plays; missing when nothing moves by steps, animations or packets. */
+  plays?: Plays;
 }
 
 const titleOf = (data: unknown): string | undefined => (isJsonObject(data) && typeof data.title === 'string' ? data.title : undefined);
@@ -66,10 +66,8 @@ export async function checkDoc(doc: Pick<Doc, 'data' | 'check'> & { fail: (err: 
     throw doc.fail(err);
   });
   const played = playedBy(spec, svg);
-  return { kind, type: spec.type, title: spec.title, ...(played ? { plays: playedLine(spec, played) } : {}) };
+  return { kind, type: spec.type, title: spec.title, ...(played ? { plays: playsOf(spec, played) } : {}) };
 }
-
-export const describeChecked = (c: CheckedDoc): string => `${c.type}${c.title ? ` · "${c.title}"` : ''}${c.plays ? ` · ${c.plays}` : ''}`;
 
 export interface OpsOutcome extends BatchReport {
   /** The new text, without mistakes that the analysis or the reader see. */
@@ -103,7 +101,7 @@ async function runCall(root: JsonObject, call: CommandCall, runCommand: ReturnTy
     ...FILE_READERS,
   };
   const result = await runCommand(root, cmd && isJsonObject(call.args) ? { ...call, args: commandArgs(cmd, call.args) } : call, ctx);
-  if (result.refused !== undefined) throw new Error(`${result.refused}${insteadNote(result.instead)}`);
+  if (result.refused !== undefined) throw new Refused(result.refused, result.instead);
   return result;
 }
 
@@ -121,7 +119,7 @@ async function replacement(text: string, { name, format }: Doc): Promise<string>
  */
 export async function runOps(doc: Doc, ops: readonly CanvasOp[], boxes: BoxesProvider = viewBoxes): Promise<OpsOutcome> {
   if (!EDITABLE_FORMATS.has(doc.format)) {
-    throw new Error(`${basename(doc.name)} es de solo lectura (${doc.format}): conviértelo a .oak o .json con la tool convert (outPath) y edita esa copia.`);
+    throw new Error(`${basename(doc.name)} is read only (${doc.format}): convert it to .oak or .json with the tool convert (outPath) and edit that copy.`);
   }
   let current = doc.text;
   let data: JsonValue | undefined;
@@ -132,19 +130,20 @@ export async function runOps(doc: Doc, ops: readonly CanvasOp[], boxes: BoxesPro
     if (op.op === 'replace') {
       current = await replacement(op.text, doc);
       data = undefined;
-      batch.add({ summary: summarize([op]), touched: [] });
+      batch.add('replace', { summary: summarize([op]), touched: [] });
       continue;
     }
     let root = data ?? toJson(openText(current, doc.name, doc.format).data);
     try {
-      if (!isJsonObject(root)) throw new Error('El documento no es un objeto JSON.');
+      if (!isJsonObject(root)) throw new Error('The document is not a JSON object.');
       const call = callOf(op);
       const result = await runCall(root, call, runCommand);
       root = result.doc ?? root;
-      batch.add(result);
+      batch.add(op.op === 'command' ? op.name : op.op, result);
       page = isPagesDoc(root) ? (activePage(root, call.page)?.id ?? page) : page;
     } catch (err) {
-      throw new Error(`op ${i + 1} (${op.op === 'command' ? `command ${op.name}` : op.op}): ${formatError(err)}`);
+      const reason = `op ${i + 1} (${op.op === 'command' ? `command ${op.name}` : op.op}): ${formatError(err)}`;
+      throw err instanceof Refused ? new Refused(reason, err.instead) : new Error(reason);
     }
     data = root;
   }
@@ -203,5 +202,5 @@ export async function editFile(abs: string, ops: readonly CanvasOp[], summary?: 
     await checkDoc(outcome.doc, dirname(abs));
     await writeAtomic(abs, next);
   }
-  return { file: abs, summary: summary ?? outcome.summary, ...(outcome.detail === undefined ? {} : { detail: outcome.detail }), changed, lines: { before: lineCount(before), after: lineCount(next) } };
+  return { file: abs, summary: summary ?? outcome.summary, done: outcome.done, ...(outcome.detail === undefined ? {} : { detail: outcome.detail }), changed, lines: { before: lineCount(before), after: lineCount(next) } };
 }

@@ -54,7 +54,7 @@ describe('a model without tools', () => {
   it('gets the problems of its file back, with their fixes', async () => {
     const { result, asked } = await talked([file(BROKEN, 'Agregué C.'), file(FIXED, 'Quité una referencia.')]);
     expect(asked[1]?.turns.map(({ role }) => role)).toEqual(['user', 'assistant', 'user']);
-    expect(turnText(lastTurn(asked[1]))).toMatch(/line 4:.*fantasma.*crea "fantasma"/s);
+    expect(turnText(lastTurn(asked[1]))).toMatch(/line 4:.*fantasma.*create "fantasma"/s);
     expect(result).toMatchObject({ text: FIXED, summary: 'Agregué C.', errors: [] });
   });
 

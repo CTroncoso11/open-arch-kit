@@ -119,7 +119,8 @@ try {
 
   await works('guide', { topic: 'dsl' }, '.oak');
   await works('find_icons_for', { concept: 'docker' }, 'docker');
-  await works('validate', { text: 'flow right\na "A" [icon: "aws4:lambda"]\nb "B" [icon: "si:docker"]\na -> b\n' }, 'OK');
+  await works('list_shapes', { type: 'flow', filter: 'decision' }, '"label":"Decision"');
+  await works('validate', { text: 'flow right\na "A" [icon: "aws4:lambda"]\nb "B" [icon: "si:docker"]\na -> b\n' }, '"valid":true');
   await works('discover_architecture', { dir, preview: false }, 'architecture');
   for (const dialect of Object.keys(DATABASES)) {
     const { text } = await call('discover_database', { dialect, urlEnv: `OAK_CHECK_${dialect.toUpperCase()}` });

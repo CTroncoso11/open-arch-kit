@@ -12,8 +12,8 @@ export function cropTo(rendered: RenderedDiagram, part: readonly string[]): Rend
   const lost = part.filter((id) => !Object.hasOwn(boxes, id));
   if (lost.length > 0) {
     const known = Object.keys(boxes);
-    const more = known.length > IDS_TOLD ? `… y ${known.length - IDS_TOLD} más` : '';
-    throw new Error(`En el dibujo no hay ninguna caja "${lost.join('", "')}". Hay: ${known.slice(0, IDS_TOLD).join(', ')}${more}.`);
+    const more = known.length > IDS_TOLD ? `… and ${known.length - IDS_TOLD} more` : '';
+    throw new Error(`The drawing has no box "${lost.join('", "')}". It has: ${known.slice(0, IDS_TOLD).join(', ')}${more}.`);
   }
   const [open = '', view = ''] = /^<svg\b[^>]*?\sviewBox="([^"]*)"[^>]*>/.exec(rendered.svg) ?? [];
   const [x0 = 0, y0 = 0, w0 = rendered.width, h0 = rendered.height] = view.split(/[\s,]+/).filter(Boolean).map(Number);

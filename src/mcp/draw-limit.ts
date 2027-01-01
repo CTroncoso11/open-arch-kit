@@ -51,9 +51,9 @@ export function assertDrawable(data: unknown, file = data): void {
   const drawings: unknown[] = isObject(data) && isPagesDoc(data) && Array.isArray(data.pages) ? data.pages.map((page: unknown) => (isObject(page) ? page.diagram : page)) : [data];
   const most = drawings.reduce<number>((max, drawing) => Math.max(max, sizeOf(drawing).pieces), 0);
   if (most > mostPieces) {
-    throw new Error(`El dibujo tiene ${most} piezas (cajas, líneas, columnas…) y aquí se dibujan hasta ${mostPieces} a la vez. Divídelo en páginas o en varios diagramas. Para leer uno que ya existe, usa cloud_read_doc.`);
+    throw new Error(`The drawing has ${most} pieces (boxes, lines, columns…) and here up to ${mostPieces} are drawn at once. Split it into pages or into several diagrams. To read one that already exists, use cloud_read_doc.`);
   }
   if (drawings.some((drawing) => addedLetters(drawing, file) > MOST_ADDED_LETTERS)) {
-    throw new Error(`Las constantes y las plantillas agregan más de ${MOST_ADDED_LETTERS} letras al dibujo. Usa textos más cortos en ellas, o en menos cajas.`);
+    throw new Error(`Constants and templates add more than ${MOST_ADDED_LETTERS} letters to the drawing. Use shorter texts in them, or use them in fewer boxes.`);
   }
 }

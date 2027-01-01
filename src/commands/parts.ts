@@ -57,12 +57,12 @@ export const nodeSelection = (paths: readonly string[]): Selection => ({ kind: '
 
 const partAddCommand = defineCommand({
   name: 'part_add',
-  title: 'Agregar parte',
+  title: 'Add part',
   description:
-    'Agrega un elemento a un dibujo por partes (secuencia, mapa mental, gantt, gitgraph, gráfico, wireframe, Sankey o tema de eventos) con una clave de su paleta. near indica junto a qué elementos se inserta, como la selección en el editor. Un solo paso deshacible.',
+    'Adds an element to a drawing made of parts (sequence, mind map, gantt, gitgraph, chart, wireframe, Sankey or event topic) with a key of its palette. near says which elements to insert it next to, like the selection in the editor. One undoable step.',
   args: z.object({
-    item: z.string().min(1).describe(`Clave de la paleta del tipo de diagrama (${PALETTE_HELP}).`),
-    near: RefListSchema.optional().describe('Elementos junto a los que se inserta (contexto, como la selección en el editor).'),
+    item: z.string().min(1).describe(`Palette key of the diagram type (${PALETTE_HELP}).`),
+    near: RefListSchema.optional().describe('Elements to insert next to (context, like the selection in the editor).'),
   }),
   scope: 'diagram',
   types: PART_TYPES,
@@ -84,9 +84,9 @@ const partAddCommand = defineCommand({
 
 const partDeleteCommand = defineCommand({
   name: 'part_delete',
-  title: 'Eliminar partes',
+  title: 'Delete parts',
   description:
-    'Elimina elementos de un dibujo por partes (secuencia, mapa mental, gantt, gitgraph, gráfico, wireframe, Sankey o tema de eventos). Úsalo en vez de delete en estos diagramas: quita también las referencias a lo borrado (mensajes a un participante eliminado, enlaces a una tarea eliminada...) y no deja el diagrama incompleto o inválido. Un solo paso deshacible.',
+    'Deletes elements from a drawing made of parts (sequence, mind map, gantt, gitgraph, chart, wireframe, Sankey or event topic). Use it instead of delete in these diagrams: it also removes the references to what was deleted (messages to a deleted participant, links to a deleted task...) and does not leave the diagram incomplete or invalid. One undoable step.',
   args: z.object({ ids: RefListSchema }),
   scope: 'diagram',
   types: PART_TYPES,
@@ -102,9 +102,9 @@ const partDeleteCommand = defineCommand({
 
 const partDuplicateCommand = defineCommand({
   name: 'part_duplicate',
-  title: 'Duplicar partes',
+  title: 'Duplicate parts',
   description:
-    'Duplica elementos de un dibujo por partes justo después de cada uno, con ids nuevos y sus referencias internas ajustadas; en el mapa mental no duplica el centro. Un solo paso deshacible.',
+    'Duplicates elements of a drawing made of parts right after each one, with new ids and their internal references adjusted; in a mind map it does not duplicate the center. One undoable step.',
   args: z.object({ ids: RefListSchema }),
   scope: 'diagram',
   types: PART_TYPES,
@@ -121,12 +121,12 @@ const partDuplicateCommand = defineCommand({
 
 const partRenameCommand = defineCommand({
   name: 'part_rename',
-  title: 'Renombrar campo id de una parte',
+  title: 'Rename an id field of a part',
   description:
-    'Cambia un campo tipo id de una parte (id por defecto, name de una rama, mainBranch del diagrama...) y actualiza las referencias y los comentarios anclados. Un solo paso deshacible.',
+    'Changes an id-like field of a part (id by default, name of a branch, mainBranch of the diagram...) and updates the references and the anchored comments. One undoable step.',
   args: z.object({
     id: RefSchema,
-    key: z.string().min(1).default('id').describe('Campo tipo id: id, name de rama, etc.'),
+    key: z.string().min(1).default('id').describe('Id-like field: id, name of a branch, etc.'),
     to: z.string().min(1),
   }),
   scope: 'diagram',
@@ -154,11 +154,11 @@ const partRenameCommand = defineCommand({
 
 const partKeyCommand = defineCommand({
   name: 'part_key',
-  title: 'Crear hijo o hermano (mapa mental)',
-  description: 'Crea un hijo (Tab) o un hermano (Enter) del elemento seleccionado en un mapa mental, como los atajos del editor. Un solo paso deshacible.',
+  title: 'Create child or sibling (mind map)',
+  description: 'Creates a child (Tab) or a sibling (Enter) of the selected element in a mind map, like the editor shortcuts. One undoable step.',
   args: z.object({
     ids: RefListSchema,
-    key: z.enum(['Tab', 'Enter']).describe('Tab = hijo, Enter = hermano.'),
+    key: z.enum(['Tab', 'Enter']).describe('Tab = child, Enter = sibling.'),
   }),
   scope: 'diagram',
   types: PART_TYPES,

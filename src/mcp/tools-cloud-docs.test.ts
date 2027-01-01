@@ -1,13 +1,16 @@
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { ElicitResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult, ElicitResult } from '@modelcontextprotocol/sdk/types.js';
 import { readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
+import { speakUsually } from '../i18n/request-lang.js';
 import type { JsonObject } from '../sync/json-yjs.js';
 import { quotedTitle } from './ask-person.js';
 import { DOC_ID, FLOW, FakeServer, SERVER, call, connectClient, text, type Person } from './test-fakes.js';
 import { registerCloudDocTools } from './tools-cloud-docs.js';
+
+speakUsually('en');
 
 interface FetchCall {
   method: string;
@@ -70,6 +73,7 @@ describe('what only the person decides', () => {
     const { client, calls, questions } = await start({ person: () => YES });
     const res = await call(client, 'cloud_delete_doc', { id: DOC_ID });
     expect(res.isError ?? false, text(res)).toBe(false);
+    expect(res.structuredContent).toEqual({ deleted: true, id: DOC_ID, title: 'Pedido' });
     expect(changes(calls)).toEqual([{ method: 'DELETE', path: DOC_PATH }]);
     expect(questions).toHaveLength(1);
     expect(questions[0]).toMatch(/BORRAR.*no se puede deshacer.*\nTítulo: «Pedido»\n.*#\/d\/d1/);
@@ -81,10 +85,12 @@ describe('what only the person decides', () => {
     ['accepts without ticking the box', { action: 'accept', content: { confirm: false } }],
     ['accepts with nothing', { action: 'accept' }],
     ['answers another thing', { action: 'accept', content: { confirm: 'true' } }],
-  ])('does nothing when the person %s', async (_name, answer) => {
+  ])('does nothing when the person %s', async (name, answer) => {
+    // That one is not a valid answer, so the client library throws it away.
+    const reason = name === 'answers another thing' ? 'unanswered' : 'declined';
     const { client, calls } = await start({ person: () => answer });
-    expect(text(await call(client, 'cloud_delete_doc', { id: DOC_ID }))).toContain('no se borró nada');
-    expect(text(await call(client, 'cloud_share_doc', { id: DOC_ID, role: 'view' }))).toContain('no se creó ningún enlace');
+    expect((await call(client, 'cloud_delete_doc', { id: DOC_ID })).structuredContent).toMatchObject({ deleted: false, reason });
+    expect((await call(client, 'cloud_share_doc', { id: DOC_ID, role: 'view' })).structuredContent).toMatchObject({ shared: false, reason });
     expect(changes(calls)).toEqual([]);
   });
 
@@ -96,6 +102,7 @@ describe('what only the person decides', () => {
     });
     const res = await call(client, 'cloud_delete_doc', { id: DOC_ID });
     expect(res.isError).toBe(true);
+    expect(res.structuredContent).toEqual({ deleted: false, reason: 'unanswered', url: `${SERVER}/#/` });
     expect(changes(calls)).toEqual([]);
   });
 
@@ -103,16 +110,16 @@ describe('what only the person decides', () => {
     const { client, calls } = await start();
     const deleted = await call(client, 'cloud_delete_doc', { id: DOC_ID, confirm: true, force: true });
     expect(deleted.isError).toBe(true);
-    expect(text(deleted)).toMatch(/no sabe hacerle preguntas.*no se borró nada.*http:\/\/oak\.test:4999\/#\/$/);
+    expect(deleted.structuredContent).toEqual({ deleted: false, reason: 'cannot_ask', url: `${SERVER}/#/` });
     const shared = await call(client, 'cloud_share_doc', { id: DOC_ID, role: 'edit', confirm: true });
     expect(shared.isError).toBe(true);
-    expect(text(shared)).toContain(`${SERVER}/#/d/${DOC_ID}`);
+    expect(shared.structuredContent).toEqual({ shared: false, reason: 'cannot_ask', url: `${SERVER}/#/d/${DOC_ID}` });
     expect(changes(calls)).toEqual([]);
   });
 
   it('shares with the role and the days that the person read', async () => {
     const { client, calls, questions } = await start({ person: () => YES });
-    expect(text(await call(client, 'cloud_share_doc', { id: DOC_ID, role: 'edit', expiresInDays: 7 }))).toContain(`${SERVER}/#/s/${TOKEN}`);
+    expect((await call(client, 'cloud_share_doc', { id: DOC_ID, role: 'edit', expiresInDays: 7 })).structuredContent).toEqual({ shared: true, url: `${SERVER}/#/s/${TOKEN}`, role: 'edit', expiresInDays: 7 });
     expect(questions[0]).toMatch(/Cualquiera que tenga el enlace podrá verlo y CAMBIARLO\. El enlace vence en 7 días\./);
     await call(client, 'cloud_share_doc', { id: DOC_ID, role: 'view' });
     expect(questions[1]).toMatch(/podrá verlo, sin cambiarlo\. El enlace no vence\./);
@@ -175,7 +182,7 @@ describe('what only the person decides', () => {
 describe('cloud_rename_doc', () => {
   it('changes the name in the list', async () => {
     const { client, calls } = await start();
-    expect(text(await call(client, 'cloud_rename_doc', { id: DOC_ID, title: '  Pedidos 2027 ' }))).toContain('"Pedidos 2027"');
+    expect((await call(client, 'cloud_rename_doc', { id: DOC_ID, title: '  Pedidos 2027 ' })).structuredContent).toEqual({ id: DOC_ID, title: 'Pedidos 2027' });
     expect(changes(calls)).toEqual([{ method: 'PATCH', path: DOC_PATH, body: { title: 'Pedidos 2027' } }]);
     expect((await call(client, 'cloud_rename_doc', { id: DOC_ID, title: '  ' })).isError).toBe(true);
   });
@@ -188,12 +195,12 @@ const CASES: JsonObject = {
 };
 const PAGES: JsonObject = { type: 'pages', pages: [{ id: 'uno', name: 'Uno', diagram: FLOW }, { id: 'dos', name: 'Dos', diagram: { ...FLOW, title: 'La otra' } }] };
 
-async function look(client: Client, args: Record<string, unknown> = {}): Promise<{ said: string; png: Buffer }> {
+async function look(client: Client, args: Record<string, unknown> = {}): Promise<{ said: CallToolResult['structuredContent']; png: Buffer }> {
   const res = await call(client, 'cloud_look', { id: DOC_ID, ...args });
   expect(res.isError ?? false, text(res)).toBe(false);
   const image = res.content.find((part) => part.type === 'image');
   if (image?.type !== 'image') throw new Error('no image');
-  return { said: text(res), png: Buffer.from(image.data, 'base64') };
+  return { said: res.structuredContent, png: Buffer.from(image.data, 'base64') };
 }
 
 const temporary = async (): Promise<string[]> => (await readdir(tmpdir())).filter((name) => name.startsWith('open-arch-kit-look-'));
@@ -203,7 +210,7 @@ describe('cloud_look', () => {
     const before = await temporary();
     const { client } = await start();
     const { said, png } = await look(client);
-    expect(said).toMatch(/^flow · "Pedido" · \d+×\d+ px$/);
+    expect(said).toEqual({ id: DOC_ID, type: 'flow', title: 'Pedido', width: expect.any(Number), height: expect.any(Number) });
     expect(png.subarray(1, 4).toString()).toBe('PNG');
     expect((await look(client, { theme: 'dark' })).png.equals(png)).toBe(false);
     expect((await temporary()).filter((name) => !before.includes(name))).toEqual([]);
@@ -211,41 +218,43 @@ describe('cloud_look', () => {
 
   it('gives a page, and names the pages when it does not exist', async () => {
     const { client } = await start({ content: PAGES });
-    expect((await look(client, { page: 'dos' })).said).toMatch(/^flow · "La otra" · página dos · /);
+    expect((await look(client, { page: 'dos' })).said).toMatchObject({ type: 'flow', title: 'La otra', page: 'dos' });
     const lost = await call(client, 'cloud_look', { id: DOC_ID, page: 'tres' });
     expect(lost.isError).toBe(true);
-    expect(text(lost)).toContain('Páginas: uno, dos.');
+    expect(text(lost)).toContain('Pages: uno, dos.');
   }, 60_000);
 
   it('gives how a case ends, which is not the whole drawing', async () => {
     const { client } = await start({ content: CASES });
     const [whole, end] = [await look(client), await look(client, { scenario: 'caido' })];
-    expect(end.said).toContain('final del escenario caido');
+    expect(end.said).toMatchObject({ scenario: 'caido' });
     expect(end.png.equals(whole.png)).toBe(false);
     const lost = await call(client, 'cloud_look', { id: DOC_ID, scenario: 'otro' });
     expect(lost.isError).toBe(true);
-    expect(text(lost)).toContain('Escenarios: caido.');
+    expect(text(lost)).toContain('Scenarios: caido.');
   }, 60_000);
 
   it('gives a part of a large drawing from near, and says when the whole one is too small to read', async () => {
     const nodes = Array.from({ length: 60 }, (_, i) => ({ id: `n${i}`, label: `Paso ${i}` }));
     const { client } = await start({ content: { type: 'flow', nodes, edges: nodes.slice(1).map(({ id }, i) => ({ from: `n${i}`, to: id })) } });
-    expect((await look(client)).said).toMatch(/reducida al \d+ % y los textos no se leen/);
+    const whole = (await look(client)).said;
+    expect(whole).toMatchObject({ textReadable: false, scale: expect.any(Number) });
+    expect(Number(whole?.scale)).toBeLessThan(0.6);
     const { said, png } = await look(client, { part: ['n30', 'n31'] });
-    expect(said).toMatch(/^flow · \d+×\d+ px, la parte de n30, n31 de un dibujo de \d+×\d+ px$/);
+    expect(said).toEqual({ id: DOC_ID, type: 'flow', width: expect.any(Number), height: expect.any(Number), part: ['n30', 'n31'], whole: { width: whole?.width, height: whole?.height } });
     expect(png.readUInt32BE(16)).toBeLessThan(1500);
     const lost = await call(client, 'cloud_look', { id: DOC_ID, part: ['nadie'] });
-    expect(text(lost)).toContain('ninguna caja "nadie"');
+    expect(lost.structuredContent).toMatchObject({ error: { message: expect.stringContaining('no box "nadie"') } });
   }, 60_000);
 
   it('tells what the drawing left out', async () => {
     const { client } = await start({ content: { ...FLOW, format: 2, nodes: [{ id: 'a', label: 'A', class: 'nope' }, { id: 'b', label: 'B' }] } });
-    expect((await look(client)).said).toMatch(/Avisos:\n- .*nope/);
+    expect((await look(client)).said).toMatchObject({ warnings: [{ path: expect.any(String), message: expect.stringContaining('nope') }] });
   }, 60_000);
 
   it('says in its description that a still image shows everything', async () => {
     const { client } = await start();
     const tool = (await client.listTools()).tools.find(({ name }) => name === 'cloud_look');
-    expect(tool?.description).toMatch(/imagen quieta muestra todo/);
+    expect(tool?.description).toMatch(/still image shows everything/);
   });
 });

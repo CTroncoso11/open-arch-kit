@@ -1,30 +1,30 @@
 /** What format 4 is for, with one short example: the instructions, the prompts and the guide of the agents say the same. */
 export const FOUR_ADVICE =
-  'Lo que se repite se escribe una vez (format 4; los comandos value_define, template_define, transition_define, effect_define y package_edit lo ponen solos): una cadena `web -> api -> db : lee` es una conexión por cada flecha; una constante `value version "2.1"` se usa como `{{version}}` en títulos y etiquetas; una plantilla `template servicio [tech: nestjs]` da sus campos a las cajas con `[as: servicio]`, por ejemplo `api "API {{version}}" [as: servicio]`.';
+  'What repeats is written once (format 4; the commands value_define, template_define, transition_define, effect_define and package_edit set it by themselves): a chain `web -> api -> db : reads` is one connection for each arrow; a constant `value version "2.1"` is used as `{{version}}` in titles and labels; a template `template service [tech: nestjs]` gives its fields to the boxes with `[as: service]`, for example `api "API {{version}}" [as: service]`.';
 
 /** The commands of format 4: what closes its chapter, for the two formats. */
 export const FOUR_NOTE = `
-### Comandos de format 4
-Suben solos el \`format\`, que nunca se baja.
+### Commands of format 4
+They raise the \`format\` by themselves, and it is never lowered.
 
-- Constante: \`value_define\`. Plantilla: \`template_define\`; \`from_box\` la hace con una caja que ya existe, y \`set_fields\` con \`as\` la pone en una caja.
-- Estilo basado en otro: \`style_rule\` con \`set_base\`. Transición: \`transition_define\`. Efecto: \`effect_define\`. Aros, luz y chispas: \`motion_define\`.
-- Paquete: \`package_edit\` agrega la copia de un \`.oakpack\`, la actualiza entera y la quita. No cambies una copia a mano.
+- Constant: \`value_define\`. Template: \`template_define\`; \`from_box\` makes it from a box that exists, and \`set_fields\` with \`as\` gives it to a box.
+- Style based on another: \`style_rule\` with \`set_base\`. Transition: \`transition_define\`. Effect: \`effect_define\`. Rings, light and sparks: \`motion_define\`.
+- Package: \`package_edit\` adds the copy of an \`.oakpack\`, updates it whole and removes it. Do not change a copy by hand.
 
-Usa una plantilla o un estilo cuando dos o más cajas repitan los mismos campos, y una constante cuando un mismo texto esté en varios lugares. Lo que se usa una sola vez va en su elemento.
+Use a template or a style when two or more boxes repeat the same fields, and a constant when the same text is in several places. What is used only once goes on its element.
 `;
 
 /** How to change a diagram with commands: the end of the chapter `commands`. */
 export const COMMANDS_NOTE =
-  '\n\n## Comandos para cambiar un diagrama\n' +
-  'Hacen lo mismo que el editor y suben solos el `format` cuando hace falta. Varios van juntos en una llamada, como operaciones `{ "op": "command", "name": "…", "args": { … }, "page": "p1" }` de `canvas_edit` (un archivo) o de `cloud_edit_doc` (un documento de la cuenta); en el asistente del editor van en `run_commands`. Antes de usar uno, pide sus argumentos con `command_help`. Si tienes el comando como herramienta propia, llámala directo.\n' +
-  '\n## Formas y tamaño\n`list_shapes` lista el catálogo de formas (para `add_node` con `shape`); `resize` redimensiona nodos, formas libres y nodos de mapa mental.\n' +
-  '\n## Aspecto y movimiento con comandos\n' +
-  '1. Aspecto: `style_rule` crea estilos y colores con nombre; `style` pone `class` en los elementos. `look_apply` cambia de una vez el fondo, las zonas, las cajas y las líneas de cualquier tipo.\n' +
-  '2. Animación propia: `motion_define` (`set`, con `durationMs` y `frames`). Siempre en marcha: `motion` en un elemento o en un estilo. En un momento: la acción `play`.\n' +
-  '3. Paquetes: `packet_define` (`set_packet`; `set_icon` guarda un icono propio, que se usa como `own:<nombre>`). Siempre por una conexión: `carry`. En un momento: la acción `send`.\n' +
-  '4. Pasos: `animation_edit`. `set` con `preset: "scene"` mueve solo las acciones; `add_step` agrega un paso; `add_action` pone en él `send`, `play`, `set`, `show`, `hide` o `run`. Lo que va en `then` empieza cuando termina la acción que lo lleva; las de una misma lista empiezan juntas. Para poner, cambiar, mover o quitar una acción se dice su lugar en el paso, contando desde 0 (`[0, 1]`: la segunda de las que van dentro de la primera): `path` dentro de los `args` de un comando (`actionPath` si es una herramienta propia).\n\n' +
-  'Antes de dar algo por hecho: mira los problemas que devuelve el cambio (`validate` dice cada error con su línea y cómo arreglarlo), y `explain_element` con `id: "animate"` dice qué pasa en cada paso y en qué milisegundo (`motion <nombre>`, `packet <nombre>` y `style <nombre>` dicen quién los usa). La imagen quieta muestra todo y ningún paquete en viaje; `render_diagram` con `formats` `gif`, `mp4`, `svg-animated` o `html` da el movimiento.\n';
+  '\n\n## Commands to change a diagram\n' +
+  'They do the same as the editor and raise the `format` by themselves when it is needed. Several go together in one call, as operations `{ "op": "command", "name": "…", "args": { … }, "page": "p1" }` of `canvas_edit` (a file) or of `cloud_edit_doc` (a document of the account); in the assistant of the editor they go in `run_commands`. Before you use one, ask for its arguments with `command_help`. If you have the command as a tool of its own, call it directly.\n' +
+  '\n## Shapes and size\n`list_shapes` lists the catalog of shapes (for `add_node` with `shape`); `resize` resizes nodes, free shapes and mind map nodes.\n' +
+  '\n## Look and movement with commands\n' +
+  '1. Look: `style_rule` creates named styles and colors; `style` puts `class` on the elements. `look_apply` changes the background, the zones, the boxes and the lines of any type at once.\n' +
+  '2. Own animation: `motion_define` (`set`, with `durationMs` and `frames`). Always running: `motion` on an element or in a style. At one moment: the action `play`.\n' +
+  '3. Packets: `packet_define` (`set_packet`; `set_icon` saves an own icon, used as `own:<name>`). Always along a connection: `carry`. At one moment: the action `send`.\n' +
+  '4. Steps: `animation_edit`. `set` with `preset: "scene"` moves only the actions; `add_step` adds a step; `add_action` puts `send`, `play`, `set`, `show`, `hide` or `run` in it. What goes in `then` starts when the action that holds it ends; those of one list start together. To put, change, move or remove an action, say its place in the step, counting from 0 (`[0, 1]`: the second of those inside the first one): `path` inside the `args` of a command (`actionPath` if it is a tool of its own).\n\n' +
+  'Before you take something as done: look at the problems that the change gives back (`validate` gives each error with its line and how to fix it), and `explain_element` with `id: "animate"` gives what happens in each step and at which millisecond (`motion <name>`, `packet <name>` and `style <name>` give who uses them). The still image shows everything and no packet on its way; `render_diagram` with `formats` `gif`, `mp4`, `svg-animated` or `html` gives the movement.\n';
 
 /** What goes after docs/GUIDE.md and docs/DSL.md wherever the whole guide is served. */
 export const GUIDE_TOOLS_NOTE = FOUR_NOTE + COMMANDS_NOTE;

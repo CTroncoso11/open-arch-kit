@@ -23,7 +23,7 @@ async function endOfCase(spec: DiagramSpec, rendered: RenderedDiagram, theme: Ex
   const html = lookHtml(diagramPageHtml(spec, { ...rendered, svg: applyMotion(rendered.svg, motion) }), { theme });
   const [start, end] = await htmlToFrames(html, { selector: SHEET, scale, transparent: false, fps: 1 / Math.max(seconds, 1), seconds, once: true });
   const png = end ?? start;
-  if (!png) throw new Error('No se pudo sacar la imagen del escenario.');
+  if (!png) throw new Error('The image of the scenario could not be made.');
   return png;
 }
 
@@ -40,9 +40,9 @@ async function stillOf(spec: DiagramSpec, rendered: RenderedDiagram, theme: Expo
 /** The image of a document that lives in no file, and what the drawing says about it. */
 export async function lookAt(doc: JsonObject, name: string, options: LookOptions = {}): Promise<Look> {
   const { scenario, theme } = options;
-  const { spec, rendered, text } = await drawingFor(doc, name, options);
+  const { spec, rendered, data } = await drawingFor(doc, name, options);
   const { width, height } = rendered;
   const scale = Math.min(MAX_SCALE, LONGEST_SIDE / Math.max(width, height));
   const png = scenario === undefined ? await stillOf(spec, rendered, theme, scale) : await endOfCase(asCase(spec, scenario), rendered, theme, scale);
-  return { png, text: text + smallNote(scale) };
+  return { png, data: { ...data, ...smallNote(scale) } };
 }

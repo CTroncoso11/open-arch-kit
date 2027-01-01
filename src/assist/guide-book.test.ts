@@ -47,7 +47,7 @@ describe.each(DOCS)('the %s reference by chapters', (format, topic, file) => {
     expect(text).toContain(chapterOf(book, 'styles')?.text);
     expect(text).not.toContain(chapterOf(book, 'gantt')?.text);
     expect(text).not.toContain(chapterOf(book, 'motion')?.text);
-    expect(text).not.toContain('## Tipos de diagrama');
+    expect(text).not.toContain('## Types of diagram');
   });
 
   test('gives every part of the data, the motion and the pages', () => {
@@ -60,7 +60,7 @@ describe.each(DOCS)('the %s reference by chapters', (format, topic, file) => {
   test('offers the types when the diagram has none', () => {
     for (const type of [undefined, 'nothing']) {
       const text = guideFor(book, type ? { type } : {});
-      expect(text).toContain('## Tipos de diagrama');
+      expect(text).toContain('## Types of diagram');
       expect(text).toContain('- gantt: ');
       expect(text).not.toContain('- styles: ');
     }
@@ -69,23 +69,21 @@ describe.each(DOCS)('the %s reference by chapters', (format, topic, file) => {
   test('is what the tool answers', () => {
     expect(guideBookOf(topic)).toBe(guideBookOf(topic));
     const start = guideAnswer(topic);
-    expect(start).toContain(book.core);
-    expect(start).toContain(book.index);
-    expect(start).toContain('chapter: "all"');
-    expect(guideAnswer(topic, 'all')).toBe(guideText(topic));
-    expect(guideAnswer(topic, 'gantt')).toBe(chapterOf(book, 'gantt')?.text);
-    expect(guideAnswer(topic, 'core')).toBe(book.core);
+    expect(start.text).toBe(book.core);
+    expect(start.chapters?.map(({ id, teaches }) => `- ${id}: ${teaches}`).join('\n')).toBe(book.index);
+    expect(guideAnswer(topic, 'all').text).toBe(guideText(topic));
+    expect(guideAnswer(topic, 'gantt').text).toBe(chapterOf(book, 'gantt')?.text);
+    expect(guideAnswer(topic, 'core').text).toBe(book.core);
   });
 
   test('says which chapter is alike', () => {
-    expect(guideAnswer(topic, 'stile')).toContain('styles');
-    expect(guideAnswer(topic, 'stile')).toContain('No hay un capítulo «stile»');
+    expect(() => guideAnswer(topic, 'stile')).toThrow(/There is no chapter "stile".*Alike: .*styles/);
   });
 });
 
 describe('a new heading', () => {
   test('is told, and its text stays with the part before it', () => {
-    const source = '# Lenguaje `.oak` — referencia\n## gantt\nuno\n## Algo nuevo\n```\n# no es título\n```\n';
+    const source = '# The `.oak` language — reference\n## gantt\nuno\n## Algo nuevo\n```\n# no es título\n```\n';
     expect(unlistedHeadings('oak', source)).toEqual(['Algo nuevo']);
     expect(chapterOf(guideBook('oak', source), 'gantt')?.text).toContain('# no es título');
   });
@@ -98,5 +96,5 @@ describe('a new heading', () => {
 test('the data of the long .oak part is cut again', () => {
   const ids = guideBookOf('dsl').chapters.map(({ id }) => id);
   expect(ids).toEqual(expect.arrayContaining(['data-tables', 'data-messages', 'data-actions', 'data-cases']));
-  expect(guideAnswer('dsl', 'data')).toContain('data-tables');
+  expect(() => guideAnswer('dsl', 'data')).toThrow('data-tables');
 });

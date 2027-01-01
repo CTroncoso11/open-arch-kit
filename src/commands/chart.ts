@@ -39,83 +39,83 @@ const selectorIndex = (): z.ZodNumber =>
 const nameOrIndex = (): z.ZodType<Selector> =>
   z.union([selectorName(), selectorIndex()], { error: () => commandsTexts().chart.selector });
 
-const SeriesSelector = nameOrIndex().describe('Serie: nombre exacto o índice (0 = la primera).');
-const CategorySelector = nameOrIndex().describe('Categoría: nombre exacto o índice (0 = la primera).');
+const SeriesSelector = nameOrIndex().describe('Series: exact name or index (0 = the first).');
+const CategorySelector = nameOrIndex().describe('Category: exact name or index (0 = the first).');
 const selectorListSchema = (list: 'seriesList' | 'categoryList'): z.ZodType<Selector | Selector[]> =>
   z.union([nameOrIndex(), z.array(nameOrIndex(), { error: () => commandsTexts().chart[list].list }).min(1, { error: () => commandsTexts().chart[list].atLeastOne })], {
     error: () => commandsTexts().chart[list].invalid,
   });
-const SeriesSelectorList = selectorListSchema('seriesList').describe('Serie o series a eliminar: nombre exacto o índice, una o una lista.');
-const CategorySelectorList = selectorListSchema('categoryList').describe('Categoría o categorías a eliminar: nombre exacto o índice, una o una lista.');
+const SeriesSelectorList = selectorListSchema('seriesList').describe('Series to remove: exact name or index, one or a list.');
+const CategorySelectorList = selectorListSchema('categoryList').describe('Categories to remove: exact name or index, one or a list.');
 
 const numberList = (description: string): z.ZodArray<z.ZodNumber> =>
   z.array(z.number({ error: () => commandsTexts().chart.eachNumber }), { error: () => commandsTexts().chart.numberList }).describe(description);
 
 const ValueAction = z.object({
-  action: z.literal('value').describe('Cambia un valor de una serie y categoría.'),
+  action: z.literal('value').describe('Change one value of a series and category.'),
   series: SeriesSelector,
   category: CategorySelector,
-  value: z.number({ error: () => commandsTexts().schema.number }).describe('Valor numérico nuevo; si la serie es más corta se completa con ceros.'),
+  value: z.number({ error: () => commandsTexts().schema.number }).describe('New numeric value; a shorter series is padded with zeros.'),
 });
 
 const ValuesAction = z.object({
-  action: z.literal('values').describe('Reemplaza los valores completos de una serie.'),
+  action: z.literal('values').describe('Replace all the values of a series.'),
   series: SeriesSelector,
-  values: numberList('Valores en orden de categorías; los faltantes se completan con 0.'),
+  values: numberList('Values in category order; missing ones are filled with 0.'),
 });
 
 const AddCategoryAction = z.object({
-  action: z.literal('add_category').describe('Inserta una categoría nueva.'),
+  action: z.literal('add_category').describe('Insert a new category.'),
   at: z
     .number({ error: () => commandsTexts().schema.integer })
     .int({ error: () => commandsTexts().schema.integer })
     .min(0, { error: () => commandsTexts().schema.nonNegative })
     .optional()
-    .describe('Posición donde insertar la categoría (0 = al inicio; por defecto al final).'),
-  name: z.string({ error: () => commandsTexts().schema.text }).min(1, { error: () => commandsTexts().schema.notEmpty }).describe('Nombre de la categoría nueva.'),
+    .describe('Position where to insert the category (0 = at the start; default at the end).'),
+  name: z.string({ error: () => commandsTexts().schema.text }).min(1, { error: () => commandsTexts().schema.notEmpty }).describe('Name of the new category.'),
 });
 
 const AddSeriesAction = z.object({
-  action: z.literal('add_series').describe('Agrega una serie nueva al final.'),
-  name: z.string({ error: () => commandsTexts().schema.text }).min(1, { error: () => commandsTexts().schema.notEmpty }).describe('Nombre de la serie nueva.'),
-  values: numberList('Valores en orden de categorías; los faltantes se completan con 0.').optional(),
+  action: z.literal('add_series').describe('Add a new series at the end.'),
+  name: z.string({ error: () => commandsTexts().schema.text }).min(1, { error: () => commandsTexts().schema.notEmpty }).describe('Name of the new series.'),
+  values: numberList('Values in category order; missing ones are filled with 0.').optional(),
 });
 
 const RemoveAction = z.object({
-  action: z.literal('remove').describe('Elimina series y/o categorías.'),
+  action: z.literal('remove').describe('Remove series and/or categories.'),
   series: SeriesSelectorList.optional(),
   categories: CategorySelectorList.optional(),
 });
 
 const RenameAction = z.object({
-  action: z.literal('rename').describe('Renombra una serie o una categoría.'),
-  series: SeriesSelector.optional().describe('Serie a renombrar; indica series o category, no ambos.'),
-  category: CategorySelector.optional().describe('Categoría a renombrar; indica series o category, no ambos.'),
-  name: z.string({ error: () => commandsTexts().schema.text }).describe('Nombre nuevo.'),
+  action: z.literal('rename').describe('Rename a series or a category.'),
+  series: SeriesSelector.optional().describe('Series to rename; give series or category, not both.'),
+  category: CategorySelector.optional().describe('Category to rename; give series or category, not both.'),
+  name: z.string({ error: () => commandsTexts().schema.text }).describe('New name.'),
 });
 
 const KindAction = z.object({
-  action: z.literal('kind').describe('Cambia el tipo de gráfico.'),
-  kind: z.enum(CHART_KINDS, { error: () => commandsTexts().chart.badKind(CHART_KINDS.join(', ')) }).describe(`Tipo de gráfico: ${CHART_KINDS.join(', ')}.`),
+  action: z.literal('kind').describe('Change the chart type.'),
+  kind: z.enum(CHART_KINDS, { error: () => commandsTexts().chart.badKind(CHART_KINDS.join(', ')) }).describe(`Chart type: ${CHART_KINDS.join(', ')}.`),
 });
 
 const QUERY_HELP =
-  'Qué lee de una tabla de datos (dataset_edit): { from, by?, sum? | avg? | count?, split?, x?, y?, color?, size?, max?, steps?, sort? (value, name), top? }. scatter usa x e y; heatmap, x, y y sum, avg o count. null deja escritos los valores que se ven.';
+  'What it reads from a data table (dataset_edit): { from, by?, sum? | avg? | count?, split?, x?, y?, color?, size?, max?, steps?, sort? (value, name), top? }. scatter uses x and y; heatmap uses x, y and sum, avg or count. null leaves the visible values written.';
 const DataAction = z.object({
-  action: z.literal('data').describe('Une el gráfico a una tabla de datos, o lo separa.'),
+  action: z.literal('data').describe('Link the chart to a data table, or unlink it.'),
   data: QuerySchema.nullable(),
 });
 
 const PointSchema = z.object({ x: z.number(), y: z.number(), group: z.string().optional(), size: z.number().optional(), label: z.string().optional() });
-const Points = z.array(PointSchema).describe('Puntos de un scatter: { x, y, group?, size?, label? }. Reemplaza todos.');
-const PointsAction = z.object({ action: z.literal('points').describe('Pone los puntos de un scatter.'), points: Points });
+const Points = z.array(PointSchema).describe('Points of a scatter: { x, y, group?, size?, label? }. Replaces all.');
+const PointsAction = z.object({ action: z.literal('points').describe('Set the points of a scatter.'), points: Points });
 
 const plainPoint = (point: z.output<typeof PointSchema>): JsonObject => Object.fromEntries(Object.entries(point).flatMap(([key, value]) => (value === undefined ? [] : [[key, value]])));
 
 const Matrix = z
   .object({ x: z.array(z.string()), y: z.array(z.string()), values: z.array(z.array(z.number().nullable())) })
-  .describe('Matriz de un heatmap: columnas x, filas y, y values[fila][columna] (null: sin dato).');
-const MatrixAction = z.object({ action: z.literal('matrix').describe('Pone la matriz de un heatmap.'), matrix: Matrix });
+  .describe('Matrix of a heatmap: columns x, rows y, and values[row][column] (null: no data).');
+const MatrixAction = z.object({ action: z.literal('matrix').describe('Set the matrix of a heatmap.'), matrix: Matrix });
 
 const ChartEditArgsSchema = z.discriminatedUnion(
   'action',
@@ -128,12 +128,12 @@ const chartEditShape = {
     .enum(['value', 'values', 'add_category', 'add_series', 'remove', 'rename', 'kind', 'data', 'points', 'matrix'], {
       error: () => commandsTexts().chart.badAction,
     })
-    .describe('Acción: value, values, add_category, add_series, remove, rename, kind, data, points o matrix.'),
+    .describe('Action: value, values, add_category, add_series, remove, rename, kind, data, points or matrix.'),
   series: SeriesSelectorList.optional(),
   categories: CategorySelectorList.optional(),
   category: CategorySelector.optional(),
   value: z.number({ error: () => commandsTexts().schema.number }).optional(),
-  values: numberList('Valores en orden de categorías; los faltantes se completan con 0.').optional(),
+  values: numberList('Values in category order; missing ones are filled with 0.').optional(),
   at: z.number({ error: () => commandsTexts().schema.integer }).int({ error: () => commandsTexts().schema.integer }).min(0, { error: () => commandsTexts().schema.nonNegative }).optional(),
   name: z.string({ error: () => commandsTexts().schema.text }).optional(),
   kind: z.enum(CHART_KINDS, { error: () => commandsTexts().chart.badKind(CHART_KINDS.join(', ')) }).optional(),
@@ -267,9 +267,9 @@ const WRITTEN_VALUES: readonly string[] = ['value', 'values', 'add_category', 'a
 
 export const chartEditCommand = defineCommand({
   name: 'chart_edit',
-  title: 'Editar gráfico',
+  title: 'Edit chart',
   description:
-    'Edita los datos, la estructura o el tipo de un gráfico (diagrama con type "chart") con una acción por paso: value cambia un valor de una serie y una categoría (por nombre exacto o índice, 0 = primero) con las reglas del editor (si la serie es más corta se completa con ceros y un valor igual no cambia nada); values reemplaza los valores de una serie completa en orden de categorías (los faltantes se completan con 0 y no se aceptan más valores que categorías); add_category inserta una categoría en la posición at (por defecto al final) con su nombre y pone 0 en cada serie; add_series agrega una serie al final con su nombre y values (los faltantes se completan con 0); remove elimina una o varias series y/o categorías por nombre o índice, borrando también la columna de cada serie, y nunca deja el gráfico sin series o sin categorías; rename cambia el nombre de una serie o de una categoría (indica series o category, no ambos); kind cambia el tipo de gráfico (bar, hbar, stacked, line, area, pie, donut, combo, scatter, radar, funnel, heatmap); data lo une a una tabla de datos, y null deja escritos los valores que se ven; points pone los puntos y deja el gráfico en scatter; matrix pone la matriz y lo deja en heatmap. No aplica a otros tipos de diagrama. Un solo paso deshacible.',
+    'Edit the data, structure or type of a chart (diagram with type "chart") with one action per step: value changes one value of a series and a category (by exact name or index, 0 = first) with the editor rules (a shorter series is padded with zeros and an equal value changes nothing); values replaces all the values of a series in category order (missing ones are filled with 0 and more values than categories are not accepted); add_category inserts a category at position at (default at the end) with its name and puts 0 in each series; add_series adds a series at the end with its name and values (missing ones are filled with 0); remove deletes one or several series and/or categories by name or index, also deleting the column of each series, and never leaves the chart without series or categories; rename changes the name of a series or a category (give series or category, not both); kind changes the chart type (bar, hbar, stacked, line, area, pie, donut, combo, scatter, radar, funnel, heatmap); data links it to a data table, and null leaves the visible values written; points sets the points and makes the chart a scatter; matrix sets the matrix and makes it a heatmap. Does not apply to other diagram types. One undoable step.',
   args: ChartEditArgsSchema,
   toolShape: chartEditShape,
   scope: 'diagram',
@@ -407,9 +407,9 @@ export const chartEditCommand = defineCommand({
 
 const Coordinate = z.number({ error: () => commandsTexts().schema.number });
 const ShapeArgs = {
-  kind: z.enum(CHART_KINDS, { error: () => commandsTexts().chart.badKind(CHART_KINDS.join(', ')) }).optional().describe(`Tipo de gráfico: ${CHART_KINDS.join(', ')}.`),
+  kind: z.enum(CHART_KINDS, { error: () => commandsTexts().chart.badKind(CHART_KINDS.join(', ')) }).optional().describe(`Chart type: ${CHART_KINDS.join(', ')}.`),
   data: JsonObjectSchema.optional().describe(QUERY_HELP),
-  title: z.string().optional().describe('Título del gráfico.'),
+  title: z.string().optional().describe('Title of the chart.'),
 };
 const ChartShapeArgsSchema = z.discriminatedUnion(
   'action',
@@ -468,13 +468,13 @@ function setShape(doc: JsonObject, args: Extract<ChartShapeArgs, { action: 'set'
 
 const chartShapeCommand = defineCommand({
   name: 'chart_shape',
-  title: 'Gráfico junto al diagrama',
+  title: 'Chart next to the diagram',
   description:
-    'Pone o cambia un gráfico como forma libre junto a cualquier diagrama. insert {kind?, data?, title?, x?, y?}: lee la primera tabla del archivo (o data.from) y, si el archivo no tiene ninguna, crea una de prueba; sin x e y queda a la derecha del dibujo. set {id, kind?, data?, title?}: cambia el tipo (la consulta se ajusta a lo que ese tipo pide) o la consulta. Un solo paso deshacible.',
+    'Add or change a chart as a free shape next to any diagram. insert {kind?, data?, title?, x?, y?}: reads the first table of the file (or data.from) and, if the file has none, creates a sample one; without x and y it goes to the right of the drawing. set {id, kind?, data?, title?}: changes the type (the query adjusts to what that type asks for) or the query. One undoable step.',
   args: ChartShapeArgsSchema,
   toolShape: {
-    action: z.enum(['insert', 'set']).describe('insert o set.'),
-    id: z.string().optional().describe('Id de la forma (set).'),
+    action: z.enum(['insert', 'set']).describe('insert or set.'),
+    id: z.string().optional().describe('Id of the shape (set).'),
     ...ShapeArgs,
     x: Coordinate.optional(),
     y: Coordinate.optional(),

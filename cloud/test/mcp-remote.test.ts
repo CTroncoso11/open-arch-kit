@@ -29,6 +29,9 @@ const TOOLS = [
   'validate',
 ];
 
+/** What an answer says and is not the name of a tool. */
+const VALUES = ['cannot_ask'];
+
 let server: CloudApp;
 let ana: Client;
 let beto: Client;
@@ -85,7 +88,7 @@ describe('the tools of an app over the internet', () => {
     const commands = textOf(await call(client, 'command_help'));
     const words = [client.getInstructions() ?? '', ...tools.map(({ description }) => description ?? '')].join('\n');
     const named = [...new Set(words.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? [])];
-    expect(named.filter((name) => !TOOLS.includes(name) && !commands.includes(name))).toEqual([]);
+    expect(named.filter((name) => ![...TOOLS, ...VALUES].includes(name) && !commands.includes(name))).toEqual([]);
   });
 
   it('do not read a file of the server, whatever way it is asked', async () => {
@@ -104,12 +107,12 @@ describe('the tools of an app over the internet', () => {
 describe('a diagram from an app', () => {
   it('is made, seen, changed and kept in the account of the person', async () => {
     const client = await enter(anaApp);
-    const made = textOf(await call(client, 'cloud_create_doc', { title: 'Compra', text: 'flow right\nstart s\nnode a "Pagar"\nend e\ns -> a\na -> e' }));
-    const id = /id (\S+)/.exec(made)?.[1] ?? '';
-    expect(made).toContain(`${server.url}/#/d/${id}`);
+    const { structuredContent: made } = await call(client, 'cloud_create_doc', { title: 'Compra', text: 'flow right\nstart s\nnode a "Pagar"\nend e\ns -> a\na -> e' });
+    const id = String(made?.id);
+    expect(made).toMatchObject({ title: 'Compra', type: 'flow', url: `${server.url}/#/d/${id}` });
 
     const changed = await call(client, 'cloud_edit_doc', { id, ops: [{ op: 'command', name: 'set_text', args: { id: 'a', text: 'Cobrar' } }] });
-    expect(textOf(changed)).toContain(id);
+    expect(changed.structuredContent).toMatchObject({ id, changed: true, done: [{ command: 'set_text', ids: ['a'] }] });
     expect(changed.isError ?? false, textOf(changed)).toBe(false);
     expect(textOf(await call(client, 'cloud_read_doc', { id }))).toContain('Cobrar');
 
@@ -124,7 +127,7 @@ describe('a diagram from an app', () => {
   it('is not seen, changed or listed by the app of another person', async () => {
     const { id } = await createDoc(ana);
     const client = await enter(await connectApp(beto));
-    expect(textOf(await call(client, 'cloud_list_docs'))).toBe('No hay documentos.');
+    expect((await call(client, 'cloud_list_docs')).structuredContent).toEqual({ docs: [] });
     for (const [name, args] of [
       ['cloud_read_doc', {}],
       ['cloud_look', {}],
@@ -136,6 +139,8 @@ describe('a diagram from an app', () => {
       const answer = await call(client, name, { id, ...args });
       expect(answer.isError, name).toBe(true);
       expect(textOf(answer), name).not.toContain('Recibir');
+      // The reason of the server comes in the language of the agent.
+      if (name === 'cloud_versions') expect(textOf(answer)).toMatch(/the server answered HTTP 404: The document/);
     }
     expect(await ana.json('GET', `/api/cloud/docs/${id}`)).toMatchObject({ title: 'Pedido' });
   });
@@ -145,8 +150,8 @@ describe('a diagram from an app', () => {
     const client = await enter(anaApp);
     const [deleted, shared] = [await call(client, 'cloud_delete_doc', { id }), await call(client, 'cloud_share_doc', { id, role: 'view' })];
     expect([deleted.isError, shared.isError]).toEqual([true, true]);
-    expect(textOf(deleted)).toMatch(new RegExp(`no se borró nada.*${server.url}/#/`));
-    expect(textOf(shared)).toContain(`${server.url}/#/d/${id}`);
+    expect(deleted.structuredContent).toEqual({ deleted: false, reason: 'cannot_ask', url: `${server.url}/#/` });
+    expect(shared.structuredContent).toEqual({ shared: false, reason: 'cannot_ask', url: `${server.url}/#/d/${id}` });
     expect(await ana.status('GET', `/api/cloud/docs/${id}`)).toBe(200);
     expect(await ana.json('GET', `/api/cloud/docs/${id}/links`)).toEqual([]);
   });
@@ -203,7 +208,8 @@ describe('a request that is too much', () => {
       const body = JSON.stringify({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'validate', arguments: { spec: flowOf(2000) } } });
       for (let i = 0; i < 2; i++) {
         const res = await fetch(`${small.url}/mcp`, { method: 'POST', headers, body });
-        expect([res.status, await res.json()]).toEqual([200, { jsonrpc: '2.0', id: 7, result: { isError: true, content: [{ type: 'text', text: expect.stringContaining('más memoria') }] } }]);
+        const error = { code: 'failed', message: expect.stringContaining('more memory') };
+        expect([res.status, await res.json()]).toEqual([200, { jsonrpc: '2.0', id: 7, result: { isError: true, content: [{ type: 'text', text: expect.stringContaining('more memory') }], structuredContent: { error } } }]);
       }
       expect((await fetch(`${small.url}/api/cloud/config`)).status).toBe(200);
     } finally {
@@ -215,8 +221,8 @@ describe('a request that is too much', () => {
     const client = await enter(anaApp);
     const long = await call(client, 'validate', { text: `flow right\n${'zz '.repeat(60_000)}` });
     expect(long.isError).toBe(true);
-    expect(textOf(long)).toMatch(/180011 letras.*hasta 150000/);
-    expect(textOf(await call(client, 'validate', { text: `flow right\n${'zz '.repeat(20_000)}` }))).toMatch(/línea de 60000 letras/);
+    expect(textOf(long)).toMatch(/180011 letters.*up to 150000/);
+    expect(textOf(await call(client, 'validate', { text: `flow right\n${'zz '.repeat(20_000)}` }))).toMatch(/line of 60000 letters/);
   });
 
   it('of two people does not stop a third one', async () => {
@@ -247,7 +253,7 @@ describe('a request that is too much', () => {
       const mine = await other?.('flow right\nnode a "Pagar"');
       expect(mine).toMatchObject({ status: 200, body: expect.not.stringContaining('isError') });
       expect(mine?.ms).toBeLessThan(15_000);
-      for (const answer of await Promise.all(crowd)) expect(answer?.body).not.toMatch(/Tardó más|más memoria|interrumpió/);
+      for (const answer of await Promise.all(crowd)) expect(answer?.body).not.toMatch(/It took more|more memory|interrupted/);
     } finally {
       await three.close();
     }
@@ -258,7 +264,7 @@ describe('a request that is too much', () => {
     const client = await enter(anaApp);
     for (const answer of [await call(client, 'cloud_look', { id }), await call(client, 'cloud_create_doc', { spec: flowOf(2600) })]) {
       expect(answer.isError).toBe(true);
-      expect(textOf(answer)).toMatch(/5200 piezas.*hasta 5000/);
+      expect(textOf(answer)).toMatch(/5200 pieces.*5000/);
     }
     expect((await call(client, 'cloud_read_doc', { id })).isError ?? false).toBe(false);
   });
@@ -269,7 +275,8 @@ describe('a request that is too much', () => {
     const { id } = await ana.json<{ id: string }>('POST', '/api/cloud/docs', { title: 'Con avisos', format: 'json', content }, 201);
     const seen = await call(await enter(anaApp), 'cloud_look', { id });
     expect(seen.content.map(({ type }) => type)).toEqual(['text', 'image']);
-    expect(textOf(seen)).toContain('[Cortado');
+    expect(seen.structuredContent).toMatchObject({ id, cut: { field: 'warnings', length: 150 } });
+    expect(JSON.parse(textOf(seen))).toEqual(seen.structuredContent);
     expect(JSON.stringify(seen.content).length).toBeLessThan(150_000);
   });
 });

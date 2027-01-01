@@ -1,5 +1,6 @@
 import { isJsonObject, toJson } from '../canvas-ops.js';
 import { applyDrift, driftReport, toArchSpec, type Discovery } from '../discover/index.js';
+import { linkTexts } from '../i18n/link.js';
 import type { JsonObject } from '../sync/json-yjs.js';
 import { canRead } from 'oak-format/engine/read-diagram.js';
 import type { Status } from 'oak-format/engine/types.js';
@@ -36,7 +37,7 @@ interface Relation {
 
 export function asJson(value: unknown): JsonObject {
   const json = toJson(value);
-  if (!isJsonObject(json)) throw new Error('El diagrama no es un objeto JSON.');
+  if (!isJsonObject(json)) throw new Error(linkTexts().notObject);
   return json;
 }
 

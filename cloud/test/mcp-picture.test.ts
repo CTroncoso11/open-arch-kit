@@ -88,16 +88,16 @@ describe('the picture of a drawing', () => {
     expect(new Set(pictures).size).toBe(3);
   });
 
-  it('says when it is too small to read and what to do, and says nothing when it can be read', async () => {
-    for (const doc of [tables(20, 10), chain(40)]) expect((await look(doc)).text).toMatch(/reducida al \d+ % y los textos no se leen.*part.*cloud_read_doc/s);
-    expect((await look(FLOW)).text).not.toContain('reducida');
+  it('says when it is too small to read, and says nothing when it can be read', async () => {
+    for (const doc of [tables(20, 10), chain(40)]) expect((await look(doc)).data).toMatchObject({ textReadable: false, scale: expect.any(Number) });
+    expect((await look(FLOW)).data).not.toHaveProperty('textReadable');
   }, 60_000);
 });
 
 describe('a part of a drawing', () => {
   it('is seen at a size that can be read', async () => {
-    const { png, text } = await look(chain(40), { part: ['n20', 'n24'] });
-    expect(text).toMatch(/^flow · 944×80 px, la parte de n20, n24 de un dibujo de 7004×80 px$/);
+    const { png, data } = await look(chain(40), { part: ['n20', 'n24'] });
+    expect(data).toEqual({ type: 'flow', width: 944, height: 80, part: ['n20', 'n24'], whole: { width: 7004, height: 80 } });
     expect(sizeOf(png)[0]).toBeGreaterThan(1500);
   });
 
@@ -139,10 +139,10 @@ describe('a drawing that is too big', () => {
 
   it('is refused before it is drawn, with how to divide it', async () => {
     limitDrawings(100);
-    await expect(look(chain(60))).rejects.toThrow(/120 piezas.*hasta 100.*páginas/);
+    await expect(look(chain(60))).rejects.toThrow(/120 pieces.*up to 100.*pages/);
     const pages = { type: 'pages', pages: [chain(40), chain(40), chain(60)].map((diagram, i) => ({ id: `p${i}`, name: `P${i}`, diagram })) };
     await expect(look(pages)).resolves.toBeDefined();
-    await expect(look(pages, { page: 'p2' })).rejects.toThrow(/piezas/);
-    await expect(checkDoc(openText(JSON.stringify(chain(60)), 'x.json'), noFileRefs)).rejects.toThrow(/piezas/);
+    await expect(look(pages, { page: 'p2' })).rejects.toThrow(/pieces/);
+    await expect(checkDoc(openText(JSON.stringify(chain(60)), 'x.json'), noFileRefs)).rejects.toThrow(/pieces/);
   });
 });

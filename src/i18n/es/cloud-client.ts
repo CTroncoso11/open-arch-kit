@@ -1,0 +1,15 @@
+export const cloudClientEs = {
+  cannotConnect: (url: string, reason: string) => `No se pudo conectar a ${url}: ${reason}`,
+  notSent: (id: string, seconds: number) => `El servidor no envió el documento ${id} en ${seconds} s.`,
+  notConfirmed: (id: string, seconds: number) => `El servidor no confirmó los cambios del documento ${id} en ${seconds} s.`,
+  notStored: (id: string, seconds: number) => `El servidor no pudo guardar los cambios del documento ${id} en ${seconds} s.`,
+  noPermission: (id: string, reason: string) => `Sin permiso para el documento ${id}: ${reason}`,
+  lost: (id: string) => `Se cerró la conexión con el documento ${id}.`,
+  left: (id: string) => `Conexión con el documento ${id} cerrada.`,
+  loginRefused: (url: string, status: number, reason: string) => `No se pudo entrar a ${url} (HTTP ${status})${reason}.`,
+  needsToken: 'En la nube hace falta un token personal (--token o OAK_TOKEN).',
+  noCookie: (url: string, cookie: string) => `${url} no devolvió la cookie de sesión ${cookie}.`,
+  noAnswer: (url: string, seconds: number) => `${url} no respondió en ${seconds} s.`,
+  limited: (seconds: number) => `El servidor limitó las solicitudes: espero ${seconds} s y sigo.`,
+  refused: (method: string, path: string, status: number, reason: string) => `${method} /${path}: el servidor respondió HTTP ${status}${reason}.`,
+};

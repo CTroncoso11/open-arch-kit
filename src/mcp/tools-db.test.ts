@@ -10,6 +10,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadDoc } from '../doc-text.js';
 import * as introspect from '../db-introspect.js';
 import { registerDbTools } from './tools-db.js';
+import { speakUsually } from '../i18n/request-lang.js';
+
+speakUsually('en');
 
 let dir = '';
 let dbPath = '';
@@ -67,14 +70,14 @@ describe('discover_database', () => {
     expect(Object.keys(tool?.inputSchema.properties ?? {})).not.toContain('url');
   });
 
-  it('returns the report before the diagram only with full', async () => {
-    const plain = await textOf({ sqlitePath: dbPath });
-    expect(plain).not.toContain('Details of');
-    const full = await textOf({ sqlitePath: dbPath, full: true });
-    const report = full.indexOf('Details of the SQLite database.');
-    expect(report).toBeGreaterThan(0);
-    expect(report).toBeLessThan(full.indexOf('entity users'));
-    expect(full).toContain('1 vista');
+  it('returns the report only with full', async () => {
+    const plain = JSON.parse(await textOf({ sqlitePath: dbPath }));
+    expect(plain).toMatchObject({ dialect: 'sqlite', tables: 3, relations: 1 });
+    expect(plain).not.toHaveProperty('details');
+    const full = JSON.parse(await textOf({ sqlitePath: dbPath, full: true }));
+    expect(full.details).toContain('Details of the SQLite database.');
+    expect(full.views).toBe(1);
+    expect(full.text).toContain('entity users');
   });
 
   it.each([false, true])('saves by the name of the file, and both say the same (full: %s)', async (full) => {

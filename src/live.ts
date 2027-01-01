@@ -56,6 +56,7 @@ import { useLayoutWorker } from 'oak-format/engine/platform/node-elk.js';
 import { agentPreview, playFrames } from './mcp/agent-preview.js';
 import { svgBoxes, type BoxesProvider } from './mcp/boxes.js';
 import { loadDoc } from './doc-text.js';
+import { Refused } from './mcp/refused.js';
 import { EDITABLE_FORMATS, lineCount, runOps, writeAtomic, type OpsOutcome } from './mcp/document.js';
 import { formatError } from 'oak-format/engine/names.js';
 import { SourceError, formatOf } from './source.js';
@@ -113,6 +114,12 @@ const fileBoxes =
   async (file, page) =>
     svgBoxes((await diagramOf(insideRoot(root)(abs), abs, file, page, true)).rendered.svg);
 
+/** The same change with what the agent reads in English: why nothing changed, and the extra lines. */
+async function forAgent(out: OpsOutcome, hasChanged: boolean, edit: () => Promise<OpsOutcome>): Promise<OpsOutcome> {
+  const { summary, detail } = await speakIn('en', edit);
+  return { ...out, ...(hasChanged ? {} : { summary }), ...(detail === undefined ? {} : { detail }) };
+}
+
 /** Runs canvas ops and commands on a .json/.oak source: the new text, validated like a render (errors carry lines), and what they touched. */
 async function editSource(root: string, abs: string, text: string, ops: readonly CanvasOp[]): Promise<OpsOutcome> {
   const format = formatOf(abs);
@@ -122,6 +129,7 @@ async function editSource(root: string, abs: string, text: string, ops: readonly
     outcome = await runOps(loadDoc(text, abs, format), ops, fileBoxes(root, abs));
   } catch (err) {
     if (err instanceof SourceError) throw new SpecError(err.diagnostics);
+    if (err instanceof Refused) throw err;
     throw new HttpError(400, formatError(err));
   }
   await guarded(abs, outcome.text, async (d) => {
@@ -207,6 +215,39 @@ export async function startLive(opts: LiveOptions): Promise<LiveServer> {
     if (!rel) throw new HttpError(409, serverTexts().live.noOpenFile);
     const abs = servedFile(root, rel);
     return { abs, rel: relOf(abs) };
+  };
+
+  const agentEdit = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    const body = AgentEditBodySchema.parse(await readBody(req));
+    if (body.client !== undefined) setAgentClientName(body.client);
+    const { abs, rel } = targetFile(body.file);
+    const { before, next, outcome, preview } = await locks.run(abs, async () => {
+      const text = await readExisting(abs);
+      assertDiagramText(abs, text);
+      const edit = (): Promise<OpsOutcome> => editSource(root, abs, text, body.ops);
+      // What it writes and the summary are for the person; a refusal is for the agent, which reads English.
+      const done = await speakIn(editorLang, edit).then(
+        (out) => (editorLang !== 'en' && (out.text === text || out.detail !== undefined) ? forAgent(out, out.text !== text, edit) : out),
+        () => speakIn('en', edit),
+      );
+      const shown = done.text === text ? undefined : await agentPreview(loadJson(abs, text), loadJson(abs, done.text), done.page, done.touched, fileBoxes(root, abs));
+      if (shown) await playFrames(shown.frames, (frame) => relayGesture({ clientId: AGENT_ID, file: rel, frame }));
+      if (done.text !== text) {
+        agentEcho.set(rel, done.text);
+        await writeAtomic(abs, done.text);
+      }
+      return { before: text, next: done.text, outcome: done, preview: shown };
+    });
+    const summary = body.summary ?? outcome.summary;
+    const changed = next !== before;
+    if (changed) {
+      broadcast({ files: [rel], by: 'agent', summary, entries: entriesOf(rel, next) });
+      const panel = activePanel();
+      const page = outcome.page ?? (panel?.file === rel ? panel.page : null) ?? null;
+      speakIn(editorLang, () => presence.agentEdit(rel, { page, selection: outcome.touched, cursor: preview?.cursor ?? null }));
+    }
+    const out: AgentEditResult = { file: rel, summary, done: outcome.done, ...(outcome.detail === undefined ? {} : { detail: outcome.detail }), changed, lines: { before: lineCount(before), after: lineCount(next) } };
+    json(res, 200, out);
   };
 
   const routes: Routes = {
@@ -306,31 +347,12 @@ export async function startLive(opts: LiveOptions): Promise<LiveServer> {
       json(res, 200, state);
     },
     'POST /api/agent/edit': async (req, res) => {
-      const body = AgentEditBodySchema.parse(await readBody(req));
-      if (body.client !== undefined) setAgentClientName(body.client);
-      const { abs, rel } = targetFile(body.file);
-      const { before, next, outcome, preview } = await locks.run(abs, async () => {
-        const text = await readExisting(abs);
-        assertDiagramText(abs, text);
-        const done = await speakIn(editorLang, () => editSource(root, abs, text, body.ops));
-        const shown = done.text === text ? undefined : await agentPreview(loadJson(abs, text), loadJson(abs, done.text), done.page, done.touched, fileBoxes(root, abs));
-        if (shown) await playFrames(shown.frames, (frame) => relayGesture({ clientId: AGENT_ID, file: rel, frame }));
-        if (done.text !== text) {
-          agentEcho.set(rel, done.text);
-          await writeAtomic(abs, done.text);
-        }
-        return { before: text, next: done.text, outcome: done, preview: shown };
-      });
-      const summary = body.summary ?? outcome.summary;
-      const changed = next !== before;
-      if (changed) {
-        broadcast({ files: [rel], by: 'agent', summary, entries: entriesOf(rel, next) });
-        const panel = activePanel();
-        const page = outcome.page ?? (panel?.file === rel ? panel.page : null) ?? null;
-        speakIn(editorLang, () => presence.agentEdit(rel, { page, selection: outcome.touched, cursor: preview?.cursor ?? null }));
+      try {
+        await agentEdit(req, res);
+      } catch (err) {
+        if (!(err instanceof Refused)) throw err;
+        json(res, 400, { error: err.message, instead: err.instead });
       }
-      const out: AgentEditResult = { file: rel, summary, ...(outcome.detail === undefined ? {} : { detail: outcome.detail }), changed, lines: { before: lineCount(before), after: lineCount(next) } };
-      json(res, 200, out);
     },
     'POST /api/agent/comments': async (req, res) => {
       const body = AgentCommentsBodySchema.parse(await readBody(req));

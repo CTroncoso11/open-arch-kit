@@ -33,18 +33,24 @@ export function guideBookOf(topic: GuideTopic = 'json'): GuideBook {
   return book;
 }
 
-const HOW_TO_ASK = 'Pide un capítulo con `guide` y `chapter: "<id>"`; `chapter: "all"` da la guía entera.';
+interface GuideAnswer {
+  topic: GuideTopic;
+  chapter?: string;
+  text: string;
+  /** The chapters that can be asked for, given with the first answer. */
+  chapters?: { id: string; teaches: string }[];
+}
 
 /** What the MCP tool `guide` answers: the core and the index, one chapter, or everything with `all`. */
-export function guideAnswer(topic: GuideTopic = 'json', chapter?: string): string {
-  if (chapter === 'all') return guideText(topic);
+export function guideAnswer(topic: GuideTopic = 'json', chapter?: string): GuideAnswer {
+  if (chapter === 'all') return { topic, chapter, text: guideText(topic) };
   const book = guideBookOf(topic);
-  if (chapter === undefined) return `${book.core}\n## Capítulos\n${book.index}\n\n${HOW_TO_ASK}\n`;
-  if (chapter === 'core') return book.core;
+  const chapters = book.chapters.map(({ id, teaches }) => ({ id, teaches }));
+  if (chapter === undefined) return { topic, text: book.core, chapters };
+  if (chapter === 'core') return { topic, chapter, text: book.core };
   const found = chapterOf(book, chapter);
-  if (found) return found.text;
-  const ids = book.chapters.map(({ id }) => id);
-  const family = ids.filter((id) => chapter.length > 2 && (id.includes(chapter) || chapter.includes(id)));
-  const alike = family.length > 0 ? ` Parecidos: ${family.join(', ')}.` : ` ${suggest(chapter, ids)}`;
-  return `No hay un capítulo «${chapter}».${alike.trimEnd()}\n\n${book.index}\n\n${HOW_TO_ASK}\n`;
+  if (found) return { topic, chapter, text: found.text };
+  const ids = chapters.map(({ id }) => id);
+  const alike = ids.filter((id) => suggest(chapter, [id]) !== '' || (chapter.length > 2 && (id.includes(chapter) || chapter.includes(id))));
+  throw new Error(`There is no chapter "${chapter}" in the guide "${topic}".${alike.length > 0 ? ` Alike: ${alike.join(', ')}.` : ''} Chapters: ${ids.join(', ')}; "all" gives the whole guide.`);
 }

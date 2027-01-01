@@ -10,10 +10,10 @@ import { defineCommand, type Command } from './types.js';
 
 const ACTIONS = ['set_packet', 'rename_packet', 'remove_packet', 'set_icon', 'rename_icon', 'remove_icon'] as const;
 
-const Name = nameText().describe('Nombre del paquete o del ícono propio (minúsculas, números y -).');
-const Packet = JsonObjectSchema.describe('Campos del paquete; null quita uno y los demás quedan como están. {} basta para uno nuevo: un punto.');
-const Svg = nameText().describe('El texto completo de un archivo .svg (hasta 32 KB): solo formas y degradados, sin textos, imágenes ni scripts.');
-const Rename = nameText().describe('Nombre nuevo.');
+const Name = nameText().describe('Name of the packet or the own icon (lowercase letters, numbers and -).');
+const Packet = JsonObjectSchema.describe('Packet fields; null removes one and the others stay as they are. {} is enough for a new one: a dot.');
+const Svg = nameText().describe('The full text of an .svg file (up to 32 KB): only shapes and gradients, no text, images or scripts.');
+const Rename = nameText().describe('New name.');
 
 const PacketArgsSchema = z.discriminatedUnion(
   'action',
@@ -29,12 +29,12 @@ const PacketArgsSchema = z.discriminatedUnion(
 );
 
 const DESCRIPTION =
-  'Crea, cambia, renombra y borra los paquetes que viajan por las conexiones y los íconos propios del archivo. Un paquete viaja con la acción send de un paso (animation_edit) o pasa siempre por una conexión con carry (style). Acciones (campo action): ' +
-  'set_packet {name, packet}: lo crea o cambia solo esos campos: label (texto), icon (list_icons, find_icons_for u own:nombre), color, textColor (paleta, #rrggbb o un color del archivo), size (6 a 64 px, 14 por defecto), shape (circle por defecto, square, diamond, hexagon, pill, o none: solo el ícono), trail (true deja una estela), fields (los datos que lleva, hasta 12: [{name, value, private?}]; private no se muestra), open (arrive: muestra los datos al llegar; always: siempre), headers (true muestra las cabeceras) y body (nombre de un cuerpo de body_edit). ' +
-  'set_icon {name, svg}: guarda un ícono propio desde el texto de un .svg; se usa como own:nombre en icon de un nodo o de un paquete. ' +
-  'rename_packet y rename_icon {name, to}: cambian el nombre y todos sus usos. ' +
-  'remove_packet y remove_icon {name, force?}: se niegan si algo lo usa y dicen dónde; force: true quita también esos usos. ' +
-  'En un archivo de varias páginas, level elige file (común) o page. Un solo paso deshacible.';
+  'Creates, changes, renames and deletes the packets that travel along connections and the file\'s own icons. A packet travels with the send action of a step (animation_edit) or always moves along a connection with carry (style). Actions (action field): ' +
+  'set_packet {name, packet}: creates it or changes only those fields: label (text), icon (list_icons, find_icons_for or own:name), color, textColor (palette, #rrggbb or a color of the file), size (6 to 64 px, 14 by default), shape (circle by default, square, diamond, hexagon, pill, or none: only the icon), trail (true leaves a trail), fields (the data it carries, up to 12: [{name, value, private?}]; private is not shown), open (arrive: shows the data on arrival; always: always), headers (true shows the headers) and body (name of a body from body_edit). ' +
+  'set_icon {name, svg}: saves an own icon from the text of an .svg; use it as own:name in the icon of a node or a packet. ' +
+  'rename_packet and rename_icon {name, to}: change the name and all its uses. ' +
+  'remove_packet and remove_icon {name, force?}: refuse if something uses it and say where; force: true also removes those uses. ' +
+  'In a file with several pages, level picks file (shared) or page. One undoable step.';
 
 function writtenPacket(file: JsonObject, level: DefinitionLevel, name: string, changes: JsonObject, icons: IconCatalog | undefined): Written {
   const { packets } = level.owner;
@@ -52,11 +52,11 @@ function writtenIcon(file: JsonObject, { at }: DefinitionLevel, name: string, sv
 
 const packetDefineCommand = defineCommand({
   name: 'packet_define',
-  title: 'Paquetes e íconos propios',
+  title: 'Packets and own icons',
   description: DESCRIPTION,
   args: PacketArgsSchema,
   toolShape: {
-    action: z.enum(ACTIONS).describe('Qué hacer con el paquete o con el ícono propio.'),
+    action: z.enum(ACTIONS).describe('What to do with the packet or the own icon.'),
     name: Name,
     packet: Packet.optional(),
     svg: Svg.optional(),

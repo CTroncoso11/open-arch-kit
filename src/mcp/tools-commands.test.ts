@@ -7,6 +7,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CallToolResultSchema, type CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { speakUsually } from '../i18n/request-lang.js';
 import { registerCanvasTools } from './tools-canvas.js';
 import { COMMAND_TOOLS, registerCommandTools } from './tools-commands.js';
 import { registerCommentTools } from './tools-comments.js';
@@ -27,6 +28,8 @@ const GraphSchema = z.object({
 
 const BOOK = { type: 'pages', pages: [{ id: 'p1', name: 'Uno', diagram: GRAPH }] };
 
+speakUsually('en');
+
 let dir = '';
 let client: Client;
 
@@ -34,10 +37,10 @@ const textOf = (r: CallToolResult): string => r.content.flatMap((c) => (c.type =
 const call = async (name: string, args: Record<string, unknown>): Promise<CallToolResult> =>
   CallToolResultSchema.parse(await client.callTool({ name, arguments: args }, CallToolResultSchema, { timeout: 60_000 }));
 
-async function okText(name: string, args: Record<string, unknown>): Promise<string> {
+async function okData(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
   const result = await call(name, args);
   expect(result.isError ?? false, textOf(result)).toBe(false);
-  return textOf(result);
+  return result.structuredContent ?? {};
 }
 
 const graph = async (path: string) => GraphSchema.parse(JSON.parse(await readFile(path, 'utf8')));
@@ -104,9 +107,9 @@ describe('command tools generated from the registry', () => {
 
   it('add_node, style and rename edit a file with path through the shared commands', async () => {
     const path = join(dir, 'graph.json');
-    expect(await okText('add_node', { path, label: 'Cola', tech: 'gcp.pubsub', parent: 'gcp', from: 'api' })).toMatch(/^Guardado .+graph\.json: agrega cola en gcp\n.+Archivo validado y escrito\.$/s);
-    await okText('style', { path, ids: ['api->cola'], line: 'dashed' });
-    await okText('rename', { path, id: 'cola', to: 'mensajes' });
+    expect(await okData('add_node', { path, label: 'Cola', tech: 'gcp.pubsub', parent: 'gcp', from: 'api' })).toMatchObject({ file: path, changed: true, done: [{ command: 'add_node', ids: expect.arrayContaining(['cola']) as string[] }], lines: { before: expect.any(Number) as number, after: expect.any(Number) as number } });
+    await okData('style', { path, ids: ['api->cola'], line: 'dashed' });
+    await okData('rename', { path, id: 'cola', to: 'mensajes' });
     const saved = await graph(path);
     expect(saved.zones[0]?.nodes.map((n) => n.id)).toEqual(['api', 'mensajes']);
     expect(saved.edges[1]).toMatchObject({ from: 'api', to: 'mensajes', line: 'dashed' });
@@ -114,15 +117,21 @@ describe('command tools generated from the registry', () => {
 
   it('delete, start_thread and resolve_thread work and refusals come back as errors', async () => {
     const path = join(dir, 'graph.json');
-    await okText('start_thread', { path, on: 'api', text: '¿Min instances 1?' });
+    const started = await okData('start_thread', { path, on: 'api', text: '¿Min instances 1?' });
+    expect(started).toMatchObject({ file: path, changed: true, done: [{ command: 'start_thread' }] });
+    expect(started).not.toHaveProperty('lines');
     const opened = (await graph(path)).comments?.[0];
     expect(opened).toMatchObject({ on: 'api' });
-    await okText('resolve_thread', { path, id: opened?.id ?? '', text: 'Sí' });
+    const listed = { id: opened?.id, on: 'api', text: '¿Min instances 1?' };
+    expect(await okData('list_comments', { path, unresolved: true })).toMatchObject({ file: path, comments: [{ ...listed, resolved: false, replies: [] }] });
+    await okData('resolve_thread', { path, id: opened?.id ?? '', text: 'Sí' });
+    expect(await okData('list_comments', { path, unresolved: true })).toEqual({ file: path, comments: [] });
+    expect(await okData('list_comments', { path })).toMatchObject({ comments: [{ ...listed, resolved: true, replies: [{ text: 'Sí' }] }] });
     expect((await graph(path)).comments?.[0]).toMatchObject({ resolved: true, replies: [{ text: 'Sí' }] });
     const refused = await call('start_thread', { path, text: 'sin lugar' });
     expect(refused.isError).toBe(true);
-    expect(textOf(refused)).toMatch(/pasa on/);
-    await okText('delete', { path, ids: ['api->mensajes'] });
+    expect(textOf(refused)).toMatch(/\bon\b/);
+    await okData('delete', { path, ids: ['api->mensajes'] });
     expect((await graph(path)).edges).toEqual([{ from: 'user', to: 'api', label: 'HTTPS' }]);
   });
 
@@ -130,8 +139,8 @@ describe('command tools generated from the registry', () => {
     const path = join(dir, 'motion.json');
     const flow = { type: 'flow', nodes: [{ id: 'b', label: 'B' }, { id: 'a', label: 'A' }], edges: [{ from: 'a', to: 'b' }] };
     await writeFile(path, JSON.stringify({ type: 'pages', pages: [{ id: 'uno', name: 'Uno', diagram: flow }, { id: 'dos', name: 'Dos', diagram: flow }] }));
-    await okText('animation_edit', { path, page: 'dos', action: 'set', preset: 'build' });
-    await okText('animation_edit', { path, page: 'dos', action: 'auto' });
+    await okData('animation_edit', { path, page: 'dos', action: 'set', preset: 'build' });
+    await okData('animation_edit', { path, page: 'dos', action: 'auto' });
     expect(JSON.parse(await readFile(path, 'utf8'))).toEqual({
       type: 'pages',
       pages: [{ id: 'uno', name: 'Uno', diagram: flow }, { id: 'dos', name: 'Dos', diagram: { ...flow, animate: { preset: 'build', steps: [{ ids: ['a'] }, { ids: ['b'] }] } } }],
@@ -143,22 +152,22 @@ describe('command tools generated from the registry', () => {
 
   it('page tools change a pages document and diagram tools take the page', async () => {
     const path = join(dir, 'book.json');
-    await okText('page_add', { path, name: 'Dos', diagram: { type: 'flow', nodes: [{ id: 'a', label: 'A' }], edges: [] } });
-    await okText('page_rename', { path, id: 'p1', name: 'Arquitectura' });
-    await okText('rename', { path, page: 'p1', id: 'api', to: 'core' });
+    await okData('page_add', { path, name: 'Dos', diagram: { type: 'flow', nodes: [{ id: 'a', label: 'A' }], edges: [] } });
+    await okData('page_rename', { path, id: 'p1', name: 'Arquitectura' });
+    await okData('rename', { path, page: 'p1', id: 'api', to: 'core' });
     const saved = z.object({ pages: z.array(z.object({ id: z.string(), name: z.string().optional() })) }).parse(JSON.parse(await readFile(path, 'utf8')));
     expect(saved.pages.map((p) => p.name)).toEqual(['Arquitectura', 'Dos']);
     expect(await readFile(path, 'utf8')).toContain('"core"');
-    await okText('page_move', { path, id: 'p1', to: 1 });
-    await okText('page_delete', { path, id: 'p1' });
+    await okData('page_move', { path, id: 'p1', to: 1 });
+    await okData('page_delete', { path, id: 'p1' });
     expect(z.object({ pages: z.array(z.object({ id: z.string() })) }).parse(JSON.parse(await readFile(path, 'utf8'))).pages).toHaveLength(1);
   });
 
   it('resize and add_node with a shape work through the shared commands', async () => {
     const path = join(dir, 'resize.json');
     await writeFile(path, JSON.stringify({ type: 'architecture', nodes: [{ id: 'a', title: 'A' }], zones: [], edges: [] }));
-    await okText('resize', { path, ids: ['a'], w: 240, h: 120 });
-    await okText('add_node', { path, label: 'Cliente', shape: 'c4-person' });
+    await okData('resize', { path, ids: ['a'], w: 240, h: 120 });
+    await okData('add_node', { path, label: 'Cliente', shape: 'c4-person' });
     const saved = z
       .object({
         nodes: z.array(z.object({ id: z.string(), title: z.string().optional(), kind: z.string().optional(), w: z.number().optional(), h: z.number().optional() })),
@@ -168,13 +177,13 @@ describe('command tools generated from the registry', () => {
     expect(saved.nodes.find((n) => n.id === 'cliente')).toMatchObject({ kind: 'person', title: 'Cliente' });
     const refused = await call('resize', { path, ids: ['a'], handle: 'e', x: 1, y: 2, w: 50 });
     expect(refused.isError).toBe(true);
-    expect(textOf(refused)).toMatch(/un solo modo/);
+    expect(textOf(refused)).toMatch(/one mode|single mode/);
   });
 
   it('connect adds an edge with markers, line, multiplicities and roles', async () => {
     const path = join(dir, 'connect.json');
     await writeFile(path, JSON.stringify({ type: 'flow', nodes: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }], edges: [] }));
-    const text = await okText('connect', {
+    const edit = await okData('connect', {
       path,
       from: 'a',
       to: 'b',
@@ -187,7 +196,7 @@ describe('command tools generated from the registry', () => {
       fromRole: 'origen',
       toRole: 'destino',
     });
-    expect(text).toMatch(/^Guardado .+connect\.json: conecta a .+ b\n.+Archivo validado y escrito\.$/s);
+    expect(edit).toMatchObject({ file: path, changed: true, done: [{ command: 'connect' }] });
     const saved = z.object({ edges: z.array(z.record(z.string(), z.unknown())) }).parse(JSON.parse(await readFile(path, 'utf8')));
     expect(saved.edges).toEqual([
       { from: 'a', to: 'b', label: 'va', start: 'circle', end: 'open', line: 'dotted', fromCard: '1', toCard: 'n', fromRole: 'origen', toRole: 'destino' },
@@ -200,8 +209,8 @@ describe('command tools generated from the registry', () => {
       path,
       JSON.stringify({ type: 'flow', nodes: [{ id: 'a', label: 'A' }], edges: [], positions: { a: { x: 10, y: 20 } } }),
     );
-    const text = await okText('nudge', { path, ids: ['a'], dx: 5, dy: -5 });
-    expect(text).toMatch(/^Guardado .+nudge\.json: mueve a\n.+Archivo validado y escrito\.$/s);
+    const edit = await okData('nudge', { path, ids: ['a'], dx: 5, dy: -5 });
+    expect(edit).toMatchObject({ file: path, changed: true, done: [{ command: 'nudge' }] });
     const saved = z.object({ positions: z.record(z.string(), z.object({ x: z.number(), y: z.number() })) }).parse(JSON.parse(await readFile(path, 'utf8')));
     expect(saved.positions.a).toEqual({ x: 15, y: 15 });
   });
@@ -210,8 +219,8 @@ describe('command tools generated from the registry', () => {
     const path = join(dir, 'paste.json');
     await writeFile(path, JSON.stringify({ type: 'flow', nodes: [{ id: 'a', label: 'A' }], edges: [] }));
     const clip = JSON.stringify({ marker: 'open-arch-kit/nodes@1', kind: 'flow', nodes: [{ id: 'a', label: 'A' }], edges: [], boxes: { a: { x: 0, y: 0, w: 160, h: 56 } } });
-    const text = await okText('paste', { path, clip, x: 200, y: 100 });
-    expect(text).toMatch(/^Guardado .+paste\.json: pega .+\n.+Archivo validado y escrito\.$/s);
+    const edit = await okData('paste', { path, clip, x: 200, y: 100 });
+    expect(edit).toMatchObject({ file: path, changed: true, done: [{ command: 'paste' }] });
     const saved = z.object({ nodes: z.array(z.object({ id: z.string(), label: z.string().optional() })) }).parse(JSON.parse(await readFile(path, 'utf8')));
     expect(saved.nodes).toHaveLength(2);
     expect(saved.nodes[1]).toMatchObject({ label: 'A' });
@@ -221,8 +230,8 @@ describe('command tools generated from the registry', () => {
     const path = join(dir, 'table.json');
     const doc = { type: 'flow', nodes: [{ id: 'a', label: 'A' }], edges: [], shapes: [{ id: 't1', kind: 'table', x: 0, y: 0, rows: [['A', 'B']] }] };
     await writeFile(path, JSON.stringify(doc));
-    const text = await okText('table_edit', { path, id: 't1', op: 'set-cell', row: 0, col: 1, text: 'Z' });
-    expect(text).toMatch(/^Guardado .+table\.json: edita una celda de t1\n.+Archivo validado y escrito\.$/s);
+    const edit = await okData('table_edit', { path, id: 't1', op: 'set-cell', row: 0, col: 1, text: 'Z' });
+    expect(edit).toMatchObject({ file: path, changed: true, done: [{ command: 'table_edit' }] });
     const saved = z.object({ shapes: z.array(z.object({ rows: z.array(z.array(z.string())) })) }).parse(JSON.parse(await readFile(path, 'utf8')));
     expect(saved.shapes[0]?.rows).toEqual([['A', 'Z']]);
   });
@@ -231,15 +240,20 @@ describe('command tools generated from the registry', () => {
     const path = join(dir, 'replace.json');
     await writeFile(path, JSON.stringify({ type: 'flow', nodes: [{ id: 'a', label: 'A' }], edges: [] }));
     const doc = { type: 'flow', nodes: [{ id: 'x', label: 'X' }], edges: [] };
-    const text = await okText('replace', { path, doc });
-    expect(text).toMatch(/^Guardado .+replace\.json: reemplaza el documento\n.+Archivo validado y escrito\.$/s);
+    const edit = await okData('replace', { path, doc });
+    expect(edit).toMatchObject({ file: path, changed: true, done: [{ command: 'replace' }] });
     const saved = z.object({ nodes: z.array(z.object({ id: z.string() })) }).parse(JSON.parse(await readFile(path, 'utf8')));
     expect(saved.nodes).toEqual([{ id: 'x' }]);
   });
 
+  it('an edit that changes nothing says so', async () => {
+    const path = join(dir, 'graph.json');
+    expect(await okData('set_text', { path, id: 'api', text: 'Core API' })).toEqual({ file: path, changed: false, reason: expect.stringMatching(/./) });
+  });
+
   it('canvas_edit still accepts a command op', async () => {
     const path = join(dir, 'graph.json');
-    await okText('canvas_edit', { path, ops: [{ op: 'command', name: 'duplicate', args: { ids: ['user'] } }] });
+    await okData('canvas_edit', { path, ops: [{ op: 'command', name: 'duplicate', args: { ids: ['user'] } }] });
     expect((await graph(path)).nodes).toHaveLength(2);
   });
 });

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { toJson, type JsonValue } from '../canvas-ops.js';
 import { parseOak } from 'oak-format/engine/dsl/index.js';
 import { explainElement, locate, scopeOf } from './explain.js';
+import type { Data } from './result.js';
 
 const FLOW = {
   type: 'flow',
@@ -35,8 +36,8 @@ describe('scopeOf', () => {
   });
 
   it('names the pages when the page does not exist, and refuses what has no type', () => {
-    expect(() => scopeOf(copy(PAGES), 'nada')).toThrow(/No existe la página "nada".+p1/);
-    expect(() => scopeOf(copy({ title: 'D' }))).toThrow(/no tiene type/);
+    expect(() => scopeOf(copy(PAGES), 'nada')).toThrow(/There is no page "nada".+p1/);
+    expect(() => scopeOf(copy({ title: 'D' }))).toThrow(/has no type/);
   });
 });
 
@@ -46,8 +47,8 @@ describe('locate', () => {
     expect(locate(scope, 'api')).toMatchObject({ path: 'zones.0.nodes.0', ref: 'api', role: 'node', ancestors: ['zones.0'] });
     expect(locate(scope, 'api->db')).toMatchObject({ path: 'edges.1', ref: 'edges.1', role: 'edge' });
     expect(locate(scope, 'edges.0').element).toMatchObject({ from: 'user' });
-    expect(() => locate(scope, 'db->api')).toThrow('No existe la conexión db -> api.');
-    expect(() => locate(scope, 'nada')).toThrow('No existe el elemento "nada".');
+    expect(() => locate(scope, 'db->api')).toThrow('There is no connection db -> api.');
+    expect(() => locate(scope, 'nada')).toThrow('There is no element "nada".');
   });
 
   it('prefixes paths inside a pages document', () => {
@@ -57,22 +58,30 @@ describe('locate', () => {
 
 describe('explainElement', () => {
   it('describes an architecture node: zone, tech, connections with evidence and code source', () => {
-    const text = explainElement(scopeOf(copy(ARCH)), 'api');
-    expect(text).toContain('api · nodo de un diagrama architecture · "Core API"');
-    expect(text).toContain('Datos: tech: gcp.cloudrun');
-    expect(text).toContain('lines: NestJS');
-    expect(text).toContain('Dentro de: zona gcp ("GCP")');
-    expect(text).toContain('Entradas (1):\n- user → api : HTTPS');
-    expect(text).toContain('Salidas (1):\n- api → db : SQL [sync] · evidencia: src/api/db.ts:12');
-    expect(text).toContain('- source: src/api');
+    const told = explainElement(scopeOf(copy(ARCH)), 'api');
+    expect(told).toMatchObject({ id: 'api', kind: 'node', type: 'architecture', label: 'Core API', tech: 'gcp.cloudrun', path: 'zones.0.nodes.0', element: { lines: ['NestJS'] } });
+    expect(told.container).toEqual([{ kind: 'zone', id: 'gcp', label: 'GCP' }]);
+    expect(told.connections).toEqual({
+      in: [{ from: 'user', to: 'api', label: 'HTTPS' }],
+      out: [{ from: 'api', to: 'db', label: 'SQL', kind: 'sync', evidence: ['src/api/db.ts:12'] }],
+    });
+    expect(told.references).toEqual({ source: 'src/api' });
+    expect(told).toMatchObject({ comments: [], actions: [] });
   });
 
   it('lists the lane, the comments on a flow node and explains a connection', () => {
     const scope = scopeOf(copy(FLOW));
     const node = explainElement(scope, 'a');
-    expect(node).toContain('Dentro de: carril core ("Core")');
-    expect(node).toContain('Comentarios sobre a (1):\n- q (sobre a): Ana: "¿Pull o push?"');
-    expect(explainElement(scope, 'a->b')).toContain('Conexión: a → b : json');
+    expect(node.container).toEqual([{ kind: 'lane', id: 'core', label: 'Core' }]);
+    expect(node.comments).toEqual([{ id: 'q', on: 'a', resolved: false, by: 'Ana', text: '¿Pull o push?', replies: [] }]);
+    const edge = explainElement(scope, 'a->b');
+    expect(edge).toMatchObject({ id: 'edges.0', kind: 'connection', connection: { from: 'a', to: 'b', label: 'json' } });
+    expect(edge).not.toHaveProperty('connections');
+  });
+
+  it('tells the tasks before and after one, and the place that the file fixes', () => {
+    const gantt = { type: 'gantt', sections: [{ tasks: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B', after: 'a' }, { id: 'c', after: ['b'] }] }], positions: { b: { x: 1, y: 2 } } };
+    expect(explainElement(scopeOf(copy(gantt)), 'b')).toMatchObject({ kind: 'task', dependsOn: [{ id: 'a', label: 'A' }], followedBy: [{ id: 'c' }], position: { x: 1, y: 2 } });
   });
 });
 
@@ -87,7 +96,7 @@ style node [shadow: soft, stroke: gray]
 style .critico [fill: "#fde8e8", stroke: marca, weight: 2.5]
 style .pago [color: marca, line: dashed]
 `;
-  const line = (text: string): string | undefined => text.split('\n').find((l) => l.startsWith('Aspecto: '));
+  const look = (told: Data): unknown => told.look;
 
   it('names the class, the base style or the element itself, with the final colours', () => {
     const scope = scopeOf(
@@ -100,12 +109,18 @@ shape nota rect "Nota" [class: critico] @ 10,10
 `),
     );
     const api = explainElement(scope, 'api');
-    expect(line(api)).toBe('Aspecto: shadow: soft (de style node) · stroke: #0b4f59 (propio) · fill: #fde8e8 (de .critico) · weight: 2.5 (de .critico) · opacity: 0.5 (propio)');
-    expect(api).toContain('class: critico');
-    expect(line(explainElement(scope, 'db'))).toBe('Aspecto: shadow: soft (de style node) · stroke: #576b6e (de style node)');
-    expect(line(explainElement(scope, 'api->db'))).toBe('Aspecto: color: #c33c00 (de .pago) · line: dashed (de .pago) · weight: 3 (propio)');
-    expect(line(explainElement(scope, 'nota'))).toBe('Aspecto: weight: 2.5 (de .critico)');
-    expect(line(explainElement(scope, 'z'))).toBeUndefined();
+    expect(look(api)).toEqual([
+      { key: 'shadow', value: 'soft', from: 'style node' },
+      { key: 'stroke', value: '#0b4f59', from: 'own' },
+      { key: 'fill', value: '#fde8e8', from: 'style .critico' },
+      { key: 'weight', value: 2.5, from: 'style .critico' },
+      { key: 'opacity', value: 0.5, from: 'own' },
+    ]);
+    expect(api).toMatchObject({ element: { class: 'critico' } });
+    expect(look(explainElement(scope, 'db'))).toEqual([{ key: 'shadow', value: 'soft', from: 'style node' }, { key: 'stroke', value: '#576b6e', from: 'style node' }]);
+    expect(look(explainElement(scope, 'api->db'))).toEqual([{ key: 'color', value: '#c33c00', from: 'style .pago' }, { key: 'line', value: 'dashed', from: 'style .pago' }, { key: 'weight', value: 3, from: 'own' }]);
+    expect(look(explainElement(scope, 'nota'))).toEqual([{ key: 'weight', value: 2.5, from: 'style .critico' }]);
+    expect(look(explainElement(scope, 'z'))).toBeUndefined();
   });
 
   it('uses the shared styles of a pages file, and those of the page over them', () => {
@@ -118,12 +133,16 @@ page b "B"
   style .critico [fill: teal]
   x [class: critico]
 `);
-    expect(line(explainElement(scopeOf(doc, 'a'), 'x'))).toContain('fill: #fde8e8 (de .critico)');
-    expect(line(explainElement(scopeOf(doc, 'b'), 'x'))).toBe('Aspecto: shadow: soft (de style node) · stroke: #576b6e (de style node) · fill: #0b4f59 (de .critico)');
+    expect(look(explainElement(scopeOf(doc, 'a'), 'x'))).toContainEqual({ key: 'fill', value: '#fde8e8', from: 'style .critico' });
+    expect(look(explainElement(scopeOf(doc, 'b'), 'x'))).toEqual([
+      { key: 'shadow', value: 'soft', from: 'style node' },
+      { key: 'stroke', value: '#576b6e', from: 'style node' },
+      { key: 'fill', value: '#0b4f59', from: 'style .critico' },
+    ]);
   });
 
   it('says nothing about it without a format', () => {
     const own = scopeOf(copy({ ...FLOW, nodes: [{ id: 'a', label: 'Recibir', fill: '#ffffff' }] }));
-    expect(line(explainElement(own, 'a'))).toBeUndefined();
+    expect(look(explainElement(own, 'a'))).toBeUndefined();
   });
 });

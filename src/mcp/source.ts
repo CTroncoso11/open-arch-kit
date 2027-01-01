@@ -8,16 +8,16 @@ import { inlineFormat, openData, openText } from './all-problems.js';
 
 /** A diagram inside the call. */
 export const InlineSource = {
-  spec: z.record(z.string(), z.unknown()).optional().describe('Spec JSON en línea (ver tool guide).'),
+  spec: z.record(z.string(), z.unknown()).optional().describe('Inline JSON spec (see the tool guide).'),
   text: z
     .string()
     .optional()
-    .describe('Diagrama como texto: lenguaje .oak (guide topic "dsl"), Mermaid, D2, Structurizr o Excalidraw (JSON). El formato se detecta solo.'),
+    .describe('Diagram as text: .oak language (guide topic "dsl"), Mermaid, D2, Structurizr or Excalidraw (JSON). The format is detected automatically.'),
 };
 
 export const SpecSource = {
   ...InlineSource,
-  path: z.string().optional().describe('Ruta absoluta a un archivo .json, .oak, .mmd, .d2, .dsl o .excalidraw (alternativa a spec/text).'),
+  path: z.string().optional().describe('Absolute path to a .json, .oak, .mmd, .d2, .dsl or .excalidraw file (alternative to spec/text).'),
 };
 
 interface SourceArgs {
@@ -41,7 +41,7 @@ export function source(args: SourceArgs): Source {
     const text = readFileSync(args.path, 'utf8');
     return { ...openText(text, args.path), baseDir: dirname(resolve(args.path)), name: nameFrom(args.path) };
   }
-  if (args.text !== undefined) return { ...openText(args.text, 'texto', inlineFormat(args.text)), name: undefined, baseDir: process.cwd() };
+  if (args.text !== undefined) return { ...openText(args.text, 'text', inlineFormat(args.text)), name: undefined, baseDir: process.cwd() };
   if (args.spec) return { ...openData(args.spec), losses: [], baseDir: process.cwd() };
-  throw new Error('Pasa spec (JSON en línea) o text (.oak, Mermaid, D2, Structurizr, Excalidraw), o path (archivo) si la tool lo tiene.');
+  throw new Error('Pass spec (inline JSON) or text (.oak, Mermaid, D2, Structurizr, Excalidraw), or path (a file) if the tool has it.');
 }

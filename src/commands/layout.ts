@@ -139,11 +139,11 @@ function shiftTargets(what: string, doc: JsonObject, items: readonly Shifted[], 
 
 const moveCommand = defineCommand({
   name: 'move',
-  title: 'Mover elementos',
+  title: 'Move elements',
   description:
-    'Fija la posición (esquina superior izquierda, px) de nodos y zonas (flow, architecture, er, class, state) y mueve formas libres y comentarios en cualquier tipo. Los nodos bloqueados no se mueven. Un solo paso deshacible.',
+    'Set the position (top-left corner, px) of nodes and zones (flow, architecture, er, class, state) and move free shapes and comments in any type. Locked nodes do not move. One undoable step.',
   args: z.object({
-    moves: z.array(z.object({ id: z.string().min(1), x: z.number(), y: z.number() })).min(1).describe('Elementos y su nueva posición.'),
+    moves: z.array(z.object({ id: z.string().min(1), x: z.number(), y: z.number() })).min(1).describe('Elements and their new position.'),
   }),
   scope: 'diagram',
   needs: { boxes: true },
@@ -166,12 +166,12 @@ function membersOf(doc: JsonObject, zone: string): string[] {
 
 const nudgeCommand = defineCommand({
   name: 'nudge',
-  title: 'Desplazar elementos',
-  description: 'Desplaza nodos, zonas, formas libres y comentarios dx, dy px desde donde están. En los diagramas que se ordenan solos (sequence, gantt, topic…) lleva una pieza a cualquier lugar con su aspecto (shiftX, shiftY), sin cambiar lo que dice; sus líneas la siguen. Los nodos bloqueados no se mueven. Un solo paso deshacible.',
+  title: 'Nudge elements',
+  description: 'Shift nodes, zones, free shapes and comments by dx, dy px from where they are. In diagrams that arrange themselves (sequence, gantt, topic…) it takes a piece anywhere through its look (shiftX, shiftY), without changing what it says; its lines follow it. Locked nodes do not move. One undoable step.',
   args: z.object({
     ids: RefListSchema,
-    dx: z.number().describe('Desplazamiento horizontal (px, + a la derecha).'),
-    dy: z.number().describe('Desplazamiento vertical (px, + hacia abajo).'),
+    dx: z.number().describe('Horizontal shift (px, + to the right).'),
+    dy: z.number().describe('Vertical shift (px, + downward).'),
   }),
   scope: 'diagram',
   needs: { boxes: true },
@@ -208,9 +208,9 @@ const ALIGN_MODES = ['left', 'center', 'right', 'top', 'middle', 'bottom'] as co
 
 const alignCommand = defineCommand({
   name: 'align',
-  title: 'Alinear',
+  title: 'Align',
   description:
-    'Alinea dos o más nodos por su borde o su centro (left, center, right, top, middle, bottom), sobre la grilla de 8 px, igual que el editor. Los bloqueados no se mueven. Un solo paso deshacible.',
+    'Align two or more nodes by their edge or center (left, center, right, top, middle, bottom), on the 8 px grid, like the editor. Locked ones do not move. One undoable step.',
   args: z.object({
     ids: RefListSchema,
     mode: z.enum(ALIGN_MODES).describe('left, center, right (horizontal) · top, middle, bottom (vertical).'),
@@ -229,9 +229,9 @@ const alignCommand = defineCommand({
 
 const distributeCommand = defineCommand({
   name: 'distribute',
-  title: 'Distribuir',
+  title: 'Distribute',
   description:
-    'Reparte tres o más nodos con espacios iguales en horizontal (h) o vertical (v); el primero y el último se quedan, igual que el editor. Los bloqueados no se mueven. Un solo paso deshacible.',
+    'Space three or more nodes evenly, horizontally (h) or vertically (v); the first and the last stay, like the editor. Locked ones do not move. One undoable step.',
   args: z.object({
     ids: RefListSchema,
     axis: z.enum(['h', 'v']).describe('h: horizontal · v: vertical.'),
@@ -252,8 +252,8 @@ const distributeCommand = defineCommand({
 
 const autoArrangeCommand = defineCommand({
   name: 'auto_arrange',
-  title: 'Auto-ordenar',
-  description: 'Quita las posiciones manuales para que el diagrama se ordene solo; las posiciones bloqueadas se quedan. Un solo paso deshacible.',
+  title: 'Auto arrange',
+  description: 'Remove the manual positions so that the diagram arranges itself; locked positions stay. One undoable step.',
   args: z.object({}),
   scope: 'diagram',
   types: POSITIONED,
@@ -266,14 +266,14 @@ const autoArrangeCommand = defineCommand({
 
 const reparentCommand = defineCommand({
   name: 'reparent',
-  title: 'Mover a contenedor',
+  title: 'Move to container',
   description:
-    'Mueve nodos y zonas (con todo lo que tienen) a otro contenedor sin cambiar su contenido: into es el id del carril (flow), la zona (architecture), el namespace (class) o el estado compuesto (state) destino; "root" los saca de todo contenedor. Las zonas solo van dentro de otras en architecture y state. Con dx y dy además los desplaza en el mismo paso, todo en una sola operación deshacible. Los nodos bloqueados no se mueven. Rechaza lo que no sea un nodo o una zona y los contenedores que no existan en este tipo de diagrama.',
+    'Move nodes and zones (with everything they have) to another container without changing their content: into is the id of the target lane (flow), zone (architecture), namespace (class) or composite state (state); "root" takes them out of every container. Zones only go inside others in architecture and state. With dx and dy it also shifts them in the same step, all in one undoable operation. Locked nodes do not move. Refuses anything that is not a node or a zone, and containers that do not exist in this diagram type.',
   args: z.object({
     ids: RefListSchema,
-    into: z.string().min(1).describe('Id del carril (flow), zona (architecture), namespace (class) o estado compuesto (state) destino; "root" los saca de todo contenedor.'),
-    dx: z.number().optional().describe('Desplazamiento opcional en el mismo paso (px, + a la derecha).'),
-    dy: z.number().optional().describe('Desplazamiento opcional en el mismo paso (px, + hacia abajo).'),
+    into: z.string().min(1).describe('Id of the target lane (flow), zone (architecture), namespace (class) or composite state (state); "root" takes them out of every container.'),
+    dx: z.number().optional().describe('Optional shift in the same step (px, + to the right).'),
+    dy: z.number().optional().describe('Optional shift in the same step (px, + downward).'),
   }),
   scope: 'diagram',
   needs: { boxes: true },
@@ -378,12 +378,12 @@ const jsonIds = (list: Json | undefined): string[] => (Array.isArray(list) ? lis
 
 const groupCommand = defineCommand({
   name: 'group',
-  title: 'Agrupar',
+  title: 'Group',
   description:
-    'Agrupa o desagrupa (nunca conexiones). Con formas libres (al menos 2), mode group crea un grupo nuevo que se selecciona y mueve como uno; si ya hay un grupo entero entre ellas, queda dentro del nuevo, y ungroup quita un nivel. Con cajas y zonas, group las encierra en un contenedor nuevo (zona en architecture, estado compuesto en state, namespace en class, carril en flow) y ungroup sobre una zona o un carril lo quita y deja su contenido donde está. No mezcles formas libres con cajas. En el editor, Ctrl+G agrupa y Ctrl+Shift+G desagrupa. Un solo paso deshacible.',
+    'Group or ungroup (never connections). With free shapes (at least 2), mode group creates a new group that is selected and moved as one; a whole group already among them goes inside the new one, and ungroup takes away one level. With boxes and zones, group wraps them in a new container (zone in architecture, composite state in state, namespace in class, lane in flow) and ungroup on a zone or a lane removes it and leaves its content where it is. Do not mix free shapes with boxes. In the editor, Ctrl+G groups and Ctrl+Shift+G ungroups. One undoable step.',
   args: z.object({
-    ids: RefListSchema.describe('Formas libres, o cajas y zonas.'),
-    mode: z.enum(['group', 'ungroup']).default('group').describe('group crea el grupo; ungroup lo quita.'),
+    ids: RefListSchema.describe('Free shapes, or boxes and zones.'),
+    mode: z.enum(['group', 'ungroup']).default('group').describe('group creates the group; ungroup removes it.'),
   }),
   scope: 'diagram',
   needs: { boxes: true },

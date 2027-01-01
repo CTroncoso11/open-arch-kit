@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { JsonObject } from '../canvas-ops.js';
-import type { Action } from 'oak-format/engine/model/scene/data.js';
 import type { Timeline } from 'oak-format/engine/motion/index.js';
 import { parseDiagram } from 'oak-format/engine/render/index.js';
 import type { Scene } from 'oak-format/engine/scene/index.js';
-import { actionText, actionsOn, explainPlayed, playedLine } from './scene-text.js';
+import type { Data } from './result.js';
+import { actionsOn, explainPlayed, playsOf } from './scene-text.js';
 
 const NODES: JsonObject[] = [{ id: 'app', title: 'App' }, { id: 'api', title: 'API', motion: 'latido' }, { id: 'db', title: 'BD' }];
 const EDGES: JsonObject[] = [{ from: 'app', to: 'api', carry: 'recibo' }, { from: 'api', to: 'db' }];
@@ -73,21 +73,38 @@ const SCENE: Scene = {
   ],
 };
 
+const SEND = { do: 'send', packet: 'pedido', path: ['app', 'api'], overMs: 1000 };
+const PLAY = { do: 'play', motion: 'latido', on: 'api', times: 2 };
+const SET = { do: 'set', on: { from: 'api', to: 'db' }, look: { weight: 3 } };
+const SHOW = { do: 'show', on: ['db', { from: 'db', to: 'api' }], with: 'fade' };
+
 describe('explainPlayed', () => {
   it('gives each step and each action with its place, its times and its line', () => {
     const lineAt = (path: readonly (string | number)[]): number | undefined => (path.join('.') === 'animate.steps.0.actions.0.then.1' ? 31 : undefined);
-    expect(explainPlayed(SPEC, SCENE, lineAt).split('\n')).toEqual([
-      'Animación scene · 2 pasos · 4200 ms por vuelta, se repite',
-      'Paso 0 "Sale el pedido" · 0 a 2200 ms',
-      '  [0] send pedido app -> api [over: 1s] · 0 a 1000 ms',
-      '    [0, 0] play latido on api [times: 2] · 1000 a 2200 ms',
-      '    [0, 1] set api -> db [weight: 3] · 1000 a 1250 ms · línea 31',
-      'Paso 1 "Vuelve" · 2200 a 4200 ms',
-      '  [0] show db, db -> api [with: fade] · 2200 a 2600 ms',
-      'Siempre: latido en api, cada 600 ms',
-      'Siempre: el paquete recibo por app -> api, uno cada 1200 ms',
-      'Lo que está más adentro empieza cuando termina lo de arriba. Para cambiar una acción: animation_edit con step (el número del paso) y path (los números entre corchetes; actionPath donde animation_edit es una tool).',
-    ]);
+    expect(explainPlayed(SPEC, SCENE, lineAt)).toEqual({
+      preset: 'scene',
+      totalMs: 4200,
+      loop: true,
+      steps: [
+        {
+          index: 0,
+          caption: 'Sale el pedido',
+          ids: [],
+          fromMs: 0,
+          toMs: 2200,
+          actions: [
+            { actionPath: [0], ...SEND, fromMs: 0, toMs: 1000 },
+            { actionPath: [0, 0], ...PLAY, fromMs: 1000, toMs: 2200 },
+            { actionPath: [0, 1], ...SET, fromMs: 1000, toMs: 1250, line: 31 },
+          ],
+        },
+        { index: 1, caption: 'Vuelve', ids: [], fromMs: 2200, toMs: 4200, actions: [{ actionPath: [0], ...SHOW, fromMs: 2200, toMs: 2600 }] },
+      ],
+      always: [
+        { motion: 'latido', on: ['api'], everyMs: 600 },
+        { packet: 'recibo', on: [{ from: 'app', to: 'api' }], everyMs: 1200 },
+      ],
+    });
   });
 
   it('gives its times in whole milliseconds, also those that are fitted to the round', () => {
@@ -95,52 +112,54 @@ describe('explainPlayed', () => {
     if (!first) throw new Error('no step');
     const actions = first.actions.map((time) => ({ ...time, startMs: time.startMs + 1 / 3, endMs: time.endMs + 1000 / 6 }));
     const fitted: Scene = { ...SCENE, totalMs: 4200.4, cargo: SCENE.cargo.map((cargo) => ({ ...cargo, everyMs: 6100 / 6 })), steps: [{ ...first, holdMs: 2200.25, actions }, ...later] };
-    const lines = explainPlayed(SPEC, fitted).split('\n');
-    expect(lines.filter((line) => /\d[.,]\d+ ms/.test(line))).toEqual([]);
-    expect(lines).toContain('  [0] send pedido app -> api [over: 1s] · 0 a 1167 ms');
-    expect(lines).toContain('Siempre: el paquete recibo por app -> api, uno cada 1017 ms');
+    const told = explainPlayed(SPEC, fitted);
+    expect(JSON.stringify(told)).not.toMatch(/Ms":\d+\.\d/);
+    expect(told).toMatchObject({ steps: [{ actions: [{ fromMs: 0, toMs: 1167 }, {}, {}] }, {}], always: [{}, { packet: 'recibo', everyMs: 1017 }] });
   });
 
   it('says that pulse does not run the actions, and how to run them', () => {
-    const text = explainPlayed(parseDiagram({ ...SHOP, animate: { ...ANIMATE, preset: 'pulse' } }), { ...SCENE, preset: 'pulse' });
-    expect(text).toContain('las acciones no corren. Usa scene');
-    expect(text).not.toContain('send pedido');
+    const told = explainPlayed(parseDiagram({ ...SHOP, animate: { ...ANIMATE, preset: 'pulse' } }), { ...SCENE, preset: 'pulse' });
+    expect(told).toMatchObject({ preset: 'pulse', actionsRun: false, steps: [], editWith: [expect.stringContaining('preset: "scene"') as string] });
   });
 
   it('gives the steps of a diagram without actions, also the last one that shows what no step names', () => {
     const plain = parseDiagram({ type: 'flow', nodes: [{ id: 'a' }, { id: 'b' }], edges: [], animate: { preset: 'build', loop: false, steps: [{ ids: ['a'], label: 'Uno' }] } });
     const played: Timeline = { preset: 'build', loop: false, totalMs: 4300, steps: [{ nodes: ['a'], edges: [], label: 'Uno', startMs: 0, holdMs: 2600 }, { nodes: ['b'], edges: [], startMs: 2600, holdMs: 1700 }] };
-    expect(explainPlayed(plain, played).split('\n')).toEqual(['Animación build · 2 pasos · 4300 ms, una sola vez', 'Paso 0 "Uno" · a · 0 a 2600 ms', 'Paso 1 b · 2600 a 4300 ms · lo que ningún paso nombra']);
+    expect(explainPlayed(plain, played)).toEqual({
+      preset: 'build',
+      totalMs: 4300,
+      loop: false,
+      steps: [
+        { index: 0, caption: 'Uno', ids: ['a'], fromMs: 0, toMs: 2600, actions: [] },
+        { index: 1, ids: ['b'], fromMs: 2600, toMs: 4300, inNoStep: true, actions: [] },
+      ],
+      always: [],
+    });
+  });
+});
+
+describe('playsOf', () => {
+  it('counts the steps of an animation', () => {
+    expect(playsOf(SPEC, SCENE)).toEqual({ preset: 'scene', steps: 2, totalMs: 4200, loop: true });
   });
 
   it('says that there are no steps when only something always moves', () => {
     const { animate: _animate, ...still } = SHOP;
-    expect(playedLine(parseDiagram(still), { ...SCENE, steps: [] })).toBe('Movimiento continuo, sin pasos');
-  });
-});
-
-describe('actionText', () => {
-  it.each<[Action, string]>([
-    [{ do: 'send', packet: 'p', path: ['a', 'b', 'c'], count: 3 }, 'send p a -> b -> c [count: 3]'],
-    [{ do: 'play', motion: 'm', on: { from: 'a', to: 'b' } }, 'play m on a -> b'],
-    [{ do: 'set', on: 'a', look: { fill: 'teal', dash: [4, 2] } }, 'set a [fill: teal, dash: [4, 2]]'],
-    [{ do: 'hide', on: ['a', 'b'] }, 'hide a, b'],
-  ])('%o', (action, text) => {
-    expect(actionText(action)).toBe(text);
+    expect(playsOf(parseDiagram(still), { ...SCENE, steps: [] })).toEqual({ steps: 0, continuous: true });
   });
 });
 
 describe('actionsOn', () => {
-  const on = (element: JsonObject | undefined): string[] => actionsOn(SHOP, element ?? {});
+  const on = (element: JsonObject | undefined): Data[] => actionsOn(SHOP, element ?? {});
 
   it('finds what a box takes part in, the trips that reach it too', () => {
-    expect(on(NODES[1])).toEqual(['- paso 0 [0] send pedido app -> api [over: 1s]', '- paso 0 [0, 0] play latido on api [times: 2]']);
-    expect(on(NODES[2])).toEqual(['- paso 1 [0] show db, db -> api [with: fade]']);
+    expect(on(NODES[1])).toEqual([{ step: 0, actionPath: [0], ...SEND }, { step: 0, actionPath: [0, 0], ...PLAY }]);
+    expect(on(NODES[2])).toEqual([{ step: 1, actionPath: [0], ...SHOW }]);
   });
 
   it('finds a connection by its ends in any direction', () => {
-    expect(on(EDGES[0])).toEqual(['- paso 0 [0] send pedido app -> api [over: 1s]']);
-    expect(on(EDGES[1])).toEqual(['- paso 0 [0, 1] set api -> db [weight: 3]', '- paso 1 [0] show db, db -> api [with: fade]']);
+    expect(on(EDGES[0])).toEqual([{ step: 0, actionPath: [0], ...SEND }]);
+    expect(on(EDGES[1])).toEqual([{ step: 0, actionPath: [0, 1], ...SET }, { step: 1, actionPath: [0], ...SHOW }]);
   });
 
   it('leaves out what is badly written', () => {

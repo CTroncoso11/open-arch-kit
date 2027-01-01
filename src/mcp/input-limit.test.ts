@@ -3,6 +3,9 @@ import { TEMPLATES } from '../templates.js';
 import { checkDiagram } from 'oak-format/engine/read-diagram.js';
 import { inlineFormat, openData } from './all-problems.js';
 import { tooLong } from './input-limit.js';
+import { speakUsually } from '../i18n/request-lang.js';
+
+speakUsually('en');
 
 const asText = (text: string): unknown => ({ name: 'validate', arguments: { text } });
 
@@ -15,14 +18,14 @@ describe('what an app over the internet sends', () => {
 
   it('is refused when it is made of too many empty values or of long keys', () => {
     for (const value of [[], 1, null]) expect(tooLong({ arguments: { spec: { type: 'flow', nodes: Array.from({ length: 145_000 }, () => value) } } })).toMatch(/80000/);
-    expect(tooLong({ arguments: { spec: { ['x'.repeat(400_000)]: 1 } } })).toMatch(/400\d+ letras/);
+    expect(tooLong({ arguments: { spec: { ['x'.repeat(400_000)]: 1 } } })).toMatch(/400\d+ letters/);
   });
 
   it('is answered soon though everything in it is wrong', async () => {
     const start = performance.now();
     const nodes = Array.from({ length: 70_000 }, () => []);
     expect(tooLong({ arguments: { spec: { nodes } } })).toBeUndefined();
-    expect(() => openData({ type: 'flow', nodes }).check(checkDiagram)).toThrow(/problemas más/);
+    expect(() => openData({ type: 'flow', nodes }).check(checkDiagram)).toThrow(/more problems/);
     expect(performance.now() - start).toBeLessThan(10_000);
   });
 
@@ -33,9 +36,9 @@ describe('what an app over the internet sends', () => {
   });
 
   it('is refused when it is too long, with what to do', () => {
-    expect(tooLong(asText('flow right\n'.repeat(14_000)))).toMatch(/154000 letras.*hasta 150000.*divide/i);
-    expect(tooLong(asText(`flow right\nnode a "${'x '.repeat(30_000)}"`))).toMatch(/línea.*50000/);
-    expect(tooLong({ arguments: { spec: { nodes: Array.from({ length: 10 }, () => ({ label: 'x'.repeat(40_000) })) } } })).toMatch(/400068 letras.*hasta 300000/);
+    expect(tooLong(asText('flow right\n'.repeat(14_000)))).toMatch(/154000 letters.*up to 150000.*divide/i);
+    expect(tooLong(asText(`flow right\nnode a "${'x '.repeat(30_000)}"`))).toMatch(/line.*50000/);
+    expect(tooLong({ arguments: { spec: { nodes: Array.from({ length: 10 }, () => ({ label: 'x'.repeat(40_000) })) } } })).toMatch(/400068 letters.*up to 300000/);
   });
 
   it('is measured also where it starts like a picture', () => {

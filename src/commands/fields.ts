@@ -90,13 +90,13 @@ function redirectFor(key: string): Refusal | undefined {
 
 const setTextCommand = defineCommand({
   name: 'set_text',
-  title: 'Cambiar texto',
+  title: 'Change text',
   description:
-    'Cambia el texto visible de un elemento: etiqueta o título de nodo, título de zona o carril, etiqueta de conexión, texto de una forma libre o texto de una idea de mapa mental. Vacío borra la etiqueta. Con followId en un nodo, el id pasa a derivarse del texto nuevo y las conexiones, posiciones y comentarios lo siguen. Usa rename solo para cambiar el id; para el título, antetítulo o bajada del diagrama usa diagram_settings; para campos de otros dibujos usa canvas_edit.',
+    'Change the visible text of an element: node label or title, zone or lane title, connection label, text of a free shape or text of a mind map idea. Empty deletes the label. With followId on a node, the id is derived from the new text and connections, positions and comments follow it. Use rename only to change the id; for the title, kicker or lead of the diagram use diagram_settings; for fields of other drawings use canvas_edit.',
   args: z.object({
     id: RefSchema,
-    text: z.string().describe('Texto nuevo; vacío lo borra. Saltos de línea solo donde el elemento los admite.'),
-    followId: z.boolean().optional().describe('En un nodo, cambia también su id a uno derivado del texto (conexiones, posiciones y comentarios lo siguen).'),
+    text: z.string().describe('New text; empty deletes it. Line breaks only where the element allows them.'),
+    followId: z.boolean().optional().describe('On a node, also change its id to one derived from the text (connections, positions and comments follow it).'),
   }),
   scope: 'diagram',
   run(doc, { id, text, followId }, ctx) {
@@ -302,12 +302,12 @@ export function writeFields(doc: JsonObject, ids: readonly string[], fields: Rea
 
 const setFieldsCommand = defineCommand({
   name: 'set_fields',
-  title: 'Editar campos',
+  title: 'Edit fields',
   description:
-    'Escribe campos de contenido del inspector en nodos, zonas, carriles, conexiones, formas libres o la raíz del diagrama, validados con el esquema de su tipo; null borra el campo. Acepta kind, tech, icon, sub, stereotype, lines, columns, attributes, methods, entry, do, exit, note, width, variant, box3d, identifying, fromCard/toCard/fromRole/toRole y en formas libres rows/header/listStyle/icon. Con datos: en un nodo de architecture, tabla viva (table: tabla de datos, show: columnas, rows: filas a la vista), medidor (meter: nombre, meterAs: bar, dial, line o number, value, warn, crit, max, unit) y endpoints (la lista completa; de a uno con endpoint_edit); en cualquier caja, as (el nombre de una plantilla del archivo, format 4); en una conexión, latencyMs y body; en una forma table, table, show y tableRows; en una forma chart, chart (tipo) y data ({from, by, sum, avg, count, split, x, y, color, size, steps, sort, top}). Para las columnas de clave de una relación ER usa relation_key; para el texto usa set_text; para id usa rename; para colores, líneas o estado usa style; para extremos usa reconnect_edge; para posición usa move; para el título del diagrama usa diagram_settings. Un solo paso deshacible para todos los ids.',
+    'Write content fields of the inspector on nodes, zones, lanes, connections, free shapes or the root of the diagram, validated against the schema of their type; null deletes the field. Accepts kind, tech, icon, sub, stereotype, lines, columns, attributes, methods, entry, do, exit, note, width, variant, box3d, identifying, fromCard/toCard/fromRole/toRole and on free shapes rows/header/listStyle/icon. With data: on an architecture node, live table (table: data table, show: columns, rows: visible rows), gauge (meter: name, meterAs: bar, dial, line or number, value, warn, crit, max, unit) and endpoints (the full list; one at a time with endpoint_edit); on any box, as (the name of a template of the file, format 4); on a connection, latencyMs and body; on a table shape, table, show and tableRows; on a chart shape, chart (type) and data ({from, by, sum, avg, count, split, x, y, color, size, steps, sort, top}). For the key columns of an ER relation use relation_key; for text use set_text; for id use rename; for colors, lines or status use style; for ends use reconnect_edge; for position use move; for the diagram title use diagram_settings. One undoable step for all ids.',
   args: z.object({
     ids: RefListSchema,
-    fields: z.record(z.string(), JsonValueSchema.nullable(), { error: () => commandsTexts().fields.notObject }).describe('Campos a escribir; null borra el campo.'),
+    fields: z.record(z.string(), JsonValueSchema.nullable(), { error: () => commandsTexts().fields.notObject }).describe('Fields to write; null deletes the field.'),
   }),
   scope: 'diagram',
   run(doc, { ids, fields }, ctx) {
@@ -322,25 +322,25 @@ const ROOT_SETTING_KEYS = ['title', 'kicker', 'lead', 'direction', 'iconColor', 
 const SettingsArgs = z
   .strictObject(
     {
-      title: z.string().nullable().optional().describe('Título del diagrama; null lo quita.'),
-    kicker: z.string().nullable().optional().describe('Antetítulo sobre el título (kicker); null lo quita.'),
-    lead: z.string().nullable().optional().describe('Bajada o subtítulo bajo el título (lead); null lo quita.'),
+      title: z.string().nullable().optional().describe('Diagram title; null removes it.'),
+    kicker: z.string().nullable().optional().describe('Kicker above the title; null removes it.'),
+    lead: z.string().nullable().optional().describe('Lead or subtitle under the title; null removes it.'),
     direction: z
       .enum(DIAGRAM_DIRECTIONS, { error: () => commandsTexts().fields.badDirection })
       .nullable()
       .optional()
-      .describe('Dirección del contenido: right (horizontal) o down (vertical); null vuelve a automática.'),
+      .describe('Content direction: right (horizontal) or down (vertical); null returns to automatic.'),
     iconColor: z
       .enum(ICON_COLORS, { error: () => commandsTexts().fields.badIconColor })
       .nullable()
       .optional()
-      .describe('Color de los íconos: theme (del tema) o brand (de cada marca); null vuelve al tema.'),
+      .describe('Icon color: theme (from the theme) or brand (of each brand); null returns to theme.'),
     lang: z
       .enum(DRAW_LANGS, { error: () => commandsTexts().fields.badLang })
       .nullable()
       .optional()
-      .describe('Idioma de lo que el dibujo escribe solo (leyendas, estados, encabezado de la gantt): es o en; null vuelve a español.'),
-      legend: z.boolean().nullable().optional().describe('Mostrar la leyenda; null vuelve a la del tema.'),
+      .describe('Language of what the drawing writes by itself (legends, statuses, gantt header): es or en; null returns to Spanish.'),
+      legend: z.boolean().nullable().optional().describe('Show the legend; null returns to the theme one.'),
     },
     { error: () => commandsTexts().fields.unknownSetting },
   )
@@ -348,9 +348,9 @@ const SettingsArgs = z
 
 const diagramSettingsCommand = defineCommand({
   name: 'diagram_settings',
-  title: 'Ajustes del diagrama',
+  title: 'Diagram settings',
   description:
-    'Cambia los ajustes de la raíz del diagrama actual: título (title), antetítulo (kicker), bajada o subtítulo (lead), dirección (direction: right o down), color de los íconos (iconColor: theme o brand), idioma de las leyendas (lang: es o en) y leyenda (legend); null quita el campo. El tema visual del editor no es parte del archivo: no lo uses para colores de nodos o conexiones (para eso usa style). Un solo paso deshacible.',
+    'Change the root settings of the current diagram: title, kicker, lead or subtitle (lead), direction (direction: right or down), icon color (iconColor: theme or brand), legend language (lang: es or en) and legend; null removes the field. The visual theme of the editor is not part of the file: do not use it for colors of nodes or connections (use style for that). One undoable step.',
   args: SettingsArgs,
   scope: 'diagram',
   run(doc, args) {
@@ -371,12 +371,12 @@ const diagramSettingsCommand = defineCommand({
 
 const lockCommand = defineCommand({
   name: 'lock',
-  title: 'Bloquear posición',
+  title: 'Lock position',
   description:
-    'Bloquea o desbloquea la posición de nodos (flow, architecture, er, class, state). Al bloquear se fija primero la posición actual de cada nodo y queda inmóvil al arrastrar, alinear, distribuir y auto-organizar; desbloquear no mueve el nodo. Solo nodos: para mover usa move; para formas libres no aplica. Un solo paso deshacible.',
+    'Lock or unlock the position of nodes (flow, architecture, er, class, state). Locking first pins the current position of each node, and it stays still on drag, align, distribute and auto-arrange; unlocking does not move the node. Nodes only: to move use move; does not apply to free shapes. One undoable step.',
   args: z.object({
     ids: RefListSchema,
-    locked: z.boolean().describe('true bloquea, false desbloquea.'),
+    locked: z.boolean().describe('true locks, false unlocks.'),
   }),
   scope: 'diagram',
   needs: { boxes: true },

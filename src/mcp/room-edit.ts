@@ -7,8 +7,8 @@ import { agentPreview, playFrames } from './agent-preview.js';
 import { viewBoxes, type BoxesProvider } from './boxes.js';
 import { serialize } from '../doc-text.js';
 import { openText } from './all-problems.js';
-import { checkDoc, describeChecked, runOps } from './document.js';
-import { seenNote } from './seen-note.js';
+import { checkDoc, runOps, type OpsOutcome } from './document.js';
+import { issuesIn, type DrawingIssues } from './issues.js';
 
 const sync = jsonSync(Y);
 const AGENT_ORIGIN = 'agent';
@@ -23,9 +23,21 @@ interface RoomEditOptions {
 
 export const asObject = (data: unknown): JsonObject => {
   const json = toJson(data);
-  if (!isJsonObject(json)) throw new Error('El documento no es un objeto JSON.');
+  if (!isJsonObject(json)) throw new Error('The document is not a JSON object.');
   return json;
 };
+
+/** What an edit of a room did. A document that did not change has only the reason, when a command gives one. */
+interface RoomEdit extends DrawingIssues {
+  id: string;
+  changed: boolean;
+  type?: string;
+  title?: string;
+  plays?: Awaited<ReturnType<typeof checkDoc>>['plays'];
+  done?: OpsOutcome['done'];
+  page?: string;
+  detail?: string;
+}
 
 /**
  * Applies canvas ops to the room's diagram the way canvas_edit does to a file: same ops and commands, same validation.
@@ -38,16 +50,17 @@ export async function editRoom(
   ops: readonly CanvasOp[],
   check: typeof checkDoc = checkDoc,
   options: RoomEditOptions = {},
-): Promise<string> {
+): Promise<RoomEdit> {
   const boxes = options.boxes ?? viewBoxes;
   const format = docFormatOf(conn.doc.getMap(DOC_META));
-  const name = `nube:${id}`;
+  const name = `cloud:${id}`;
   const before = serialize(sync.readDoc(conn.doc), format);
   const current = openText(before, name, format);
-  const { doc: next, touched, page, summary, detail } = await runOps(current, ops, boxes);
-  if (next.text === before) return `${id}: sin cambios (${summary}).`;
+  const { doc: next, touched, page, done, detail } = await runOps(current, ops, boxes);
+  const told = detail === undefined ? {} : { detail };
+  if (next.text === before) return { id, changed: false, ...told };
   const base = asObject(current.data);
-  const checked = await check(next, noFileRefs);
+  const { type, title, plays } = await check(next, noFileRefs);
   const json = asObject(next.data);
   const preview = await agentPreview(base, json, page, touched, boxes);
   conn.awareness.setLocalState({ ...conn.awareness.getLocalState(), selection: touched.slice(0, MAX_SELECTION), page: page ?? null, cursor: preview.cursor });
@@ -56,5 +69,15 @@ export async function editRoom(
   await conn.flush();
   if (sync.restoreLost(conn.doc, AGENT_ORIGIN)) await conn.flush();
   if (preview.frames.length > 0) conn.awareness.setLocalStateField('gesture', null);
-  return `${id} · ${describeChecked(checked)}\n${summary}${detail === undefined ? '' : `\n${detail}`}${await seenNote(next.data)}`;
+  return {
+    id,
+    changed: true,
+    type,
+    ...(title ? { title } : {}),
+    ...(plays ? { plays } : {}),
+    done,
+    ...(page === undefined ? {} : { page }),
+    ...told,
+    ...(await issuesIn(next.data)),
+  };
 }

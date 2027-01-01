@@ -12,7 +12,7 @@ type AssistCommandCall = z.infer<typeof CommandCallSchema>;
 
 export const AssistCommandsSchema = z.array(CommandCallSchema).min(1);
 
-const UNDO_NOTE = / Un solo paso deshacible\./;
+const UNDO_NOTE = / One undoable step\./;
 
 interface Prop {
   type?: string | string[];
@@ -24,8 +24,8 @@ interface Prop {
 function typeText(prop: Prop): string {
   if (prop.enum) return prop.enum.map(String).join('|');
   if (prop.anyOf) return [...new Set(prop.anyOf.map(typeText))].join('|');
-  if (prop.type === 'array') return `${prop.items ? typeText(prop.items) : 'valor'}[]`;
-  if (prop.type === 'object' || prop.type === undefined) return 'objeto';
+  if (prop.type === 'array') return `${prop.items ? typeText(prop.items) : 'value'}[]`;
+  if (prop.type === 'object' || prop.type === undefined) return 'object';
   return Array.isArray(prop.type) ? prop.type.join('|') : prop.type;
 }
 
@@ -42,7 +42,7 @@ function argsText(cmd: Command): string {
 export function commandCatalogue(type?: string): string {
   return offeredCommands()
     .filter(({ types }) => type === undefined || types === undefined || types.some((known) => known === type))
-    .map((c) => `- ${c.name}(${argsText(c)})${c.scope === 'file' ? ' [archivo]' : ''}: ${c.description.replace(UNDO_NOTE, '')}`)
+    .map((c) => `- ${c.name}(${argsText(c)})${c.scope === 'file' ? ' [file]' : ''}: ${c.description.replace(UNDO_NOTE, '')}`)
     .join('\n');
 }
 

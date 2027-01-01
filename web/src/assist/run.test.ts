@@ -109,10 +109,10 @@ describe('what the conversation can use in the browser', () => {
   it('finds icons, technologies, brands and shapes with the files of the panel', async () => {
     stubFetch(({ url }) => (url.includes('brands.json') ? json({ vendors: ['cloud-sql'], brands: [['postgresql', 'PostgreSQL'], ['redis', 'Redis']] }) : new Response(null, { status: 404 })));
     const found = await withDeps((deps) => deps.find('base de datos'));
-    expect(found).toContain('Íconos locales (icon): db, warehouse');
+    expect(found).toContain('Local icons (icon): db, warehouse');
     expect(found).toContain('- si:postgresql  PostgreSQL');
     expect(found).toMatch(/^- gcp\.cloudsql /m);
-    expect(found).toMatch(/Formas \(shape\):\n- \w/);
-    expect(await withDeps((deps) => deps.find('zzqqxx'))).toMatch(/^Nada para "zzqqxx"\. Prueba con otra palabra \(español o inglés\)\.\n\nFormas \(shape\): \(ninguna\)$/);
+    expect(found).toMatch(/Shapes \(shape\):\n- \w/);
+    expect(await withDeps((deps) => deps.find('zzqqxx'))).toMatch(/^Nothing for "zzqqxx"\. Try another word \(Spanish or English\)\.\n\nShapes \(shape\): \(none\)$/);
   });
 });

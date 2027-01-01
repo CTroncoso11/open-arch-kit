@@ -28,11 +28,16 @@ export const inlineFormat = (text: string): SourceFormat => sourceFormat(text.re
 
 /** A diagram that was refused, with all that is wrong in it. Without a name, it is one that the agent gave as data: it has no lines to go to. */
 class RefusedDiagram extends SourceError {
+  override readonly hasLines: boolean;
+  override readonly more: number;
+
   constructor(name: string | undefined, diagnostics: Diagnostic[]) {
     const told = diagnostics.slice(0, PROBLEMS_TOLD);
     super(name ?? '', told);
+    this.hasLines = name !== undefined;
+    this.more = diagnostics.length - told.length;
     if (name === undefined) this.message = told.map(({ path, message }) => `• ${path ? `${path}: ` : ''}${message}`).join('\n');
-    if (diagnostics.length > told.length) this.message += `\n… y ${diagnostics.length - told.length} problemas más.`;
+    if (this.more > 0) this.message += `\n… and ${this.more} more problems.`;
   }
 }
 

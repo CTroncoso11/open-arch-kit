@@ -61,13 +61,13 @@ const GIT = (): JsonObject => ({
 });
 
 describe('part commands registry', () => {
-  it('registers the five commands with Spanish titles and part diagram types', () => {
+  it('registers the five commands with English titles and part diagram types', () => {
     const titles: Record<string, string> = {
-      part_add: 'Agregar parte',
-      part_delete: 'Eliminar partes',
-      part_duplicate: 'Duplicar partes',
-      part_rename: 'Renombrar campo id de una parte',
-      part_key: 'Crear hijo o hermano (mapa mental)',
+      part_add: 'Add part',
+      part_delete: 'Delete parts',
+      part_duplicate: 'Duplicate parts',
+      part_rename: 'Rename an id field of a part',
+      part_key: 'Create child or sibling (mind map)',
     };
     for (const [name, title] of Object.entries(titles)) {
       const command = commandByName(name);
@@ -76,7 +76,7 @@ describe('part commands registry', () => {
       expect(command?.title).toBe(title);
       expect(command?.scope).toBe('diagram');
       expect(command?.types).toEqual(['sequence', 'mindmap', 'gantt', 'gitgraph', 'chart', 'wireframe', 'sankey', 'topic']);
-      expect(command?.description).toMatch(/Un solo paso deshacible/);
+      expect(command?.description).toMatch(/One undoable step/);
     }
   });
 

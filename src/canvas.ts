@@ -94,6 +94,8 @@ export const AgentEditBodySchema = z.object({
 export const AgentEditResultSchema = z.object({
   file: z.string(),
   summary: z.string(),
+  /** What each command did, as data, for an agent. A panel of another version does not send it. */
+  done: z.array(z.object({ command: z.string(), ids: z.array(z.string()) })).optional(),
   detail: z.string().optional(),
   changed: z.boolean(),
   lines: z.object({ before: z.number(), after: z.number() }),

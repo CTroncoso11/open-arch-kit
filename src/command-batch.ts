@@ -13,15 +13,25 @@ export interface BatchReport {
   detail?: string;
   /** Ids or JSON paths of what the commands changed or made. */
   touched: string[];
+  /** The same by command, in order. */
+  done: Done[];
+}
+
+/** What one command did, as data: its name and what it changed or made. */
+export interface Done {
+  command: string;
+  ids: string[];
 }
 
 /** Puts together what the commands that run one after another say. */
 export class Batch {
   private readonly touched = new Set<string>();
   private readonly summaries: string[] = [];
+  private readonly done: Done[] = [];
   private readonly details: string[] = [];
 
-  add({ summary, detail, touched }: Pick<CommandResult, 'summary' | 'detail' | 'touched'>): void {
+  add(command: string, { summary, detail, touched }: Pick<CommandResult, 'summary' | 'detail' | 'touched'>): void {
+    this.done.push({ command, ids: touched });
     for (const id of touched) this.touched.add(id);
     this.summaries.push(summary);
     if (detail !== undefined) this.details.push(detail);
@@ -32,6 +42,7 @@ export class Batch {
       summary: this.summaries.join('; '),
       ...(this.details.length > 0 && { detail: this.details.join('\n') }),
       touched: [...this.touched],
+      done: this.done,
     };
   }
 }

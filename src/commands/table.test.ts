@@ -47,13 +47,13 @@ const tableOf = (doc: JsonObject, id = 't1'): JsonObject => {
 };
 
 describe('table_edit command', () => {
-  it('is registered with a Spanish title and description', () => {
+  it('is registered with an English title and description', () => {
     const command = commandByName('table_edit');
     expect(command).toBeDefined();
     expect(COMMANDS.map((c) => c.name)).toContain('table_edit');
-    expect(command?.title).toBe('Editar tabla');
-    expect(command?.description).toMatch(/tabla/);
-    expect(command?.description).toMatch(/\b(la|el|una|los|las)\b/);
+    expect(command?.title).toBe('Edit table');
+    expect(command?.description).toMatch(/table/);
+    expect(command?.description).toMatch(/\b(a|the)\b/);
   });
 
   it('adds, removes and edits cells as one new document', () => {

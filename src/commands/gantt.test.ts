@@ -49,15 +49,15 @@ const idsOf = (doc: JsonObject, section: number): string[] =>
   objects(objectAt(doc, `sections.${section}`)?.tasks).map((task) => str(task.id));
 
 describe('gantt_edit metadata', () => {
-  it('is a diagram command only for gantt diagrams with a Spanish description of every action', () => {
+  it('is a diagram command only for gantt diagrams with an English description of every action', () => {
     expect(ganttEditCommand.name).toBe('gantt_edit');
-    expect(ganttEditCommand.title).toBe('Editar carta Gantt');
+    expect(ganttEditCommand.title).toBe('Edit Gantt chart');
     expect(ganttEditCommand.scope).toBe('diagram');
     expect(ganttEditCommand.types).toEqual(['gantt']);
     for (const action of ['link', 'move', 'progress', 'add_task', 'collapse', 'dates', 'baseline', 'marker', 'holiday']) {
       expect(ganttEditCommand.description).toContain(action);
     }
-    expect(ganttEditCommand.description).toMatch(/un solo paso deshacible/);
+    expect(ganttEditCommand.description).toMatch(/one undoable step/);
     expect(Object.keys(ganttEditCommand.toolShape)).toEqual(expect.arrayContaining(['action', 'task', 'from', 'marker', 'day']));
   });
 

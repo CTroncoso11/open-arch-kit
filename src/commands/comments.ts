@@ -4,7 +4,7 @@ import { isRefusal, resolveRef, targetRef } from './refs.js';
 import { defineCommand, edited, refuse, type CommandCtx } from './types.js';
 import { commandsTexts } from '../i18n/commands.js';
 
-const CommentId = z.string().min(1).describe('Id del comentario (ver list_comments o canvas_state).');
+const CommentId = z.string().min(1).describe('Comment id (see list_comments or canvas_state).');
 
 function missingComment(doc: JsonObject, id: string): string | undefined {
   const ids = commentsOf(doc).map((c) => c.id);
@@ -25,13 +25,13 @@ const reply = (doc: JsonObject, id: string, text: string, ctx: CommandCtx): Json
 
 const startThreadCommand = defineCommand({
   name: 'start_thread',
-  title: 'Abrir un hilo',
+  title: 'Open a thread',
   description:
-    'Fija un comentario nuevo sobre un elemento (on) o en un punto (x, y) del diagrama. Sirve para dejar preguntas o avisos; no se dibuja al exportar. Un solo paso deshacible.',
+    'Pins a new comment on an element (on) or at a point (x, y) of the diagram. Use it to leave questions or notices; it is not drawn on export. One undoable step.',
   args: z.object({
-    text: z.string().min(1).describe('Texto del comentario.'),
-    on: z.string().min(1).optional().describe('Id del elemento al que se pega (nodo, zona, tarea, forma…).'),
-    x: z.number().optional().describe('Punto del comentario (px) si no va sobre un elemento.'),
+    text: z.string().min(1).describe('Comment text.'),
+    on: z.string().min(1).optional().describe('Id of the element it is attached to (node, zone, task, shape…).'),
+    x: z.number().optional().describe('Comment point (px) if it is not on an element.'),
     y: z.number().optional(),
   }),
   scope: 'diagram',
@@ -54,12 +54,12 @@ const startThreadCommand = defineCommand({
 
 const replyCommentCommand = defineCommand({
   name: 'reply_comment',
-  title: 'Responder un comentario',
-  description: 'Agrega una respuesta a un comentario del diagrama y, con resolve, lo marca resuelto. Un solo paso deshacible.',
+  title: 'Reply to a comment',
+  description: 'Adds a reply to a comment of the diagram and, with resolve, marks it resolved. One undoable step.',
   args: z.object({
     id: CommentId,
-    text: z.string().min(1).describe('Texto de la respuesta.'),
-    resolve: z.boolean().optional().describe('Marcar el comentario como resuelto (default false).'),
+    text: z.string().min(1).describe('Reply text.'),
+    resolve: z.boolean().optional().describe('Mark the comment as resolved (default false).'),
   }),
   scope: 'diagram',
   run(doc, { id, text, resolve }, ctx) {
@@ -73,12 +73,12 @@ const replyCommentCommand = defineCommand({
 
 const resolveThreadCommand = defineCommand({
   name: 'resolve_thread',
-  title: 'Resolver o reabrir un hilo',
-  description: 'Marca un comentario como resuelto (o, con reopen, lo vuelve a abrir), con una respuesta opcional. Un solo paso deshacible.',
+  title: 'Resolve or reopen a thread',
+  description: 'Marks a comment as resolved (or, with reopen, opens it again), with an optional reply. One undoable step.',
   args: z.object({
     id: CommentId,
-    reopen: z.boolean().optional().describe('Reabrir en vez de resolver (default false).'),
-    text: z.string().min(1).optional().describe('Respuesta a dejar en el hilo (opcional).'),
+    reopen: z.boolean().optional().describe('Reopen instead of resolve (default false).'),
+    text: z.string().min(1).optional().describe('Reply to leave in the thread (optional).'),
   }),
   scope: 'diagram',
   run(doc, { id, reopen, text }, ctx) {

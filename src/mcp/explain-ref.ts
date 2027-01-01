@@ -20,8 +20,8 @@ import type { Definitions } from 'oak-format/engine/specs/look.js';
 import { suggest } from 'oak-format/engine/suggest.js';
 import { assertDrawable } from './draw-limit.js';
 import { explainElement, holdsId, scopeOf, type Scope } from './explain.js';
-import { noticeNote } from './result.js';
-import { explainCases, explainPlayed, lineNote, playedBy, playedNotices, type LineAt } from './scene-text.js';
+import { warningsOf, type Data } from './result.js';
+import { explainCases, explainPlayed, lineIn, playedBy, playedNotices, type LineAt } from './scene-text.js';
 
 /** What `explain_element` takes besides an element: the whole animation, and what the file defines, by the words of the .oak language. */
 const ANIMATION_REF = 'animate';
@@ -42,9 +42,9 @@ const WORDS = Object.keys(KINDS).join('|');
 const DEFINITION_REF = new RegExp(`^(${WORDS})\\s+(\\S+)$`);
 /** The data of the file; the name of a table can have spaces. */
 const DATA_REF = /^(dataset|body)\s+(.+?)\s*$/;
-export const EXPLAIN_REF_HELP = `"${ANIMATION_REF}" para toda la animación (qué pasa y en qué milisegundo), o ${Object.keys(KINDS)
-  .map((word) => `"${word} <nombre>"`)
-  .join(', ')}, "dataset <nombre>", "body <nombre>" para algo que el archivo define`;
+export const EXPLAIN_REF_HELP = `"${ANIMATION_REF}" for the whole animation (what happens and at which millisecond; an action deeper in actionPath starts when the one above it ends; animation_edit changes one with its step and actionPath, plus scenario for a case, or tap and step 0 for a tap; scenario_edit and tap_edit change the case and the tap), or ${Object.keys(KINDS)
+  .map((word) => `"${word} <name>"`)
+  .join(', ')}, "dataset <name>", "body <name>" for something that the file defines (of two styles, the higher order wins)`;
 
 const isWord = (word: string | undefined): word is Word => word !== undefined && Object.hasOwn(KINDS, word);
 
@@ -60,26 +60,34 @@ const scopeAt = ({ prefix }: Scope): string => prefix.replace(/\.$/, '');
 
 type RefKind = (typeof KINDS)[Word];
 
-function packageText(name: string, copy: PackageCopy): string {
+const packageData = (copy: PackageCopy): Data => {
   const { version, title, author, license } = copy;
-  const holds = PACKAGE_CONTENT_KEYS.flatMap((key) => (copy[key] === undefined ? [] : [`${key}: ${Object.keys(copy[key]).join(', ')}`]));
-  const about = [title === undefined ? '' : `"${title}"`, author ?? '', license ?? '', isChangedByHand(copy) ? 'cambiado a mano' : ''].filter(Boolean);
-  return [[`package ${name} ${version}`, ...about].join(' · '), ...holds].join('\n');
-}
+  return {
+    version,
+    ...(title === undefined ? {} : { title }),
+    ...(author === undefined ? {} : { author }),
+    ...(license === undefined ? {} : { license }),
+    ...(isChangedByHand(copy) ? { changedByHand: true } : {}),
+    holds: Object.fromEntries(PACKAGE_CONTENT_KEYS.flatMap((key) => (copy[key] === undefined ? [] : [[key, Object.keys(copy[key])]]))),
+  };
+};
 
 /** A definition as the .oak text writes it; of an icon, which is long, only its size, and of a package what it holds. */
-function definitionText(definitions: Definitions, kind: RefKind, name: string): string | undefined {
+function definitionData(definitions: Definitions, kind: RefKind, name: string): Data | undefined {
   if (!Object.hasOwn(definitions[kind] ?? {}, name)) return undefined;
   const icon = definitions.icons?.[name];
-  if (kind === 'icons') return icon === undefined ? undefined : `icon ${name} · ${iconBytes(icon)} bytes · se usa como ${OWN_PREFIX}${name}`;
+  if (kind === 'icons') return icon === undefined ? undefined : { bytes: iconBytes(icon), use: `${OWN_PREFIX}${name}` };
   const copy = definitions.packages?.[name];
-  if (kind === 'packages') return copy && packageText(name, copy);
+  if (kind === 'packages') return copy && packageData(copy);
   const rule = definitions.styles[name];
   const value = kind === 'styles' ? rule && { ...rule, order: 1 } : definitions[kind]?.[name];
   const out = new Out(FORMAT_FOUR);
   writeDefinitions(out, writableDefinitions({ [kind]: { [name]: value } }, FORMAT_FOUR));
-  return `${out.toString().trim()}${kind === 'styles' && rule ? `\nOrden: ${rule.order} (gana el mayor)` : ''}`;
+  return { text: out.toString().trim(), ...(kind === 'styles' && rule ? { order: rule.order } : {}) };
 }
+
+const missing = (word: string, name: string, known: readonly string[]): Error =>
+  new Error(`There is no ${word} "${name}".${suggest(name, known)} ${known.length > 0 ? `The file has: ${known.join(', ')}.` : 'The file defines none.'}`);
 
 /** Where a definition is: in the page, in what all the pages share, or in a package of one of them. */
 function homeOf(root: JsonObject, scope: Scope, kind: RefKind, name: string): { at: string; place: string[] } {
@@ -89,95 +97,113 @@ function homeOf(root: JsonObject, scope: Scope, kind: RefKind, name: string): { 
   return { at: isPackaged(scope.spec, kind, name) ? own : '', place: ['packages'] };
 }
 
+const idOf = ({ id }: JsonObject): { id?: string } => (typeof id === 'string' ? { id } : {});
+
 /** A definition: what it says, where it is and what uses it. `at` of its level is '' for what all the pages share. */
-function explainDefinition(root: JsonObject, scope: Scope, word: Word, given: string, lineAt: LineAt): string {
+function explainDefinition(root: JsonObject, scope: Scope, word: Word, given: string, lineAt: LineAt): Data {
   const kind = KINDS[word];
   const definitions = withPackaged(scope.definitions);
   const known = Object.keys(definitions[kind] ?? {});
   const name = word === 'style' && !known.includes(given) && known.includes(`.${given}`) ? `.${given}` : given;
-  const text = definitionText(definitions, kind, name);
-  if (text === undefined) throw new Error(`No existe ${word} "${name}".${suggest(name, known)} ${known.length > 0 ? `El archivo tiene: ${known.join(', ')}.` : 'El archivo no define ninguno.'}`);
+  const told = definitionData(definitions, kind, name);
+  if (told === undefined) throw missing(word, name, known);
   const own = scopeAt(scope);
   const home = homeOf(root, scope, kind, name);
   const levels = levelsOf(root);
   const found: DefinitionUse[] = kind === 'packages' ? usesOfPackage(root, name) : usesOf(root, home.at, kind, name);
-  const uses = found.map(({ holder, path, key, page }) => {
+  const usedBy = found.map(({ holder, path, key, page }) => {
     const place = [...parsePath(levels.find((level) => level.page === page)?.at ?? ''), ...path, key];
-    return `- ${typeof holder.id === 'string' ? `${holder.id} · ` : ''}${joinPath(...place)}${lineNote(lineAt(place))}`;
+    return { ...idOf(holder), path: joinPath(...place), ...lineIn(lineAt(place)) };
   });
-  const level = own === '' ? '' : home.at === '' ? ' · común a todas las páginas' : ' · de esta página';
   const place = [...parsePath(home.at), ...home.place];
-  return [
-    text,
-    `Definido en: ${joinPath(...place)}${lineNote(lineAt(place))}${level}`,
-    ...(uses.length > 0 ? [`Lo usan (${uses.length}):`, ...uses] : ['Nadie lo usa.']),
-  ].join('\n');
+  return {
+    kind: word,
+    name,
+    ...told,
+    path: joinPath(...place),
+    ...lineIn(lineAt(place)),
+    ...(own === '' ? {} : { sharedBy: home.at === '' ? 'allPages' : 'thisPage' }),
+    usedBy,
+  };
 }
 
 const ROWS_SHOWN = 10;
 const TEXT_SHOWN = 2000;
 
-function datasetText(name: string, { title, columns, rows }: Dataset): string[] {
-  const line = (row: readonly unknown[]): string => `- ${row.map((cell) => (cell === null ? 'none' : String(cell))).join(' | ')}`;
-  return [
-    `dataset ${name}${title === undefined ? '' : ` "${title}"`} · ${rows.length} filas · la clave es ${columns[0]?.name ?? '?'}`,
-    `Columnas: ${columns.map((column) => `${column.name} (${column.type})`).join(', ')}`,
-    ...rows.slice(0, ROWS_SHOWN).map(line),
-    ...(rows.length > ROWS_SHOWN ? [`… y ${rows.length - ROWS_SHOWN} filas más`] : []),
-  ];
+const titleIn = ({ title }: { title?: string }): { title?: string } => (title === undefined ? {} : { title });
+
+/** The first column is the key; `more` is how many rows are not here. */
+function datasetData({ columns, rows, ...set }: Dataset): Data {
+  return {
+    ...titleIn(set),
+    rowCount: rows.length,
+    ...(columns[0] ? { key: columns[0].name } : {}),
+    columns: columns.map(({ name, type }) => ({ name, type })),
+    rows: rows.slice(0, ROWS_SHOWN),
+    ...(rows.length > ROWS_SHOWN ? { more: rows.length - ROWS_SHOWN } : {}),
+  };
 }
 
-function bodyText(name: string, body: Body): string[] {
-  const { format, type, title, text } = body;
+/** `more` is how many characters of the text are not here. */
+function bodyData(body: Body): Data {
+  const { format, type, text } = body;
   const read = readBody(body);
-  return [
-    `body ${name}${title === undefined ? '' : ` "${title}"`} · ${format}${type === undefined ? '' : ` (${type})`}${'problem' in read ? ` · no se lee como ${format}${read.line === undefined ? '' : `, línea ${read.line}`}` : ''}`,
-    text.length > TEXT_SHOWN ? `${text.slice(0, TEXT_SHOWN)}… (${text.length} letras)` : text,
-  ];
+  return {
+    ...titleIn(body),
+    format,
+    ...(type === undefined ? {} : { type }),
+    ...('problem' in read ? { problem: { code: read.problem, ...lineIn(read.line) } } : {}),
+    text: text.slice(0, TEXT_SHOWN),
+    ...(text.length > TEXT_SHOWN ? { more: text.length - TEXT_SHOWN } : {}),
+  };
 }
 
 /** A table or a body of the file: what it has and which page uses it where. */
-function explainData(root: JsonObject, scope: Scope, word: 'dataset' | 'body', name: string, lineAt: LineAt): string {
+function explainData(scope: Scope, word: 'dataset' | 'body', name: string, lineAt: LineAt): Data {
   const key = word === 'dataset' ? 'datasets' : 'bodies';
   const list = scope.definitions[key] ?? {};
-  const known = Object.keys(list);
-  if (!Object.hasOwn(list, name)) throw new Error(`No existe ${word} "${name}".${suggest(name, known)} ${known.length > 0 ? `El archivo tiene: ${known.join(', ')}.` : 'El archivo no define ninguno.'}`);
+  if (!Object.hasOwn(list, name)) throw missing(word, name, Object.keys(list));
   const [set, body] = [word === 'dataset' ? scope.definitions.datasets?.[name] : undefined, word === 'body' ? scope.definitions.bodies?.[name] : undefined];
   const at = scopeAt(scope);
   const own = scope.spec[key];
   const place = [...(isJsonObject(own) && Object.hasOwn(own, name) ? parsePath(at) : []), key, name];
   const uses = (word === 'dataset' ? tableUses(scope.spec) : bodyUses(scope.spec)).filter(({ owner, key: field }) => owner[field] === name);
-  const packets = word === 'body' ? Object.entries(scope.definitions.packets ?? {}).flatMap(([packet, value]) => (value.body === name ? [`- packet ${packet}`] : [])) : [];
-  const lines = uses.map(({ owner, path }) => (path.length === 0 ? `- una acción ${String(owner.do)}` : `- ${typeof owner.id === 'string' ? `${owner.id} · ` : ''}${joinPath(at, ...path)}`));
-  return [
-    ...(set ? datasetText(name, set) : []),
-    ...(body ? bodyText(name, body) : []),
-    `Definido en: ${joinPath(...place)}${lineNote(lineAt(place))}`,
-    ...(lines.length + packets.length > 0 ? [`Lo usan (${lines.length + packets.length}):`, ...lines, ...packets] : ['Nadie lo usa aquí.']),
-    word === 'dataset' ? 'Se cambia con el comando dataset_edit.' : 'Se cambia con el comando body_edit.',
-  ].join('\n');
+  const packets = word === 'body' ? Object.entries(scope.definitions.packets ?? {}).flatMap(([packet, value]) => (value.body === name ? [{ packet }] : [])) : [];
+  return {
+    kind: word,
+    name,
+    ...(set ? datasetData(set) : {}),
+    ...(body ? bodyData(body) : {}),
+    path: joinPath(...place),
+    ...lineIn(lineAt(place)),
+    usedBy: [...uses.map(({ owner, path }) => (path.length === 0 ? { action: owner.do } : { ...idOf(owner), path: joinPath(at, ...path) })), ...packets],
+    editWith: [word === 'dataset' ? 'dataset_edit' : 'body_edit'],
+  };
 }
 
-async function explainAnimation(doc: Doc, scope: Scope, lineAt: LineAt): Promise<string> {
+/** How to make the first animation of a diagram. */
+const FIRST_ANIMATION = ['animation_edit {action: "add_step", label}', 'animation_edit {action: "add_action", step: 0, do}', 'animation_edit {action: "set", preset}'];
+
+async function explainAnimation(doc: Doc, scope: Scope, lineAt: LineAt): Promise<Data> {
   assertDrawable(scope.spec);
   const at = parsePath(scopeAt(scope));
   const { spec } = at.length === 0 ? doc.check(readDiagram) : readDiagram(scope.spec, scope.definitions);
   const { svg } = await renderDiagram(spec);
   const played = playedBy(spec, svg);
-  if (!played) return 'El diagrama no tiene animación, escenarios ni toques. Para crear una animación, el comando animation_edit {action: "add_step", label} y {action: "add_action", step: 0, do}, o {action: "set", preset}.';
+  if (!played) return { kind: 'animation', steps: [], scenarios: [], taps: [], editWith: FIRST_ANIMATION };
   const line: LineAt = (path) => lineAt([...at, ...path]);
-  return `${[explainPlayed(spec, played, line), ...explainCases(spec, svg, line)].join('\n')}${noticeNote(playedNotices(played))}`;
+  return { kind: 'animation', ...explainPlayed(spec, played, line), ...explainCases(spec, svg, line), ...warningsOf(playedNotices(played)) };
 }
 
 /** Explains an element, something that the file defines or the whole animation. An element with that same id goes first. */
-export async function explainRef({ doc, data }: { doc: Doc; data: JsonValue }, page: string | undefined, ref: string): Promise<string> {
+export async function explainRef({ doc, data }: { doc: Doc; data: JsonValue }, page: string | undefined, ref: string): Promise<Data> {
   const scope = scopeOf(data, page);
   const lineAt: LineAt = (path) => lineOf(doc, path);
   if (!holdsId(scope, ref) && isJsonObject(data)) {
     if (ref === ANIMATION_REF) return explainAnimation(doc, scope, lineAt);
     const [, word, name] = DEFINITION_REF.exec(ref) ?? [];
     const [, table, dataName] = DATA_REF.exec(ref) ?? [];
-    if ((table === 'dataset' || table === 'body') && dataName !== undefined) return explainData(data, scope, table, dataName, lineAt);
+    if ((table === 'dataset' || table === 'body') && dataName !== undefined) return explainData(scope, table, dataName, lineAt);
     if (isWord(word) && name !== undefined) return explainDefinition(data, scope, word, name, lineAt);
   }
   return explainElement(scope, ref, lineAt);

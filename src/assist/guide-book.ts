@@ -1,12 +1,13 @@
 import { DIAGRAM_TYPES } from 'oak-format/engine/dsl/vocab.js';
 import { COMMANDS_NOTE, FOUR_NOTE } from './guide-note.js';
 import { POSITIONED } from '../commands/types.js';
+import type { ChapterId } from '../i18n/guide-chapters.js';
 import type { DocFormat } from '../sync/json-yjs.js';
 
 interface Chapter {
   /** Short and stable, in English: `flow`, `styles`, `motion`, `data-tables`… */
-  id: string;
-  title: string;
+  id: ChapterId;
+  teaches: string;
   text: string;
 }
 
@@ -35,142 +36,142 @@ const CORE = 'core';
 const COMMANDS_CHAPTER = 'commands';
 const FOUR_CHAPTER = 'reuse';
 
-/** The chapters in the order of the index: its title and what it teaches. */
+/** The chapters in the order of the index, and what each one teaches. */
 const CHAPTERS = [
-  ['flow', 'Flujo', 'diagramas de flujo y actividad: nodos, decisiones y carriles'],
-  ['architecture', 'Arquitectura', 'contexto, despliegue y C4: cajas, zonas y tecnologías'],
-  ['gantt', 'Gantt', 'planes en el tiempo: tareas, secciones, hitos y ruta crítica'],
-  ['sequence', 'Secuencia', 'mensajes entre participantes, notas y bloques alt o loop'],
-  ['er', 'Entidad–relación', 'tablas, columnas, claves, pata de gallo y SQL'],
-  ['class', 'Clases', 'clases UML, miembros, relaciones y namespaces'],
-  ['state', 'Estados', 'máquinas de estados, pseudoestados y estados compuestos'],
-  ['mindmap', 'Mapa mental', 'ideas en ramas desde un centro'],
-  ['gitgraph', 'Git', 'commits, ramas y merges'],
-  ['chart', 'Gráfico', 'barras, líneas, torta y los demás gráficos, con o sin datos'],
-  ['sankey', 'Sankey', 'flujo de cantidades entre nodos'],
-  ['topic', 'Topic', 'temas de eventos, particiones y grupos que consumen'],
-  ['wireframe', 'Wireframe', 'bocetos de pantallas y sus controles'],
-  ['kinds', 'Figuras y puntas', 'los otros `kind` de las cajas (BPMN, C4, UML, DFD, Chen) y las puntas de las conexiones'],
-  ['styles', 'Estilos y colores', 'colores, transparencia, estilos con nombre, texto, sombra, giro y apilado'],
-  ['dress', 'Todo el aspecto', 'cambiar por completo cualquier tipo: fondo de la página, zonas, silueta, brillo, esquinas y etiquetas (format 5)'],
-  ['shapes', 'Formas y comentarios', 'formas libres, flechas libres, tablas, listas y comentarios'],
-  ['motion', 'Movimiento', 'la reproducción por pasos, las animaciones propias, los paquetes y los iconos propios'],
-  ['actions', 'Acciones', 'lo que pasa en cada paso: send, play, set, show y hide'],
-  ['data', 'Datos', 'tablas de datos, cuerpos, escenarios, trazas, medidores y mapa de calor (format 3)'],
-  ['data-tables', 'Tablas de datos', 'dataset, consultas, tabla viva, medidores y mapa de calor (format 3)'],
-  ['data-messages', 'Mensajes', 'cuerpos, campos de paquetes, endpoints, latencias y trace (format 3)'],
-  ['data-actions', 'Acciones con datos', 'las acciones de format 3 y lo que pasa al tocar una pieza'],
-  ['data-cases', 'Casos', 'escenarios con su resultado esperado (format 3)'],
-  [FOUR_CHAPTER, 'Escribir una vez', 'cadenas, constantes, plantillas, efectos, transiciones y paquetes (format 4); elementos con textos, icono y puertos propios (format 6)'],
-  ['pages', 'Páginas', 'varios diagramas en un documento'],
-  ['formats', 'Otros formatos', 'importar y convertir Mermaid, D2, Structurizr y SQL'],
-  ['tech', 'Tecnologías e íconos', 'las claves de `tech` y los nombres de `icon`'],
-  ['code-map', 'Mapa del código', 'dibujar un repositorio y compararlo con el dibujo'],
-  ['canonical', 'Forma canónica', 'cómo se escribe el texto al guardarlo'],
-  [COMMANDS_CHAPTER, 'Comandos', 'cambiar un diagrama con comandos en vez de escribirlo'],
-  ['workflow', 'Cómo trabajar', 'los pasos recomendados para un agente'],
+  ['flow', 'flowcharts and activity: nodes, decisions and lanes'],
+  ['architecture', 'context, deployment and C4: boxes, zones and technologies'],
+  ['gantt', 'plans over time: tasks, sections, milestones and critical path'],
+  ['sequence', 'messages between participants, notes and alt or loop blocks'],
+  ['er', 'tables, columns, keys, crow\'s foot and SQL'],
+  ['class', 'UML classes, members, relations and namespaces'],
+  ['state', 'state machines, pseudostates and composite states'],
+  ['mindmap', 'ideas in branches from a center'],
+  ['gitgraph', 'commits, branches and merges'],
+  ['chart', 'bars, lines, pie and the other charts, with or without data'],
+  ['sankey', 'flow of quantities between nodes'],
+  ['topic', 'event topics, partitions and consumer groups'],
+  ['wireframe', 'sketches of screens and their controls'],
+  ['kinds', 'the other `kind` of the boxes (BPMN, C4, UML, DFD, Chen) and the arrowheads of the connections'],
+  ['styles', 'colors, transparency, named styles, text, shadow, rotation and stacking'],
+  ['dress', 'change any type completely: page background, zones, silhouette, glow, corners and labels (format 5)'],
+  ['shapes', 'free shapes, free arrows, tables, lists and comments'],
+  ['motion', 'playback by steps, own animations, packets and own icons'],
+  ['actions', 'what happens in each step: send, play, set, show and hide'],
+  ['data', 'datasets, bodies, scenarios, traces, gauges and heat map (format 3)'],
+  ['data-tables', 'dataset, queries, live table, gauges and heat map (format 3)'],
+  ['data-messages', 'bodies, packet fields, endpoints, latencies and trace (format 3)'],
+  ['data-actions', 'the actions of format 3 and what happens when a piece is tapped'],
+  ['data-cases', 'scenarios with their expected result (format 3)'],
+  [FOUR_CHAPTER, 'chains, constants, templates, effects, transitions and packages (format 4); elements with their own texts, icon and ports (format 6)'],
+  ['pages', 'several diagrams in one document'],
+  ['formats', 'import and convert Mermaid, D2, Structurizr and SQL'],
+  ['tech', 'the keys of `tech` and the names of `icon`'],
+  ['code-map', 'draw a repository and compare it with the drawing'],
+  ['canonical', 'how the text is written when it is saved'],
+  [COMMANDS_CHAPTER, 'change a diagram with commands instead of writing it'],
+  ['workflow', 'the recommended steps for an agent'],
 ] as const;
 
-type ChapterId = (typeof CHAPTERS)[number][0] | typeof CORE;
+type PartId = ChapterId | typeof CORE;
 
 /** The headings of each part, chosen by hand: a new one must be put here. */
-const HEADINGS: Readonly<Record<DocFormat, Partial<Record<ChapterId, readonly string[]>>>> = {
+const HEADINGS: Readonly<Record<DocFormat, Partial<Record<PartId, readonly string[]>>>> = {
   oak: {
-    core: ['Lenguaje `.oak` — referencia', '1. Reglas léxicas', '2. Cabecera y directivas', '3. Atributos `[…]`', '4. Posiciones', '5. Conexiones', '6. Tipos'],
-    kinds: ['Otras figuras y puntas'],
-    flow: ['flow — actividad UML'],
-    architecture: ['architecture — contexto, despliegue, C4'],
+    core: ['The `.oak` language — reference', '1. Lexical rules', '2. Header and directives', '3. Attributes `[…]`', '4. Positions', '5. Connections', '6. Types'],
+    kinds: ['Other figures and arrowheads'],
+    flow: ['flow — UML activity'],
+    architecture: ['architecture — context, deployment, C4'],
     gantt: ['gantt'],
     sequence: ['sequence'],
-    er: ['er — entidad–relación'],
-    class: ['class — clases UML'],
-    state: ['state — máquina de estados'],
-    mindmap: ['mindmap — mapa mental'],
+    er: ['er — entity–relationship'],
+    class: ['class — UML classes'],
+    state: ['state — state machine'],
+    mindmap: ['mindmap — mind map'],
     gitgraph: ['gitgraph'],
-    chart: ['chart', 'Los gráficos nuevos y los datos en un gráfico'],
-    sankey: ['sankey — flujo de cantidades (format 3)', '`sankey`: flujo de cantidades'],
-    topic: ['topic — temas, particiones y grupos (format 3)', '`topic`: temas, particiones y grupos'],
+    chart: ['chart', 'The new charts and data in a chart'],
+    sankey: ['sankey — flow of quantities (format 3)', '`sankey`: flow of quantities'],
+    topic: ['topic — topics, partitions and groups (format 3)', '`topic`: topics, partitions and groups'],
     wireframe: ['wireframe'],
     styles: [
-      '6b. Estilos y colores (`format`, `color`, `style`, `class`)',
-      'La llave: `format 2` y `format 3`',
-      'Definir',
-      'Usar: `class`',
-      'Quién gana',
-      'Qué toma cada elemento',
-      'Qué valor lleva cada propiedad',
-      'Transparencia',
-      'Nombres que no existen',
-      'Un archivo nuevo en un programa anterior',
+      '6b. Styles and colors (`format`, `color`, `style`, `class`)',
+      'The key: `format 2` and `format 3`',
+      'Define',
+      'Use: `class`',
+      'Which one wins',
+      'What each element takes',
+      'Which value each property takes',
+      'Transparency',
+      'Names that do not exist',
+      'A new file in an older program',
     ],
-    dress: ['Todo se puede cambiar (`format 5`)'],
-    shapes: ['7. Formas libres y comentarios (todos los tipos)'],
+    dress: ['Everything can be changed (`format 5`)'],
+    shapes: ['7. Free shapes and comments (all types)'],
     motion: [
-      '7b. Animación (todos los tipos)',
-      '7c. Animaciones, paquetes y acciones (`motion`, `packet`, `icon`, `send`, `play`, `set`, `show`, `hide`)',
-      '`motion`: una animación propia',
-      '`packet`: lo que viaja por una conexión',
-      '`icon`: un icono propio',
-      'Límites',
+      '7b. Animation (all types)',
+      '7c. Animations, packets and actions (`motion`, `packet`, `icon`, `send`, `play`, `set`, `show`, `hide`)',
+      '`motion`: a custom animation',
+      '`packet`: what travels along a connection',
+      '`icon`: a custom icon',
+      'Limits',
     ],
-    actions: ['Las acciones de un paso', 'Quién gana cuando dos cosas cambian lo mismo', 'Las acciones con cada preset', 'En qué archivos se ve', 'Lo que no existe', 'Para que se entienda'],
+    actions: ['The actions of a step', 'Which one wins when two things change the same thing', 'Actions with each preset', 'Which files show it', 'What does not exist', 'To make it understandable'],
     'data-tables': [
-      '7d. Datos, cuerpos y vistas (format 3)',
-      '`dataset`: una tabla de datos',
-      'Tabla viva',
-      'Medidores',
-      'La consulta de datos (`data`)',
-      'Mapa de calor (`heat`)',
-      'Límites de `format 3`',
-      'La imagen quieta',
-      'Privacidad',
+      '7d. Data, bodies and views (format 3)',
+      '`dataset`: a data table',
+      'Live table',
+      'Gauges',
+      'The data query (`data`)',
+      'Heat map (`heat`)',
+      'Limits of `format 3`',
+      'The still image',
+      'Privacy',
     ],
-    'data-messages': ['`body`: el texto de un mensaje', 'Campos de un paquete', 'Endpoints y latencia', 'Latencias y `trace`'],
-    'data-actions': ['Las acciones nuevas', '`on tap`: tocar una pieza'],
-    'data-cases': ['`scenario`: casos con su resultado esperado'],
-    [FOUR_CHAPTER]: ['7e. Reutilizar y compartir (format 4)', 'Luz y desenfoque', 'Paquetes de estilos (`package`)', 'Elementos: cajas con partes y puertos (`format 6`)'],
-    pages: ['8. Páginas'],
-    canonical: ['9. Forma canónica y leyes de ida y vuelta'],
+    'data-messages': ['`body`: the text of a message', 'Packet fields', 'Endpoints and latency', 'Latencies and `trace`'],
+    'data-actions': ['The new actions', '`on tap`: tap a piece'],
+    'data-cases': ['`scenario`: cases with their expected result'],
+    [FOUR_CHAPTER]: ['7e. Reuse and share (format 4)', 'Light and blur', 'Style packages (`package`)', 'Elements: boxes with parts and ports (`format 6`)'],
+    pages: ['8. Pages'],
+    canonical: ['9. Canonical form and round-trip laws'],
   },
   json: {
-    core: ['open-arch-kit — guía de specs', 'Reglas de estilo (no negociables)', 'Campos comunes de todo diagrama', 'Conexiones (`edges`)'],
-    flow: ['1. Flujo (`type: "flow"`) — actividad UML'],
-    architecture: ['2. Arquitectura (`type: "architecture"`) — contexto / despliegue / C4'],
-    gantt: ['3. Gantt (`type: "gantt"`) — plan en cascada'],
-    sequence: ['4. Secuencia (`type: "sequence"`) — UML'],
-    er: ['5. Entidad–relación (`type: "er"`)', 'Exportar ER a SQL y leer una base de datos'],
-    class: ['6. Clases (`type: "class"`) — UML'],
-    state: ['7. Estados (`type: "state"`) — máquina de estados UML'],
-    mindmap: ['8. Mapa mental (`type: "mindmap"`)'],
+    core: ['open-arch-kit — spec guide', 'Style rules (non-negotiable)', 'Fields common to every diagram', 'Connections (`edges`)'],
+    flow: ['1. Flow (`type: "flow"`) — UML activity'],
+    architecture: ['2. Architecture (`type: "architecture"`) — context / deployment / C4'],
+    gantt: ['3. Gantt (`type: "gantt"`) — cascading plan'],
+    sequence: ['4. Sequence (`type: "sequence"`) — UML'],
+    er: ['5. Entity–relationship (`type: "er"`)', 'Export ER to SQL and read a database'],
+    class: ['6. Classes (`type: "class"`) — UML'],
+    state: ['7. States (`type: "state"`) — UML state machine'],
+    mindmap: ['8. Mind map (`type: "mindmap"`)'],
     gitgraph: ['9. Git (`type: "gitgraph"`)'],
-    chart: ['10. Gráfico (`type: "chart"`)'],
-    sankey: ['10b. Sankey (`type: "sankey"`) — flujo de cantidades'],
-    topic: ['10c. Topic (`type: "topic"`) — particiones y grupos'],
+    chart: ['10. Chart (`type: "chart"`)'],
+    sankey: ['10b. Sankey (`type: "sankey"`) — flow of quantities'],
+    topic: ['10c. Topic (`type: "topic"`) — partitions and groups'],
     wireframe: ['11. Wireframe (`type: "wireframe"`)'],
     styles: [
-      'Colores libres de los nodos (`fill`, `stroke`)',
-      'Borde, degradado y opacidad de los nodos',
-      'Estilos y colores con nombre (`format`, `colors`, `styles`, `class`)',
-      'Orden de apilado (`z`)',
-      'Estilo del texto (`textColor`, `font`, `fontSize`, `align`, `valign`)',
-      'Sombra y giro (`shadow`, `rotate`)',
+      'Free colors for nodes (`fill`, `stroke`)',
+      'Border, gradient and opacity of nodes',
+      'Named styles and colors (`format`, `colors`, `styles`, `class`)',
+      'Stacking order (`z`)',
+      'Text style (`textColor`, `font`, `fontSize`, `align`, `valign`)',
+      'Shadow and rotation (`shadow`, `rotate`)',
     ],
-    dress: ['Todo se puede cambiar (`format 5`)'],
-    shapes: ['Formas libres (`shapes`)', 'Comentarios (`comments`)'],
-    motion: ['Movimiento de las conexiones (`motion`, `speed`, `travel`)', 'Animación (`animate`, `motions`, `packets`, `icons`)'],
-    data: ['Datos, cuerpos y vistas (format 3)'],
-    [FOUR_CHAPTER]: ['Reutilizar y compartir (format 4)', 'Elementos (format 6)'],
-    pages: ['Páginas (`type: "pages"`)'],
-    formats: ['Texto, Mermaid, D2 y Structurizr', 'Estilos en Mermaid'],
-    tech: ['Tecnologías (`tech`) e íconos'],
-    'code-map': ['Mapa del código y drift', 'Revisar el dibujo (`lint`)'],
-    commands: ['Edición con tools del MCP (comandos del editor)'],
-    workflow: ['Flujo de trabajo recomendado (agentes)'],
+    dress: ['Everything can be changed (`format 5`)'],
+    shapes: ['Free shapes (`shapes`)', 'Comments (`comments`)'],
+    motion: ['Connection movement (`motion`, `speed`, `travel`)', 'Animation (`animate`, `motions`, `packets`, `icons`)'],
+    data: ['Data, bodies and views (format 3)'],
+    [FOUR_CHAPTER]: ['Reuse and share (format 4)', 'Elements (format 6)'],
+    pages: ['Pages (`type: "pages"`)'],
+    formats: ['Text, Mermaid, D2 and Structurizr', 'Styles in Mermaid'],
+    tech: ['Technologies (`tech`) and icons'],
+    'code-map': ['Code map and drift', 'Check the drawing (`lint`)'],
+    commands: ['Editing with MCP tools (editor commands)'],
+    workflow: ['Recommended workflow (agents)'],
   },
 };
 
 /** Small headings that several parts have: they stay with the part that they are in. */
-const WITH_THE_PART_BEFORE: readonly string[] = ['En JSON', 'Con el agente y el editor'];
+const WITH_THE_PART_BEFORE: readonly string[] = ['In JSON', 'With the agent and the editor'];
 
 interface Section {
   heading: string;
@@ -191,8 +192,8 @@ export function guideSections(source: string): Section[] {
   return sections;
 }
 
-function chapterIdOf(format: DocFormat, heading: string): ChapterId | undefined {
-  const entries = Object.entries(HEADINGS[format]) as [ChapterId, readonly string[]][];
+function chapterIdOf(format: DocFormat, heading: string): PartId | undefined {
+  const entries = Object.entries(HEADINGS[format]) as [PartId, readonly string[]][];
   return entries.find(([, headings]) => headings.includes(heading))?.[0];
 }
 
@@ -202,23 +203,23 @@ export const unlistedHeadings = (format: DocFormat, source: string): string[] =>
 
 /** Cuts the text of docs/DSL.md or docs/GUIDE.md. Nothing of it is lost: it is all in `core` or in one chapter. */
 export function guideBook(format: DocFormat, source: string): GuideBook {
-  const parts = new Map<ChapterId, string>();
-  const add = (id: ChapterId, text: string): void => void parts.set(id, (parts.get(id) ?? '') + text);
-  let current: ChapterId = CORE;
+  const parts = new Map<PartId, string>();
+  const add = (id: PartId, text: string): void => void parts.set(id, (parts.get(id) ?? '') + text);
+  let current: PartId = CORE;
   for (const { heading, text } of guideSections(source)) {
     current = chapterIdOf(format, heading) ?? current;
     add(current, text);
   }
   add(FOUR_CHAPTER, FOUR_NOTE);
   add(COMMANDS_CHAPTER, COMMANDS_NOTE);
-  const listed = CHAPTERS.flatMap(([id, title, teaches]) => {
+  const listed = CHAPTERS.flatMap(([id, teaches]) => {
     const text = parts.get(id);
-    return text === undefined ? [] : [{ id, title, teaches, text }];
+    return text === undefined ? [] : [{ id, teaches, text }];
   });
   return {
     format,
     core: parts.get(CORE) ?? '',
-    chapters: listed.map(({ id, title, text }) => ({ id, title, text })),
+    chapters: listed,
     index: listed.map(({ id, teaches }) => `- ${id}: ${teaches}`).join('\n'),
   };
 }
@@ -228,7 +229,7 @@ export function chapterOf(book: GuideBook, id: string): Chapter | undefined {
 }
 
 /** What a common change does not need of a chapter: it goes only to who asks for the chapter by its id. */
-const ASIDE: readonly string[] = ['En JSON', 'Con el agente y el editor', '`icon`: un icono propio', 'Límites', 'En qué archivos se ve', 'Lo que no existe', 'Un archivo nuevo en un programa anterior'];
+const ASIDE: readonly string[] = ['In JSON', 'With the agent and the editor', '`icon`: a custom icon', 'Limits', 'Which files show it', 'What does not exist', 'A new file in an older program'];
 
 /** A chapter in what nearly every change needs, and the rest of it; each one with its headings. */
 export function chapterParts({ text }: Chapter): { main: string; rest: string } {
@@ -252,7 +253,7 @@ function neededIds(book: GuideBook, { type, usesStyles, usesMotion, usesData, us
 
 function typeChoice(book: GuideBook): string {
   const lines = book.index.split('\n').filter((line) => isTypeChapter(line.slice(2, line.indexOf(':'))));
-  return `\n## Tipos de diagrama\nElige el que mejor cuente lo pedido:\n${lines.join('\n')}\n`;
+  return `\n## Types of diagram\nChoose the one that best tells what was asked:\n${lines.join('\n')}\n`;
 }
 
 /** The core and the chapters that a diagram needs, for a model without tools. */

@@ -15,14 +15,14 @@ import { commandsTexts } from '../i18n/commands.js';
 
 const relationKeyCommand = defineCommand({
   name: 'relation_key',
-  title: 'Clave de una relación',
+  title: 'Key of a relation',
   description:
-    'Fija qué columnas forman la clave foránea de una relación ER: fromColumns[i] de la tabla from se empareja con toColumns[i] de la tabla to; el lado muchos guarda la clave. action auto la deduce y crea las columnas que falten, set escribe fromColumns y toColumns, y clear quita el vínculo. Un solo paso deshacible.',
+    'Sets which columns form the foreign key of an ER relation: fromColumns[i] of the from table pairs with toColumns[i] of the to table; the many side holds the key. action auto infers it and creates the missing columns, set writes fromColumns and toColumns, and clear removes the link. One undoable step.',
   args: z.object({
-    id: RefSchema.describe('Relación ER: "origen->destino" o "relations.N".'),
-    action: z.enum(['auto', 'set', 'clear']).describe('auto deduce la clave, set escribe las columnas indicadas y clear quita el vínculo.'),
-    fromColumns: z.array(z.string()).optional().describe('Columnas de la tabla from que forman la clave; con set van junto con toColumns.'),
-    toColumns: z.array(z.string()).optional().describe('Columnas de la tabla to que forman la clave; con set van junto con fromColumns.'),
+    id: RefSchema.describe('ER relation: "from->to" or "relations.N".'),
+    action: z.enum(['auto', 'set', 'clear']).describe('auto infers the key, set writes the given columns and clear removes the link.'),
+    fromColumns: z.array(z.string()).optional().describe('Columns of the from table that form the key; with set they go together with toColumns.'),
+    toColumns: z.array(z.string()).optional().describe('Columns of the to table that form the key; with set they go together with fromColumns.'),
   }),
   scope: 'diagram',
   types: ['er'],

@@ -113,18 +113,18 @@ const dropIn = (uses: readonly Use[], gone: ReadonlySet<JsonObject>): void => {
 };
 
 const CellSchema = z.custom<Cell>(isCell, { error: () => dataEditTexts().cell });
-const DatasetName = nameText().describe('Nombre de la tabla (cualquier texto).');
-const BodyName = nameText().describe('Nombre del cuerpo (minúsculas, números y -).');
-const ColumnName = nameText().describe('Nombre de la columna.');
-const TypeSchema = z.enum(COLUMN_TYPES).describe('text, number o bool.');
+const DatasetName = nameText().describe('Table name (any text).');
+const BodyName = nameText().describe('Body name (lowercase letters, numbers and -).');
+const ColumnName = nameText().describe('Column name.');
+const TypeSchema = z.enum(COLUMN_TYPES).describe('text, number or bool.');
 const Columns = z
   .array(z.union([ColumnName, z.object({ name: ColumnName, type: TypeSchema.optional() })]))
-  .describe('Columnas en orden; la primera es la clave. Un texto es una columna de tipo text.');
-const RowValue = z.union([z.array(CellSchema), z.record(z.string(), CellSchema)]).describe('Valores en el orden de las columnas, o por nombre de columna.');
-const Rows = z.array(RowValue).describe('Filas.');
-const Block = z.array(z.array(CellSchema)).describe('Bloque de celdas, fila por fila, desde row y column; un texto se lee con el tipo de su columna y "" es vacío.');
-const Text = z.string().describe('Texto pegado: JSON, CSV o XML.');
-const Index = z.number().int().min(0).describe('Posición, contando desde 0.');
+  .describe('Columns in order; the first one is the key. A string is a column of type text.');
+const RowValue = z.union([z.array(CellSchema), z.record(z.string(), CellSchema)]).describe('Values in column order, or by column name.');
+const Rows = z.array(RowValue).describe('Rows.');
+const Block = z.array(z.array(CellSchema)).describe('Block of cells, row by row, from row and column; a string is read with the type of its column and "" is empty.');
+const Text = z.string().describe('Pasted text: JSON, CSV or XML.');
+const Index = z.number().int().min(0).describe('Position, counting from 0.');
 
 const DATASET_ACTIONS = ['create', 'import', 'rename', 'delete', 'set_cell', 'row_add', 'row_delete', 'row_move', 'set_cells', 'column_add', 'column_rename', 'column_retype', 'column_delete', 'column_move'] as const;
 const Base = { name: DatasetName, level: LevelSchema.optional() };
@@ -485,21 +485,21 @@ function editDataset(file: JsonObject, args: DatasetArgs, ctx: CommandCtx): Outc
 }
 
 const DATASET_DESCRIPTION =
-  'Crea y cambia las tablas de datos del archivo (dataset), que usan las tablas vivas, los gráficos, el mapa de calor y las acciones insert, update, delete y select. La primera columna es la clave. Filas y lugares se cuentan desde 0. Acciones (campo action): ' +
-  'create {name, title?, columns, rows?} o {name, text}: text es JSON, CSV o XML pegado. ' +
-  'import {name, text, mode?}: replace (default) cambia columnas y filas; append agrega las filas por nombre de columna. ' +
-  'rename {name, to?, title?}: cambia nombre (con todos sus usos) o título. delete {name, force?}. ' +
-  'set_cell {name, row|key, column, value}; set_cells {name, row, column, cells}: escribe un bloque desde ahí y agrega las filas que falten; row_add {name, values, at?}; row_delete {name, row|key}; row_move {name, from, to}. ' +
-  'column_add {name, column, type?, value?, at?}; column_rename {name, column, to}; column_retype {name, column, type} dice qué filas no calzan; column_delete {name, column, force?}; column_move {name, column, to}. ' +
-  'En un archivo de varias páginas, level elige file (común) o page. Un solo paso deshacible.';
+  'Creates and changes the data tables of the file (dataset), which are used by live tables, charts, the heat map and the insert, update, delete and select actions. The first column is the key. Rows and places are counted from 0. Actions (action field): ' +
+  'create {name, title?, columns, rows?} or {name, text}: text is pasted JSON, CSV or XML. ' +
+  'import {name, text, mode?}: replace (default) changes columns and rows; append adds the rows by column name. ' +
+  'rename {name, to?, title?}: changes the name (with all its uses) or the title. delete {name, force?}. ' +
+  'set_cell {name, row|key, column, value}; set_cells {name, row, column, cells}: writes a block from there and adds the missing rows; row_add {name, values, at?}; row_delete {name, row|key}; row_move {name, from, to}. ' +
+  'column_add {name, column, type?, value?, at?}; column_rename {name, column, to}; column_retype {name, column, type} says which rows do not fit; column_delete {name, column, force?}; column_move {name, column, to}. ' +
+  'In a file with several pages, level picks file (shared) or page. One undoable step.';
 
 export const datasetEditCommand = defineCommand({
   name: 'dataset_edit',
-  title: 'Tablas de datos',
+  title: 'Data tables',
   description: DATASET_DESCRIPTION,
   args: DatasetArgsSchema,
   toolShape: {
-    action: z.enum(DATASET_ACTIONS).describe('Qué hacer con la tabla.'),
+    action: z.enum(DATASET_ACTIONS).describe('What to do with the table.'),
     name: DatasetName,
     level: LevelSchema.optional(),
     title: z.string().nullable().optional(),
@@ -507,7 +507,7 @@ export const datasetEditCommand = defineCommand({
     rows: Rows.optional(),
     text: Text.optional(),
     mode: z.enum(['replace', 'append']).optional(),
-    to: z.union([DatasetName, Index]).optional().describe('Nombre nuevo (rename, column_rename) o lugar (row_move, column_move).'),
+    to: z.union([DatasetName, Index]).optional().describe('New name (rename, column_rename) or place (row_move, column_move).'),
     from: Index.optional(),
     force: ForceSchema.optional(),
     row: Index.optional(),
@@ -526,13 +526,13 @@ export const datasetEditCommand = defineCommand({
 
 const BODY_ACTIONS = ['create', 'set', 'convert', 'rename', 'delete', 'attach', 'detach'] as const;
 const DATA_FORMATS = ['json', 'xml', 'yaml', 'csv', 'form'] as const satisfies readonly DataFormat[];
-const FormatSchema = z.enum(BODY_FORMATS).describe(`Formato: ${BODY_FORMATS.join(', ')}.`);
-const BodyText = z.string().describe('El texto del cuerpo, tal cual.');
+const FormatSchema = z.enum(BODY_FORMATS).describe(`Format: ${BODY_FORMATS.join(', ')}.`);
+const BodyText = z.string().describe('The body text, as is.');
 const Targets = {
-  connection: z.string().optional().describe('Conexión: "a->b" o su ruta (edges.0).'),
-  message: z.string().optional().describe('Mensaje de una secuencia: "a->b" o su ruta (steps.0).'),
-  endpoint: z.string().optional().describe('Endpoint: "caja.fila".'),
-  packet: z.string().optional().describe('Nombre del paquete.'),
+  connection: z.string().optional().describe('Connection: "a->b" or its path (edges.0).'),
+  message: z.string().optional().describe('Message of a sequence: "a->b" or its path (steps.0).'),
+  endpoint: z.string().optional().describe('Endpoint: "box.row".'),
+  packet: z.string().optional().describe('Packet name.'),
 };
 const BodyBase = { name: BodyName, level: LevelSchema.optional() };
 
@@ -686,19 +686,19 @@ function editBody(file: JsonObject, args: BodyArgs, ctx: CommandCtx): Outcome {
 }
 
 const BODY_DESCRIPTION =
-  'Crea y cambia los cuerpos de ejemplo (body) del archivo y los pone en conexiones, mensajes, endpoints y paquetes. Un cuerpo que no se lee se guarda igual y el resultado dice por qué. Acciones (campo action): ' +
-  'create {name, text, format?, type?, title?} (format json por defecto); set {name, text?, format?, type?, title?} (null quita type o title); ' +
-  'convert {name, format}: a json, xml, yaml, csv o form; rename {name, to}: con todos sus usos; delete {name, force?}; ' +
+  'Creates and changes the example bodies (body) of the file and puts them on connections, messages, endpoints and packets. A body that cannot be read is saved anyway and the result says why. Actions (action field): ' +
+  'create {name, text, format?, type?, title?} (format json by default); set {name, text?, format?, type?, title?} (null removes type or title); ' +
+  'convert {name, format}: to json, xml, yaml, csv or form; rename {name, to}: with all its uses; delete {name, force?}; ' +
   'attach {name, connection | message | endpoint | packet}; detach {connection | message | endpoint | packet}. ' +
-  'En un archivo de varias páginas, level elige file (común) o page. Un solo paso deshacible.';
+  'In a file with several pages, level picks file (shared) or page. One undoable step.';
 
 export const bodyEditCommand = defineCommand({
   name: 'body_edit',
-  title: 'Cuerpos de ejemplo',
+  title: 'Example bodies',
   description: BODY_DESCRIPTION,
   args: BodyArgsSchema,
   toolShape: {
-    action: z.enum(BODY_ACTIONS).describe('Qué hacer con el cuerpo.'),
+    action: z.enum(BODY_ACTIONS).describe('What to do with the body.'),
     name: BodyName.optional(),
     level: LevelSchema.optional(),
     format: FormatSchema.optional(),

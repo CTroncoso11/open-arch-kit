@@ -17,9 +17,9 @@ export { atPath, findElement, POSITIONED_TYPES };
 
 const CommandOpSchema = z.object({
   op: z.literal('command'),
-  name: z.string().min(1).describe('Nombre del comando del editor (align, distribute, auto_arrange, rename, duplicate, reverse_edge, page_add, style_rule, motion_define, packet_define, animation_edit...).'),
-  args: z.record(z.string(), z.unknown()).optional().describe('Argumentos del comando.'),
-  page: z.string().min(1).optional().describe('Página del documento de páginas sobre la que corre (default: la primera).'),
+  name: z.string().min(1).describe('Name of the editor command (align, distribute, auto_arrange, rename, duplicate, reverse_edge, page_add, style_rule, motion_define, packet_define, animation_edit...).'),
+  args: z.record(z.string(), z.unknown()).optional().describe('Command arguments.'),
+  page: z.string().min(1).optional().describe('Page of the pages document that it runs on (default: the first one).'),
 });
 
 /** The raw JSON ops (set, add, delete, move, replace) plus `command`: any command of the shared registry. */

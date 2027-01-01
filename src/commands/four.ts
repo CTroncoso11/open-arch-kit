@@ -20,18 +20,18 @@ import { defineCommand, type Command, type CommandCtx, type CommandResult } from
 const ACTIONS = ['set', 'rename', 'remove'] as const;
 const TEMPLATE_ACTIONS = ['set', 'from_box', 'rename', 'remove'] as const;
 
-const Name = nameText().describe('Nombre de la definición (minúsculas, números y -).');
-const To = nameText().describe('Nombre nuevo.');
-const Value = z.string({ error: () => commandsTexts().schema.text }).describe('Texto de la constante.');
-const TemplateFields = JsonObjectSchema.describe('Campos de la plantilla: los de una caja, menos id, x, y y locked. Reemplaza todos los que haya.');
-const Duration = z.number({ error: () => commandsTexts().schema.number }).describe('Cuánto dura la entrada, en ms (100 a 60000).');
+const Name = nameText().describe('Definition name (lowercase, digits and -).');
+const To = nameText().describe('New name.');
+const Value = z.string({ error: () => commandsTexts().schema.text }).describe('Text of the constant.');
+const TemplateFields = JsonObjectSchema.describe('Template fields: those of a box, except id, x, y and locked. Replaces all the existing ones.');
+const Duration = z.number({ error: () => commandsTexts().schema.number }).describe('How long the entrance lasts, in ms (100 to 60000).');
 const Frames = z
   .array(JsonObjectSchema, { error: () => commandsTexts().look.notFrames })
-  .describe('Los puntos en orden, hasta 20: { at (0 a 100), ease?, y lo que vale ahí cada propiedad }. Lo que un punto no dice en 100 es la pieza misma. Reemplaza todos los que haya.');
-const Actions = z.array(JsonObjectSchema).describe('Las acciones, como las que toma animation_edit en do, con on: "target" (o ["target"] en show y hide). run no vale dentro de un efecto. Reemplaza todas las que haya.');
-const BoxId = nameText().describe('Id de la caja de la que sale la plantilla.');
+  .describe('The frames in order, up to 20: { at (0 to 100), ease?, and the value of each property there }. What a frame does not say at 100 is the piece itself. Replaces all the existing ones.');
+const Actions = z.array(JsonObjectSchema).describe('The actions, like the ones animation_edit takes in do, with on: "target" (or ["target"] in show and hide). run is not valid inside an effect. Replaces all the existing ones.');
+const BoxId = nameText().describe('Id of the box the template comes from.');
 
-const AsElement = z.boolean().describe('En from_box: true hace un elemento, con partes (title, sub, icon) y puertos (in, out) que después se cambian con set.');
+const AsElement = z.boolean().describe('In from_box: true makes an element, with parts (title, sub, icon) and ports (in, out) that you change later with set.');
 
 const Level = { level: LevelSchema.optional() };
 const Rename = z.object({ action: z.literal('rename'), name: Name, to: To, ...Level });
@@ -78,19 +78,19 @@ function writtenTemplate(file: JsonObject, level: DefinitionLevel, name: string,
   return isRing ? { refused: commandsTexts().four.templateRing(name) } : written(file, level, 'templates', name, template);
 }
 
-const IN_PAGES = 'En un archivo de varias páginas, level elige file (común) o page. Un solo paso deshacible.';
+const IN_PAGES = 'In a file with several pages, level picks file (shared) or page. One undoable step.';
 
 const valueDefineCommand = defineCommand({
   name: 'value_define',
-  title: 'Constantes',
+  title: 'Constants',
   description:
-    'Crea, cambia, renombra y borra las constantes del archivo: un texto con nombre que se escribe {{nombre}} en los títulos y en las etiquetas de cajas, zonas, conexiones, mensajes y pasos. Se cambia en un lugar y cambia en todos. No sirve en ids, cuerpos, íconos ni nombres. Acciones (campo action): ' +
-    'set {name, value}: la crea o la cambia. ' +
-    'rename {name, to}: cambia el nombre y todos sus {{nombre}}. ' +
-    'remove {name, force?}: se niega si algo la usa y dice dónde; force: true quita también sus {{nombre}}. ' +
+    'Create, change, rename and delete the constants of the file: a named text written {{name}} in titles and in the labels of boxes, zones, connections, messages and steps. Change it in one place and it changes everywhere. Not valid in ids, bodies, icons or names. Actions (field action): ' +
+    'set {name, value}: creates or changes it. ' +
+    'rename {name, to}: changes the name and all its {{name}}. ' +
+    'remove {name, force?}: refuses if something uses it and says where; force: true also removes its {{name}}. ' +
     IN_PAGES,
   args: ValueArgsSchema,
-  toolShape: { action: z.enum(ACTIONS).describe('Qué hacer con la constante.'), name: Name, value: Value.optional(), ...COMMON_SHAPE },
+  toolShape: { action: z.enum(ACTIONS).describe('What to do with the constant.'), name: Name, value: Value.optional(), ...COMMON_SHAPE },
   scope: 'file',
   onPage: true,
   run: (file, args, ctx) => runFour('value_define', file, 'values', args, ctx, (level, { name, value }: Extract<typeof args, { action: 'set' }>) => written(file, level, 'values', name, value)),
@@ -131,17 +131,17 @@ function fromBox(file: JsonObject, level: DefinitionLevel, { id, name, element: 
 
 const templateDefineCommand = defineCommand({
   name: 'template_define',
-  title: 'Plantillas y elementos',
+  title: 'Templates and elements',
   description:
-    'Crea, cambia, renombra y borra las plantillas del archivo: los campos de una caja que otras cajas toman con as. Lo que dice la caja gana a su plantilla. Acciones (campo action): ' +
-    'set {name, template}: la crea o la cambia entera; puede llevar cualquier campo de una caja (tech, icon, class, sub, w…) menos id, x, y y locked, y as para basarse en otra. Con parts es un elemento: dice qué va dentro de la caja y dónde, por nombre: {"title": {"kind": "text", "at": "top-left", "x": 52}, "version": {"kind": "text", "at": "top-right", "sample": "v2.1"}, "health": {"kind": "status", "at": "bottom-right"}, "sql": {"kind": "port", "side": "right"}}. kind es text, icon, figure, line, status o port; at es uno de 9 lugares (top-left … bottom-right). title, sub e icon escriben lo de la caja. La caja llena las demás con parts: {"version": "v3", "health": "warn"} y una conexión llega a un puerto con caja.puerto (connect from "pagos.sql"). ' +
-    'from_box {id, name, element?}: la hace con los campos de una caja, que se queda con su nombre, su lugar y as; element: true le pone partes y puertos. ' +
-    'rename {name, to}: cambia el nombre y todos los as que la usan. ' +
-    'remove {name, force?}: se niega si algo la usa y dice dónde; force: true quita también esos as. ' +
-    'Para poner una plantilla a una caja: set_fields con {"as": "nombre"}. ' +
+    'Create, change, rename and delete the templates of the file: the fields of a box that other boxes take with as. What the box says wins over its template. Actions (field action): ' +
+    'set {name, template}: creates or changes the whole template; it can carry any box field (tech, icon, class, sub, w…) except id, x, y and locked, and as to base it on another one. With parts it is an element: it says what goes inside the box and where, by name: {"title": {"kind": "text", "at": "top-left", "x": 52}, "version": {"kind": "text", "at": "top-right", "sample": "v2.1"}, "health": {"kind": "status", "at": "bottom-right"}, "sql": {"kind": "port", "side": "right"}}. kind is text, icon, figure, line, status or port; at is one of 9 places (top-left … bottom-right). title, sub and icon write what is of the box. The box fills the others with parts: {"version": "v3", "health": "warn"} and a connection reaches a port with box.port (connect from "payments.sql"). ' +
+    'from_box {id, name, element?}: makes it from the fields of a box, which keeps its name, its place and as; element: true gives it parts and ports. ' +
+    'rename {name, to}: changes the name and every as that uses it. ' +
+    'remove {name, force?}: refuses if something uses it and says where; force: true also removes those as. ' +
+    'To give a box a template: set_fields with {"as": "name"}. ' +
     IN_PAGES,
   args: TemplateArgsSchema,
-  toolShape: { action: z.enum(TEMPLATE_ACTIONS).describe('Qué hacer con la plantilla.'), name: Name, template: TemplateFields.optional(), id: BoxId.optional(), element: AsElement.optional(), ...COMMON_SHAPE },
+  toolShape: { action: z.enum(TEMPLATE_ACTIONS).describe('What to do with the template.'), name: Name, template: TemplateFields.optional(), id: BoxId.optional(), element: AsElement.optional(), ...COMMON_SHAPE },
   scope: 'file',
   onPage: true,
   run: (file, args, ctx) =>
@@ -152,15 +152,15 @@ const templateDefineCommand = defineCommand({
 
 const transitionDefineCommand = defineCommand({
   name: 'transition_define',
-  title: 'Transiciones propias',
+  title: 'Custom transitions',
   description:
-    'Crea, cambia, renombra y borra las transiciones propias del archivo: cómo entra una pieza, hecha de puntos. Se usan en with de las acciones show y hide (que la hace al revés). Acciones (campo action): ' +
-    'set {name, durationMs?, frames?}: la crea (una nueva necesita durationMs y frames) o cambia solo lo que se da. Los puntos llevan las propiedades de motion_define. Ejemplo de caída: [{"at": 0, "y": -60, "opacity": 0}, {"at": 70, "y": 6, "opacity": 1, "ease": "in"}, {"at": 100, "y": 0}]. ' +
-    'rename {name, to}: cambia el nombre y todos los with que la usan. ' +
-    'remove {name, force?}: se niega si algo la usa y dice dónde; force: true quita también esos with. ' +
+    'Create, change, rename and delete the custom transitions of the file: how a piece enters, made of frames. Use them in with of the show and hide actions (hide plays it backwards). Actions (field action): ' +
+    'set {name, durationMs?, frames?}: creates it (a new one needs durationMs and frames) or changes only what you give. The frames carry the properties of motion_define. Example of a drop: [{"at": 0, "y": -60, "opacity": 0}, {"at": 70, "y": 6, "opacity": 1, "ease": "in"}, {"at": 100, "y": 0}]. ' +
+    'rename {name, to}: changes the name and every with that uses it. ' +
+    'remove {name, force?}: refuses if something uses it and says where; force: true also removes those with. ' +
     IN_PAGES,
   args: TransitionArgsSchema,
-  toolShape: { action: z.enum(ACTIONS).describe('Qué hacer con la transición.'), name: Name, durationMs: Duration.optional(), frames: Frames.optional(), ...COMMON_SHAPE },
+  toolShape: { action: z.enum(ACTIONS).describe('What to do with the transition.'), name: Name, durationMs: Duration.optional(), frames: Frames.optional(), ...COMMON_SHAPE },
   scope: 'file',
   onPage: true,
   run: (file, args, ctx) =>
@@ -172,15 +172,15 @@ const transitionDefineCommand = defineCommand({
 
 const effectDefineCommand = defineCommand({
   name: 'effect_define',
-  title: 'Efectos',
+  title: 'Effects',
   description:
-    'Crea, cambia, renombra y borra los efectos del archivo: acciones con nombre que un paso, un caso o un toque hace sobre una pieza con la acción run (animation_edit: do "run", effect, on). Acciones (campo action): ' +
-    'set {name, actions}: lo crea o cambia todas sus acciones; la pieza se escribe target. ' +
-    'rename {name, to}: cambia el nombre y todos los run que lo usan. ' +
-    'remove {name, force?}: se niega si algo lo usa y dice dónde; force: true quita también esos run, y lo que esperaba a cada uno sube un nivel. ' +
+    'Create, change, rename and delete the effects of the file: named actions that a step, a scenario or a tap does on a piece with the run action (animation_edit: do "run", effect, on). Actions (field action): ' +
+    'set {name, actions}: creates it or changes all its actions; write the piece as target. ' +
+    'rename {name, to}: changes the name and every run that uses it. ' +
+    'remove {name, force?}: refuses if something uses it and says where; force: true also removes those run, and what waited for each one moves up a level. ' +
     IN_PAGES,
   args: EffectArgsSchema,
-  toolShape: { action: z.enum(ACTIONS).describe('Qué hacer con el efecto.'), name: Name, actions: Actions.optional(), ...COMMON_SHAPE },
+  toolShape: { action: z.enum(ACTIONS).describe('What to do with the effect.'), name: Name, actions: Actions.optional(), ...COMMON_SHAPE },
   scope: 'file',
   onPage: true,
   run: (file, args, ctx) => runFour('effect_define', file, 'effects', args, ctx, (level, { name, actions }: Extract<typeof args, { action: 'set' }>) => written(file, level, 'effects', name, { actions })),

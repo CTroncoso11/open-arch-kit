@@ -51,7 +51,7 @@ function valueCatalogue(): string {
 
 /** For a model without tools: how to answer, the part of the guide that the diagram needs, and all that it cannot ask for. */
 export function textSystem(format: DocFormat, guide: string, type?: string): string {
-  return `${TEXT_RULES(format)}${guide}\n\n${valueCatalogue()}\n\nCommand catalogue (name(args): what it does; [archivo] works on the whole file):\n${commandCatalogue(type)}\n`;
+  return `${TEXT_RULES(format)}${guide}\n\n${valueCatalogue()}\n\nCommand catalogue (name(args): what it does; [file] works on the whole file):\n${commandCatalogue(type)}\n`;
 }
 
 export function repairMessage(problems: readonly Problem[], text = ''): string {

@@ -17,25 +17,25 @@ describe('the words for agents about format 4', () => {
     ['of the editor online', instructions('http://oak.test')],
     ['of the flowchart prompt', flowchartPrompt('Compra')],
     ['of the architecture prompt', architecturePrompt('/repo')],
-    ['of the chapter of the .oak guide', guideAnswer('dsl', 'reuse')],
+    ['of the chapter of the .oak guide', guideAnswer('dsl', 'reuse').text],
   ])('%s teach chains, constants and templates with an example, and name the commands', (_, words) => {
     for (const name of NEW_COMMANDS) expect(words).toContain(name);
-    expect(words).toContain('web -> api -> db : lee');
+    expect(words).toContain('web -> api -> db : reads');
     expect(words).toContain('value version "2.1"');
-    expect(words).toContain('template servicio [tech: nestjs');
-    expect(words).toContain('api "API {{version}}" [as: servicio]');
+    expect(words).toContain('template service [tech: nestjs');
+    expect(words).toContain('api "API {{version}}" [as: service]');
   });
 
   it('has the same in the chapter of the JSON guide', () => {
-    const words = guideAnswer('json', 'reuse');
-    for (const said of [...NEW_COMMANDS, '"format": 4', '"values"', '"templates"', '"as": "servicio"']) expect(words).toContain(said);
+    const words = guideAnswer('json', 'reuse').text;
+    for (const said of [...NEW_COMMANDS, '"format": 4', '"values"', '"templates"', '"as": "service"']) expect(words).toContain(said);
   });
 
   it('gives an example that a strict reading accepts, and that uses all that it defines', () => {
-    const example = /```\n([\s\S]*?)```/.exec(guideAnswer('dsl', 'reuse'))?.[1] ?? '';
+    const example = /```\n([\s\S]*?)```/.exec(guideAnswer('dsl', 'reuse').text)?.[1] ?? '';
     const { data } = loadDoc(example, 'a.oak');
     expect(() => checkDiagram(data)).not.toThrow();
-    expect(data).toMatchObject({ format: 4, edges: [{ from: 'web', to: 'api', label: 'lee' }, { from: 'api', to: 'db', label: 'lee' }] });
+    expect(data).toMatchObject({ format: 4, edges: [{ from: 'web', to: 'api', label: 'reads' }, { from: 'api', to: 'db', label: 'reads' }] });
   });
 
   it('tells the assistant when to use them, for the two formats', () => {

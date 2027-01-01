@@ -22,11 +22,11 @@ const ARCH: JsonObject = {
 };
 
 describe('registry', () => {
-  it('has one command per name with a Spanish description, a zod schema and a scope', () => {
+  it('has one command per name with an English description, a zod schema and a scope', () => {
     expect(new Set(COMMAND_NAMES).size).toBe(COMMANDS.length);
     for (const c of COMMANDS) {
       expect(c.title.length).toBeGreaterThan(0);
-      expect(c.description).toMatch(/\b(el|la|los|las|un|una|de|del|y|o)\b/);
+      expect(c.description).not.toMatch(/[áéíóúñ¿¡]|\b(el|los|las|una|del|con)\b/i);
       expect(c.args).toBeInstanceOf(z.ZodType);
       expect(typeof c.toolShape).toBe('object');
       expect(['diagram', 'file']).toContain(c.scope);

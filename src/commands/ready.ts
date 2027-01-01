@@ -46,31 +46,31 @@ const ENDPOINT_IDS = ['listar', 'crear', 'ver', 'borrar'] as const satisfies rea
 const CHAIN_GAP_MS = 250;
 
 const ReadyArgsSchema = z.object({
-  kind: z.enum(KINDS).describe('motion (animación), scene (escena), chain (cadena), case (caso técnico) o endpoint (llamada a una API).'),
+  kind: z.enum(KINDS).describe('motion (animation), scene, chain, case (technical case) or endpoint (call to an API).'),
   id: z
     .string()
     .optional()
     .describe(
-      `Cuál: motion: ${Object.keys(READY_MOTIONS).join(', ')}; scene: ${READY_SCENES.map((s) => s.id).join(', ')}; case: ${READY_CASES.map((s) => s.id).join(', ')}; endpoint: ${ENDPOINT_IDS.join(', ')}. chain no lleva.`,
+      `Which one: motion: ${Object.keys(READY_MOTIONS).join(', ')}; scene: ${READY_SCENES.map((s) => s.id).join(', ')}; case: ${READY_CASES.map((s) => s.id).join(', ')}; endpoint: ${ENDPOINT_IDS.join(', ')}. chain takes none.`,
     ),
   roles: z
     .record(z.string(), z.string())
     .optional()
     .describe(
-      `Qué pieza hace cada papel, por id. ${[...READY_SCENES, ...READY_CASES].map((s) => `${s.id}: ${s.roles.map((r) => r.id).join(', ')}`).join('; ')}; endpoint: client, api, base, pay. Los que falten se adivinan.`,
+      `Which piece plays each role, by id. ${[...READY_SCENES, ...READY_CASES].map((s) => `${s.id}: ${s.roles.map((r) => r.id).join(', ')}`).join('; ')}; endpoint: client, api, base, pay. Missing ones are guessed.`,
     ),
-  ids: z.array(z.string()).optional().describe('motion: las piezas (o conexiones "a->b") que se animan. chain: solo estas cajas.'),
-  knob: z.number().optional().describe('case: cuántas veces (reintentos, fallas, llamadas).'),
-  effect: z.enum(CHAIN_EFFECTS).optional().describe('chain: el efecto de cada caja.'),
-  order: z.enum(ORDERS).optional().describe('chain: en qué orden.'),
-  gapMs: z.number().min(0).optional().describe('chain: espera entre una caja y la siguiente.'),
-  answer: z.number().int().optional().describe('endpoint: el código que responde.'),
-  row: z.boolean().optional().describe('endpoint: apunta a la fila de la caja (api.crear).'),
-  times: z.number().int().min(1).optional().describe('motion: repeticiones.'),
-  mode: z.enum(MODES).optional().describe('append (default): agrega los pasos a la animación; replace: la reemplaza; scenario: crea un caso aparte.'),
-  scenario: z.string().optional().describe('mode scenario: id del caso.'),
-  title: z.string().optional().describe('mode scenario: título del caso.'),
-  connect: z.boolean().optional().describe('true agrega las conexiones que falten.'),
+  ids: z.array(z.string()).optional().describe('motion: the pieces (or "a->b" connections) to animate. chain: only these boxes.'),
+  knob: z.number().optional().describe('case: how many times (retries, failures, calls).'),
+  effect: z.enum(CHAIN_EFFECTS).optional().describe('chain: the effect of each box.'),
+  order: z.enum(ORDERS).optional().describe('chain: in which order.'),
+  gapMs: z.number().min(0).optional().describe('chain: wait between one box and the next.'),
+  answer: z.number().int().optional().describe('endpoint: the code that it responds with.'),
+  row: z.boolean().optional().describe('endpoint: points to the row of the box (api.create).'),
+  times: z.number().int().min(1).optional().describe('motion: repetitions.'),
+  mode: z.enum(MODES).optional().describe('append (default): adds the steps to the animation; replace: replaces it; scenario: creates a separate case.'),
+  scenario: z.string().optional().describe('mode scenario: case id.'),
+  title: z.string().optional().describe('mode scenario: case title.'),
+  connect: z.boolean().optional().describe('true adds the missing connections.'),
 });
 type ReadyArgs = z.output<typeof ReadyArgsSchema>;
 
@@ -322,15 +322,15 @@ function applyReady(doc: JsonObject, args: ReadyArgs, ctx: CommandCtx): CommandR
 }
 
 const DESCRIPTION =
-  'Pone en el diagrama una pieza lista, con las definiciones que necesita, en un solo paso deshacible. ' +
-  'kind motion {id, ids}: una animación en esas piezas. kind scene {id, roles?}: una escena (se cae un servidor, pago aprobado, mucho tráfico, versión nueva). ' +
-  'kind chain {effect?, order?, gapMs?, ids?}: las cajas se animan una tras otra. kind case {id, roles?, knob?}: un caso técnico (reintentos, cortacircuitos, caché, cola, balanceador, límite). ' +
-  'kind endpoint {id, roles?, answer?, row?}: el recorrido de una llamada a la API. ' +
-  'mode: append (default), replace o scenario. Si faltan conexiones se niega y las nombra: connect: true las agrega.';
+  'Puts a ready-made piece in the diagram, with the definitions that it needs, in one undoable step. ' +
+  'kind motion {id, ids}: an animation on those pieces. kind scene {id, roles?}: a scene (a server goes down, payment approved, heavy traffic, new version). ' +
+  'kind chain {effect?, order?, gapMs?, ids?}: the boxes animate one after another. kind case {id, roles?, knob?}: a technical case (retries, circuit breaker, cache, queue, load balancer, rate limit). ' +
+  'kind endpoint {id, roles?, answer?, row?}: the path of a call to the API. ' +
+  'mode: append (default), replace or scenario. If connections are missing it refuses and names them: connect: true adds them.';
 
 export const readyApplyCommand = defineCommand({
   name: 'ready_apply',
-  title: 'Piezas listas',
+  title: 'Ready-made pieces',
   description: DESCRIPTION,
   args: ReadyArgsSchema,
   scope: 'diagram',

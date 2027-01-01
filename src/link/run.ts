@@ -15,6 +15,7 @@ import { discoverFiles, readRepo } from '../discover/index.js';
 import { isRecord } from '../discover/model.js';
 import { attempt, isTransient, messageOf, outsideFailure, type OutsideFailure } from '../effects.js';
 import { convertTexts } from '../i18n/convert.js';
+import { linkTexts } from '../i18n/link.js';
 import { HttpSink } from './http-sink.js';
 import { generatedSpec, isUnreadable, merge, type Generated } from './merge.js';
 import { changeCount, PROPOSAL_KEY, proposalOf, sourceJson, type ProposalSource } from './proposal.js';
@@ -82,7 +83,9 @@ export interface LinkResult {
   docs: LinkedDoc[];
   /** Class or data documents this pass marked obsolete: their module or data model is gone from the code. */
   obsolete: LinkedDoc[];
-  /** Spanish summary, one line per document. */
+  /** Set when not all the code was read: nothing was marked as gone. */
+  warning?: string;
+  /** Summary for people, one line per document. */
   summary: string;
   /** Passes done (more than one with `watch`). */
   runs: number;
@@ -159,7 +162,7 @@ async function targetsOf(repo: string, name: string, { only, maxClasses, maxFile
   }
   if (wants(only, 'classes')) {
     const diagrams = classDiagrams(await readClasses(read.files), { name, ...(maxClasses !== undefined && { maxClasses }) });
-    if (diagrams.length === 0) log('No se encontraron clases, interfaces ni enums.');
+    if (diagrams.length === 0) log(linkTexts().noClasses);
     for (const d of diagrams) {
       targets.push({
         key: d.module === undefined ? 'classes' : `classes:${d.module}`,
@@ -172,7 +175,7 @@ async function targetsOf(repo: string, name: string, { only, maxClasses, maxFile
     const er = await erDiagramOfFiles([...read.files, ...(await readSchemaFiles(repo))], { name });
     for (const line of er?.warnings ?? []) log(line);
     if (er) targets.push({ key: 'er', title: `${name} · Datos`, generated: { kind: 'er', spec: er.spec, cut } });
-    else if (only === 'er') log('No se encontró un modelo de datos (Prisma, TypeORM, MikroORM, Sequelize, Django o SQL).');
+    else if (only === 'er') log(linkTexts().noDataModel);
   }
   return { targets, ...(warning !== undefined && { warning }) };
 }
@@ -184,16 +187,15 @@ function findDoc(target: Target, remembered: Record<string, string>, remote: Rem
   return remote.find((d) => d.title === target.title)?.id;
 }
 
-const changes = (n: number): string => `${n} ${n === 1 ? 'cambio' : 'cambios'}`;
-
 function docLine(d: LinkedDoc): string {
   const doc = `${d.title} (${d.id})`;
-  if (d.created) return `Creado: ${doc}`;
-  if (d.unreadable) return `No se cambió: ${doc} · tiene un error y no se puede leer. Ábrelo y corrígelo.`;
-  if (d.proposed === undefined) return `Actualizado: ${doc}`;
-  return d.proposed > 0 ? `Propuesta: ${doc} · ${changes(d.proposed)}` : `Sin cambios: ${doc}`;
+  const texts = linkTexts();
+  if (d.created) return texts.created(doc);
+  if (d.unreadable) return texts.unreadable(doc);
+  if (d.proposed === undefined) return texts.updated(doc);
+  return d.proposed > 0 ? texts.proposed(doc, d.proposed) : texts.unchanged(doc);
 }
-const obsoleteLine = (d: LinkedDoc): string => `Obsoleto: ${d.title} (${d.id})`;
+const obsoleteLine = (d: LinkedDoc): string => linkTexts().obsolete(`${d.title} (${d.id})`);
 const kindOf = (key: string): LinkKind | undefined => LINK_KINDS.find((k) => k === key.split(':')[0]);
 /** Documents that may stop being produced: per-module classes, and the data model. */
 const MAY_VANISH = new Set<LinkKind>(['classes', 'er']);
@@ -266,7 +268,7 @@ async function linkOnce(repo: string, name: string, opts: LinkOptions, sink: Doc
   for (const doc of obsolete) log(obsoleteLine(doc));
   await remember();
   const summary = [`${name}${commit !== undefined ? ` @ ${commit.slice(0, 7)}` : ''} → ${opts.to}`, ...docs.map(docLine), ...obsolete.map(obsoleteLine), ...(warning === undefined ? [] : [warning])].join('\n');
-  return { repo: name, ...(commit !== undefined && { commit }), docs, obsolete, summary };
+  return { repo: name, ...(commit !== undefined && { commit }), docs, obsolete, ...(warning !== undefined && { warning }), summary };
 }
 
 const ignored = (file: string | null): boolean => file === null || file.split(/[\\/]/).some((part) => IGNORED.has(part));
@@ -327,12 +329,12 @@ const keepLinked = (repo: string, opts: LinkOptions, pass: () => Promise<void>, 
   Effect.gen(function* () {
     const changes = yield* Queue.sliding<void>(1);
     const watching = watchFiles(repo, changes).pipe(
-      Effect.tapError((e) => Effect.sync(() => log(`Aviso: dejé de ver los cambios de archivos (${e.message}); lo intento de nuevo.`))),
+      Effect.tapError((e) => Effect.sync(() => log(linkTexts().watchLost(e.message)))),
       Effect.retry(untilItWorks(opts)),
       Effect.orDie,
     );
     const update = Effect.uninterruptible(attempt(pass)).pipe(
-      Effect.tapError((e) => Effect.sync(() => log(`Error al actualizar: ${messageOf(e)}${isTransient(e) ? ' Lo intento de nuevo en un momento.' : ''}`))),
+      Effect.tapError((e) => Effect.sync(() => log(`${linkTexts().updateFailed(messageOf(e))}${isTransient(e) ? ` ${linkTexts().tryingAgain}` : ''}`))),
       Effect.retry(untilItWorks(opts).pipe(Schedule.setInputType<OutsideFailure>(), Schedule.while(({ input }) => isTransient(input)))),
       Effect.ignore,
     );
@@ -357,7 +359,7 @@ export async function runLink(opts: LinkOptions): Promise<LinkResult> {
   const linking = Effect.gen(function* () {
     let last = yield* attempt(update);
     if (!opts.watch) return { ...last, runs };
-    log(`Vigilando ${repo}. ${(opts.propose ?? true) ? 'Los cambios quedan como propuestas en el panel.' : 'Los cambios se suben solos.'}`);
+    log(`${linkTexts().watching(repo)} ${(opts.propose ?? true) ? linkTexts().asProposals : linkTexts().byThemselves}`);
     const pass = async (): Promise<void> => {
       last = await update();
       runs++;

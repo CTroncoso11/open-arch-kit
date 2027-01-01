@@ -8,16 +8,16 @@ const TABLE_OPS = ['add-row', 'add-column', 'remove-row', 'remove-column', 'set-
 
 const tableEditCommand = defineCommand({
   name: 'table_edit',
-  title: 'Editar tabla',
+  title: 'Edit table',
   description:
-    'Edita una tabla o lista libre: agrega o quita filas y columnas y cambia el texto de una celda. Conserva los pesos de ancho y alto, y no deja la tabla sin filas ni columnas. Un solo paso deshacible.',
+    'Edits a free table or list: adds or removes rows and columns and changes the text of a cell. Keeps the width and height weights, and does not leave the table without rows or columns. One undoable step.',
   args: z.object({
-    id: z.string().min(1).describe('Id de la forma table o list.'),
-    op: z.enum(TABLE_OPS).describe('Operación: add-row, add-column, remove-row, remove-column o set-cell.'),
-    at: z.number().int().min(0).optional().describe('Índice de la fila o columna donde agregar o quitar (0 al inicio; al final si se omite al agregar).'),
-    row: z.number().int().min(0).optional().describe('Fila de la celda (solo set-cell).'),
-    col: z.number().int().min(0).optional().describe('Columna de la celda (solo set-cell).'),
-    text: z.string().optional().describe('Texto de la celda (solo set-cell; vacío borra el texto).'),
+    id: z.string().min(1).describe('Id of the table or list shape.'),
+    op: z.enum(TABLE_OPS).describe('Operation: add-row, add-column, remove-row, remove-column or set-cell.'),
+    at: z.number().int().min(0).optional().describe('Index of the row or column where to add or remove (0 at the start; at the end if omitted when adding).'),
+    row: z.number().int().min(0).optional().describe('Row of the cell (set-cell only).'),
+    col: z.number().int().min(0).optional().describe('Column of the cell (set-cell only).'),
+    text: z.string().optional().describe('Cell text (set-cell only; empty deletes the text).'),
   }),
   scope: 'diagram',
   run(doc, args) {

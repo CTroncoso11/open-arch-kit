@@ -253,14 +253,14 @@ describe('an app over the internet', () => {
     const client = await openMcp(app.url, await connectApp(ana));
     try {
       const saveAs = (name: string) => call(client, 'cloud_save_version', { id, name });
-      expect(textOf(await saveAs('Primera'))).toContain('"Primera" guardada');
+      expect(JSON.parse(textOf(await saveAs('Primera')))).toMatchObject({ name: 'Primera', saved: true });
       const again = await saveAs('Segunda');
       expect(again.isError).toBeFalsy();
-      expect(textOf(again)).toContain('nada cambió desde la versión "Primera"');
+      expect(JSON.parse(textOf(again))).toMatchObject({ saved: false, sameAs: { name: 'Primera' } });
       await draw(app, id, 'Cambiado');
       const full = await saveAs('Segunda');
       expect(full.isError).toBe(true);
-      expect(textOf(full)).toContain('guárdala en el panel Versiones de Oak');
+      expect(JSON.parse(textOf(full)).error.message).toMatch(/Versions panel/);
     } finally {
       await client.close();
     }

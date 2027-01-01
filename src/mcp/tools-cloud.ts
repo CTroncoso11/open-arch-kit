@@ -8,17 +8,17 @@ import { jsonSync } from '../sync/json-yjs.js';
 import { AGENT_USER, CloudClient, cloudConfigFromEnv, docUrl, type CloudClientDeps } from '../cloud-client.js';
 import { messageOf } from '../effects.js';
 import { noFileRefs } from '../diagram-ref.js';
-import { checkDoc, describeChecked } from './document.js';
+import { checkDoc } from './document.js';
 import { EXPLAIN_REF_HELP, explainRef } from './explain-ref.js';
 import { ADDS, CHANGES, READS } from './annotations.js';
-import { attempt, lossNote, ok } from './result.js';
+import { attempt, lostIn, ok } from './result.js';
+import { issuesIn } from './issues.js';
 import { asObject, editRoom } from './room-edit.js';
-import { seenNote } from './seen-note.js';
 import { InlineSource, source, SpecSource } from './source.js';
 
 const sync = jsonSync(Y);
-const DEFAULT_TITLE = 'Diagrama';
-export const DocId = z.string().min(1).describe('Id del documento (cloud_list_docs).');
+const DEFAULT_TITLE = 'Diagram';
+export const DocId = z.string().min(1).describe('Id of the document (cloud_list_docs).');
 /** How long Claude stays in the room after an edit: the panel waits up to 1.5 s for the new render and highlights for 2.6 s. */
 const AGENT_STAY_MS = 4500;
 
@@ -54,24 +54,24 @@ export function registerCloudTools(server: McpServer, env: NodeJS.ProcessEnv = p
   server.registerTool(
     'cloud_list_docs',
     {
-      title: 'Documentos del servidor',
-      description: `Lista los documentos del servidor colaborativo (${config.url}) que puedes abrir: id, title, kind, updatedAt, role (owner, edit, comment, view) y url para la persona.`,
+      title: 'Documents of the server',
+      description: `Lists the documents of the collaborative server (${config.url}) that you can open, as docs: id, title, kind, updatedAt, role (owner, edit, comment, view) and url for the person.`,
       inputSchema: {},
       annotations: READS,
     },
     () =>
       attempt(async () => {
-        const rows = (await client.listDocs()).map(({ id, title, kind, updatedAt, role }) => ({ id, title, kind: kind ?? null, updatedAt, role, url: linkOf(id) }));
-        return ok(rows.length > 0 ? JSON.stringify(rows, null, 2) : 'No hay documentos.');
+        const docs = (await client.listDocs()).map(({ id, title, kind, updatedAt, role }) => ({ id, title, ...(kind ? { kind } : {}), updatedAt, role, url: linkOf(id) }));
+        return ok({ docs });
       }),
   );
 
   server.registerTool(
     'cloud_create_doc',
     {
-      title: 'Crear diagrama en el editor',
-      description: `Crea un diagrama nuevo en la cuenta de la persona (${config.url}) y devuelve su enlace. Es la forma de dibujar cuando la persona pide un diagrama: pasa text (.oak, Mermaid, D2, Structurizr…)${hasFiles ? ', spec (JSON) o path (un archivo de este equipo)' : ' o spec (JSON)'}. Se valida antes de crearse: si no sirve, dice todos los errores con su línea. Después míralo con cloud_look y cámbialo con cloud_edit_doc, no crees otro.`,
-      inputSchema: { title: z.string().trim().min(1).max(200).optional().describe('Nombre del diagrama (default: el title del diagrama).'), ...(hasFiles ? SpecSource : InlineSource) },
+      title: 'Create a diagram in the editor',
+      description: `Creates a new diagram in the account of the person (${config.url}) and returns its id and its link (url, for the person). It is the way to draw when the person asks for a diagram: pass text (.oak, Mermaid, D2, Structurizr…)${hasFiles ? ', spec (JSON) or path (a file of this computer)' : ' or spec (JSON)'}. It is validated before it is created: if it is not good, the error has all the problems with their line. issues is what looks wrong in the drawing; lost, what could not be taken from the other format. Then look at it with cloud_look and change it with cloud_edit_doc, do not create another one.`,
+      inputSchema: { title: z.string().trim().min(1).max(200).optional().describe('Name of the diagram (default: the title of the diagram).'), ...(hasFiles ? SpecSource : InlineSource) },
       annotations: ADDS,
     },
     (args) =>
@@ -80,40 +80,42 @@ export function registerCloudTools(server: McpServer, env: NodeJS.ProcessEnv = p
         const checked = await checkDoc(src, noFileRefs);
         const title = args.title ?? checked.title ?? src.name ?? DEFAULT_TITLE;
         const id = await client.createDoc(title, src.format === 'oak' && checked.kind === 'diagram' ? 'oak' : 'json', asObject(src.data));
-        return ok(`Creado "${title}" · ${describeChecked(checked)} · id ${id}\nEnlace para la persona: ${linkOf(id)}${lossNote(src.losses)}${await seenNote(src.data)}`);
+        return ok({ id, title, type: checked.type, url: linkOf(id), ...(checked.plays ? { plays: checked.plays } : {}), ...lostIn(src.losses), ...(await issuesIn(src.data)) });
       }),
   );
 
   server.registerTool(
     'cloud_read_doc',
     {
-      title: 'Leer documento del servidor',
-      description: 'Devuelve el JSON actual de un documento del servidor colaborativo, con los cambios que la gente está haciendo en vivo. Con explain devuelve en su lugar la explicación de una parte.',
+      title: 'Read a document of the server',
+      description: 'Returns the current JSON of a document of the collaborative server in text, with the changes that people are making live. With explain it returns in its place the explanation of one part. When the answer is too long, cut names the field that was shortened and the length that it had (letters of a text, items of a list), and a text that was cut is not whole JSON: ask for a part with explain, and with page.',
       inputSchema: {
         id: DocId,
-        explain: z.string().min(1).optional().describe(`Lo que se explica en vez de devolver el JSON: ${REF_HELP}, ${EXPLAIN_REF_HELP}.`),
-        page: z.string().optional().describe('Página del documento de páginas, para explain (default: la única).'),
+        explain: z.string().min(1).optional().describe(`What is explained instead of returning the JSON: ${REF_HELP}, ${EXPLAIN_REF_HELP}.`),
+        page: z.string().optional().describe('Page of a document with pages, for explain (default: the only one).'),
       },
       annotations: READS,
     },
     ({ id, explain, page }) =>
       attempt(async () => {
         const data = asObject(await client.inRoom(id, undefined, (conn) => sync.readDoc(conn.doc)));
-        const json = JSON.stringify(data, null, 2);
-        return ok(explain === undefined ? json : await explainRef({ doc: loadDoc(json, `nube:${id}`, 'json'), data }, page, explain));
+        // The lines that an explanation gives are the ones of this text.
+        const text = JSON.stringify(data, null, 2);
+        if (explain !== undefined) return ok({ id, explain: await explainRef({ doc: loadDoc(text, `cloud:${id}`, 'json'), data }, page, explain) });
+        return ok({ id, title: data.title, type: data.type, format: 'json', text });
       }),
   );
 
   server.registerTool(
     'cloud_edit_doc',
     {
-      title: 'Editar documento del servidor',
+      title: 'Edit a document of the server',
       description:
-        'Edita un documento del servidor colaborativo. Usa comandos del editor, {op: "command", name, args, page?}: add_node, connect, set_text, style, move, delete, animation_edit… command_help los lista y da sus argumentos. Van varios en una llamada y entran todos o ninguno. set, add, delete, move y replace tocan el JSON y son el último recurso. Entra a la sala como "Claude", así la gente lo ve mientras edita; el cambio se mezcla con lo que otros hacen a la vez y se valida antes de enviarse: si queda mal no entra, y dice todos los errores. Después míralo con cloud_look.',
-      inputSchema: { id: DocId, ops: z.array(CanvasOpSchema).min(1).describe('Operaciones, en orden.') },
+        'Edits a document of the collaborative server. Use commands of the editor, {op: "command", name, args, page?}: add_node, connect, set_text, style, move, delete, animation_edit… command_help lists them and gives their arguments. Several go in one call, and all of them go in or none. set, add, delete, move and replace touch the JSON and are the last resort. It enters the room as "Claude", so people see it while it edits; the change is merged with what others do at the same time and is validated before it is sent: if the result is wrong it does not go in, and the error has all the problems. It returns changed, done (what each command changed or made) and issues (what looks wrong in the drawing). Then look at it with cloud_look.',
+      inputSchema: { id: DocId, ops: z.array(CanvasOpSchema).min(1).describe('Operations, in order.') },
       annotations: CHANGES,
     },
-    ({ id, ops }) => attempt(async () => ok(await client.inRoom(id, AGENT_USER, (conn) => editRoom(conn, id, ops), deps.agentStayMs ?? AGENT_STAY_MS))),
+    ({ id, ops }) => attempt(async () => ok({ ...(await client.inRoom(id, AGENT_USER, (conn) => editRoom(conn, id, ops), deps.agentStayMs ?? AGENT_STAY_MS)) })),
   );
 
   return true;

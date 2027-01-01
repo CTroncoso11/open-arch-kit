@@ -1,3 +1,4 @@
+import { chapterTitles } from '../i18n/guide-chapters.js';
 import { isTypeChapter, type GuideBook } from './guide-book.js';
 
 /** `Conviértelo` and `conviertelo` are the same word. */
@@ -28,7 +29,7 @@ export function names(text: string, name: string): boolean {
 /** The chapters that a request needs without a doubt, to give them with it: to ask for each one is another turn that reads all again. */
 export function plainChapters(book: GuideBook, prompt: string, isNew: boolean): string[] {
   const words = withoutAccents(prompt);
-  const types = isNew || asksToConvert(prompt) ? book.chapters.filter(({ id, title }) => isTypeChapter(id) && (names(prompt, id) || names(prompt, title))).map(({ id }) => id) : [];
+  const types = isNew || asksToConvert(prompt) ? book.chapters.filter(({ id }) => isTypeChapter(id) && [id, ...chapterTitles(id)].some((name) => names(prompt, name))).map(({ id }) => id) : [];
   const wanted = new Set([...types, ...PLAIN.flatMap(([plain, chapters]) => (plain.test(words) ? chapters : []))]);
   return book.chapters.map(({ id }) => id).filter((id) => wanted.has(id));
 }

@@ -2,6 +2,7 @@ import { All, Controller, Inject, Logger, Req, Res, type OnApplicationShutdown }
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { remoteMcpTexts } from '../../../src/i18n/remote-mcp.js';
+import { speakIn } from '../../../src/i18n/request-lang.js';
 import { tooLong } from '../../../src/mcp/input-limit.js';
 import { TicketsService } from '../auth/tickets.service.js';
 import { CONFIG, type CloudConfig } from '../config.js';
@@ -36,10 +37,19 @@ interface Answer {
   body: string | object;
 }
 
+/** What goes to an app is read by an agent, whatever language the person uses in the editor. */
+const textsForAgent = (): ReturnType<typeof remoteMcpTexts> => speakIn('en', remoteMcpTexts);
+
+/** An error with the form that a tool gives it. `fail` is not used here, since it would load into the server all that draws. */
+function toolError(message: string): object {
+  const data = { error: { code: 'failed', message } };
+  return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data, isError: true };
+}
+
 /** The model reads the result of a tool, and not every error of the protocol. */
 const refusal = ({ id, method }: Message, status: number, text: string, headers: Answer['headers'] = {}): Answer =>
   method === 'tools/call'
-    ? { status: 200, headers: {}, body: { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }], isError: true } } }
+    ? { status: 200, headers: {}, body: { jsonrpc: '2.0', id, result: toolError(text) } }
     : { status, headers, body: problem(id, NO_ANSWER, text) };
 
 /** For who comes without a token, or with one that is not good any more. */
@@ -77,11 +87,11 @@ export class McpController implements OnApplicationShutdown {
     // There is no stream to open and no session to end.
     if (req.method !== 'POST') return void res.status(405).header('allow', 'POST').send(problem(undefined, NO_ANSWER, 'POST'));
     const parsed = MessageSchema.safeParse(req.body);
-    if (!parsed.success) return void res.status(400).send(problem(undefined, NOT_A_REQUEST, remoteMcpTexts().oneByOne));
+    if (!parsed.success) return void res.status(400).send(problem(undefined, NOT_A_REQUEST, textsForAgent().oneByOne));
     const { id, method } = parsed.data;
     // A notice, or an answer to a question that this server never makes.
     if (id === undefined || method === undefined) return void res.status(202).send();
-    const long = tooLong(parsed.data.params);
+    const long = speakIn('en', () => tooLong(parsed.data.params));
     const { status, headers, body } = long === undefined ? await this.work(req, access, parsed.data) : refusal(parsed.data, 413, long);
     res.status(status).headers(headers).send(body);
   }
@@ -100,7 +110,7 @@ export class McpController implements OnApplicationShutdown {
   }
 
   private tooMany(res: FastifyReply): undefined {
-    res.status(429).header('retry-after', '60').send(problem(undefined, NO_ANSWER, remoteMcpTexts().busy));
+    res.status(429).header('retry-after', '60').send(problem(undefined, NO_ANSWER, textsForAgent().busy));
     return undefined;
   }
 
@@ -118,7 +128,7 @@ export class McpController implements OnApplicationShutdown {
       if (!(err instanceof NoAnswer)) throw err;
       if (err.why === 'out') return stranger(publicUrl, true);
       this.logger.warn(err.why);
-      const texts = remoteMcpTexts();
+      const texts = textsForAgent();
       const wait = seconds(err.retryMs);
       const text = { busy: texts.busy, spent: texts.spent(wait), slow: texts.tooSlow(seconds(this.pool?.longestMs ?? 0)), heavy: texts.tooHeavy, stopped: texts.stopped }[err.why];
       return refusal(message, err.why === 'spent' ? 429 : 503, text, { 'retry-after': String(wait) });

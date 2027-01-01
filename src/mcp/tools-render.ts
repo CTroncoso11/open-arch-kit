@@ -13,7 +13,7 @@ import { readDiagram } from 'oak-format/engine/read-diagram.js';
 import { EXPORT_BACKGROUNDS, EXPORT_THEMES } from 'oak-format/engine/theme.js';
 import { DIAGRAM_TYPES } from 'oak-format/engine/types.js';
 import { registerValidateTool } from './tools-validate.js';
-import { attempt, lossNote, noticeNote, ok } from './result.js';
+import { attempt, lostIn, ok, warningsOf } from './result.js';
 import { SpecSource, source } from './source.js';
 
 const defaultOut = (): string => join(process.cwd(), 'out');
@@ -24,25 +24,25 @@ export function registerRenderTools(server: McpServer): void {
   server.registerTool(
     'render_diagram',
     {
-      title: 'Dibujar diagrama',
-      description: `Dibuja un diagrama (${DIAGRAM_TYPES.join(' | ')}) con la estética del informe y lo guarda en disco. Acepta JSON, texto .oak, Mermaid, D2, Structurizr o Excalidraw. Devuelve las rutas y, con preview, la imagen PNG para revisarla. La imagen quieta muestra todo, sin paquetes en viaje; para ver qué pasa y cuándo usa explain_element con id "animate".`,
+      title: 'Draw diagram',
+      description: `Draws a diagram (${DIAGRAM_TYPES.join(' | ')}) in the report style and saves it to disk. Accepts JSON, .oak text, Mermaid, D2, Structurizr or Excalidraw. Returns {type, width, height, files: {svg, png…}, warnings?, lost?} and, with preview, the PNG image to review it. The still image shows everything, with no packets on the move; to see what happens and when, use explain_element with id "animate".`,
       inputSchema: {
         ...SpecSource,
-        outDir: z.string().optional().describe('Carpeta de salida (default ./out del proceso).'),
-        name: z.string().optional().describe('Nombre base de los archivos.'),
+        outDir: z.string().optional().describe('Output folder (default ./out of the process).'),
+        name: z.string().optional().describe('Base name of the files.'),
         formats: z
           .array(z.enum(RENDER_FORMATS))
           .optional()
-          .describe(`Default ["svg","png"]. Se mueven ${MOTION_FORMATS.join(', ')} (mp4 necesita ffmpeg) y html.`),
+          .describe(`Default ["svg","png"]. The ones that move: ${MOTION_FORMATS.join(', ')} (mp4 needs ffmpeg) and html.`),
         motion: z
           .enum(MOTION_PRESETS)
           .optional()
-          .describe('Preset de los formatos que se mueven: scene (solo las acciones), build (se arma), walkthrough (recorrido con cámara) o pulse. Default: el del diagrama, o scene si tiene acciones.'),
-        scenario: z.string().optional().describe('Id del caso (scenario) que se ve en los formatos animados, en lugar de la animación del diagrama.'),
+          .describe('Preset of the formats that move: scene (only the actions), build (it assembles), walkthrough (camera tour) or pulse. Default: the one of the diagram, or scene if it has actions.'),
+        scenario: z.string().optional().describe('Id of the scenario shown in the animated formats, instead of the animation of the diagram.'),
         theme: z.enum(EXPORT_THEMES).optional().describe('Default light.'),
-        background: z.enum(EXPORT_BACKGROUNDS).optional().describe('Fondo (default solid; el svg claro, transparent).'),
-        scale: z.number().int().min(1).max(3).optional().describe('Píxeles por punto (default 2 en imágenes, 1 en las que se mueven).'),
-        preview: z.boolean().optional().describe('Adjunta el PNG en la respuesta (default true).'),
+        background: z.enum(EXPORT_BACKGROUNDS).optional().describe('Background (default solid; for the light svg, transparent).'),
+        scale: z.number().int().min(1).max(3).optional().describe('Pixels per point (default 2 for images, 1 for those that move).'),
+        preview: z.boolean().optional().describe('Attaches the PNG to the answer (default true).'),
       },
     },
     (args) =>
@@ -54,22 +54,22 @@ export function registerRenderTools(server: McpServer): void {
         const name = args.name ?? src.name ?? slug(titled.title ?? titled.type);
         const { motion, scenario, theme, background, scale } = args;
         const res = await exportDiagram(src.data, args.outDir ?? defaultOut(), name, formats, { motion, scenario, theme, background, scale });
-        const files = Object.entries(res.files).map(([k, v]) => `${k}: ${v}`).join('\n');
-        return ok(`${res.spec.type} · ${res.width}×${res.height} px\n${files}${noticeNote(notices, res.warnings)}${lossNote(src.losses)}`, preview ? res.png : undefined);
+        const data = { type: res.spec.type, width: res.width, height: res.height, files: res.files, ...warningsOf(notices, res.warnings), ...lostIn(src.losses) };
+        return ok(data, preview ? res.png : undefined);
       }),
   );
 
   server.registerTool(
     'convert',
     {
-      title: 'Convertir diagrama',
+      title: 'Convert diagram',
       description:
-        'Convierte un diagrama entre formatos: importa Mermaid, D2, Structurizr o Excalidraw (o lee JSON/.oak) y lo devuelve como JSON, texto .oak, Mermaid o SQL CREATE TABLE para diagramas ER en los dialectos postgres, mysql, mariadb, sqlite y sqlserver. Con outPath lo guarda en disco. Indica lo que no se pudo llevar.',
+        'Converts a diagram between formats: imports Mermaid, D2, Structurizr or Excalidraw (or reads JSON/.oak) and returns it as JSON, .oak text, Mermaid, or SQL CREATE TABLE for ER diagrams in the postgres, mysql, mariadb, sqlite and sqlserver dialects. Returns {format, file?, text, lost?}. With outPath it saves it to disk. lost says what could not be carried over.',
       inputSchema: {
         ...SpecSource,
-        to: z.enum(CONVERT_TARGETS).describe('Formato de salida.'),
-        dialect: SqlDialectSchema.optional().describe('Dialecto SQL para to "sql" (default postgres).'),
-        outPath: z.string().optional().describe('Ruta absoluta donde guardar el resultado (opcional).'),
+        to: z.enum(CONVERT_TARGETS).describe('Output format.'),
+        dialect: SqlDialectSchema.optional().describe('SQL dialect for to "sql" (default postgres).'),
+        outPath: z.string().optional().describe('Absolute path where the result is saved (optional).'),
       },
     },
     (args) =>
@@ -78,7 +78,7 @@ export function registerRenderTools(server: McpServer): void {
         const out = convertTo(src.data, args.to, src.check, args.dialect === undefined ? undefined : { dialect: args.dialect });
         const losses = [...src.losses, ...out.losses];
         if (args.outPath) writeFileSync(args.outPath, out.text, 'utf8');
-        return ok(`${args.outPath ? `Guardado en ${args.outPath}\n\n` : ''}${out.text}${lossNote(losses)}`);
+        return ok({ format: args.to, file: args.outPath || undefined, text: out.text, ...lostIn(losses) });
       }),
   );
 }

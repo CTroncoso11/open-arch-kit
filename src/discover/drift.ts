@@ -1,7 +1,8 @@
 import { drawIn } from 'oak-format/engine/render/lang.js';
 import { TECH } from 'oak-format/engine/tech.js';
 import { readDiagram } from 'oak-format/engine/read-diagram.js';
-import { LINK_TEXT, edgeFor, nodeFor, visibleParts, type EdgeInput, type NodeInput, type ZoneInput } from './emit.js';
+import { discoverTexts } from '../i18n/discover.js';
+import { edgeFor, nodeFor, visibleParts, type EdgeInput, type NodeInput, type ZoneInput } from './emit.js';
 import { evidenceRef, uniqueId, type DiscoveredLink, type DiscoveredPart, type Discovery, type Evidence, type LinkLabel } from './model.js';
 import type { ArchInput } from '../convert/shared.js';
 
@@ -164,19 +165,19 @@ function zoneOfGroup(spec: ArchInput, group: string, parts: Map<string, Discover
   return found;
 }
 
-const techName = (tech: string | undefined): string => (tech === undefined ? 'sin tecnología' : tech);
 const firstRef = (list: Evidence[]): string => (list[0] ? ` — ${evidenceRef(list[0])}` : '');
 
-/** The report as Spanish text, one line per difference. */
+/** The report as text, one line per difference. */
 export function formatDrift(r: DriftReport): string {
-  if (r.clean) return 'Sin diferencias: el diagrama coincide con el código.';
+  const { drift: t, links } = discoverTexts();
+  if (r.clean) return t.clean;
   const total = r.missing.length + r.gone.length + r.changed.length + r.newLinks.length + r.goneLinks.length;
   return [
-    `Diferencias entre el diagrama y el código (${total}):`,
-    ...r.missing.map((p) => `+ falta en el diagrama: ${p.source} (${p.title})${firstRef(p.evidence)}`),
-    ...r.gone.map((g) => `- ya no está en el código: ${g.source} (${g.title}, nodo "${g.id}")`),
-    ...r.changed.map((c) => `~ tecnología distinta en ${c.source}: diagrama ${techName(c.diagram)}, código ${techName(c.code)}`),
-    ...r.newLinks.map((l) => `+ conexión nueva: ${l.from} → ${l.to} (${LINK_TEXT[l.label]})${firstRef(l.evidence)}`),
-    ...r.goneLinks.map((l) => `- conexión sin respaldo en el código: ${l.from} → ${l.to}`),
+    t.title(total),
+    ...r.missing.map((p) => `${t.missing(p.source, p.title)}${firstRef(p.evidence)}`),
+    ...r.gone.map((g) => t.gone(g.source, g.title, g.id)),
+    ...r.changed.map((c) => t.changed(c.source, c.diagram ?? t.noTech, c.code ?? t.noTech)),
+    ...r.newLinks.map((l) => `${t.newLink(l.from, l.to, links[l.label])}${firstRef(l.evidence)}`),
+    ...r.goneLinks.map((l) => t.goneLink(l.from, l.to)),
   ].join('\n');
 }

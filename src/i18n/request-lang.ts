@@ -3,7 +3,13 @@ import type { IncomingMessage } from 'node:http';
 import { isLang, LANG_COOKIE, langFrom, type Lang } from 'oak-format/engine/i18n/lang.js';
 
 const speaking = new AsyncLocalStorage<Lang>();
-langFrom(() => speaking.getStore() ?? 'es');
+let usual: Lang = 'es';
+langFrom(() => speaking.getStore() ?? usual);
+
+/** The language of who does not ask for one in this process. An agent reads English; the people who open its panel still get their own. */
+export function speakUsually(lang: Lang): void {
+  usual = lang;
+}
 
 type Head = Pick<IncomingMessage, 'headers'>;
 
@@ -12,7 +18,7 @@ function editorLang(req: Head): Lang | undefined {
   return isLang(value) ? value : undefined;
 }
 
-/** The language the editor asked for in its cookie; Spanish for the CLI, the MCP server and anyone else. */
+/** The language the editor asked for in its cookie; Spanish for the CLI and anyone else. */
 export const requestLang = (req: Head): Lang => editorLang(req) ?? 'es';
 
 /** For a page that a person can open before the editor: without its cookie, the first of the browser that we have, else English, as the editor picks it. */
