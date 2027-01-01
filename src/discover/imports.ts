@@ -81,3 +81,10 @@ export async function scanImports(file: SourceFile): Promise<FileFacts> {
   const lines = file.content.split(/\r?\n/);
   return (await withMatches(spec.grammar, text, spec.query, (matches) => readMatches(file, spec, lines, matches))) ?? empty;
 }
+
+/** What each file imports, one after the other. */
+export async function scanAll(files: readonly SourceFile[]): Promise<FileFacts[]> {
+  const found: FileFacts[] = [];
+  for (const file of files) found.push(await scanImports(file));
+  return found;
+}

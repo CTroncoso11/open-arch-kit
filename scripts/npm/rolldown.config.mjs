@@ -13,7 +13,7 @@ if (!compiled || !out || !existsSync(compiled)) throw new Error('Run it with `np
  * Everything but the two commands goes in chunks/, two folders under the package like the modules that look for its files.
  */
 export default {
-  input: { cli: join(compiled, 'cli.js'), mcp: join(compiled, 'mcp.js'), 'chunks/elk-worker': join(ENGINE_SRC, 'platform', 'elk-worker.js') },
+  input: { cli: join(compiled, 'cli.js'), mcp: join(compiled, 'mcp.js'), 'chunks/elk-worker': join(ENGINE_SRC, 'platform', 'elk-worker.js'), 'chunks/scan-worker': join(compiled, 'discover', 'scan-worker.js') },
   platform: 'node',
   // jsonc-parser has a CommonJS build with computed requires that a bundle cannot follow.
   resolve: { mainFields: ['module', 'main'] },

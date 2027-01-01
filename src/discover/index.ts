@@ -1,6 +1,6 @@
 import { basename, resolve } from 'node:path';
 import { TECH } from 'oak-format/engine/tech.js';
-import { scanImports, type FileFacts } from './imports.js';
+import type { FileFacts } from './imports.js';
 import { collectLinks, depSource, prepareCompose, type Graph } from './links.js';
 import { parseManifest } from './manifests.js';
 import {
@@ -12,11 +12,13 @@ import {
   partSlug,
   toPosix,
   uniqueId,
+  type Cores,
   type DiscoverOptions,
   type Discovery,
   type SourceFile,
 } from './model.js';
 import { buildPackages, buildParts, type PartDraft } from './parts.js';
+import { scanFiles } from './scan-pool.js';
 import { serviceKind } from './services.js';
 import { DEFAULT_MAX_FILES, isProductionSource, readRepo, scanOrder } from './walk.js';
 
@@ -54,10 +56,10 @@ function depParts(graph: Graph): PartDraft[] {
   }));
 }
 
-async function scanSources(files: SourceFile[]): Promise<Map<string, FileFacts>> {
-  const facts = new Map<string, FileFacts>();
-  for (const f of files) if (isProductionSource(f.path)) facts.set(f.path, await scanImports(f));
-  return facts;
+async function scanSources(files: SourceFile[]): Promise<{ facts: Map<string, FileFacts>; cores: Cores }> {
+  const sources = files.filter((f) => isProductionSource(f.path));
+  const { facts, cores } = await scanFiles(sources);
+  return { facts: new Map(facts.map((found, i) => [sources[i]?.path ?? '', found])), cores };
 }
 
 /** Finds the parts of a repository and the links between them, from its files. No file I/O: only the parser grammars are loaded. */
@@ -69,7 +71,7 @@ export async function discoverFiles(input: SourceFile[], opts: DiscoverOptions =
   );
   const files = ordered.slice(0, max).sort((a, b) => byText(a.path, b.path));
   const name = opts.name ?? rootName(files) ?? 'repo';
-  const facts = await scanSources(files);
+  const { facts, cores } = await scanSources(files);
   const index = buildPackages(files, name);
   const compose = prepareCompose(files, index);
   const layout = buildParts(index, opts.depth ?? 'modules', facts);
@@ -86,6 +88,7 @@ export async function discoverFiles(input: SourceFile[], opts: DiscoverOptions =
       .map((l) => ({ from: id(l.from), to: id(l.to), label: l.label, evidence: mergeEvidence(l.evidence) }))
       .sort((a, b) => byText(a.from, b.from) || byText(a.to, b.to)),
     scanned: files.length,
+    cores,
     truncated: ordered.length > max,
   };
 }

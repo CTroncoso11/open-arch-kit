@@ -5,7 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -109,6 +109,13 @@ try {
   const broken = draw();
   renameSync(`${rustElk}-away`, rustElk);
   check(!existsSync(svg) && broken.includes('open-arch-kit') && broken.includes('@openedges/elk-layout'), `says that the layout engine is missing: ${broken.trim().split('\n')[0]}`);
+
+  const code = join(dir, 'code');
+  mkdirSync(code);
+  for (let i = 0; i < 12; i++) writeFileSync(join(code, `m${i}.ts`), `import './m${(i + 1) % 12}';\n// ${'x'.repeat(100_000)}\n`);
+  const mapped = spawnSync(process.execPath, [join(oak, 'dist', 'cli.js'), 'discover', code], { cwd: dir, encoding: 'utf8' }).stderr;
+  const cores = Math.min(3, availableParallelism());
+  check(mapped.includes(`Núcleos: ${cores} de `), `reads the code with ${cores} cores: ${mapped.trim().split('\n').at(-1)}`);
 
   await works('guide', { topic: 'dsl' }, '.oak');
   await works('find_icons_for', { concept: 'docker' }, 'docker');

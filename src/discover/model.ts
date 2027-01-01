@@ -42,11 +42,18 @@ export interface DiscoveredLink {
   evidence: Evidence[];
 }
 
+/** How many cores read the files, and how many the computer lets this program use. */
+export interface Cores {
+  used: number;
+  available: number;
+}
+
 export interface Discovery {
   name: string;
   parts: DiscoveredPart[];
   links: DiscoveredLink[];
   scanned: number;
+  cores: Cores;
   truncated: boolean;
 }
 

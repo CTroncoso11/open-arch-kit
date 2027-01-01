@@ -220,6 +220,8 @@ async function main(): Promise<void> {
       const res = await mapRepo(args[0] ?? '.', { ...scan, lang: langOf(values), ...(values.out ? { outPath: values.out } : {}) });
       if (!values.out) process.stdout.write(res.text);
       console.error(res.summary);
+      const { used, available } = res.discovery.cores;
+      console.error(`Núcleos: ${used} de ${available}.`);
       if (values.out) console.error(`→ ${values.out}  (dibújalo con: render ${values.out})`);
       return;
     }
