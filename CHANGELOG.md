@@ -2,6 +2,17 @@
 
 All notable changes to open-arch-kit: the editor, the MCP server and the command line.
 
+## [0.15.1] - 2027-01-01
+
+### Fixed
+
+- **Play shows the drawing when it has some brand icons.** With an icon that has its own gradient, like the one of Amazon CloudFront, the walkthrough showed an error in place of the drawing. The file of an animated SVG had the same problem. This is not new in 0.15.0.
+- **Pictures with a marked piece.** The name of a piece cannot add code to the page that makes the picture.
+
+### Changed
+
+- Uses [oak-format 0.13.1](https://github.com/CTroncoso11/oak-format/releases/tag/0.13.1).
+
 ## [0.15.0] - 2027-01-01
 
 ### Highlights
@@ -29,4 +40,5 @@ All notable changes to open-arch-kit: the editor, the MCP server and the command
 - **If a script reads the answers of the MCP tools**, change it: they are JSON in English now, not text in Spanish.
 - Old links keep working. They open the first page.
 
+[0.15.1]: https://github.com/CTroncoso11/open-arch-kit/releases/tag/0.15.1
 [0.15.0]: https://github.com/CTroncoso11/open-arch-kit/releases/tag/0.15.0
