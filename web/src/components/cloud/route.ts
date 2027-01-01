@@ -1,12 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import { uiLang } from 'oak-format/engine/i18n/lang.js';
+import { atPage, pageIn } from '../../store/page-address';
 
 type LegalPage = 'terms' | 'privacy';
 
 export type CloudRoute =
   | { kind: 'home' }
-  | { kind: 'doc'; id: string }
-  | { kind: 'share'; token: string }
+  | { kind: 'doc'; id: string; page: string | undefined }
+  | { kind: 'share'; token: string; page: string | undefined }
   | { kind: 'invite'; token: string }
   | { kind: 'connect'; token: string }
   | { kind: 'app'; token: string }
@@ -45,16 +46,16 @@ export function parseRoute(hash: string): CloudRoute {
   const match = PATTERN.exec(hash);
   if (!match?.[2]) return { kind: 'home' };
   const value = decoded(match[2]);
-  if (match[1] === 'd') return { kind: 'doc', id: value };
+  if (match[1] === 'd') return { kind: 'doc', id: value, page: pageIn(hash) };
   if (match[1] === 'c') return { kind: 'connect', token: value };
   if (match[1] === 'a') return { kind: 'app', token: value };
-  return match[1] === 's' ? { kind: 'share', token: value } : { kind: 'invite', token: value };
+  return match[1] === 's' ? { kind: 'share', token: value, page: pageIn(hash) } : { kind: 'invite', token: value };
 }
 
 /** The community and the legal pages: they show with or without a session, and over a diagram that stays open. */
 export const isPublicRoute = ({ kind }: CloudRoute): boolean => kind === 'packages' || kind === 'package' || kind === 'legal';
 
-export const docHash = (id: string): string => `#/d/${encodeURIComponent(id)}`;
+export const docHash = (id: string, page?: string): string => atPage(`#/d/${encodeURIComponent(id)}`, page);
 export const connectHash = (code: string): string => `#/c/${encodeURIComponent(code)}`;
 /** `linkKey` is what opens a package of the level `link`. It stays behind the `#`, which no server and no other site gets. */
 export const pkgHash = (owner: string, name: string, version?: number, linkKey?: string): string =>

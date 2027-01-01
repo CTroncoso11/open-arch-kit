@@ -72,6 +72,19 @@ describe('the page to view', () => {
     expect(destroy).toHaveBeenCalledOnce();
   });
 
+  it('opens on the page of the address, and its link to Oak goes to the page that is shown', async () => {
+    history.replaceState(null, '', '/e/abc?lang=en&page=two');
+    await open(content(PAGES));
+    await vi.waitFor(() => expect(mount).toHaveBeenCalledWith(expect.anything(), PAGES, expect.objectContaining({ page: 'two' })));
+    const select = document.querySelector('select');
+    if (!select) throw new Error('no list of pages');
+    expect(select.value).toBe('two');
+    expect(bar().querySelector('a')?.getAttribute('href')).toBe('/#/s/abc?page=two');
+    select.value = 'one';
+    select.dispatchEvent(new Event('change'));
+    expect(bar().querySelector('a')?.getAttribute('href')).toBe('/#/s/abc?page=one');
+  });
+
   it.each([404, 410])('says that the diagram is gone after a %i, with nothing to press', async (status) => {
     await open(failure(status));
     await vi.waitFor(() => expect(document.querySelector('[role="alert"]')?.textContent).toContain('no longer available'));

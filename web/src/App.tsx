@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
+import { watchPageLink } from './store/page-link';
 import { isPublicRoute, parseRoute, useHash } from './components/cloud/route';
 import { loadSession } from './components/cloud/session-port';
 import { useCloud } from './components/cloud/state';
@@ -87,6 +88,7 @@ export function App() {
   useWorkbenchAhead();
   useShortcuts();
   useEffect(() => keepFocus(document), []);
+  useEffect(watchPageLink, []);
   usePanelReport();
   usePresenceReport();
   useAssistKey();

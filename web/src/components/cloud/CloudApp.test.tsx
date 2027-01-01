@@ -179,6 +179,14 @@ describe('CloudApp', () => {
     expect(session.openCloudDoc).toHaveBeenCalledWith(expect.objectContaining({ id: 'd1' }), expect.anything());
   });
 
+  it('a share link to a page goes to that page of its document', async () => {
+    server();
+    history.replaceState(null, '', '/#/s/tok?page=dos');
+    render(<CloudApp workbench={WORKBENCH} />);
+    await waitFor(() => expect(location.hash).toBe('#/d/d1?page=dos'));
+    expect(await screen.findByText('lienzo')).toBeTruthy();
+  });
+
   it.each([
     ['#/d/d1', ['/api/cloud/me', '/api/cloud/docs/d1']],
     ['#/s/tok', ['/api/cloud/links/tok/open', '/api/cloud/me', '/api/cloud/docs/d1']],

@@ -2,6 +2,7 @@ import { mount, parse, type OakTheme, type OakViewer } from 'oak-format';
 import { isObject } from 'oak-format/engine/model/model.js';
 import { isPagesDoc, pagesOf, type PageInfo } from 'oak-format/engine/model/pages.js';
 import { linkViewTexts } from '../../../src/i18n/link-view.ts';
+import { atPage } from '../store/page-address';
 import { pickLang } from '../i18n/detect';
 import { loadContent, tokenOf, type Loaded } from './load';
 import '../index.css';
@@ -58,9 +59,11 @@ function paragraph(text: string, className: string): HTMLParagraphElement {
   return p;
 }
 
+const openHref = (): string => atPage(`/#/s/${encodeURIComponent(token)}`, shown?.page);
+
 function openLink(): HTMLAnchorElement {
   const link = document.createElement('a');
-  link.href = `/#/s/${encodeURIComponent(token)}`;
+  link.href = openHref();
   link.target = '_blank';
   link.rel = 'noopener';
   link.className = `${PRESSABLE} text-blue hover:bg-ink/6`;
@@ -103,9 +106,12 @@ function pageChoice(pages: PageInfo[]): HTMLDivElement {
   select.addEventListener('change', () => {
     if (!shown || !viewer) return;
     shown.page = select.value;
+    const link = bar.querySelector('a');
+    if (link) link.href = openHref();
     // The viewer shows why when it cannot draw it.
     viewer.showPage(select.value).catch(() => undefined);
   });
+  if (shown?.page !== undefined) select.value = shown.page;
   wrap.append(label, select);
   return wrap;
 }
@@ -149,7 +155,8 @@ function renderViewer(): void {
 function showDiagram(text: string): void {
   const { data } = parse(text, { lang });
   const pages = isObject(data) && isPagesDoc(data) ? pagesOf(data) : [];
-  shown = { text, page: pages[0]?.id };
+  const asked = params.get('page');
+  shown = { text, page: (pages.find(({ id }) => id === asked) ?? pages[0])?.id };
   renderViewer();
   const link = openLink();
   link.classList.add('ml-auto');

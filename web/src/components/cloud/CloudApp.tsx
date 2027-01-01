@@ -50,7 +50,7 @@ const routeKey = (route: CloudRoute): string => {
   return route.token;
 };
 
-/** Session, hash routes (#/d/<id>, #/s/<token>, #/t/<invite>, #/c/<code>, #/a/<request>, #/new/<text>, #/p, #/legal/<page>, list) and the open document of the collaboration modes. */
+/** Session, hash routes (#/d/<id>, #/s/<token>, both with ?page=<page>, #/t/<invite>, #/c/<code>, #/a/<request>, #/new/<text>, #/p, #/legal/<page>, list) and the open document of the collaboration modes. */
 export function CloudApp({ workbench }: { workbench: ReactNode }) {
   const route = parseRoute(useHash());
   const routeRef = useRef(route);
@@ -99,7 +99,7 @@ export function CloudApp({ workbench }: { workbench: ReactNode }) {
     openShareLink(key)
       .then(async ({ docId }) => {
         await useCloud.getState().loadUser();
-        if (alive) navigate(docHash(docId), true);
+        if (alive) navigate(docHash(docId, route.page), true);
       })
       .catch((err: unknown) => {
         if (alive) setFailure(collabTexts().app.linkFailed(errorText(err)));

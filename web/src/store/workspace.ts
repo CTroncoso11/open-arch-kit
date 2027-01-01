@@ -9,6 +9,7 @@ import type { VisualKind } from 'oak-format/engine/model/model.js';
 import { docKind } from 'oak-format/engine/model/ops.js';
 import { isCollab, isCollabMode, useMode } from '../sync/mode';
 import { shellTexts } from '../../../src/i18n/shell.ts';
+import { linkedFile } from './page-address';
 import { settleSave, useDoc, useEditable, useView } from './doc';
 import { useUi } from './ui';
 import { watchLeave } from './leave';
@@ -36,15 +37,6 @@ interface WorkspaceState {
 
 /** The catalog request in flight, so two callers share it. */
 let vocabRequest: Promise<void> | undefined;
-
-/** The file of the address; undefined also for an address written by hand that cannot be read. */
-function fromHash(): string | undefined {
-  try {
-    return decodeURIComponent(location.hash.slice(1)) || undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 const RECENT_MAX = 8;
 
@@ -119,14 +111,14 @@ function onFilesChanged(event: ChangeEvent): void {
 }
 
 function setHash(path: string | undefined): void {
-  if (fromHash() === path) return;
+  if (linkedFile() === path) return;
   history.replaceState(null, '', path ? `#${encodeURIComponent(path)}` : `${location.pathname}${location.search}`);
 }
 
 export const useWorkspace = create<WorkspaceState>()((set, get) => ({
   dir: '',
   files: [],
-  current: fromHash(),
+  current: linkedFile(),
   ready: false,
   online: false,
   vocab: undefined,
@@ -176,7 +168,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => ({
       let listing = get().refresh().catch(() => undefined);
       let connected = false;
       const onHash = (): void => {
-        void switchFile(fromHash() ?? '');
+        void switchFile(linkedFile() ?? '');
       };
       window.addEventListener('hashchange', onHash);
       // A file that was deleted leaves the list only when the person chose what happens to its changes.

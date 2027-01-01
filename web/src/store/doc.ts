@@ -13,6 +13,7 @@ import { activePage, editView, isPagesDoc, viewOf, type DocView } from 'oak-form
 import type { Definitions } from 'oak-format/engine/specs/look.js';
 import { KEYS, keptFields } from './browser-storage';
 import { takeKeptPage } from './kept-page';
+import { pageIn } from './page-address';
 import { useUi } from './ui';
 import { panelTexts } from 'oak-format/engine/i18n/panel.js';
 import type { PatchOptions } from '../../../src/json-patch.ts';
@@ -281,6 +282,9 @@ const NO_TEXT = {
   agentChange: undefined,
 } satisfies Partial<DocState>;
 
+/** The page to open `file` on: the one before a reload, or the one that the address names. */
+const firstPage = (file: string): string | undefined => takeKeptPage(file) ?? pageIn(location.hash);
+
 export const useDoc = create<DocState>()(
   persist(
     (set, get) => {
@@ -408,7 +412,7 @@ export const useDoc = create<DocState>()(
           lastWrite = undefined;
           const { file: open, page } = get();
           // The text of the file before must not stay under the name of this one, not even while it loads.
-          set({ ...NO_TEXT, file, loading: true, page: open === file ? page : takeKeptPage(file) });
+          set({ ...NO_TEXT, file, loading: true, page: open === file ? page : firstPage(file) });
           try {
             const [text] = await Promise.all([api.source(file), codecsFor(file)]);
             if (opening === openings) set({ text, saved: text, loading: false });
@@ -626,7 +630,7 @@ export function attachCollab(file: string, link: CollabLink): void {
     diskConflict: false,
     loading: true,
     agentChange: undefined,
-    page: takeKeptPage(file),
+    page: firstPage(file),
   });
 }
 

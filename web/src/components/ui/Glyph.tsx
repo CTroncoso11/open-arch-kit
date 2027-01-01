@@ -47,6 +47,7 @@ const PATHS = {
   backward: <path d="M3.5 3.5h7v7h-7zM14 6.5V16M10.5 12.5L14 16l3.5-3.5"/>,
   back: <><path d="M7 7h9v9H7z"/><path d="M4 11V4h7" fill="currentColor"/></>,
   autosave: <path d="M4 3.5h9.5l3 3v10H4zM7 3.5V8h5.5V3.5M7 16.5V12h6.5v4.5"/>,
+  link: <path d="M8.5 11.5l3-3M9 6.5l1.8-1.8a3.2 3.2 0 0 1 4.5 4.5L13.5 11M11 13.5l-1.8 1.8a3.2 3.2 0 0 1-4.5-4.5L6.5 9"/>,
   newtab: <path d="M11 4h5.5v5.5M16.5 4L9 11.5M8 4.5H4v12h12v-4"/>,
   more: <path d="M5 10h.01M10 10h.01M15 10h.01" strokeWidth="2.6"/>,
   add: <path d="M10 4v12M4 10h12"/>,

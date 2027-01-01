@@ -1,6 +1,9 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { PageInfo } from 'oak-format/engine/model/pages.js';
 import { runUi } from '../../../commands/run';
+import { atPage } from '../../../store/page-address';
+import { isCollab } from '../../../sync/mode';
+import { copyWithNotice } from '../../cloud/copy';
 import { isCoarse } from '../../../store/ui';
 import { Glyph, type GlyphName } from '../../ui/Glyph';
 import { DropLine, SortHandle } from '../../ui/SortParts';
@@ -187,6 +190,7 @@ export function PageList({ id, pages, activeId, isLocked, onPick, onAdd, onDelet
                       <span className={`block truncate ${page.file === undefined ? 'first-letter:uppercase' : ''}`}>{page.file ?? kind}</span>
                     </span>
                   </button>
+                  {isCollab() && <RowAction label={t.copyLinkOf(page.name)} tip={t.copyLink} glyph="link" active={isActive} onClick={() => void copyWithNotice(atPage(location.href, page.id), t.linkCopied)} />}
                   {!isLocked && <RowAction label={t.renameNamed(page.name)} tip={t.rename} glyph="rename" active={isActive} onClick={() => setRenaming(page.id)} />}
                   {!isLocked && pages.length > 1 && <RowAction danger label={t.removeNamed(page.name)} tip={t.removeTitle} glyph="remove" active={isActive} onClick={() => onDelete(page)} />}
                 </>

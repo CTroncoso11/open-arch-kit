@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { cloud, LINK_ROLES, LinkRoleSchema, linkUrl, type CreatedLink, type LinkRole, type ShareLink } from '../../api/cloud';
 import { errorText } from '../../api/errors';
+import { useDoc } from '../../store/doc';
+import { atPage } from '../../store/page-address';
 import { useUi } from '../../store/ui';
 import { useMode } from '../../sync/mode';
 import { Button } from '../ui/Button';
@@ -51,6 +53,8 @@ interface LinksTabProps {
 export function LinksTab({ docId, registerEscape }: LinksTabProps) {
   const local = useMode((m) => m.mode === 'local');
   const user = useCloud((s) => s.user?.id);
+  /** The one chosen here, which the links open. */
+  const page = useDoc((s) => s.page);
   const [role, setRole] = useState<LinkRole>('view');
   const [days, setDays] = useState(DEFAULT_LINK_DAYS);
   const [created, setCreated] = useState<CreatedLink | undefined>(undefined);
@@ -163,9 +167,9 @@ export function LinksTab({ docId, registerEscape }: LinksTabProps) {
         {created && (
           <div className="flex items-end gap-1.5">
             <div className="min-w-0 flex-1">
-              <CopyBox label={t.createdLink} value={created.url} selectSignal={created.token} />
+              <CopyBox label={t.createdLink} value={atPage(created.url, page)} selectSignal={created.token} />
             </div>
-            <Button variant="primary" onClick={() => void copyLink(created.url)}>
+            <Button variant="primary" onClick={() => void copyLink(atPage(created.url, page))}>
               {common.copy}
             </Button>
           </div>
@@ -193,7 +197,7 @@ export function LinksTab({ docId, registerEscape }: LinksTabProps) {
                         <b className="text-xs text-navy">{title}</b>
                         <span className="text-[11px] text-muted">{linkDetails(link)}</span>
                       </span>
-                      <Button variant="ghost" aria-label={t.copyLinkFor(name)} onClick={() => void copyLink(linkUrl(link))}>
+                      <Button variant="ghost" aria-label={t.copyLinkFor(name)} onClick={() => void copyLink(atPage(linkUrl(link), page))}>
                         {common.copy}
                       </Button>
                       <Button id={revokeId(link.token)} variant="danger" aria-label={t.revokeLinkFor(name)} aria-expanded={revoking === link.token} onClick={() => setRevoking(link.token)}>

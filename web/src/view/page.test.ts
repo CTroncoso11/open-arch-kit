@@ -15,9 +15,9 @@ describe('the page to view', () => {
     expect(html).not.toMatch(/<script(?![^>]*\ssrc=)|<style|\sstyle=|\son\w+=/i);
   });
 
-  it('imports nothing of the editor but the choice of the language', () => {
+  it('imports nothing of the editor but the choice of the language and the page of an address', () => {
     const { modules, packages } = staticGraph(join(VIEW, 'main.ts'), { base: WEB, aliases: ENGINE_ALIASES });
-    expect(modules.filter((path) => /^src\/.*\.tsx?$/.test(path)).sort()).toEqual(['src/i18n/detect.ts', 'src/view/load.ts', 'src/view/main.ts']);
+    expect(modules.filter((path) => /^src\/.*\.tsx?$/.test(path)).sort()).toEqual(['src/i18n/detect.ts', 'src/store/page-address.ts', 'src/view/load.ts', 'src/view/main.ts']);
     expect(packages.filter((name) => /^(?:react|react-dom|yjs|zustand)(?:\/|$)/.test(name))).toEqual([]);
   });
 });
