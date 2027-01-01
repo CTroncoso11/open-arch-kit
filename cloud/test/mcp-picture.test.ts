@@ -74,6 +74,14 @@ describe('the picture of a drawing', () => {
     expect(Math.max(...sizeOf(png))).toBeGreaterThan(400);
   }, 60_000);
 
+  it('is the same one while the document does not change, and never the one of another document', async () => {
+    const first = await look(chain(12));
+    expect(await look(chain(12))).toBe(first);
+    expect(await look(chain(12), { theme: 'dark' })).not.toBe(first);
+    expect(await look(chain(13))).not.toBe(first);
+    expect(await lookWithoutBrowser(asObject(chain(12)), 'y', {})).not.toBe(first);
+  });
+
   it('changes with the theme and with the text', async () => {
     const [one, other] = [await drawn(FLOW), await drawn({ ...FLOW, nodes: [{ id: 'a', label: 'Recibir' }, { id: 'b', label: 'Процесс' }, { id: 'c', label: 'Entregar' }] })];
     const pictures = [pictureOf(one, 'light'), pictureOf(one, 'dark'), pictureOf(other, 'light')].map(({ png }) => png.toString('base64'));

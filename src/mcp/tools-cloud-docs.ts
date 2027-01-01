@@ -65,7 +65,7 @@ export function registerCloudDocTools(server: McpServer, env: NodeJS.ProcessEnv 
     {
       title: 'Ver documento del servidor',
       description:
-        `La imagen PNG de un documento del servidor como está ahora en la sala, con su tamaño y sus avisos. Úsala después de cambiarlo, para ver si se entiende. No guarda ningún archivo. La imagen quieta muestra todo a la vez, también lo que en la animación aparece después o se esconde, y ningún paquete en viaje${hasCases ? '; con scenario muestra cómo queda el dibujo cuando ese caso termina' : ''}. Para saber qué pasa y cuándo, cloud_read_doc con explain "animate".`,
+        `La imagen PNG de un documento del servidor como está ahora en la sala, con su tamaño y sus avisos. Úsala al terminar los cambios, para ver si se entiende: lo que se ve mal y se puede medir (cruces, solapes) ya lo dicen cloud_create_doc y cloud_edit_doc. No guarda ningún archivo. La imagen quieta muestra todo a la vez, también lo que en la animación aparece después o se esconde, y ningún paquete en viaje${hasCases ? '; con scenario muestra cómo queda el dibujo cuando ese caso termina' : ''}. Para saber qué pasa y cuándo, cloud_read_doc con explain "animate".`,
       inputSchema: {
         id: DocId,
         page: z.string().min(1).optional().describe('Página del documento de páginas (default: la primera).'),

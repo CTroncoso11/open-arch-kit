@@ -13,7 +13,11 @@ const LONGEST_SIDE = 2000;
 const MAX_SCALE = 2;
 /** Clients cut a tool result at about 150,000 characters, and an image travels in base64. */
 export const MAX_PNG_BYTES = 96 * 1024;
-const SMALLER = 0.9;
+/** The bytes of a drawing grow with its scale to a power: near 1 for lines and letters, more when it is crowded. */
+const [GROWTH, CROWDED_GROWTH] = [1.15, 1.4];
+const [LEAST_GROWTH, MOST_GROWTH] = [0.9, 2];
+/** A little under the limit, so that the next image is most times the last one. */
+const SPARE = 0.98;
 
 function pngAt(svg: string, scale: number): Buffer {
   return new Resvg(svg, {
@@ -23,6 +27,18 @@ function pngAt(svg: string, scale: number): Buffer {
   })
     .render()
     .asPng();
+}
+
+interface Try {
+  scale: number;
+  bytes: number;
+}
+
+/** The scale for an image that fits, from the last one that did not and, when there is one, from how much the one before weighed. */
+function fittingScale({ scale, bytes }: Try, before: Try | undefined): number {
+  const guess = bytes > 2 * MAX_PNG_BYTES ? CROWDED_GROWTH : GROWTH;
+  const growth = before ? Math.min(MOST_GROWTH, Math.max(LEAST_GROWTH, Math.log(before.bytes / bytes) / Math.log(before.scale / scale))) : guess;
+  return scale * SPARE * (MAX_PNG_BYTES / bytes) ** (1 / growth);
 }
 
 export interface Picture {
@@ -36,8 +52,11 @@ export function pictureOf({ svg, width, height }: RenderedDiagram, theme: Export
   const plain = plainSvg(standaloneSvg(svg, { theme, background: 'solid' }), isPart);
   let scale = Math.min(MAX_SCALE, LONGEST_SIDE / Math.max(width, height));
   let png = pngAt(plain, scale);
+  let before: Try | undefined;
   while (png.length > MAX_PNG_BYTES) {
-    scale *= Math.min(SMALLER, Math.sqrt(MAX_PNG_BYTES / png.length));
+    const last = { scale, bytes: png.length };
+    scale = fittingScale(last, before);
+    before = last;
     png = pngAt(plain, scale);
   }
   return { png, scale };

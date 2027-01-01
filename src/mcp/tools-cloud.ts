@@ -13,6 +13,7 @@ import { EXPLAIN_REF_HELP, explainRef } from './explain-ref.js';
 import { ADDS, CHANGES, READS } from './annotations.js';
 import { attempt, lossNote, ok } from './result.js';
 import { asObject, editRoom } from './room-edit.js';
+import { seenNote } from './seen-note.js';
 import { InlineSource, source, SpecSource } from './source.js';
 
 const sync = jsonSync(Y);
@@ -79,7 +80,7 @@ export function registerCloudTools(server: McpServer, env: NodeJS.ProcessEnv = p
         const checked = await checkDoc(src, noFileRefs);
         const title = args.title ?? checked.title ?? src.name ?? DEFAULT_TITLE;
         const id = await client.createDoc(title, src.format === 'oak' && checked.kind === 'diagram' ? 'oak' : 'json', asObject(src.data));
-        return ok(`Creado "${title}" · ${describeChecked(checked)} · id ${id}\nEnlace para la persona: ${linkOf(id)}${lossNote(src.losses)}`);
+        return ok(`Creado "${title}" · ${describeChecked(checked)} · id ${id}\nEnlace para la persona: ${linkOf(id)}${lossNote(src.losses)}${await seenNote(src.data)}`);
       }),
   );
 

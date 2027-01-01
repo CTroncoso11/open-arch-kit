@@ -8,6 +8,7 @@ import { viewBoxes, type BoxesProvider } from './boxes.js';
 import { serialize } from '../doc-text.js';
 import { openText } from './all-problems.js';
 import { checkDoc, describeChecked, runOps } from './document.js';
+import { seenNote } from './seen-note.js';
 
 const sync = jsonSync(Y);
 const AGENT_ORIGIN = 'agent';
@@ -55,5 +56,5 @@ export async function editRoom(
   await conn.flush();
   if (sync.restoreLost(conn.doc, AGENT_ORIGIN)) await conn.flush();
   if (preview.frames.length > 0) conn.awareness.setLocalStateField('gesture', null);
-  return `${id} · ${describeChecked(checked)}\n${summary}${detail === undefined ? '' : `\n${detail}`}`;
+  return `${id} · ${describeChecked(checked)}\n${summary}${detail === undefined ? '' : `\n${detail}`}${await seenNote(next.data)}`;
 }
