@@ -1,3 +1,4 @@
+import { cssString } from 'oak-format/engine/motion/markup.js';
 import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
@@ -119,8 +120,6 @@ export interface ChangeEvent {
 
 const HIGHLIGHT = '#7c3aed';
 const CROP_PAD = 24;
-
-const cssString = (s: string): string => s.replace(/["\\]/g, (c) => `\\${c}`);
 
 const CROP_SCRIPT = `(function (ids, pad) {
   function run() {

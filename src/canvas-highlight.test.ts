@@ -15,6 +15,13 @@ describe('highlightHtml', () => {
     expect(highlightHtml(PAGE, ['a"b'], false)).toContain('[data-id="a\\"b"]');
   });
 
+  it('never lets an id close the style or the script', () => {
+    const html = highlightHtml(PAGE, ['</style><script>alert(1)</script>'], true);
+    expect(html.match(/<\/style>/g)).toHaveLength(1);
+    expect(html.match(/<script>/g)).toHaveLength(1);
+    expect(html.match(/<\/script>/g)).toHaveLength(1);
+  });
+
   it('keeps the $ of an id, as in the classes of Java', () => {
     const html = highlightHtml(PAGE, ['Order$$Lambda', "a$'b"], true);
     expect(html).toContain('[data-id="Order$$Lambda"]');
