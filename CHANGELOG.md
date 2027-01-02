@@ -2,6 +2,16 @@
 
 All notable changes to open-arch-kit: the editor, the MCP server and the command line.
 
+## [0.15.3] - 2027-01-02
+
+### Fixed
+
+- **The card of a packet.** When it has no room beside its packet, it can go a little farther, over or under it, to leave the boxes free. Before, it could hide the name of a box.
+
+### Changed
+
+- Uses [oak-format 0.13.3](https://github.com/CTroncoso11/oak-format/releases/tag/0.13.3).
+
 ## [0.15.2] - 2027-01-01
 
 ### Fixed
@@ -50,6 +60,7 @@ All notable changes to open-arch-kit: the editor, the MCP server and the command
 - **If a script reads the answers of the MCP tools**, change it: they are JSON in English now, not text in Spanish.
 - Old links keep working. They open the first page.
 
+[0.15.3]: https://github.com/CTroncoso11/open-arch-kit/releases/tag/0.15.3
 [0.15.2]: https://github.com/CTroncoso11/open-arch-kit/releases/tag/0.15.2
 [0.15.1]: https://github.com/CTroncoso11/open-arch-kit/releases/tag/0.15.1
 [0.15.0]: https://github.com/CTroncoso11/open-arch-kit/releases/tag/0.15.0
