@@ -2,6 +2,16 @@
 
 All notable changes to open-arch-kit: the editor, the MCP server and the command line.
 
+## [0.15.2] - 2027-01-01
+
+### Fixed
+
+- **Sankey, with the pointer over it.** In an animated SVG, the moving lines of the bands now show when you point at them, and in `pulse` they do not all start at the same time.
+
+### Changed
+
+- Uses [oak-format 0.13.2](https://github.com/CTroncoso11/oak-format/releases/tag/0.13.2).
+
 ## [0.15.1] - 2027-01-01
 
 ### Fixed
@@ -40,5 +50,6 @@ All notable changes to open-arch-kit: the editor, the MCP server and the command
 - **If a script reads the answers of the MCP tools**, change it: they are JSON in English now, not text in Spanish.
 - Old links keep working. They open the first page.
 
+[0.15.2]: https://github.com/CTroncoso11/open-arch-kit/releases/tag/0.15.2
 [0.15.1]: https://github.com/CTroncoso11/open-arch-kit/releases/tag/0.15.1
 [0.15.0]: https://github.com/CTroncoso11/open-arch-kit/releases/tag/0.15.0
